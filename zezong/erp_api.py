@@ -295,8 +295,11 @@ def handle_erp_get(
         return data
 
     if path == "/api/erp/partner-categories":
+        from .partner_class_store import PartnerClassStore
+
         kind = _q1(query, "kind", "customer") or "customer"
-        data = _store(cfg).partner_category_report(kind)
+        q = _q1(query, "q") or ""
+        data = PartnerClassStore(_store(cfg)).list(kind, q=q)
         data["user"] = user
         return data
 
@@ -584,6 +587,13 @@ def handle_erp_get(
 
         return build_guide(_store(cfg), user=user)
 
+    if path == "/api/erp/dual-track/recon":
+        from .dual_track_recon import run_recon
+
+        q = cfg.get("_query") if isinstance(cfg.get("_query"), dict) else {}
+        # GET：只出本地快照（不强制管家婆数）
+        return run_recon(_store(cfg), day=None, save=True) | {"user": user}
+
     if path == "/api/erp/ai-order/examples":
         from .ai_order_assist import EXAMPLES
 
@@ -620,6 +630,42 @@ def handle_erp_post(
                 user=user,
             )
         except ValueError as e:
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/opening/import":
+        from .erp_rbac import has_perm
+        from .opening_import import import_opening
+
+        if not has_perm(user, "erp.operators"):
+            return {"ok": False, "error": "仅老板可导入期初开账", "need": "erp.operators"}
+        try:
+            return import_opening(
+                store,
+                opening_date=str(body.get("opening_date") or body.get("date") or ""),
+                stock=body.get("stock") if isinstance(body.get("stock"), list) else [],
+                ar=body.get("ar") if isinstance(body.get("ar"), list) else [],
+                ap=body.get("ap") if isinstance(body.get("ap"), list) else [],
+                cash=body.get("cash") if isinstance(body.get("cash"), list) else [],
+                batch=str(body.get("batch") or "default"),
+                force=bool(body.get("force")),
+                dry_run=bool(body.get("dry_run")),
+                user=user,
+            )
+        except ValueError as e:
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/dual-track/recon":
+        from .dual_track_recon import run_recon
+
+        try:
+            return run_recon(
+                store,
+                day=str(body.get("date") or body.get("day") or "") or None,
+                gjp_sales=float(body["gjp_sales"]) if body.get("gjp_sales") is not None else None,
+                gjp_qty=float(body["gjp_qty"]) if body.get("gjp_qty") is not None else None,
+                gjp_cost=float(body["gjp_cost"]) if body.get("gjp_cost") is not None else None,
+            ) | {"user": user}
+        except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": str(e)}
 
     if path == "/api/erp/ai-order/parse":
@@ -704,6 +750,7 @@ def handle_erp_post(
                         "qty": float(ln.get("qty") or 0),
                         "book_qty": float(ln.get("book_qty") or 0),
                         "price": float(ln.get("price") or 0),
+                        "unit": str(ln.get("unit") or "").strip() or "PCS",
                         "warehouse": str(ln.get("warehouse") or "").strip(),
                     }
                 )
@@ -995,7 +1042,10 @@ def handle_erp_post(
             denied = require_doc_write(user, str(existing.get("doc_type") or ""))
             if denied:
                 return denied
-            result = store.red_storno_document(doc_id, user=user)
+            auto_red_cash = bool(body.get("auto_red_cash"))
+            result = store.red_storno_document(
+                doc_id, user=user, auto_red_cash=auto_red_cash
+            )
             return {
                 "ok": True,
                 "doc": result.get("red"),
@@ -1501,6 +1551,51 @@ def handle_erp_post(
         data = store.replace_salespeople_from_gjp()
         data["user"] = user
         return data
+
+    if path == "/api/erp/partner-categories" or path.startswith("/api/erp/partner-categories/"):
+        from .erp_rbac import has_perm, require_perm
+        from .partner_class_store import PartnerClassStore
+
+        # 客户写 / 供应商写 / 操作员 任一即可管分类
+        if not (
+            has_perm(user, "erp.customers.write")
+            or has_perm(user, "erp.suppliers.write")
+            or has_perm(user, "erp.operators")
+        ):
+            denied = require_perm(user, "erp.customers.write")
+            if denied:
+                return denied
+        pcs = PartnerClassStore(store)
+        kind = str(body.get("kind") or "customer")
+        action = path.rstrip("/").rsplit("/", 1)[-1]
+        try:
+            if path.rstrip("/").endswith("partner-categories"):
+                row = pcs.upsert(kind, body if isinstance(body, dict) else {})
+                return {"ok": True, "row": row, "user": user}
+            if action == "child":
+                row = pcs.add_child(kind, str(body.get("parent_id") or ""), str(body.get("name") or ""))
+                return {"ok": True, "row": row, "user": user}
+            if action == "delete":
+                pcs.delete(kind, str(body.get("id") or ""))
+                return {"ok": True, "user": user}
+            if action == "move":
+                rows = pcs.move(kind, str(body.get("id") or ""), direction=str(body.get("direction") or "up"))
+                return {"ok": True, "rows": rows, "user": user}
+            if action == "reorder":
+                ids = body.get("ids") if isinstance(body.get("ids"), list) else []
+                rows = pcs.reorder(kind, [str(x) for x in ids])
+                return {"ok": True, "rows": rows, "user": user}
+            if action == "clear":
+                data = pcs.clear(kind)
+                data["user"] = user
+                return data
+            if action == "sync_gjp":
+                data = pcs.replace_from_gjp(kind)
+                data["user"] = user
+                return data
+            return {"ok": False, "error": f"未知动作: {action}"}
+        except (ValueError, KeyError) as e:
+            return {"ok": False, "error": str(e)}
 
     if path.startswith("/api/erp/archives/"):
         from .archive_store import KIND_KEYS, ArchiveStore

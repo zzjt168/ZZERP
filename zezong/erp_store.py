@@ -42,6 +42,10 @@ DOC_TYPES = {
     "stock_transfer": "移仓单",
     "stock_check": "盘点单",
     "stock_adjust": "库存调整单",
+    # 期初开账（不进销售收入/进货 KPI）
+    "opening_stock": "期初库存单",
+    "opening_ar": "期初应收单",
+    "opening_ap": "期初应付单",
 }
 
 # 收付类（无实物库存明细；含预收/预付/核销）
@@ -56,6 +60,8 @@ CASH_DOC_TYPES = {
     "voucher",
     "transfer",
     "acct_adjust",
+    "opening_ar",
+    "opening_ap",
 }
 # 过账时动现金流（核销只对账、不动现金）
 CASHFLOW_DOC_TYPES = {"receipt", "payment", "pre_receipt", "pre_payment", "acct_adjust", "other_income"}
@@ -83,6 +89,9 @@ DOC_PREFIX = {
     "voucher": "PZ",
     "transfer": "ZZD",
     "acct_adjust": "ZHTZ",
+    "opening_stock": "QCKC",
+    "opening_ar": "QCYS",
+    "opening_ap": "QCYF",
 }
 
 SCHEMA = """
@@ -111,6 +120,7 @@ CREATE TABLE IF NOT EXISTS inventory (
   product_id INTEGER NOT NULL,
   warehouse TEXT NOT NULL DEFAULT '默认仓',
   qty REAL NOT NULL DEFAULT 0,
+  avg_cost REAL NOT NULL DEFAULT 0,
   updated_at TEXT NOT NULL,
   PRIMARY KEY (product_id, warehouse),
   FOREIGN KEY(product_id) REFERENCES products(id)
@@ -191,9 +201,19 @@ class ErpStore:
         self._init()
 
     def _init(self) -> None:
-        with self._conn() as con:
-            con.executescript(SCHEMA)
-            self._migrate(con)
+        # 文件锁串行化 schema migrate，避免并发 ErpStore() 踩 inventory_mw
+        lock_path = Path(str(self.path) + ".migrate.lock")
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(lock_path, "a", encoding="utf-8") as lf:
+            try:
+                import fcntl
+
+                fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
+            except Exception:  # noqa: BLE001
+                pass
+            with self._conn() as con:
+                con.executescript(SCHEMA)
+                self._migrate(con)
 
     def _migrate(self, con: sqlite3.Connection) -> None:
         """增量列：对齐管家婆成本/折扣/关联单（旧库可升级）。"""
@@ -221,6 +241,21 @@ class ErpStore:
         ):
             if col not in line_cols:
                 con.execute(f"ALTER TABLE document_lines ADD COLUMN {col} {decl}")
+        # 库存仓维度移动加权成本
+        inv_cols = {r[1] for r in con.execute("PRAGMA table_info(inventory)").fetchall()}
+        if inv_cols and "avg_cost" not in inv_cols:
+            con.execute("ALTER TABLE inventory ADD COLUMN avg_cost REAL NOT NULL DEFAULT 0")
+            # 用商品档成本种子已有库存行（有数量且均价为 0）
+            con.execute(
+                """
+                UPDATE inventory
+                SET avg_cost = COALESCE((
+                    SELECT CASE WHEN p.cost > 0 THEN p.cost ELSE 0 END
+                    FROM products p WHERE p.id = inventory.product_id
+                ), 0)
+                WHERE IFNULL(avg_cost, 0) = 0 AND ABS(IFNULL(qty, 0)) > 0.0001
+                """
+            )
         # 库存：单仓 → 多仓 (product_id, warehouse)
         # 必须在同一写锁内完成；并发 ErpStore() 会互相 DROP/RENAME 踩空表 inventory_mw
         create_sql = con.execute(
@@ -241,29 +276,53 @@ class ErpStore:
                 sql2 = (create_sql2["sql"] if create_sql2 else "") or ""
                 compact2 = sql2.replace(" ", "").replace("\n", "")
                 if "PRIMARY KEY(product_id,warehouse)" not in compact2:
-                    # 迁移中途崩溃残留的临时表先清掉
-                    con.execute("DROP TABLE IF EXISTS inventory_mw")
-                    con.execute(
-                        """CREATE TABLE inventory_mw (
-                             product_id INTEGER NOT NULL,
-                             warehouse TEXT NOT NULL DEFAULT '默认仓',
-                             qty REAL NOT NULL DEFAULT 0,
-                             updated_at TEXT NOT NULL,
-                             PRIMARY KEY (product_id, warehouse)
-                           )"""
-                    )
-                    inv_exists = con.execute(
-                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory'"
-                    ).fetchone()
-                    if inv_exists:
+                    try:
+                        # 勿先 DROP：并发会把对方刚建的 inventory_mw 清掉
                         con.execute(
-                            """INSERT OR IGNORE INTO inventory_mw(product_id,warehouse,qty,updated_at)
-                               SELECT product_id, COALESCE(NULLIF(warehouse,''),'默认仓'), qty,
-                                      COALESCE(updated_at, ?) FROM inventory""",
-                            (self._now(),),
+                            """CREATE TABLE IF NOT EXISTS inventory_mw (
+                                 product_id INTEGER NOT NULL,
+                                 warehouse TEXT NOT NULL DEFAULT '默认仓',
+                                 qty REAL NOT NULL DEFAULT 0,
+                                 avg_cost REAL NOT NULL DEFAULT 0,
+                                 updated_at TEXT NOT NULL,
+                                 PRIMARY KEY (product_id, warehouse)
+                               )"""
                         )
-                        con.execute("DROP TABLE inventory")
-                    con.execute("ALTER TABLE inventory_mw RENAME TO inventory")
+                        inv_exists = con.execute(
+                            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory'"
+                        ).fetchone()
+                        if inv_exists:
+                            # 旧表可能尚无 avg_cost
+                            has_avg = "avg_cost" in {
+                                r[1] for r in con.execute("PRAGMA table_info(inventory)").fetchall()
+                            }
+                            if has_avg:
+                                con.execute(
+                                    """INSERT OR IGNORE INTO inventory_mw(product_id,warehouse,qty,avg_cost,updated_at)
+                                       SELECT product_id, COALESCE(NULLIF(warehouse,''),'默认仓'), qty,
+                                              COALESCE(avg_cost, 0),
+                                              COALESCE(updated_at, ?) FROM inventory""",
+                                    (self._now(),),
+                                )
+                            else:
+                                con.execute(
+                                    """INSERT OR IGNORE INTO inventory_mw(product_id,warehouse,qty,avg_cost,updated_at)
+                                       SELECT product_id, COALESCE(NULLIF(warehouse,''),'默认仓'), qty,
+                                              0, COALESCE(updated_at, ?) FROM inventory""",
+                                    (self._now(),),
+                                )
+                            con.execute("DROP TABLE inventory")
+                        con.execute("ALTER TABLE inventory_mw RENAME TO inventory")
+                    except sqlite3.OperationalError:
+                        # 并发已迁完或中间态：再确认多仓主键即可
+                        create_sql3 = con.execute(
+                            "SELECT sql FROM sqlite_master WHERE type='table' AND name='inventory'"
+                        ).fetchone()
+                        sql3 = (create_sql3["sql"] if create_sql3 else "") or ""
+                        if "PRIMARY KEY(product_id,warehouse)" not in sql3.replace(" ", "").replace(
+                            "\n", ""
+                        ):
+                            raise
         con.execute(
             """CREATE TABLE IF NOT EXISTS erp_settings (
                  key TEXT PRIMARY KEY,
@@ -296,6 +355,29 @@ class ErpStore:
         try:
             yield con
             con.commit()
+        finally:
+            con.close()
+
+    @contextmanager
+    def _conn_immediate(self) -> Iterator[sqlite3.Connection]:
+        """写锁事务：过账/动库存专用，防并发超卖。"""
+        con = sqlite3.connect(str(self.path), timeout=30, isolation_level="IMMEDIATE")
+        con.row_factory = sqlite3.Row
+        try:
+            con.execute("PRAGMA journal_mode=WAL")
+            con.execute("PRAGMA busy_timeout=30000")
+        except sqlite3.Error:
+            pass
+        con.execute("PRAGMA foreign_keys = ON")
+        try:
+            yield con
+            con.commit()
+        except Exception:
+            try:
+                con.rollback()
+            except sqlite3.Error:
+                pass
+            raise
         finally:
             con.close()
 
@@ -347,6 +429,63 @@ class ErpStore:
         """明细仓优先，缺省回单据抬头仓。"""
         wh = str((ln or {}).get("warehouse") or "").strip()
         return wh or (str(doc_wh or "").strip() or "默认仓")
+
+    def _normalize_qty_to_base(
+        self, sku: str, unit: str, qty: float, amount: float
+    ) -> tuple[float, str, float, str]:
+        """开单中间件：辅助单位 → 基本单位数量（不改 _move_stock）。
+
+        返回 (qty_base, unit_base, price_for_base, note_tag)。
+        金额保持不变；单价按基本数量回算，保证 amount ≈ qty_base * price。
+        """
+        unit_in = (unit or "").strip() or "PCS"
+        qty_in = float(qty)
+        amt = float(amount)
+        if abs(qty_in) < 1e-12 or not sku:
+            return qty_in, unit_in, (amt / qty_in if abs(qty_in) > 1e-12 else 0.0), ""
+        with self._conn() as con:
+            prow = con.execute(
+                "SELECT id, unit FROM products WHERE sku=?", (sku.strip(),)
+            ).fetchone()
+            if not prow:
+                return qty_in, unit_in, (amt / qty_in if abs(qty_in) > 1e-12 else 0.0), ""
+            pid = int(prow["id"])
+            base_unit = str(prow["unit"] or "PCS").strip() or "PCS"
+            try:
+                urow = con.execute(
+                    """SELECT unit_name, rate, is_base FROM product_units
+                       WHERE product_id=? AND unit_name=? LIMIT 1""",
+                    (pid, unit_in),
+                ).fetchone()
+            except sqlite3.OperationalError:
+                # 空库尚未建 product_units（由 goods_store 创建）
+                return qty_in, unit_in, (amt / qty_in if abs(qty_in) > 1e-12 else 0.0), ""
+            if not urow:
+                # 宽松匹配：去掉括号说明，如 PCS（个）
+                try:
+                    rows = con.execute(
+                        "SELECT unit_name, rate, is_base FROM product_units WHERE product_id=?",
+                        (pid,),
+                    ).fetchall()
+                except sqlite3.OperationalError:
+                    return qty_in, unit_in, (amt / qty_in if abs(qty_in) > 1e-12 else 0.0), ""
+                for r in rows:
+                    un = str(r["unit_name"] or "")
+                    if un == unit_in or un.startswith(unit_in) or unit_in in un:
+                        urow = r
+                        break
+            if not urow:
+                return qty_in, unit_in, (amt / qty_in if abs(qty_in) > 1e-12 else 0.0), ""
+            rate = float(urow["rate"] or 1.0)
+            is_base = int(urow["is_base"] or 0)
+            if is_base or rate <= 1.0001:
+                # 已是基本单位
+                bun = str(urow["unit_name"] or base_unit)
+                return qty_in, bun, (amt / qty_in if abs(qty_in) > 1e-12 else 0.0), ""
+            qty_base = qty_in * rate
+            price_base = amt / qty_base if abs(qty_base) > 1e-12 else 0.0
+            tag = f"[单位换算 {unit_in}×{rate:g}→{base_unit}]"
+            return qty_base, base_unit, price_base, tag
 
     def upsert_partner(self, name: str, kind: str = "both", **kw: Any) -> int:
         name = name.strip()
@@ -493,7 +632,8 @@ class ErpStore:
             rows = con.execute(
                 """
                 SELECT p.sku, p.name, p.unit, p.cost, p.price,
-                       i.warehouse, i.qty AS stock_qty, p.id AS product_id
+                       i.warehouse, i.qty AS stock_qty, p.id AS product_id,
+                       COALESCE(NULLIF(i.avg_cost, 0), p.cost, 0) AS avg_cost
                 FROM inventory i
                 JOIN products p ON p.id = i.product_id
                 WHERE ABS(i.qty) > 0.0001
@@ -511,6 +651,8 @@ class ErpStore:
             res = float(reserved.get(key) or 0)
             d["warehouse"] = wh
             d["qty"] = qty
+            # 对外仍暴露 cost = 仓加权（报表/结存用）
+            d["cost"] = float(d.get("avg_cost") or d.get("cost") or 0)
             d["reserved_qty"] = round(res, 4)
             d["available_qty"] = round(qty - res, 4)
             out.append(d)
@@ -802,6 +944,9 @@ class ErpStore:
         lines: list[dict[str, Any]] | None = None,
         ref_doc_no: str = "",
         total_amt_override: float | None = None,
+        allow_negative_qty: bool = False,
+        gjp_state: str | None = None,
+        gjp_bill_id: str | None = None,
     ) -> dict[str, Any]:
         if doc_type not in DOC_TYPES:
             raise ValueError(f"未知单据类型: {doc_type}")
@@ -816,8 +961,12 @@ class ErpStore:
                 kind = "customer"
             if doc_type == "purchase_return":
                 kind = "supplier"
-            if doc_type in {"other_in", "other_out", "stock_transfer", "stock_check", "stock_adjust"}:
+            if doc_type in {"other_in", "other_out", "stock_transfer", "stock_check", "stock_adjust", "opening_stock"}:
                 kind = "both"
+            if doc_type == "opening_ar":
+                kind = "customer"
+            if doc_type == "opening_ap":
+                kind = "supplier"
             partner_id = self.upsert_partner(partner_name.strip(), kind=kind)
 
         lines = lines or []
@@ -845,12 +994,19 @@ class ErpStore:
                         amt = qty * price
             if not sku:
                 sku = pname
-            # 数量铁律：非调整单禁止 <=0（负数量出库会变成加库存）；须在丢行之前校验
+            # 数量铁律：非调整单禁止 <=0；红冲单允许负数量（allow_negative_qty）
             if doc_type == "stock_adjust":
                 if abs(qty) < 1e-12:
                     continue
-            elif doc_type not in cash_types and (pname or sku) and qty <= 0:
+            elif (
+                not allow_negative_qty
+                and doc_type not in cash_types
+                and (pname or sku)
+                and qty <= 0
+            ):
                 raise ValueError(f"明细数量必须大于 0（{sku or pname}）")
+            elif allow_negative_qty and doc_type not in cash_types and (pname or sku) and abs(qty) < 1e-12:
+                continue
             if not pname and doc_type not in cash_types:
                 continue
             if doc_type in cash_types and not pname:
@@ -870,25 +1026,50 @@ class ErpStore:
                     pname, sku = "预付款", "PRE_P"
                 elif doc_type == "writeoff":
                     pname, sku = "核销", "WOFF"
+                elif doc_type == "opening_ar":
+                    pname, sku = "期初应收", "OPEN_AR"
+                elif doc_type == "opening_ap":
+                    pname, sku = "期初应付", "OPEN_AP"
                 else:
                     pname, sku = "款项", "CASH"
+            unit_raw = str(ln.get("unit") or "PCS")
+            note_extra = ""
+            # 库存类单据：API/Store 入口换算辅助单位→基本单位（不动 _move_stock）
+            if doc_type not in cash_types and not allow_negative_qty:
+                qty_n, unit_n, price_n, tag = self._normalize_qty_to_base(sku, unit_raw, qty, amt)
+                if tag:
+                    qty = qty_n
+                    unit_raw = unit_n
+                    price = price_n
+                    note_extra = tag
+                    if ln.get("amount") is None:
+                        amt = qty * price
             pid = None
             if doc_type not in cash_types and pname:
-                pid = self.upsert_product(sku, pname, str(ln.get("unit") or "PCS"), cost=price if doc_type in {"po", "inbound"} else 0, price=price if doc_type in {"so", "outbound"} else 0)
+                pid = self.upsert_product(
+                    sku,
+                    pname,
+                    unit_raw,
+                    cost=price if doc_type in {"po", "inbound", "opening_stock", "other_in"} else 0,
+                    price=price if doc_type in {"so", "outbound"} else 0,
+                )
             total_qty += qty
             total_amt += amt
             line_wh = str(ln.get("warehouse") or "").strip()
+            note0 = str(ln.get("note") or "")
+            if note_extra:
+                note0 = f"{note0} {note_extra}".strip()
             norm_lines.append(
                 {
                     "product_id": pid,
                     "sku": sku,
                     "product_name": pname,
-                    "unit": str(ln.get("unit") or "PCS"),
+                    "unit": unit_raw,
                     "qty": qty,
                     "book_qty": float(ln.get("book_qty") or 0),
                     "price": price,
                     "amount": amt,
-                    "note": str(ln.get("note") or ""),
+                    "note": note0,
                     "warehouse": line_wh,  # 空则稍后回落抬头仓
                 }
             )
@@ -985,6 +1166,16 @@ class ErpStore:
                 ),
             )
             doc_id = int(cur.lastrowid)
+            if gjp_state:
+                con.execute(
+                    "UPDATE documents SET gjp_state=? WHERE id=?",
+                    (str(gjp_state).strip(), doc_id),
+                )
+            if gjp_bill_id:
+                con.execute(
+                    "UPDATE documents SET gjp_bill_id=? WHERE id=?",
+                    (str(gjp_bill_id).strip(), doc_id),
+                )
             for ln in norm_lines:
                 con.execute(
                     """
@@ -1037,9 +1228,21 @@ class ErpStore:
                 and remain_total > 1e-9
                 and state not in {"已完成", "全部调用"}
             )
+            children = self.order_child_bills(order_no) if order_no else []
+            out["child_bill_count"] = len(children)
+            out["child_bill_nos"] = [str(c.get("doc_no") or "") for c in children[:12]]
+            # 弃审/强制删除：无房子才行
+            out["can_unaudit"] = out.get("status") == "confirmed" and len(children) == 0
+            out["can_force_delete"] = len(children) == 0  # 草稿/已过账均可删（无转出）
+            out["can_return"] = out.get("status") == "confirmed"
         else:
             out["can_convert"] = False
             out["convert_remaining_qty"] = 0
+            out["child_bill_count"] = 0
+            out["child_bill_nos"] = []
+            out["can_unaudit"] = False
+            out["can_force_delete"] = out.get("status") in {"draft", "void"}
+            out["can_return"] = False
         return out
 
     @staticmethod
@@ -1097,7 +1300,7 @@ class ErpStore:
                 clauses.append(f"doc_type IN ({placeholders})")
                 params.extend(types)
             if status:
-                # 订单四态（管家婆）：草稿 / 已过账 / 部分调用 / 已完成
+                # 订单四态（管家婆）：草稿 / 已过账 / 部分调用 / 已完成 —— 无「已作废」展示态
                 # status 字段：draft|confirmed|void；执行态落 gjp_state
                 st = str(status).strip()
                 if st in {"部分调用", "partial"}:
@@ -1111,7 +1314,6 @@ class ErpStore:
                     clauses.append("(gjp_state=? OR gjp_state=?)")
                     params.extend(["已完成", "全部调用"])
                 elif st in {"已过账", "posted", "confirmed"}:
-                    # 已过账 = 已确认且尚未部分/全部转出（订单）；其它单据仅看 status
                     clauses.append("status='confirmed'")
                     clauses.append(
                         """(
@@ -1123,11 +1325,16 @@ class ErpStore:
                     clauses.append("status=?")
                     params.append("draft")
                 elif st in {"已作废", "void"}:
+                    # 非订单单据仍可筛作废；订单列表不提供此筛选项
                     clauses.append("status=?")
                     params.append("void")
                 else:
                     clauses.append("status=?")
                     params.append(st)
+            else:
+                # 订单「全部」：不展示本地 void（管家婆订单主流程无「已作废」档）
+                if types and set(types) <= {"so", "po"}:
+                    clauses.append("status!='void'")
             if d0 and d1:
                 clauses.append("doc_date>=? AND doc_date<=?")
                 params.extend([d0, d1])
@@ -1162,6 +1369,7 @@ class ErpStore:
         stock_types = {
             "inbound", "outbound", "sales_return", "purchase_return",
             "other_in", "other_out", "stock_adjust", "stock_transfer", "stock_check",
+            "opening_stock",
         }
         if doc_type in stock_types:
             bad = [
@@ -1172,7 +1380,8 @@ class ErpStore:
                 raise ValueError("明细缺少正式商品，无法过账（请从库存选货，勿手填不存在货号）")
         # 单事务：CAS draft→confirmed + 动库存；失败整单回滚（防双击/并发双扣）
         # 订单过账：状态→已过账（gjp_state），不动库存；正式单过账才动库存
-        with self._conn() as con:
+        # IMMEDIATE 写锁：两单同时扣同一 SKU 时串行化，避免都读到 qty=1 导致超卖
+        with self._conn_immediate() as con:
             if doc_type in {"so", "po"}:
                 cur = con.execute(
                     """UPDATE documents SET status='confirmed', confirmed_by=?, confirmed_at=?,
@@ -1200,24 +1409,59 @@ class ErpStore:
                 ).fetchall()
             ]
             wh = str(doc.get("warehouse") or "默认仓")
-            if doc_type == "inbound" or doc_type == "sales_return" or doc_type == "other_in":
+            if doc_type == "inbound" or doc_type == "sales_return" or doc_type == "other_in" or doc_type == "opening_stock":
                 for ln in lines:
                     if not ln.get("product_id"):
                         continue
                     ln_wh = self._line_warehouse(ln, wh)
-                    self._move_stock(con, ln["product_id"], ln.get("sku"), ln_wh, float(ln["qty"]), doc)
+                    unit_cost = self._snapshot_line_cost_on_confirm(
+                        con, ln, doc_type=doc_type, warehouse=ln_wh, direction="in"
+                    )
+                    self._move_stock(
+                        con,
+                        ln["product_id"],
+                        ln.get("sku"),
+                        ln_wh,
+                        float(ln["qty"]),
+                        doc,
+                        unit_cost=unit_cost,
+                    )
             elif doc_type == "outbound" or doc_type == "purchase_return" or doc_type == "other_out":
                 for ln in lines:
                     if not ln.get("product_id"):
                         continue
                     ln_wh = self._line_warehouse(ln, wh)
-                    self._move_stock(con, ln["product_id"], ln.get("sku"), ln_wh, -float(ln["qty"]), doc)
+                    unit_cost = self._snapshot_line_cost_on_confirm(
+                        con, ln, doc_type=doc_type, warehouse=ln_wh, direction="out"
+                    )
+                    self._move_stock(
+                        con,
+                        ln["product_id"],
+                        ln.get("sku"),
+                        ln_wh,
+                        -float(ln["qty"]),
+                        doc,
+                        unit_cost=unit_cost,
+                    )
             elif doc_type == "stock_adjust":
                 for ln in lines:
                     if not ln.get("product_id"):
                         continue
                     ln_wh = self._line_warehouse(ln, wh)
-                    self._move_stock(con, ln["product_id"], ln.get("sku"), ln_wh, float(ln["qty"]), doc)
+                    q = float(ln["qty"])
+                    direction = "in" if q > 0 else "out"
+                    unit_cost = self._snapshot_line_cost_on_confirm(
+                        con, ln, doc_type=doc_type, warehouse=ln_wh, direction=direction
+                    )
+                    self._move_stock(
+                        con,
+                        ln["product_id"],
+                        ln.get("sku"),
+                        ln_wh,
+                        q,
+                        doc,
+                        unit_cost=unit_cost,
+                    )
             elif doc_type == "stock_transfer":
                 wh_from = doc.get("warehouse") or "默认仓"
                 wh_to = (doc.get("warehouse_to") or "").strip() or "默认仓"
@@ -1227,10 +1471,19 @@ class ErpStore:
                     if not ln.get("product_id"):
                         continue
                     q = float(ln["qty"])
-                    # 移仓仍以抬头出/入仓为准；明细仓若填了当作出仓覆盖
                     ln_from = self._line_warehouse(ln, wh_from)
-                    self._move_stock(con, ln["product_id"], ln.get("sku"), ln_from, -q, doc)
-                    self._move_stock(con, ln["product_id"], ln.get("sku"), wh_to, q, doc)
+                    # 移仓：按出仓加权成本出、同成本入（入仓重算加权）
+                    unit_cost = self._inventory_avg_cost(con, int(ln["product_id"]), ln_from)
+                    if unit_cost <= 0:
+                        unit_cost = self._product_cost(con, int(ln["product_id"]))
+                    if float(ln.get("cost_price") or 0) <= 0 and unit_cost > 0:
+                        self._write_line_cost(con, int(ln["id"]), unit_cost, abs(q))
+                    self._move_stock(
+                        con, ln["product_id"], ln.get("sku"), ln_from, -q, doc, unit_cost=unit_cost
+                    )
+                    self._move_stock(
+                        con, ln["product_id"], ln.get("sku"), wh_to, q, doc, unit_cost=unit_cost
+                    )
             elif doc_type == "stock_check":
                 # 过账瞬间锁账面：以库存表为准，不信任客户端 book_qty
                 for ln in lines:
@@ -1250,7 +1503,37 @@ class ErpStore:
                     delta = actual - book
                     if abs(delta) < 1e-9:
                         continue
-                    self._move_stock(con, ln["product_id"], ln.get("sku"), ln_wh, delta, doc)
+                    direction = "in" if delta > 0 else "out"
+                    unit_cost = self._snapshot_line_cost_on_confirm(
+                        con,
+                        {**ln, "qty": abs(delta)},
+                        doc_type=doc_type,
+                        warehouse=ln_wh,
+                        direction=direction,
+                    )
+                    self._move_stock(
+                        con,
+                        ln["product_id"],
+                        ln.get("sku"),
+                        ln_wh,
+                        delta,
+                        doc,
+                        unit_cost=unit_cost,
+                    )
+            # 汇总单据成本 / 毛利（自建开单过账后必须非空路径）
+            if doc_type in {
+                "inbound",
+                "outbound",
+                "sales_return",
+                "purchase_return",
+                "other_in",
+                "other_out",
+                "stock_adjust",
+                "stock_transfer",
+                "stock_check",
+                "opening_stock",
+            }:
+                self._refresh_document_cost_totals(con, doc_id)
         if doc_type in CASHFLOW_DOC_TYPES:
             amt = float(doc["total_amt"] or 0)
             if doc_type == "acct_adjust":
@@ -1267,37 +1550,68 @@ class ErpStore:
         doc = self.get_document(doc_id)
         if doc["status"] == "void":
             return doc
+        # 订单：管家婆主流程无「已作废」——请用弃审 / 强制删除
+        if doc.get("doc_type") in {"so", "po"}:
+            raise ValueError(
+                "订单没有「已作废」这一档。未转单请用「弃审」改回草稿再改；"
+                "不要的单据用「强制删除」。若已转销售单/进货单，须先删掉那些正式单。"
+            )
         was_confirmed = doc["status"] == "confirmed"
         if was_confirmed and doc["doc_type"] in {
             "inbound", "outbound", "sales_return", "purchase_return",
             "other_in", "other_out", "stock_adjust", "stock_transfer", "stock_check",
+            "opening_stock",
         }:
-            # 反冲库存
+            # 反冲库存（按行上已快照的 cost_price 回推加权，避免作废后均价漂）
             with self._conn() as con:
                 for ln in doc["lines"]:
                     if not ln.get("product_id"):
                         continue
                     dt = doc["doc_type"]
                     doc_wh = doc.get("warehouse") or "默认仓"
+                    unit_cost = float(ln.get("cost_price") or 0)
                     if dt == "stock_transfer":
                         wh_from = self._line_warehouse(ln, doc.get("warehouse") or "默认仓")
                         wh_to = (doc.get("warehouse_to") or "").strip() or "默认仓"
                         q = float(ln["qty"])
-                        self._move_stock(con, ln["product_id"], ln.get("sku"), wh_to, -q, doc, note="void")
-                        self._move_stock(con, ln["product_id"], ln.get("sku"), wh_from, q, doc, note="void")
+                        c = unit_cost or self._inventory_avg_cost(con, int(ln["product_id"]), wh_to)
+                        self._move_stock(
+                            con, ln["product_id"], ln.get("sku"), wh_to, -q, doc, note="void", unit_cost=c
+                        )
+                        self._move_stock(
+                            con, ln["product_id"], ln.get("sku"), wh_from, q, doc, note="void", unit_cost=c
+                        )
                         continue
                     ln_wh = self._line_warehouse(ln, doc_wh)
                     if dt == "stock_check":
                         delta = -(float(ln["qty"]) - float(ln.get("book_qty") or 0))
-                        self._move_stock(con, ln["product_id"], ln.get("sku"), ln_wh, delta, doc, note="void")
+                        self._move_stock(
+                            con,
+                            ln["product_id"],
+                            ln.get("sku"),
+                            ln_wh,
+                            delta,
+                            doc,
+                            note="void",
+                            unit_cost=unit_cost or None,
+                        )
                         continue
-                    if dt in {"inbound", "sales_return", "other_in"}:
+                    if dt in {"inbound", "sales_return", "other_in", "opening_stock"}:
                         delta = -float(ln["qty"])
                     elif dt == "stock_adjust":
                         delta = -float(ln["qty"])
                     else:
                         delta = float(ln["qty"])
-                    self._move_stock(con, ln["product_id"], ln.get("sku"), ln_wh, delta, doc, note="void")
+                    self._move_stock(
+                        con,
+                        ln["product_id"],
+                        ln.get("sku"),
+                        ln_wh,
+                        delta,
+                        doc,
+                        note="void",
+                        unit_cost=unit_cost or None,
+                    )
                 con.execute(
                     "UPDATE documents SET status='void', remark=COALESCE(remark,'')||? WHERE id=?",
                     (f"\n[作废 by {user} {self._now()}]", doc_id),
@@ -1323,6 +1637,100 @@ class ErpStore:
                 self._nudge_cashflow("receipt", amt)
         return self.get_document(doc_id)
 
+    def _product_cost(self, con: sqlite3.Connection, product_id: int) -> float:
+        row = con.execute("SELECT cost FROM products WHERE id=?", (int(product_id),)).fetchone()
+        return float(row["cost"] or 0) if row else 0.0
+
+    def _inventory_avg_cost(
+        self, con: sqlite3.Connection, product_id: int, warehouse: str
+    ) -> float:
+        wh = warehouse or "默认仓"
+        row = con.execute(
+            "SELECT avg_cost, qty FROM inventory WHERE product_id=? AND warehouse=?",
+            (int(product_id), wh),
+        ).fetchone()
+        if not row:
+            return 0.0
+        avg = float(row["avg_cost"] or 0)
+        if avg > 0:
+            return avg
+        return 0.0
+
+    def _write_line_cost(
+        self, con: sqlite3.Connection, line_id: int, unit_cost: float, qty: float
+    ) -> None:
+        c = round(float(unit_cost), 6)
+        tot = round(c * abs(float(qty)), 4)
+        con.execute(
+            "UPDATE document_lines SET cost_price=?, cost_total=? WHERE id=?",
+            (c, tot, int(line_id)),
+        )
+
+    def _refresh_document_cost_totals(self, con: sqlite3.Connection, doc_id: int) -> None:
+        row = con.execute(
+            """
+            SELECT COALESCE(SUM(cost_total),0) AS ctot,
+                   COALESCE(SUM(amount),0) AS amt
+            FROM document_lines WHERE document_id=?
+            """,
+            (int(doc_id),),
+        ).fetchone()
+        ctot = float(row["ctot"] or 0)
+        # 抬头金额以 documents.total_amt 为准（可能与行合计略有差异）
+        head = con.execute(
+            "SELECT total_amt FROM documents WHERE id=?", (int(doc_id),)
+        ).fetchone()
+        amt = float(head["total_amt"] or 0) if head else float(row["amt"] or 0)
+        con.execute(
+            "UPDATE documents SET cost_total=?, profit_amt=? WHERE id=?",
+            (round(ctot, 4), round(amt - ctot, 4), int(doc_id)),
+        )
+
+    def _snapshot_line_cost_on_confirm(
+        self,
+        con: sqlite3.Connection,
+        ln: dict[str, Any],
+        *,
+        doc_type: str,
+        warehouse: str,
+        direction: str,
+    ) -> float:
+        """过账瞬间写入行成本并返回用于加权的单价。
+
+        - 出库：优先保留已有 cost_price（管家婆同步）；否则用仓加权 / 商品成本
+        - 入库：优先行 cost_price，否则进货价 price，否则仓加权 / 商品成本
+        - 销退入库：定案用「当前仓加权」（无则商品成本），不追原出库批次
+        """
+        pid = int(ln["product_id"])
+        qty = abs(float(ln.get("qty") or 0))
+        existing = float(ln.get("cost_price") or 0)
+        avg = self._inventory_avg_cost(con, pid, warehouse)
+        pcost = self._product_cost(con, pid)
+        price = float(ln.get("price") or 0)
+
+        if direction == "out":
+            unit = existing if existing > 0 else (avg if avg > 0 else pcost)
+        else:
+            if doc_type == "sales_return":
+                unit = avg if avg > 0 else (existing if existing > 0 else pcost)
+            elif existing > 0:
+                unit = existing
+            elif price > 0 and doc_type in {"inbound", "other_in", "opening_stock", "stock_adjust", "stock_check"}:
+                unit = price
+            else:
+                unit = avg if avg > 0 else pcost
+
+        unit = float(unit or 0)
+        # 出库/入库都把成本快照到行（已有正成本则保留数值但刷新 cost_total）
+        if qty > 0 and (existing <= 0 or abs(float(ln.get("cost_total") or 0)) < 1e-9):
+            if unit > 0 or doc_type in {"outbound", "purchase_return", "other_out", "sales_return"}:
+                self._write_line_cost(con, int(ln["id"]), unit, qty)
+        elif qty > 0 and existing > 0:
+            # 同步来的成本价：只保证 cost_total = price×qty
+            self._write_line_cost(con, int(ln["id"]), existing, qty)
+            unit = existing
+        return unit
+
     def _move_stock(
         self,
         con: sqlite3.Connection,
@@ -1332,35 +1740,68 @@ class ErpStore:
         qty_delta: float,
         doc: dict[str, Any],
         note: str = "",
+        unit_cost: float | None = None,
     ) -> None:
+        """移动库存并维护仓维度移动加权平均成本 avg_cost。
+
+        入库(delta>0)：new_avg = (old_qty*old_avg + delta*unit_cost) / new_qty
+        出库(delta<0)：数量减少，均价不变；数量归零则 avg_cost=0
+        """
         wh = warehouse or "默认仓"
+        pid = int(product_id)
+        delta = float(qty_delta)
         con.execute(
-            "INSERT OR IGNORE INTO inventory(product_id,warehouse,qty,updated_at) VALUES(?,?,?,?)",
-            (product_id, wh, 0, self._now()),
-        )
-        # 原子加减，避免并发读改写丢库存
-        con.execute(
-            "UPDATE inventory SET qty = qty + ?, updated_at=? WHERE product_id=? AND warehouse=?",
-            (float(qty_delta), self._now(), product_id, wh),
+            "INSERT OR IGNORE INTO inventory(product_id,warehouse,qty,avg_cost,updated_at) VALUES(?,?,?,?,?)",
+            (pid, wh, 0, 0, self._now()),
         )
         row = con.execute(
-            "SELECT qty FROM inventory WHERE product_id=? AND warehouse=?",
-            (product_id, wh),
+            "SELECT qty, COALESCE(avg_cost,0) AS avg_cost FROM inventory WHERE product_id=? AND warehouse=?",
+            (pid, wh),
         ).fetchone()
-        new_qty = float(row["qty"]) if row else 0.0
+        old_qty = float(row["qty"] or 0) if row else 0.0
+        old_avg = float(row["avg_cost"] or 0) if row else 0.0
+        new_qty = old_qty + delta
+
         if new_qty < -0.0001 and note != "void":
             hint = ""
             try:
-                hint = "；" + self.stock_hint_for(int(product_id), sku)
+                hint = "；" + self.stock_hint_for(pid, sku)
             except Exception:  # noqa: BLE001
                 hint = ""
-            # 回滚本事务：抛错即可
             raise ValueError(
                 f"库存不足，无法过账：{(sku or product_id)} @ {wh} 过账后将为 {new_qty:g}{hint}"
             )
+
+        uc = float(unit_cost) if unit_cost is not None else 0.0
+        if uc <= 0:
+            uc = old_avg if old_avg > 0 else self._product_cost(con, pid)
+
+        if abs(new_qty) <= 0.0001:
+            new_avg = 0.0
+            new_qty = 0.0
+        elif delta > 0.0001:
+            # 入库 / 作废出库回冲：加权
+            new_avg = (old_qty * old_avg + delta * uc) / new_qty if new_qty else 0.0
+            if new_avg < 0:
+                new_avg = 0.0
+        else:
+            # 出库：均价保持；作废入库则按行成本从金额扣回
+            if note == "void" and uc > 0 and old_qty > 0.0001:
+                rem_amt = old_qty * old_avg - abs(delta) * uc
+                new_avg = max(0.0, rem_amt / new_qty) if new_qty > 0.0001 else 0.0
+            else:
+                new_avg = old_avg if old_avg > 0 else uc
+
+        con.execute(
+            "UPDATE inventory SET qty=?, avg_cost=?, updated_at=? WHERE product_id=? AND warehouse=?",
+            (new_qty, round(new_avg, 6), self._now(), pid, wh),
+        )
+        # 商品档成本：有加权则回写为参考成本（开单默认）
+        if new_avg > 0:
+            con.execute("UPDATE products SET cost=? WHERE id=?", (round(new_avg, 6), pid))
         con.execute(
             "INSERT INTO stock_moves(document_id,doc_no,product_id,sku,warehouse,qty_delta,created_at) VALUES(?,?,?,?,?,?,?)",
-            (doc["id"], doc["doc_no"], product_id, sku or "", wh, qty_delta, self._now()),
+            (doc["id"], doc["doc_no"], pid, sku or "", wh, delta, self._now()),
         )
 
     def apply_gjp_header(
@@ -1640,6 +2081,8 @@ class ErpStore:
                 JOIN documents d ON d.id = l.document_id
                 WHERE d.doc_type = ?
                   AND d.status = 'confirmed'
+                  AND IFNULL(TRIM(d.gjp_state),'') != '红冲单'
+                  AND IFNULL(d.remark,'') NOT LIKE '红冲原单：%'
                   AND (
                     IFNULL(d.ref_doc_no, '') = ?
                     OR IFNULL(l.ref_doc_no, '') = ?
@@ -1648,7 +2091,8 @@ class ErpStore:
                 """,
                 (target_type, order_no, order_no),
             ).fetchall()
-        return {str(r["k"]): float(r["q"] or 0) for r in rows}
+        # 只计正数量（红字对冲不占「已转量」）
+        return {str(r["k"]): float(r["q"] or 0) for r in rows if float(r["q"] or 0) > 1e-9}
 
     def compute_order_exec_state(self, doc: dict[str, Any]) -> str:
         """根据已转数量计算订单展示态：草稿 / 已过账 / 部分调用 / 已完成。"""
@@ -1914,40 +2358,378 @@ class ErpStore:
             lines=lines,
         )
 
+    def order_child_bills(self, order_no: str, *, include_void: bool = False) -> list[dict[str, Any]]:
+        """订单转出的「房子」：销售单/进货单/退货单（按表头或行 ref 关联）。"""
+        order_no = str(order_no or "").strip()
+        if not order_no:
+            return []
+        types = ("outbound", "inbound", "sales_return", "purchase_return")
+        with self._conn() as con:
+            void_sql = "" if include_void else "AND d.status!='void'"
+            rows = con.execute(
+                f"""
+                SELECT DISTINCT d.id, d.doc_no, d.doc_type, d.status, d.total_qty, d.total_amt
+                FROM documents d
+                LEFT JOIN document_lines l ON l.document_id = d.id
+                WHERE d.doc_type IN ({",".join("?" for _ in types)})
+                  {void_sql}
+                  AND (IFNULL(d.ref_doc_no,'') = ? OR IFNULL(l.ref_doc_no,'') = ?)
+                ORDER BY d.id
+                """,
+                (*types, order_no, order_no),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
     def recall_order(self, doc_id: int, *, user: str = "") -> dict[str, Any]:
-        """撤回：已过账订单且尚未转出任何数量 → 回草稿，便于改单再过账。"""
+        """弃审（反审核）：已过账订单 → 回草稿，可改后再过账。
+
+        地基/房子：若已有转出的销售单/进货单，禁止弃审；须先强制删除这些正式单。
+        """
         src = self.get_document(doc_id)
         if src.get("doc_type") not in {"so", "po"}:
-            raise ValueError("仅销售订单/进货订单支持撤回过账")
+            raise ValueError("仅销售订单/进货订单支持弃审")
         if src.get("status") != "confirmed":
-            raise ValueError("仅已过账订单可撤回")
-        if str(src.get("gjp_state") or "") in {"已完成", "全部调用", "部分调用"}:
-            # 部分/全部调用说明已有转出
-            if str(src.get("gjp_state") or "") != "已过账":
-                raise ValueError("订单已有转出或已完成，不能撤回；请处理关联进货单/销售单")
-        target = "outbound" if src["doc_type"] == "so" else "inbound"
-        already = self.order_converted_qty(str(src.get("doc_no") or ""), target_type=target)
-        if any(float(v or 0) > 1e-9 for v in already.values()):
-            raise ValueError("已有转出单据，不能撤回；请先处理关联进货单/销售单")
+            raise ValueError("仅已过账订单可弃审")
+        children = self.order_child_bills(str(src.get("doc_no") or ""))
+        if children:
+            nos = "、".join(str(c.get("doc_no") or c["id"]) for c in children[:8])
+            more = f" 等{len(children)}张" if len(children) > 8 else ""
+            raise ValueError(
+                f"订单是地基，已转出正式单（房子）：{nos}{more}。"
+                f"请先删除这些销售单/进货单/退货单，才能弃审。"
+            )
         with self._conn() as con:
             con.execute(
                 """UPDATE documents SET status='draft', confirmed_by=NULL, confirmed_at=NULL,
-                   gjp_state=NULL, remark=COALESCE(remark,'')||?
+                   gjp_state='草稿', remark=COALESCE(remark,'')||?
                  WHERE id=? AND status='confirmed'""",
-                (f"\n[撤回过账 @ {self._now()} by {user or ''}]", doc_id),
+                (f"\n[弃审 @ {self._now()} by {user or ''}]", doc_id),
             )
         return self.get_document(doc_id)
 
     def force_delete_document(self, doc_id: int, *, user: str = "") -> dict[str, Any]:
-        """强制删除：仅草稿或已作废（已过账须先作废）。"""
+        """强制删除（硬删）。
+
+        - 订单(so/po)：无转出正式单时可删（含已过账）；有房子则拒绝
+        - 正式单(出入库/退货)：已过账则先反冲库存再删（拆掉房子后订单可弃审）
+        - 其它草稿/已作废：直接删
+        """
         src = self.get_document(doc_id)
-        if src.get("status") not in {"draft", "void"}:
-            raise ValueError("仅草稿或已作废可强制删除；已过账单请先作废或撤回")
+        dtype = str(src.get("doc_type") or "")
         doc_no = src.get("doc_no")
+
+        if dtype in {"so", "po"}:
+            children = self.order_child_bills(str(doc_no or ""))
+            if children:
+                nos = "、".join(str(c.get("doc_no") or c["id"]) for c in children[:8])
+                raise ValueError(
+                    f"订单是地基，仍有正式单（房子）：{nos}。请先删除对应销售单/进货单/退货单。"
+                )
+        elif dtype in {
+            "inbound", "outbound", "sales_return", "purchase_return",
+            "other_in", "other_out", "stock_adjust", "stock_transfer", "stock_check",
+        }:
+            # 已过账：先按作废反冲库存，再硬删
+            if src.get("status") == "confirmed":
+                self.void_document(doc_id, user=user or "强制删除前反冲")
+                src = self.get_document(doc_id)
+            # void 或 draft 均可硬删
+        elif src.get("status") not in {"draft", "void"}:
+            raise ValueError("该单据已过账：请先弃审/作废，或仅对出入库类使用强制删除")
+
+        # 若删的是正式单，重算关联订单态
+        parent_order = str(src.get("ref_doc_no") or "").strip()
+        if not parent_order:
+            with self._conn() as con:
+                row = con.execute(
+                    """SELECT ref_doc_no FROM document_lines
+                       WHERE document_id=? AND IFNULL(TRIM(ref_doc_no),'')!='' LIMIT 1""",
+                    (doc_id,),
+                ).fetchone()
+                if row:
+                    parent_order = str(row["ref_doc_no"] or "").strip()
+
         with self._conn() as con:
+            con.execute("DELETE FROM stock_moves WHERE document_id=?", (doc_id,))
             con.execute("DELETE FROM document_lines WHERE document_id=?", (doc_id,))
             con.execute("DELETE FROM documents WHERE id=?", (doc_id,))
+
+        if parent_order:
+            with self._conn() as con:
+                prow = con.execute(
+                    "SELECT id FROM documents WHERE doc_no=? AND doc_type IN ('so','po')",
+                    (parent_order,),
+                ).fetchone()
+            if prow:
+                try:
+                    self.refresh_order_exec_state(int(prow["id"]))
+                except Exception:  # noqa: BLE001
+                    pass
         return {"ok": True, "deleted_id": doc_id, "doc_no": doc_no, "by": user or ""}
+
+    def create_return_from_order(
+        self,
+        doc_id: int,
+        *,
+        user: str = "",
+        convert_qtys: dict[str, float] | None = None,
+        post_now: bool = True,
+    ) -> dict[str, Any]:
+        """兼容入口：订单退货 → create_return_document。"""
+        return self.create_return_document(
+            doc_id, user=user, convert_qtys=convert_qtys, post_now=post_now
+        )
+
+    def create_return_document(
+        self,
+        doc_id: int,
+        *,
+        user: str = "",
+        convert_qtys: dict[str, float] | None = None,
+        post_now: bool = True,
+    ) -> dict[str, Any]:
+        """退货：开独立退货单（销退入库 / 进退出库），不是红冲。
+
+        来源可以是：销售订单/进货订单，或已过账销售单/进货单。
+        状态机：草稿 →（可选立即）过账入库/出库。默认 post_now=True 方便仓库一键退货。
+        """
+        src = self.get_document(doc_id)
+        mapping = {
+            "so": "sales_return",
+            "po": "purchase_return",
+            "outbound": "sales_return",
+            "inbound": "purchase_return",
+        }
+        target = mapping.get(src["doc_type"])
+        if not target:
+            raise ValueError(
+                "退货只能从销售订单/销售单开销售退货，或从进货订单/进货单开进货退货。"
+                "开错单据请用「红冲」，不要用退货。"
+            )
+        if src.get("status") != "confirmed":
+            raise ValueError("请先过账原单再退货")
+        if str(src.get("gjp_state") or "") == "已红冲":
+            raise ValueError("原单已红冲，不能再开退货；红冲后请重开正确单据")
+        if str(src.get("gjp_state") or "") == "红冲单" or str(src.get("remark") or "").startswith("红冲原单："):
+            raise ValueError("红冲单本身不能再开退货")
+        if not src.get("lines"):
+            raise ValueError("原单无明细，无法退货")
+
+        src_no = str(src.get("doc_no") or "")
+        qty_map = {str(k).strip(): float(v) for k, v in (convert_qtys or {}).items() if str(k).strip()}
+        lines = []
+        for ln in src["lines"]:
+            key = str(ln.get("sku") or ln.get("product_name") or "").strip()
+            qty = abs(float(ln.get("qty") or 0))
+            if qty <= 1e-9:
+                continue
+            if qty_map:
+                want = qty_map.get(key)
+                if want is None and ln.get("sku"):
+                    want = qty_map.get(str(ln.get("sku")).strip())
+                if want is None and ln.get("product_name"):
+                    want = qty_map.get(str(ln.get("product_name")).strip())
+                if want is None:
+                    continue
+                take = min(qty, max(0.0, float(want)))
+            else:
+                take = qty
+            if take <= 1e-9:
+                continue
+            price = float(ln.get("discount_price") if ln.get("discount_price") is not None else ln.get("price") or 0)
+            lines.append(
+                {
+                    "sku": ln.get("sku"),
+                    "product_name": ln.get("product_name"),
+                    "unit": ln.get("unit") or "PCS",
+                    "qty": take,
+                    "price": price,
+                    "amount": take * price,
+                    "note": ln.get("note") or "",
+                    "ref_doc_no": src_no,
+                    "warehouse": ln.get("warehouse") or src.get("warehouse") or "默认仓",
+                }
+            )
+        if not lines:
+            raise ValueError("没有可退数量")
+
+        kind_lab = {
+            "so": "销售订单",
+            "po": "进货订单",
+            "outbound": "销售单",
+            "inbound": "进货单",
+        }.get(src["doc_type"], "原单")
+        link = f"退货←{kind_lab}：{src_no}"
+        new_doc = self.create_document(
+            target,
+            partner_name=str(src.get("partner_name") or ""),
+            doc_date=date.today().isoformat(),
+            warehouse=str(src.get("warehouse") or "默认仓"),
+            remark=link,
+            created_by=user or str(src.get("created_by") or "退货"),
+            lines=lines,
+            ref_doc_no=src_no,
+            gjp_state="草稿",
+        )
+        if not post_now:
+            return new_doc
+        try:
+            confirmed = self.confirm_document(int(new_doc["id"]), user=user or "退货过账")
+        except Exception:
+            try:
+                self.void_document(int(new_doc["id"]), user=user or "退货失败回滚")
+            except Exception:  # noqa: BLE001
+                pass
+            raise
+        return confirmed
+
+    def red_storno_document(
+        self, doc_id: int, *, user: str = "", auto_red_cash: bool = False
+    ) -> dict[str, Any]:
+        """红冲（红字冲销）：生成与原单同类型、数量/金额取反的红字单据并过账。
+
+        - 原单保持 confirmed，标记 gjp_state=已红冲（正负成对留痕，便于审计）
+        - 红字单 gjp_state=红冲单，ref 挂原单号
+        - 不等于退货：不生成销退/进退业务流；不等于删除：原单不消失
+        - 订单请用弃审/强制删除，禁止红冲
+        - 业财：业务单若已有已过账收款/付款挂本单号，默认拦截；auto_red_cash=True 时先红冲收付款再冲本单
+        """
+        src = self.get_document(doc_id)
+        dt = str(src.get("doc_type") or "")
+        if dt in {"so", "po"}:
+            raise ValueError(
+                "订单不能红冲。未转单用「弃审」；不要的单用「强制删除」；"
+                "客户真退货请点「退货」。"
+            )
+        if src.get("status") != "confirmed":
+            raise ValueError("只有已过账单据才能红冲；草稿请直接作废或改单")
+        if src.get("status") == "void":
+            raise ValueError("已作废单据不能红冲")
+        gs = str(src.get("gjp_state") or "").strip()
+        remark0 = str(src.get("remark") or "")
+        if gs == "已红冲":
+            raise ValueError("本单已红冲，不能重复红冲")
+        if gs == "红冲单" or remark0.startswith("红冲原单："):
+            raise ValueError("红冲单本身不能再红冲")
+
+        # 允许红冲的正式业务/库存/资金单（移仓盘点另议，避免双向仓位算错）
+        allowed = {
+            "outbound", "inbound", "sales_return", "purchase_return",
+            "other_in", "other_out", "stock_adjust",
+            "receipt", "payment", "other_expense", "other_income",
+            "pre_receipt", "pre_payment", "acct_adjust", "writeoff",
+        }
+        if dt not in allowed:
+            raise ValueError(f"该单据类型暂不支持红冲：{dt}。请用改单/作废或联系管理员")
+
+        src_no = str(src.get("doc_no") or "")
+        # 已有红字挂本单 → 禁止再冲
+        with self._conn() as con:
+            hit = con.execute(
+                """SELECT id, doc_no FROM documents
+                   WHERE status='confirmed' AND IFNULL(TRIM(gjp_state),'')='红冲单'
+                     AND IFNULL(ref_doc_no,'')=? LIMIT 1""",
+                (src_no,),
+            ).fetchone()
+            linked_cash = []
+            if dt not in CASH_DOC_TYPES:
+                linked_cash = [
+                    dict(r)
+                    for r in con.execute(
+                        """SELECT id, doc_no, doc_type, total_amt FROM documents
+                           WHERE status='confirmed'
+                             AND doc_type IN ('receipt','payment','pre_receipt','pre_payment','writeoff')
+                             AND IFNULL(TRIM(gjp_state),'') NOT IN ('已红冲','红冲单')
+                             AND IFNULL(ref_doc_no,'')=?""",
+                        (src_no,),
+                    ).fetchall()
+                ]
+        if hit:
+            raise ValueError(f"本单已有红冲单 {hit['doc_no']}，不能重复红冲")
+        if linked_cash and not auto_red_cash:
+            nos = "、".join(str(x["doc_no"]) for x in linked_cash[:5])
+            raise ValueError(
+                f"本单已有已过账收付款（{nos}），请先红冲收付款，"
+                f"或使用 auto_red_cash 联动红冲后再冲本单"
+            )
+        if linked_cash and auto_red_cash:
+            for cash in linked_cash:
+                self.red_storno_document(int(cash["id"]), user=user or "业财联动红冲")
+
+        lines = []
+        for ln in src.get("lines") or []:
+            qty = float(ln.get("qty") or 0)
+            if abs(qty) < 1e-12 and dt not in CASH_DOC_TYPES:
+                continue
+            price = float(ln.get("discount_price") if ln.get("discount_price") is not None else ln.get("price") or 0)
+            amt = float(ln.get("amount") if ln.get("amount") is not None else qty * price)
+            lines.append(
+                {
+                    "sku": ln.get("sku"),
+                    "product_name": ln.get("product_name") or ln.get("name"),
+                    "unit": ln.get("unit") or "PCS",
+                    "qty": -qty if dt not in CASH_DOC_TYPES else qty,
+                    "price": price if dt not in CASH_DOC_TYPES else -abs(price if price else amt),
+                    "amount": -amt,
+                    "book_qty": float(ln.get("book_qty") or 0),
+                    "note": (ln.get("note") or "") + f" [红冲←{src_no}]",
+                    "warehouse": ln.get("warehouse") or src.get("warehouse") or "默认仓",
+                    "ref_doc_no": src_no,
+                }
+            )
+        if not lines and dt not in CASH_DOC_TYPES:
+            raise ValueError("原单无明细，无法红冲")
+
+        red_remark = f"红冲原单：{src_no}"
+        kwargs: dict[str, Any] = {
+            "partner_name": str(src.get("partner_name") or ""),
+            "doc_date": date.today().isoformat(),
+            "warehouse": str(src.get("warehouse") or "默认仓"),
+            "warehouse_to": str(src.get("warehouse_to") or ""),
+            "remark": red_remark,
+            "created_by": user or str(src.get("created_by") or "红冲"),
+            "lines": lines or None,
+            "ref_doc_no": src_no,
+            "allow_negative_qty": True,
+            "gjp_state": "红冲单",
+        }
+        if dt in CASH_DOC_TYPES:
+            kwargs["total_amt_override"] = -abs(float(src.get("total_amt") or 0))
+            if not lines:
+                kwargs["lines"] = [
+                    {
+                        "product_name": "红冲款项",
+                        "sku": "RED",
+                        "qty": 1,
+                        "price": -abs(float(src.get("total_amt") or 0)),
+                        "amount": -abs(float(src.get("total_amt") or 0)),
+                    }
+                ]
+
+        new_doc = self.create_document(dt, **kwargs)
+        try:
+            confirmed = self.confirm_document(int(new_doc["id"]), user=user or "红冲过账")
+        except Exception:
+            try:
+                self.void_document(int(new_doc["id"]), user=user or "红冲失败回滚")
+            except Exception:  # noqa: BLE001
+                pass
+            raise
+
+        tag = f"\n[已红冲 → {confirmed.get('doc_no')} by {user or ''} {self._now()}]"
+        with self._conn() as con:
+            con.execute(
+                """UPDATE documents SET gjp_state='已红冲',
+                   remark=COALESCE(remark,'')||? WHERE id=?""",
+                (tag, doc_id),
+            )
+        out = self.get_document(doc_id)
+        return {
+            "ok": True,
+            "original": out,
+            "red": confirmed,
+            "doc": confirmed,
+        }
 
     def _nudge_cashflow(self, doc_type: str, amount: float) -> None:
         try:
@@ -2520,31 +3302,10 @@ class ErpStore:
         }
 
     def partner_category_report(self, kind: str = "customer") -> dict[str, Any]:
-        """往来分类：按备注首段「分类:xxx」或「未分类」分组。"""
-        kind = "supplier" if kind == "supplier" else "customer"
-        partners = self.list_partners(kind)
-        buckets: dict[str, list[str]] = {}
-        for p in partners:
-            note = str(p.get("note") or "").strip()
-            cat = "未分类"
-            if note.startswith("分类:") or note.startswith("分类："):
-                cat = note.split(":", 1)[-1].split("：", 1)[-1].split()[0] or "未分类"
-            elif note:
-                # 备注第一段（逗号/空格前）当粗分类
-                cat = re.split(r"[,，\s/|]", note, maxsplit=1)[0][:20] or "未分类"
-            buckets.setdefault(cat, []).append(str(p.get("name") or ""))
-        rows = [
-            {"category": k, "count": len(v), "sample": "、".join(v[:5]) + ("…" if len(v) > 5 else "")}
-            for k, v in sorted(buckets.items(), key=lambda x: (-len(x[1]), x[0]))
-        ]
-        return {
-            "ok": True,
-            "kind": kind,
-            "title": ("供应商分类" if kind == "supplier" else "客户分类"),
-            "columns": ["分类", "户数", "示例"],
-            "rows": rows,
-            "note": "分类取自往来备注：写「分类:华南」可归类；否则取备注首词。可在往来档案改备注。",
-        }
+        """往来分类树（对齐管家婆）；兼容旧调用名。"""
+        from .partner_class_store import PartnerClassStore
+
+        return PartnerClassStore(self).list(kind)
 
     @staticmethod
     def _mnemonic(name: str) -> str:
@@ -2692,18 +3453,18 @@ class ErpStore:
     def partner_balances(self, kind: str = "customer") -> list[dict[str, Any]]:
         """简易对账：按往来汇总应收/应付（仅已过账单据）。
 
-        客户应收 ≈ 销售单 − 销售退货 − 收款
-        供应商应付 ≈ 进货单 − 进货退货 − 付款
+        客户应收 ≈ 期初应收 + 销售单 − 销售退货 − 收款
+        供应商应付 ≈ 期初应付 + 进货单 − 进货退货 − 付款
 
         GROUP BY 一次聚合，避免按往来 N+1（数百户时从数秒降到毫秒级）。
         """
         kind = "supplier" if kind == "supplier" else "customer"
         if kind == "customer":
-            plus_types = ("outbound",)
+            plus_types = ("outbound", "opening_ar")
             minus_types = ("sales_return", "receipt")
             partner_filter = "customer"
         else:
-            plus_types = ("inbound",)
+            plus_types = ("inbound", "opening_ap")
             minus_types = ("purchase_return", "payment")
             partner_filter = "supplier"
 
@@ -2943,7 +3704,7 @@ class ErpStore:
         with self._conn() as con:
             row = con.execute(
                 """
-                SELECT COALESCE(SUM(i.qty * COALESCE(p.cost,0)),0) AS s
+                SELECT COALESCE(SUM(i.qty * COALESCE(NULLIF(i.avg_cost,0), p.cost, 0)),0) AS s
                 FROM inventory i
                 LEFT JOIN products p ON p.id=i.product_id
                 """

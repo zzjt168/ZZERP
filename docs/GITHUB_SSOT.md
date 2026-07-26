@@ -26,6 +26,9 @@
 | 岗位权限（红亮黑灭） | `zezong/post_perm_catalog.py` · `docs/POST_PERMISSIONS_UI.md` |
 | AI 助手录单 | `zezong/ai_order_assist.py` · `docs/AI_ORDER_ASSIST.md` |
 | 新手入门（四步上手） | `zezong/onboarding_guide.py` · `docs/ONBOARDING_GUIDE.md` |
+| 停租维度清单 | `docs/STOP_RENT_DIMENSIONS.md` |
+| 期初开账 | `zezong/opening_import.py` · `docs/OPENING_AND_COST_ACCEPTANCE.md` |
+| 双轨日对账 | `zezong/dual_track_recon.py` |
 
 ## 日常命令
 
