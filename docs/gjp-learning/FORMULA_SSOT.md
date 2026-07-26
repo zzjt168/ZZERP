@@ -32,16 +32,18 @@
 
 ## 3. 首页实时概况四卡
 
-接口：`BusinessOverview.BusinessRealTimeSurvey`
+接口：`BusinessOverview.BusinessRealTimeSurvey`  
+偷师全文：`OVERVIEW_KPI_SSOT.md` · 代码：`zezong/gjp_kpi.py`
 
 | 卡 | 字段 | 口径 |
 |----|------|------|
-| 收入 | `InCome` | 约等于 **销售单合计 − 销售退货**（非销售订单） |
-| 销售成本 | `CostTotal` | **销货成本**（销售单成本合计），**不是**进货单合计 |
-| 费用 | `Expense` | 费用信息/费用单，**不是**付款单 |
+| 收入 | `InCome` | **销售单 − 销售退货 + 其他入库**（非销售订单；混料入库会进收入） |
+| 销售成本 | `CostTotal` | **销售单成本 − 退货成本**（列表 `SaleBillPC.costtotal` 是未净退货的；概况会冲回） |
+| 费用 | `Expense` | **费用单（FeeDetail）+ 其他出库**（不是付款单；账户行不计入） |
 | 利润 | `Profit` | `InCome − CostTotal − Expense` |
 
-2026-07 本月验算：`2489549.17 − 1887572.11 − 5600 = 596377.06`
+2026-07 本月验算：`2489549.17 − 1887572.11 − 5600 = 596377.06`  
+拆解：收入 `2488809.17(销净) + 740(QTRK混料)`；费用 `5040(FYD) + 560(QTCK混料)`；成本差 `1943782.16 − 56210.05(退货成本冲回)`。
 
 进货合计另见 `BuyConditionsPC.BuyTotal`（本月 `1809060.81` = 泽众 inbound）。
 

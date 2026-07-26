@@ -312,9 +312,24 @@ class ErpStore:
                                     (self._now(),),
                                 )
                             con.execute("DROP TABLE inventory")
-                        con.execute("ALTER TABLE inventory_mw RENAME TO inventory")
+                        # 仅当 inventory_mw 仍在且 inventory 已删时才 rename
+                        mw_ok = con.execute(
+                            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory_mw'"
+                        ).fetchone()
+                        inv_gone = not con.execute(
+                            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory'"
+                        ).fetchone()
+                        if mw_ok and inv_gone:
+                            con.execute("ALTER TABLE inventory_mw RENAME TO inventory")
+                        elif mw_ok and not inv_gone:
+                            # 并发已建好多仓 inventory：丢掉临时表
+                            con.execute("DROP TABLE IF EXISTS inventory_mw")
                     except sqlite3.OperationalError:
-                        # 并发已迁完或中间态：再确认多仓主键即可
+                        # 并发已迁完或中间态：清临时表，再确认多仓主键即可
+                        try:
+                            con.execute("DROP TABLE IF EXISTS inventory_mw")
+                        except sqlite3.OperationalError:
+                            pass
                         create_sql3 = con.execute(
                             "SELECT sql FROM sqlite_master WHERE type='table' AND name='inventory'"
                         ).fetchone()
@@ -1707,6 +1722,105 @@ class ErpStore:
             (round(ctot, 4), round(amt - ctot, 4), int(doc_id)),
         )
 
+    def estimate_sku_unit_cost(self, sku: str) -> float:
+        """销退缺 CostTotal 时：取该 SKU 最近有成本的出库单价，否则商品档案成本。"""
+        code = str(sku or "").strip()
+        if not code:
+            return 0.0
+        with self._conn() as con:
+            row = con.execute(
+                """
+                SELECT CASE WHEN l.qty != 0 THEN COALESCE(l.cost_total, 0) / l.qty ELSE 0 END AS uc
+                FROM document_lines l
+                JOIN documents d ON d.id = l.document_id
+                WHERE d.doc_type = 'outbound' AND d.status = 'confirmed'
+                  AND l.sku = ? AND COALESCE(l.cost_total, 0) > 0
+                ORDER BY d.doc_date DESC, d.id DESC
+                LIMIT 1
+                """,
+                (code,),
+            ).fetchone()
+            if row and float(row["uc"] or 0) > 0:
+                return float(row["uc"])
+            p = con.execute(
+                "SELECT cost FROM products WHERE sku=? LIMIT 1", (code,)
+            ).fetchone()
+            return float(p["cost"] or 0) if p else 0.0
+
+    def estimate_return_line_cost(
+        self, sku: str, *, qty: float = 0.0, amount: float = 0.0
+    ) -> tuple[float, float]:
+        """估算销退行成本。(cost_price, cost_total)
+
+        优先：该 SKU 历史出库的成本/销售额比 × 本行退货金额（更接近管家婆概况冲回）；
+        否则：最近出库单价 × 数量。
+        """
+        code = str(sku or "").strip()
+        qty = float(qty or 0)
+        amount = float(amount or 0)
+        with self._conn() as con:
+            w = con.execute(
+                """
+                SELECT COALESCE(SUM(l.amount),0) AS a, COALESCE(SUM(l.cost_total),0) AS c
+                FROM document_lines l
+                JOIN documents d ON d.id = l.document_id
+                WHERE d.doc_type='outbound' AND d.status='confirmed'
+                  AND l.sku=? AND COALESCE(l.cost_total,0)>0
+                """,
+                (code,),
+            ).fetchone()
+            a, c = float(w["a"] or 0), float(w["c"] or 0)
+            if amount > 0.005 and a > 0.005 and c > 0:
+                ctot = round(amount * (c / a), 4)
+                uc = round(ctot / qty, 6) if qty > 0 else ctot
+                return uc, ctot
+        uc = self.estimate_sku_unit_cost(code)
+        return uc, round(uc * qty, 4) if qty > 0 else 0.0
+
+    def backfill_sales_return_costs(
+        self, *, date_from: str = "", date_to: str = "", force: bool = False
+    ) -> dict[str, Any]:
+        """给销退行回填估算成本，并刷新单据 cost_total。force=True 时覆盖已有成本。"""
+        n_lines = 0
+        n_docs = 0
+        filled = 0.0
+        with self._conn() as con:
+            q = (
+                "SELECT d.id AS doc_id, l.id AS line_id, l.sku, l.qty, l.amount, l.cost_total "
+                "FROM documents d JOIN document_lines l ON l.document_id=d.id "
+                "WHERE d.doc_type='sales_return' AND d.status='confirmed'"
+            )
+            args: list[Any] = []
+            if not force:
+                q += " AND COALESCE(l.cost_total,0) <= 0.0005"
+            if date_from:
+                q += " AND d.doc_date>=?"
+                args.append(date_from)
+            if date_to:
+                q += " AND d.doc_date<=?"
+                args.append(date_to)
+            rows = con.execute(q, args).fetchall()
+            touched: set[int] = set()
+            for r in rows:
+                uc, ctot = self.estimate_return_line_cost(
+                    str(r["sku"] or ""),
+                    qty=float(r["qty"] or 0),
+                    amount=float(r["amount"] or 0),
+                )
+                if ctot <= 0:
+                    continue
+                con.execute(
+                    "UPDATE document_lines SET cost_price=?, cost_total=? WHERE id=?",
+                    (uc, ctot, int(r["line_id"])),
+                )
+                n_lines += 1
+                filled += ctot
+                touched.add(int(r["doc_id"]))
+            for doc_id in touched:
+                self._refresh_document_cost_totals(con, doc_id)
+                n_docs += 1
+        return {"ok": True, "lines": n_lines, "docs": n_docs, "cost_filled": round(filled, 2)}
+
     def _snapshot_line_cost_on_confirm(
         self,
         con: sqlite3.Connection,
@@ -1864,17 +1978,34 @@ class ErpStore:
             con.execute(f"UPDATE documents SET {', '.join(fields)} WHERE doc_no=?", vals)
             return True
 
-    def replace_document_lines(self, doc_no: str, lines: list[dict[str, Any]]) -> dict[str, Any]:
-        """整单替换明细（吸收管家婆详情 GoodsList）。已过账单禁止改行（防账实分叉）。"""
+    def replace_document_lines(
+        self,
+        doc_no: str,
+        lines: list[dict[str, Any]],
+        *,
+        allow_confirmed: bool = False,
+    ) -> dict[str, Any]:
+        """整单替换明细（吸收管家婆详情 GoodsList）。
+
+        本地手改：已过账单禁止改行（防账实分叉）。
+        管家婆吸收：allow_confirmed=True，或当前无明细时允许首填。
+        """
         with self._conn() as con:
             doc = con.execute("SELECT id, status FROM documents WHERE doc_no=?", (doc_no,)).fetchone()
             if not doc:
                 raise KeyError(f"单据不存在: {doc_no}")
-            if str(doc["status"] or "") == "confirmed":
-                raise ValueError("已过账单据不能直接改明细；请先作废反冲后再重录，或走红冲")
             if str(doc["status"] or "") == "void":
                 raise ValueError("已作废单据不能改明细")
             doc_id = int(doc["id"])
+            line_n = con.execute(
+                "SELECT COUNT(*) AS c FROM document_lines WHERE document_id=?", (doc_id,)
+            ).fetchone()["c"]
+            if (
+                str(doc["status"] or "") == "confirmed"
+                and not allow_confirmed
+                and int(line_n or 0) > 0
+            ):
+                raise ValueError("已过账单据不能直接改明细；请先作废反冲后再重录，或走红冲")
         prepared: list[dict[str, Any]] = []
         for ln in lines:
             qty = float(ln.get("qty") or 0)
@@ -1913,9 +2044,19 @@ class ErpStore:
                 }
             )
         with self._conn() as con:
-            # 二次确认未过账（防并发）
             st = con.execute("SELECT status, warehouse FROM documents WHERE id=?", (doc_id,)).fetchone()
-            if not st or str(st["status"]) == "confirmed":
+            if not st:
+                raise KeyError(f"单据不存在: {doc_no}")
+            if str(st["status"] or "") == "void":
+                raise ValueError("已作废单据不能改明细")
+            line_n = con.execute(
+                "SELECT COUNT(*) AS c FROM document_lines WHERE document_id=?", (doc_id,)
+            ).fetchone()["c"]
+            if (
+                str(st["status"] or "") == "confirmed"
+                and not allow_confirmed
+                and int(line_n or 0) > 0
+            ):
                 raise ValueError("已过账单据不能直接改明细")
             doc_wh = str(st["warehouse"] or "默认仓")
             con.execute("DELETE FROM document_lines WHERE document_id=?", (doc_id,))
@@ -2807,31 +2948,41 @@ class ErpStore:
                     ).fetchone()
                 return float(row["s"] or 0)
 
-            # 对齐管家婆首页四卡 BusinessRealTimeSurvey：
-            # 收入 ≈ 销售单 − 销售退货；销售成本 = 销货成本(documents.cost_total)；
-            # 费用 = 费用单；利润 = 收入 − 销售成本 − 费用（≠进货合计、≠付款单）
-            sales_gross = _sum("outbound")
-            sales_return = _sum("sales_return")
-            sales_amt = sales_gross - sales_return
-            if d0 and d1:
-                row_c = con.execute(
-                    "SELECT COALESCE(SUM(cost_total),0) AS s FROM documents "
-                    "WHERE doc_type='outbound' AND status='confirmed' AND doc_date>=? AND doc_date<=?",
-                    (d0, d1),
-                ).fetchone()
-            else:
-                row_c = con.execute(
-                    "SELECT COALESCE(SUM(cost_total),0) AS s FROM documents "
-                    "WHERE doc_type='outbound' AND status='confirmed'"
-                ).fetchone()
-            sales_cost = float(row_c["s"] or 0)
-            # 诚实：成本未同步时标 missing，禁止用进货金额冒充销售成本
-            cost_missing = bool(sales_amt > 0.005 and sales_cost <= 0.005)
-            cost_basis = "outbound_cost_total" if sales_cost > 0.005 else ("missing" if cost_missing else "zero")
+            # 管家婆 BusinessRealTimeSurvey 同构算法 → zezong.gjp_kpi.overview_kpi
+            from .gjp_kpi import overview_kpi
+
+            def _sum_cost(doc_type: str) -> float:
+                if d0 and d1:
+                    row = con.execute(
+                        "SELECT COALESCE(SUM(cost_total),0) AS s FROM documents "
+                        "WHERE doc_type=? AND status='confirmed' AND doc_date>=? AND doc_date<=?",
+                        (doc_type, d0, d1),
+                    ).fetchone()
+                else:
+                    row = con.execute(
+                        "SELECT COALESCE(SUM(cost_total),0) AS s FROM documents "
+                        "WHERE doc_type=? AND status='confirmed'",
+                        (doc_type,),
+                    ).fetchone()
+                return float(row["s"] or 0)
+
+            kpi = overview_kpi(
+                outbound_amt=_sum("outbound"),
+                sales_return_amt=_sum("sales_return"),
+                other_in_amt=_sum("other_in"),
+                outbound_cost=_sum_cost("outbound"),
+                sales_return_cost=_sum_cost("sales_return"),
+                other_expense_amt=_sum("other_expense"),
+                other_out_amt=_sum("other_out"),
+            )
+            sales_amt = float(kpi["sales_amt"])
+            sales_cost = float(kpi["sales_cost"])
+            cost_missing = bool(kpi["cost_missing"])
+            cost_basis = str(kpi["cost_basis"])
             receipt_amt = _sum("receipt")
-            expense_amt = _sum("other_expense")
+            expense_amt = float(kpi["expense_amt"])
             payment_amt = _sum("payment")
-            profit_amt = sales_amt - sales_cost - expense_amt
+            profit_amt = float(kpi["profit_amt"])
 
         low_stock = 0 if lite else self._low_stock_count()
         mom = {} if lite else self._kpi_mom(period)
@@ -2852,7 +3003,17 @@ class ErpStore:
             "profit_amt": profit_amt,
             "cost_missing": cost_missing,
             "cost_basis": cost_basis,
-            "kpi_basis": "confirmed_only",
+            "kpi_basis": "gjp_business_realtime_survey",
+            "kpi_formula": kpi.get("formula") or "",
+            "kpi_parts": {
+                "sales_gross": kpi.get("sales_gross"),
+                "sales_return": kpi.get("sales_return"),
+                "other_in_amt": kpi.get("other_in_amt"),
+                "outbound_cost": kpi.get("outbound_cost"),
+                "sales_return_cost": kpi.get("sales_return_cost"),
+                "other_expense_amt": kpi.get("other_expense_amt"),
+                "other_out_amt": kpi.get("other_out_amt"),
+            },
             "mom": mom,
             "product_count": 0 if lite else self._product_count(),
             "trend": [] if lite else self._sales_trend_months(8),
@@ -2899,22 +3060,34 @@ class ErpStore:
             return round((cur - prev) / abs(prev) * 100, 2)
 
         def _month_net_rev(yy: int, mm: int) -> float:
-            return _month_sum("outbound", yy, mm) - _month_sum("sales_return", yy, mm)
+            return (
+                _month_sum("outbound", yy, mm)
+                - _month_sum("sales_return", yy, mm)
+                + _month_sum("other_in", yy, mm)
+            )
 
         def _month_cogs(yy: int, mm: int) -> float:
             d0 = f"{yy:04d}-{mm:02d}-01"
             d1 = f"{yy + 1:04d}-01-01" if mm == 12 else f"{yy:04d}-{mm + 1:02d}-01"
             with self._conn() as con:
-                row = con.execute(
+                out_c = con.execute(
                     "SELECT COALESCE(SUM(cost_total),0) AS s FROM documents "
                     "WHERE doc_type='outbound' AND status='confirmed' AND doc_date>=? AND doc_date<?",
                     (d0, d1),
                 ).fetchone()
-            return float(row["s"] or 0)
+                ret_c = con.execute(
+                    "SELECT COALESCE(SUM(cost_total),0) AS s FROM documents "
+                    "WHERE doc_type='sales_return' AND status='confirmed' AND doc_date>=? AND doc_date<?",
+                    (d0, d1),
+                ).fetchone()
+            return max(0.0, float(out_c["s"] or 0) - float(ret_c["s"] or 0))
+
+        def _month_expense(yy: int, mm: int) -> float:
+            return _month_sum("other_expense", yy, mm) + _month_sum("other_out", yy, mm)
 
         rev, rev_p = _month_net_rev(y, m), _month_net_rev(py, pm)
         cost, cost_p = _month_cogs(y, m), _month_cogs(py, pm)
-        exp, exp_p = _month_sum("other_expense", y, m), _month_sum("other_expense", py, pm)
+        exp, exp_p = _month_expense(y, m), _month_expense(py, pm)
         profit, profit_p = rev - cost - exp, rev_p - cost_p - exp_p
         return {
             "revenue": _mom(rev, rev_p),
@@ -2976,12 +3149,30 @@ class ErpStore:
                     (d0, d1),
                 ).fetchall()
             }
+            ret_cost = {
+                r["d"]: float(r["s"] or 0)
+                for r in con.execute(
+                    "SELECT doc_date AS d, COALESCE(SUM(cost_total),0) AS s FROM documents "
+                    "WHERE doc_type='sales_return' AND status='confirmed' AND doc_date>=? AND doc_date<=? "
+                    "GROUP BY 1",
+                    (d0, d1),
+                ).fetchall()
+            }
+            other_in = {
+                r["d"]: float(r["s"] or 0)
+                for r in con.execute(
+                    "SELECT doc_date AS d, COALESCE(SUM(total_amt),0) AS s FROM documents "
+                    "WHERE doc_type='other_in' AND status='confirmed' AND doc_date>=? AND doc_date<=? "
+                    "GROUP BY 1",
+                    (d0, d1),
+                ).fetchall()
+            }
             expense = {
                 r["d"]: float(r["s"] or 0)
                 for r in con.execute(
                     "SELECT doc_date AS d, COALESCE(SUM(total_amt),0) AS s FROM documents "
-                    "WHERE doc_type='other_expense' AND status='confirmed' AND doc_date>=? AND doc_date<=? "
-                    "GROUP BY 1",
+                    "WHERE doc_type IN ('other_expense','other_out') AND status='confirmed' "
+                    "AND doc_date>=? AND doc_date<=? GROUP BY 1",
                     (d0, d1),
                 ).fetchall()
             }
@@ -2990,8 +3181,8 @@ class ErpStore:
         out: list[dict[str, Any]] = []
         while cur <= end:
             ds = cur.isoformat()
-            rev = float(sales.get(ds, 0) - sret.get(ds, 0))
-            c = float(cost.get(ds, 0))
+            rev = float(sales.get(ds, 0) - sret.get(ds, 0) + other_in.get(ds, 0))
+            c = max(0.0, float(cost.get(ds, 0) - ret_cost.get(ds, 0)))
             e = float(expense.get(ds, 0))
             profit = rev - c - e
             margin = (profit / rev * 100.0) if abs(rev) > 0.005 else 0.0
@@ -3003,6 +3194,75 @@ class ErpStore:
                     "sales_cost": round(c, 2),
                     "expense": round(e, 2),
                     "profit": round(profit, 2),
+                    "margin": round(margin, 2),
+                }
+            )
+            cur += timedelta(days=1)
+        return out
+
+    def _sales_pure_trend_days(self, period: str = "month") -> list[dict[str, Any]]:
+        """销售分析日趋势：实际销售/成本/毛利（不含其他入出库与费用）。"""
+        from datetime import datetime, timedelta
+
+        d0, d1 = self.period_date_range(period)
+        if not d0 or not d1:
+            today = date.today()
+            d1 = today.isoformat()
+            d0 = (today - timedelta(days=30)).isoformat()
+        with self._conn() as con:
+            sales = {
+                r["d"]: float(r["s"] or 0)
+                for r in con.execute(
+                    "SELECT doc_date AS d, COALESCE(SUM(total_amt),0) AS s FROM documents "
+                    "WHERE doc_type='outbound' AND status='confirmed' AND doc_date>=? AND doc_date<=? "
+                    "GROUP BY 1",
+                    (d0, d1),
+                ).fetchall()
+            }
+            sret = {
+                r["d"]: float(r["s"] or 0)
+                for r in con.execute(
+                    "SELECT doc_date AS d, COALESCE(SUM(total_amt),0) AS s FROM documents "
+                    "WHERE doc_type='sales_return' AND status='confirmed' AND doc_date>=? AND doc_date<=? "
+                    "GROUP BY 1",
+                    (d0, d1),
+                ).fetchall()
+            }
+            cost = {
+                r["d"]: float(r["s"] or 0)
+                for r in con.execute(
+                    "SELECT doc_date AS d, COALESCE(SUM(cost_total),0) AS s FROM documents "
+                    "WHERE doc_type='outbound' AND status='confirmed' AND doc_date>=? AND doc_date<=? "
+                    "GROUP BY 1",
+                    (d0, d1),
+                ).fetchall()
+            }
+            ret_cost = {
+                r["d"]: float(r["s"] or 0)
+                for r in con.execute(
+                    "SELECT doc_date AS d, COALESCE(SUM(cost_total),0) AS s FROM documents "
+                    "WHERE doc_type='sales_return' AND status='confirmed' AND doc_date>=? AND doc_date<=? "
+                    "GROUP BY 1",
+                    (d0, d1),
+                ).fetchall()
+            }
+        cur = datetime.strptime(d0, "%Y-%m-%d").date()
+        end = datetime.strptime(d1, "%Y-%m-%d").date()
+        out: list[dict[str, Any]] = []
+        while cur <= end:
+            ds = cur.isoformat()
+            rev = float(sales.get(ds, 0) - sret.get(ds, 0))
+            c = max(0.0, float(cost.get(ds, 0) - ret_cost.get(ds, 0)))
+            g = rev - c
+            margin = (g / rev * 100.0) if abs(rev) > 0.005 else 0.0
+            out.append(
+                {
+                    "d": ds,
+                    "label": f"{cur.month}/{cur.day}",
+                    "revenue": round(rev, 2),
+                    "sales_amt": round(rev, 2),
+                    "sales_cost": round(c, 2),
+                    "gross_profit": round(g, 2),
                     "margin": round(margin, 2),
                 }
             )
@@ -3100,6 +3360,10 @@ class ErpStore:
                 "profit": float(dash.get("profit_amt") or 0),
                 "mom": dash.get("mom") or {},
                 "cost_missing": bool(dash.get("cost_missing")),
+                "cost_basis": dash.get("cost_basis") or "",
+                "kpi_basis": dash.get("kpi_basis") or "",
+                "kpi_formula": dash.get("kpi_formula") or "",
+                "kpi_parts": dash.get("kpi_parts") or {},
             },
             "trend_days": self._kpi_trend_days(period),
             "accounts": accounts[:16],
@@ -3743,50 +4007,132 @@ class ErpStore:
                 "trend": dash.get("trend") or [],
             }
 
+        # 销售分析 = 纯销货（不含其他入/出库）；概况四卡另走 dashboard
+        from .gjp_kpi import SALES_PURE_FORMULA_ZH, sales_pure_kpi
+
+        d0, d1 = self.period_date_range(period)
+        with self._conn() as con:
+            def _amt(doc_type: str) -> float:
+                if d0 and d1:
+                    row = con.execute(
+                        "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
+                        "WHERE doc_type=? AND status='confirmed' AND doc_date>=? AND doc_date<=?",
+                        (doc_type, d0, d1),
+                    ).fetchone()
+                else:
+                    row = con.execute(
+                        "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
+                        "WHERE doc_type=? AND status='confirmed'",
+                        (doc_type,),
+                    ).fetchone()
+                return float(row["s"] or 0)
+
+            def _cost(doc_type: str) -> float:
+                if d0 and d1:
+                    row = con.execute(
+                        "SELECT COALESCE(SUM(cost_total),0) s FROM documents "
+                        "WHERE doc_type=? AND status='confirmed' AND doc_date>=? AND doc_date<=?",
+                        (doc_type, d0, d1),
+                    ).fetchone()
+                else:
+                    row = con.execute(
+                        "SELECT COALESCE(SUM(cost_total),0) s FROM documents "
+                        "WHERE doc_type=? AND status='confirmed'",
+                        (doc_type,),
+                    ).fetchone()
+                return float(row["s"] or 0)
+
+            def _cnt(doc_type: str) -> int:
+                if d0 and d1:
+                    row = con.execute(
+                        "SELECT COUNT(*) c FROM documents "
+                        "WHERE doc_type=? AND status='confirmed' AND doc_date>=? AND doc_date<=?",
+                        (doc_type, d0, d1),
+                    ).fetchone()
+                else:
+                    row = con.execute(
+                        "SELECT COUNT(*) c FROM documents "
+                        "WHERE doc_type=? AND status='confirmed'",
+                        (doc_type,),
+                    ).fetchone()
+                return int(row["c"] or 0)
+
+            pure = sales_pure_kpi(
+                outbound_amt=_amt("outbound"),
+                sales_return_amt=_amt("sales_return"),
+                outbound_cost=_cost("outbound"),
+                sales_return_cost=_cost("sales_return"),
+            )
+            out_cnt = _cnt("outbound")
+            ret_cnt = _cnt("sales_return")
+
+        sales_amt = float(pure["sales_amt"])
+        sales_cost = float(pure["sales_cost"])
+        gross = float(pure["gross_profit"])
+        margin = round(gross / sales_amt * 100.0, 2) if abs(sales_amt) > 0.005 else 0.0
         out: dict[str, Any] = {
             "kind": "sales",
             "period": period,
             "dim": dim,
+            "formula": SALES_PURE_FORMULA_ZH,
             "kpis": {
-                "sales_amt": dash.get("sales_amt"),
-                "sales_cost": dash.get("sales_cost"),
+                "sales_amt": sales_amt,
+                "sales_cost": sales_cost,
+                "gross_profit": gross,
+                "margin_pct": margin,
                 "receipt_amt": dash.get("receipt_amt"),
-                "expense_amt": dash.get("expense_amt"),
-                "profit": dash.get("profit_amt"),
-                "gross_profit": float(dash.get("sales_amt") or 0)
-                - float(dash.get("sales_cost") or 0),
                 "cost_missing": bool(dash.get("cost_missing")),
+                "outbound_count": out_cnt,
+                "return_count": ret_cnt,
                 "counts": {
                     "so": counts.get("so"),
-                    "outbound": counts.get("outbound"),
+                    "outbound": out_cnt,
+                    "sales_return": ret_cnt,
                     "receipt": counts.get("receipt"),
                 },
             },
             "hot_products": dash.get("hot_products") or [],
             "trend": dash.get("trend") or [],
-            "date_from": None,
-            "date_to": None,
+            # 销售分析日趋势：纯销货（不含其他入库），与概况四卡趋势区分
+            "trend_days": self._sales_pure_trend_days(period) if period != "all" else [],
+            "date_from": d0,
+            "date_to": d1,
         }
-        d0, d1 = self.period_date_range(period)
-        out["date_from"], out["date_to"] = d0, d1
         if dim in {"salesperson", "partner", "product"}:
             out["rows"] = self._sales_analysis_dim_rows(dim, period)
+            tot_amt = sum(float(r.get("sales_amt") or 0) for r in out["rows"])
+            tot_cost = sum(float(r.get("sales_cost") or 0) for r in out["rows"])
+            tot_gross = sum(float(r.get("gross_profit") or 0) for r in out["rows"])
             out["totals"] = {
                 "sales_count": sum(int(r.get("sales_count") or 0) for r in out["rows"]),
                 "qty": sum(float(r.get("qty") or 0) for r in out["rows"]),
-                "sales_amt": sum(float(r.get("sales_amt") or 0) for r in out["rows"]),
-                "sales_cost": sum(float(r.get("sales_cost") or 0) for r in out["rows"]),
-                "gross_profit": sum(float(r.get("gross_profit") or 0) for r in out["rows"]),
+                "sales_amt": tot_amt,
+                "sales_cost": tot_cost,
+                "gross_profit": tot_gross,
+                "margin_pct": round(tot_gross / tot_amt * 100.0, 2) if abs(tot_amt) > 0.005 else 0.0,
+            }
+        elif dim == "overview":
+            # 概况页：同期 TOP 商品（纯销货）供排行卡使用
+            out["rows"] = self._sales_analysis_dim_rows("product", period)[:20]
+            out["totals"] = {
+                "sales_count": out_cnt,
+                "qty": 0.0,
+                "sales_amt": sales_amt,
+                "sales_cost": sales_cost,
+                "gross_profit": gross,
+                "margin_pct": margin,
             }
         return out
 
     def _sales_analysis_dim_rows(self, dim: str, period: str) -> list[dict[str, Any]]:
-        """销售分析维度明细：实际销售额 / 销售成本 / 销售毛利。"""
+        """销售分析维度：纯销货口径（出库−销退；成本净退货）——学管家婆冲回，不含其他入/出库。"""
+        from .gjp_kpi import sales_pure_kpi
+
         d0, d1 = self.period_date_range(period)
-        where = "d.doc_type='outbound' AND d.status='confirmed'"
+        date_sql = ""
         args: list[Any] = []
         if d0 and d1:
-            where += " AND d.doc_date>=? AND d.doc_date<=?"
+            date_sql = " AND d.doc_date>=? AND d.doc_date<=?"
             args.extend([d0, d1])
 
         if dim == "salesperson":
@@ -3798,27 +4144,35 @@ class ErpStore:
             key_sql = "COALESCE(NULLIF(TRIM(d.partner_name),''), '(未填往来)')"
             label = "partner_name"
         else:
-            # product：按明细行汇总
             with self._conn() as con:
                 sql = f"""
                 SELECT COALESCE(NULLIF(TRIM(l.sku),''), '(无货号)') AS sku,
-                       COALESCE(NULLIF(TRIM(l.product_name),''), l.sku, '(未填)') AS product_name,
-                       COUNT(DISTINCT d.id) AS sales_count,
-                       COALESCE(SUM(l.qty),0) AS qty,
-                       COALESCE(SUM(l.amount),0) AS sales_amt,
-                       COALESCE(SUM(l.cost_total),0) AS sales_cost
+                       MAX(COALESCE(NULLIF(TRIM(l.product_name),''), l.sku, '(未填)')) AS product_name,
+                       COUNT(DISTINCT CASE WHEN d.doc_type='outbound' THEN d.id END) AS sales_count,
+                       COALESCE(SUM(CASE WHEN d.doc_type='outbound' THEN l.qty
+                                         WHEN d.doc_type='sales_return' THEN -l.qty ELSE 0 END),0) AS qty,
+                       COALESCE(SUM(CASE WHEN d.doc_type='outbound' THEN l.amount ELSE 0 END),0) AS out_amt,
+                       COALESCE(SUM(CASE WHEN d.doc_type='sales_return' THEN l.amount ELSE 0 END),0) AS ret_amt,
+                       COALESCE(SUM(CASE WHEN d.doc_type='outbound' THEN l.cost_total ELSE 0 END),0) AS out_cost,
+                       COALESCE(SUM(CASE WHEN d.doc_type='sales_return' THEN l.cost_total ELSE 0 END),0) AS ret_cost
                 FROM document_lines l
                 JOIN documents d ON d.id=l.document_id
-                WHERE {where}
-                GROUP BY 1, 2
-                ORDER BY sales_amt DESC
+                WHERE d.status='confirmed' AND d.doc_type IN ('outbound','sales_return'){date_sql}
+                GROUP BY 1
+                ORDER BY (out_amt - ret_amt) DESC
                 LIMIT 200
                 """
                 rows = con.execute(sql, args).fetchall()
             out = []
             for r in rows:
-                amt = float(r["sales_amt"] or 0)
-                cost = float(r["sales_cost"] or 0)
+                k = sales_pure_kpi(
+                    outbound_amt=float(r["out_amt"] or 0),
+                    sales_return_amt=float(r["ret_amt"] or 0),
+                    outbound_cost=float(r["out_cost"] or 0),
+                    sales_return_cost=float(r["ret_cost"] or 0),
+                )
+                amt = float(k["sales_amt"])
+                gross = float(k["gross_profit"])
                 out.append(
                     {
                         "sku": r["sku"],
@@ -3827,30 +4181,44 @@ class ErpStore:
                         "sales_count": int(r["sales_count"] or 0),
                         "qty": float(r["qty"] or 0),
                         "sales_amt": amt,
-                        "sales_cost": cost,
-                        "gross_profit": amt - cost,
+                        "sales_cost": float(k["sales_cost"]),
+                        "gross_profit": gross,
+                        "margin_pct": round(gross / amt * 100.0, 2) if abs(amt) > 0.005 else 0.0,
+                        "share_pct": 0.0,
                     }
                 )
+            total_amt = sum(float(x["sales_amt"]) for x in out) or 1.0
+            for x in out:
+                x["share_pct"] = round(100.0 * float(x["sales_amt"]) / total_amt, 2)
             return out
 
         with self._conn() as con:
             sql = f"""
             SELECT {key_sql} AS dim_key,
-                   COUNT(*) AS sales_count,
-                   COALESCE(SUM(d.total_qty),0) AS qty,
-                   COALESCE(SUM(d.total_amt),0) AS sales_amt,
-                   COALESCE(SUM(d.cost_total),0) AS sales_cost
+                   COUNT(CASE WHEN d.doc_type='outbound' THEN 1 END) AS sales_count,
+                   COALESCE(SUM(CASE WHEN d.doc_type='outbound' THEN d.total_qty
+                                     WHEN d.doc_type='sales_return' THEN -d.total_qty ELSE 0 END),0) AS qty,
+                   COALESCE(SUM(CASE WHEN d.doc_type='outbound' THEN d.total_amt ELSE 0 END),0) AS out_amt,
+                   COALESCE(SUM(CASE WHEN d.doc_type='sales_return' THEN d.total_amt ELSE 0 END),0) AS ret_amt,
+                   COALESCE(SUM(CASE WHEN d.doc_type='outbound' THEN d.cost_total ELSE 0 END),0) AS out_cost,
+                   COALESCE(SUM(CASE WHEN d.doc_type='sales_return' THEN d.cost_total ELSE 0 END),0) AS ret_cost
             FROM documents d
-            WHERE {where}
+            WHERE d.status='confirmed' AND d.doc_type IN ('outbound','sales_return'){date_sql}
             GROUP BY 1
-            ORDER BY sales_amt DESC
+            ORDER BY (out_amt - ret_amt) DESC
             LIMIT 200
             """
             rows = con.execute(sql, args).fetchall()
         out = []
         for r in rows:
-            amt = float(r["sales_amt"] or 0)
-            cost = float(r["sales_cost"] or 0)
+            k = sales_pure_kpi(
+                outbound_amt=float(r["out_amt"] or 0),
+                sales_return_amt=float(r["ret_amt"] or 0),
+                outbound_cost=float(r["out_cost"] or 0),
+                sales_return_cost=float(r["ret_cost"] or 0),
+            )
+            amt = float(k["sales_amt"])
+            gross = float(k["gross_profit"])
             out.append(
                 {
                     label: r["dim_key"],
@@ -3858,10 +4226,15 @@ class ErpStore:
                     "sales_count": int(r["sales_count"] or 0),
                     "qty": float(r["qty"] or 0),
                     "sales_amt": amt,
-                    "sales_cost": cost,
-                    "gross_profit": amt - cost,
+                    "sales_cost": float(k["sales_cost"]),
+                    "gross_profit": gross,
+                    "margin_pct": round(gross / amt * 100.0, 2) if abs(amt) > 0.005 else 0.0,
+                    "share_pct": 0.0,
                 }
             )
+        total_amt = sum(float(x["sales_amt"]) for x in out) or 1.0
+        for x in out:
+            x["share_pct"] = round(100.0 * float(x["sales_amt"]) / total_amt, 2)
         return out
 
     def sales_report(
@@ -3877,7 +4250,9 @@ class ErpStore:
             kind = "detail"
         limit = max(1, min(int(limit or 500), 2000))
         d0, d1 = self.period_date_range(period)
-        basis = "仅已过账销售单/销退；草稿不计"
+        from .gjp_kpi import SALES_PURE_FORMULA_ZH, sales_pure_kpi
+
+        basis = "仅已过账销售单/销退；草稿不计；成本净退货（对齐管家婆）"
 
         if kind == "daily":
             with self._conn() as con:
@@ -3895,7 +4270,8 @@ class ErpStore:
                            ROUND(SUM(CASE WHEN d.doc_type='sales_return' THEN d.total_qty ELSE 0 END), 4) AS ret_qty,
                            ROUND(SUM(CASE WHEN d.doc_type='outbound' THEN d.total_amt ELSE 0 END), 2) AS out_amt,
                            ROUND(SUM(CASE WHEN d.doc_type='sales_return' THEN d.total_amt ELSE 0 END), 2) AS ret_amt,
-                           ROUND(SUM(CASE WHEN d.doc_type='outbound' THEN d.cost_total ELSE 0 END), 2) AS out_cost
+                           ROUND(SUM(CASE WHEN d.doc_type='outbound' THEN d.cost_total ELSE 0 END), 2) AS out_cost,
+                           ROUND(SUM(CASE WHEN d.doc_type='sales_return' THEN d.cost_total ELSE 0 END), 2) AS ret_cost
                     FROM documents d
                     WHERE {where}
                     GROUP BY d.doc_date
@@ -3909,9 +4285,15 @@ class ErpStore:
             for r in rows:
                 out_amt = float(r["out_amt"] or 0)
                 ret_amt = float(r["ret_amt"] or 0)
-                sales = out_amt - ret_amt
-                cost = float(r["out_cost"] or 0)
-                gross = sales - cost
+                k = sales_pure_kpi(
+                    outbound_amt=out_amt,
+                    sales_return_amt=ret_amt,
+                    outbound_cost=float(r["out_cost"] or 0),
+                    sales_return_cost=float(r["ret_cost"] or 0),
+                )
+                sales = float(k["sales_amt"])
+                cost = float(k["sales_cost"])
+                gross = float(k["gross_profit"])
                 tot["out_amt"] += out_amt
                 tot["ret_amt"] += ret_amt
                 tot["sales_amt"] += sales
@@ -3938,14 +4320,14 @@ class ErpStore:
                 "period": period,
                 "date_from": d0,
                 "date_to": d1,
-                "note": f"{basis}。每日：出库−销退=实际销售；毛利=实际销售−出库成本。",
+                "note": f"{basis}。{SALES_PURE_FORMULA_ZH}",
                 "columns": [
                     "日期", "出库单", "销退单", "出库数量", "销退数量",
                     "出库金额", "销退金额", "实际销售", "销售成本", "销售毛利",
                 ],
                 "rows": out_rows,
                 "totals": {k: round(v, 2) for k, v in tot.items()},
-                "basis": "confirmed_only",
+                "basis": "confirmed_only_net_return_cost",
             }
 
         if kind == "rank":
@@ -4116,6 +4498,11 @@ class ErpStore:
                     "WHERE doc_type='sales_return' AND status='confirmed' AND doc_date>=? AND doc_date<=?",
                     (d0, d1),
                 ).fetchone()
+                oin = con.execute(
+                    "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
+                    "WHERE doc_type='other_in' AND status='confirmed' AND doc_date>=? AND doc_date<=?",
+                    (d0, d1),
+                ).fetchone()
             else:
                 oi = con.execute(
                     "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
@@ -4129,10 +4516,17 @@ class ErpStore:
                     "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
                     "WHERE doc_type='sales_return' AND status='confirmed'"
                 ).fetchone()
+                oin = con.execute(
+                    "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
+                    "WHERE doc_type='other_in' AND status='confirmed'"
+                ).fetchone()
             other_income = float(oi["s"] or 0)
             sales_gross = float(og["s"] or 0)
             sales_return = float(sr["s"] or 0)
+            other_in_amt = float(oin["s"] or 0)
 
+        # dash.sales_amt 已含其他入库；利润表不再重复加 other_income 到同一口径
+        # （other_income=其他收入单 ≠ other_in=其他入库）
         gross = sales - cost
         profit = sales - cost - expense + other_income
         cost_missing = bool(dash.get("cost_missing"))
@@ -4147,14 +4541,16 @@ class ErpStore:
                 {"item": "一、营业收入", "amount": round(sales, 2), "prev": p_sales, "level": 0},
                 {"item": "　　其中：销售出库", "amount": round(sales_gross, 2), "level": 1},
                 {"item": "　　减：销售退货", "amount": round(sales_return, 2), "level": 1},
-                {"item": "减：营业成本", "amount": round(cost, 2), "prev": p_cost, "level": 0},
+                {"item": "　　加：其他入库", "amount": round(other_in_amt, 2), "level": 1},
+                {"item": "减：营业成本（出库成本−退货成本）", "amount": round(cost, 2), "prev": p_cost, "level": 0},
                 {"item": "二、销售毛利", "amount": round(gross, 2), "level": 0, "bold": True},
-                {"item": "加：其他收入", "amount": round(other_income, 2), "level": 0},
-                {"item": "减：期间费用（其他费用单）", "amount": round(expense, 2), "prev": p_exp, "level": 0},
+                {"item": "加：其他收入单", "amount": round(other_income, 2), "level": 0},
+                {"item": "减：期间费用（费用单+其他出库）", "amount": round(expense, 2), "prev": p_exp, "level": 0},
                 {"item": "三、营业利润", "amount": round(profit, 2), "prev": p_profit, "level": 0, "bold": True},
             ]
             note = (
-                f"{basis}。公式：毛利=（出库−销退）−成本；利润=毛利+其他收入−费用。"
+                f"{basis}。对齐管家婆概况：收入=出库−销退+其他入库；成本=出库成本−退货成本；"
+                f"费用=费用单+其他出库；利润=收入−成本−费用（另加其他收入单）。"
                 + (f" 对比期间：{prev_period}。" if prev_period else "")
                 + (" ⚠销售成本尚未同步，利润偏高，勿当正式决算。" if cost_missing else "")
                 + " 进销存口径，非完整会计准则总账利润表。"
@@ -4168,7 +4564,8 @@ class ErpStore:
                 "date_from": d0,
                 "date_to": d1,
                 "note": note,
-                "formula": "gross = (outbound − sales_return) − cost; profit = gross + other_income − expense",
+                "formula": "income = outbound − sales_return + other_in; cost = out_cost − return_cost; "
+                "expense = other_expense + other_out; profit = income − cost − expense + other_income",
                 "cost_missing": cost_missing,
                 "basis": "confirmed_only",
                 "rows": rows,

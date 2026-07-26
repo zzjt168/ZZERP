@@ -38,8 +38,10 @@
 1. ~~「吸收管家婆」一键稳定~~ **已做**（`gjp_one_click` + 顶栏/手机/电脑同通道）
 2. ~~定时增量~~ **已做**（每小时 `zezong.gjp_auto_sync` / crontab）
 3. ~~费用单 / 其它出入库~~ **已齐 100%**（列表 `OtherIn/OutBillPC`；费用详情可用）
-4. 仓存调拨等更边角；开放平台 app_key 若有则再加官方通道
-5. **① 稳了之后再开 ③**：对照 VPS Odoo，摘「权限/多公司/标准业务对象/API 契约」进泽众（见 `docs/ODOO_BORROW.md`）
+4. **停租前硬骨头（2026-07-26）**：~~出库移动加权成本~~ **已做** → 期初开账 → 双轨日对账  
+   详见 `docs/CUTOVER_PHASES.md` · 验收标准 `docs/OPENING_AND_COST_ACCEPTANCE.md` · 测试 `tests/test_moving_avg_cost.py`
+5. 仓存调拨等更边角；开放平台 app_key 若有则再加官方通道
+6. **① 稳了之后再开 ③**：对照 VPS Odoo，摘「权限/多公司/标准业务对象/API 契约」进泽众（见 `docs/ODOO_BORROW.md`）
 
 ## 给老板的一句话
 

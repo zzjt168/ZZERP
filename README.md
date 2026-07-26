@@ -95,3 +95,7 @@ PYTHONPATH=. python -m zezong.seal_mobile_server
 ## 双 App 策略
 
 管家婆继续租用（日常开单正本）；泽众智管 = 同款菜单备份壳 + 智管扩展。详见 `docs/DUAL_APP_GUANJIAPO.md`。
+
+**公司应用技术指南 SSOT（每日维护）**：[`docs/泽众ERP技术手册系统逆向重构.md`](docs/泽众ERP技术手册系统逆向重构.md)  
+→ 资料库同步副本：`/Users/admin/ai-hq/泽众人效管理系统/_系统/泽众ERP技术手册系统逆向重构.md`（改完必须对齐）。  
+专题分册（压力测试、停租门槛、Open API 等）挂在该手册 §9，**不得另起第二份总手册**。

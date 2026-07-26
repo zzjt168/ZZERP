@@ -174,7 +174,9 @@ def handle_erp_get(
             "mom": d.get("mom") or {},
             "cost_missing": bool(d.get("cost_missing")),
             "cost_basis": d.get("cost_basis") or "",
-            "kpi_basis": d.get("kpi_basis") or "confirmed_only",
+            "kpi_basis": d.get("kpi_basis") or "gjp_business_realtime_survey",
+            "kpi_formula": d.get("kpi_formula") or "",
+            "kpi_parts": d.get("kpi_parts") or {},
         }
         if lite:
             # 司令台等只需要 KPI/待办，跳过 recent/widgets 重查询
@@ -538,9 +540,14 @@ def handle_erp_get(
 
     if path == "/api/erp/products":
         only = _q1(query, "only_enabled", "1") not in {"0", "false", "False", "all"}
+        try:
+            category_id = int(_q1(query, "category_id", "0") or 0)
+        except ValueError:
+            category_id = 0
         data = _goods(cfg).list_products(
             q=_q1(query, "q"),
             category=_q1(query, "category"),
+            category_id=category_id,
             only_enabled=only,
             limit=int(_q1(query, "limit", "50") or 50),
             offset=int(_q1(query, "offset", "0") or 0),

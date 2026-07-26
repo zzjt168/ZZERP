@@ -243,6 +243,26 @@ def apply_list_header(store: ErpStore, row: dict[str, Any], doc_type: str) -> st
                 ),
             )
         else:
+            # 禁止把已过账误降成草稿（详情缺 StateText 时曾把销售分析打成负数/成本为 0）
+            cur = con.execute(
+                "SELECT status, gjp_state FROM documents WHERE doc_no=?", (billno,)
+            ).fetchone()
+            cur_status = str((cur["status"] if cur else "") or "")
+            cur_gs = str((cur["gjp_state"] if cur else "") or "")
+            explicit_draft = "草稿" in str(raw_state or "")
+            explicit_void = "作废" in str(raw_state or "") or status == "void"
+            if (
+                status == "draft"
+                and not explicit_draft
+                and not explicit_void
+                and (
+                    cur_status == "confirmed"
+                    or any(k in cur_gs for k in ("过账", "完成", "调用"))
+                )
+            ):
+                status = "confirmed"
+                if not gjp_state or gjp_state == "草稿":
+                    gjp_state = "已过账"
             store.apply_gjp_header(
                 billno,
                 gjp_bill_id=str(billid) if billid is not None else None,
@@ -280,8 +300,14 @@ def apply_list_header(store: ErpStore, row: dict[str, Any], doc_type: str) -> st
     return billno
 
 
-def _lines_from_finance_detail(detail: dict[str, Any]) -> list[dict[str, Any]]:
-    """收款/付款/费用单：账户行 + 费用科目行 + 核销关联单据行（无 GoodsList）。"""
+def _lines_from_finance_detail(
+    detail: dict[str, Any], *, doc_type: str = ""
+) -> list[dict[str, Any]]:
+    """收款/付款/费用单：账户行 + 费用科目行 + 核销关联单据行（无 GoodsList）。
+
+    费用单注意：FeeDetailList=费用科目（计入金额）；AdditionalList=付款账户（与科目同额的
+    资金侧，不能再加进 total_amt，否则 KPI 费用翻倍）。
+    """
     lines: list[dict[str, Any]] = []
     for fee in detail.get("FeeDetailList") or []:
         if not isinstance(fee, dict):
@@ -309,6 +335,11 @@ def _lines_from_finance_detail(detail: dict[str, Any]) -> list[dict[str, Any]]:
             continue
         total = float(acc.get("Total") or 0)
         acc_name = str(acc.get("AccName") or "账户").strip() or "账户"
+        # 费用单账户行仅作结算展示，金额记 0，避免与 FeeDetail 双计
+        line_amt = 0.0 if doc_type == "other_expense" else total
+        note = str(acc.get("Remarks") or "").strip()
+        if doc_type == "other_expense" and total:
+            note = (note + f" 结算{total:g}").strip()
         lines.append(
             {
                 "sku": f"ACC-{acc.get('AccID') or ''}".rstrip("-"),
@@ -318,11 +349,11 @@ def _lines_from_finance_detail(detail: dict[str, Any]) -> list[dict[str, Any]]:
                 "price": total,
                 "discount": 1.0,
                 "discount_price": total,
-                "amount": total,
+                "amount": line_amt,
                 "cost_price": 0.0,
                 "cost_total": 0.0,
                 "ref_doc_no": "",
-                "note": str(acc.get("Remarks") or "").strip(),
+                "note": note,
             }
         )
     for row in detail.get("DetailList") or []:
@@ -369,16 +400,52 @@ def apply_bill_detail(store: ErpStore, detail: dict[str, Any]) -> dict[str, Any]
     billno = str(detail.get("BillNO") or detail.get("billno") or "").strip()
     if not billno:
         raise ValueError("详情缺少 BillNO")
+    billno_early = str(detail.get("BillNO") or detail.get("billno") or "").strip()
+    dtype_early = _guess_doc_type(billno_early) if billno_early else ""
     goods = detail.get("GoodsList") or detail.get("goodsList") or []
     lines = [line_from_gjp_goods(g) for g in goods if isinstance(g, dict)]
     if not lines:
-        lines = _lines_from_finance_detail(detail)
+        lines = _lines_from_finance_detail(detail, doc_type=dtype_early)
+    # 销退详情常缺 CostTotal：按 SKU 历史销货成本率×退货额估算，供概况净成本
+    if dtype_early == "sales_return":
+        for ln in lines:
+            if float(ln.get("cost_total") or 0) > 0.0005:
+                continue
+            qty = float(ln.get("qty") or 0)
+            if qty <= 0:
+                continue
+            uc, ctot = store.estimate_return_line_cost(
+                str(ln.get("sku") or ""),
+                qty=qty,
+                amount=float(ln.get("amount") or 0),
+            )
+            if ctot > 0:
+                ln["cost_price"] = uc
+                ln["cost_total"] = ctot
     # 财务单：过账看 Effect/State；业务单看 IsAudit
-    audited = bool(detail.get("IsAudit")) or int(detail.get("Effect") or 0) == 1 or int(detail.get("State") or 0) in (1, 4)
+    # 管家婆详情常缺 StateText/IsAudit，但 State=4 + Effect=1 表示已过账
+    try:
+        state_n = int(detail.get("State") if detail.get("State") is not None else -1)
+    except (TypeError, ValueError):
+        state_n = -1
+    try:
+        effect_n = int(detail.get("Effect") if detail.get("Effect") is not None else 0)
+    except (TypeError, ValueError):
+        effect_n = 0
+    is_audit = detail.get("IsAudit")
+    audited = (
+        is_audit in (True, 1, "1", "true", "True")
+        or effect_n == 1
+        or state_n in (1, 4, 5)
+    )
     raw_state = str(detail.get("StateText") or detail.get("statetext") or detail.get("BillStateText") or "").strip()
-    # 详情若未带状态文案：已审核→已过账，否则草稿；切勿把订单的「部分调用/已完成」抹掉
+    # 详情若未带状态文案：已审核→已过账；有明细/金额的业务单默认按已过账，禁止误标草稿把分析打穿
     if not raw_state:
-        raw_state = "已过账" if audited else "草稿"
+        if audited or lines:
+            raw_state = "已过账"
+            audited = True
+        else:
+            raw_state = "草稿"
     gjp_state = normalize_gjp_state(raw_state, audited=audited)
     apply_list_header(
         store,
@@ -395,7 +462,7 @@ def apply_bill_detail(store: ErpStore, detail: dict[str, Any]) -> dict[str, Any]
             "total": detail.get("Total") or detail.get("DebtTotal"),
             "qty": sum(float(x.get("qty") or 0) for x in lines),
             "statetext": gjp_state,
-            "state": 4 if audited else 0,
+            "state": 4 if (audited or "过账" in gjp_state or "完成" in gjp_state or "调用" in gjp_state) else 0,
         },
         _guess_doc_type(billno),
     )
@@ -412,7 +479,7 @@ def apply_bill_detail(store: ErpStore, detail: dict[str, Any]) -> dict[str, Any]
         "salesperson": str(detail.get("EmpName") or ""),
         "gjp_state": gjp_state,
     }
-    doc = store.replace_document_lines(billno, lines)
+    doc = store.replace_document_lines(billno, lines, allow_confirmed=True)
     # 订单：若本地已按转出量算出部分调用/已完成，不要被「仅已过账」的详情覆盖
     dtype = _guess_doc_type(billno)
     keep_exec = False
@@ -420,11 +487,18 @@ def apply_bill_detail(store: ErpStore, detail: dict[str, Any]) -> dict[str, Any]
         cur_gs = str(doc.get("gjp_state") or "")
         if cur_gs in {"部分调用", "已完成", "全部调用"} and gjp_state == "已过账":
             keep_exec = True
+    # 费用单抬头金额以管家婆 Total/FeeDetail 为准（勿用科目+账户行合计）
+    fee_total = None
+    if dtype == "other_expense":
+        from .gjp_kpi import fee_bill_amount_from_detail
+
+        fee_total = fee_bill_amount_from_detail(detail) or None
     store.apply_gjp_header(
         billno,
         gjp_bill_id=header["gjp_bill_id"] or None,
         salesperson=header["salesperson"] or None,
         gjp_state=None if keep_exec else (header["gjp_state"] or None),
+        total_amt=fee_total,
     )
     wh = str(detail.get("OutStoreName") or detail.get("StoreName") or doc.get("warehouse") or "默认仓")
     wh_to = str(detail.get("InStoreName") or "").strip()

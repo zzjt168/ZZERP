@@ -118,7 +118,7 @@ def e2e_create_convert_confirm(cfg: dict[str, Any] | None = None) -> dict[str, A
         try:
             store.void_document(int(bill["id"]), user="capability_audit")
             store.void_document(int(inbound["id"]), user="capability_audit")
-            store.void_document(int(so["id"]), user="capability_audit")
+            store.force_delete_document(int(so["id"]), user="capability_audit")
             store.void_document(int(seed["id"]), user="capability_audit")
         except Exception as e:  # noqa: BLE001
             out["void_warn"] = str(e)[:160]

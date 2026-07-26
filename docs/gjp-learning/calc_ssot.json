@@ -1,30 +1,29 @@
 {
   "period": "month",
-  "formula_home": "利润 = 收入(销售单−退货) − 销售成本(销货成本) − 费用(费用单)",
+  "formula_home": "利润 = 收入(销售−退货+其他入库) − 销售成本(出库成本−退货成本) − 费用(费用单FeeDetail+其他出库)",
   "formula_line": "DiscountPrice = Price × Discount(系数); Total ≈ Qty × DiscountPrice",
-  "graspishop_live_2026_07_25": {
+  "formula_module": "zezong/gjp_kpi.py",
+  "ssot_doc": "docs/gjp-learning/OVERVIEW_KPI_SSOT.md",
+  "graspishop_live_2026_07": {
     "InCome": 2489549.17,
     "CostTotal": 1887572.11,
     "Expense": 5600.0,
     "Profit": 596377.06,
-    "BuyTotal": 1809060.81,
-    "RelaInCome": "-24.83%"
+    "parts": {
+      "sales_net": 2488809.17,
+      "other_in_QTRK2607110001": 740.0,
+      "salebill_costtotal": 1943782.1631,
+      "return_cost_netted": 56210.05,
+      "fee_FeeDetail": 5040.0,
+      "other_out_QTCK2607110001": 560.0
+    }
   },
-  "zezong": {
-    "revenue_net": 2488809.17,
-    "sales_cost_cogs": 1943782.1631,
-    "expense": 5040.0,
-    "profit": 539987.0068999999,
-    "mom": {
-      "revenue": -24.72,
-      "sales_cost": -8.82,
-      "expense": -74.21,
-      "profit": -53.23
-    },
-    "july_outbound_headers_synced": 297,
-    "docs_with_lines": 26
+  "zezong_aligned": {
+    "note": "概况走 overview_kpi；费用双计已修；退货成本按 SKU 历史成本率估算，与管家婆内部账可残留千元级差",
+    "income_match": true,
+    "expense_match": true,
+    "cost_approx": true
   },
-  "gap_note": "收入已贴近（差约740）；成本/利润差来自退货成本与日期口径，继续批量拉详情收窄",
-  "live_verified_at": "2026-07-25",
+  "live_verified_at": "2026-07-27",
   "company": "海南润邦电子有限公司"
 }

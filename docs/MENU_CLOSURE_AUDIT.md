@@ -1,12 +1,13 @@
 # 左侧栏菜单闭环审计
 
-> 生成：2026-07-26 13:00 · `python scripts/menu_closure_audit.py`
+> 生成：2026-07-26 13:00 · `python scripts/menu_closure_audit.py`  
+> **数量主口径不在本文**：侧栏叶子数以 `docs/FEATURE_CATALOG.md`（`sim_pollution catalog`）与总手册 SSOT `docs/泽众ERP技术手册系统逆向重构.md` §1.2.1 为准（2026-07-26 当日 **150** live）。本文只做「假 live / partial」闭环分级；下方 **135** 为当时审计快照，勿与 catalog 混报。
 
 ## 汇总
 
 | 等级 | 数量 | 含义 |
 |------|------|------|
-| ok | 135 | 真页面/真单据/真报表 |
+| ok | 135 | 真页面/真单据/真报表（历史快照） |
 | partial | 0 | 能进但借用别的屏或文案页 |
 | routed | 0 | 有路由待人工确认强度 |
 | fake | 0 | live 但点开落空 |

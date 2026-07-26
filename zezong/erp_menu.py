@@ -250,7 +250,7 @@ FULL_MENU: list[dict[str, Any]] = [
         status="live",
         flyout_title="财务业务流程图",
         columns=[
-            # 管家婆飞出两列：财务业务(7) + 单据报表(3)；预收/预付/核销挂主列末尾便于开单
+            # 管家婆飞出两列：财务业务(7) + 单据报表(3)。预收/预付/核销不在 iShop 飞出（仍保留单据能力，不挂菜单）
             _col(
                 "财务业务",
                 [
@@ -261,9 +261,6 @@ FULL_MENU: list[dict[str, Any]] = [
                     _i("voucher", "会计凭证", status="live", can_new=True, doc_type="voucher"),
                     _i("transfer", "账户转款单", status="live", can_new=True, doc_type="transfer"),
                     _i("acct_adjust", "账户调整单", status="live", can_new=True, doc_type="acct_adjust"),
-                    _i("pre_receipt", "预收款单", status="live", can_new=True, doc_type="pre_receipt"),
-                    _i("pre_payment", "预付款单", status="live", can_new=True, doc_type="pre_payment"),
-                    _i("writeoff", "核销单", status="live", can_new=True, doc_type="writeoff"),
                 ],
             ),
             _col(
@@ -450,7 +447,7 @@ FULL_MENU: list[dict[str, Any]] = [
             _col(
                 "会员",
                 [
-                    _i("member_levels", "全部会员等级", status="live", can_new=True, score=False),
+                    _i("member_levels", "会员", status="live", can_new=True, score=False),
                 ],
             ),
         ],

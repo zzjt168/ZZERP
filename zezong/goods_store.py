@@ -176,18 +176,26 @@ class GoodsStore:
 
         out: list[dict[str, Any]] = []
 
-        def walk(parent_id: int) -> None:
+        def walk(parent_id: int, seen: set[int]) -> None:
+            if parent_id == 0 or parent_id in seen:
+                return
+            seen.add(parent_id)
             for r in by_parent.get(parent_id, []):
+                cid = int(r.get("id") or 0)
+                if not cid or cid in seen:
+                    continue
                 out.append(r)
-                walk(int(r.get("id") or 0))
+                walk(cid, seen)
 
-        # 根：parent_id=0；未分类(id=0)若存在放最后
+        # 根：parent_id=0；未分类(id=0)若存在放最后（切勿 walk(0)，会把全部根当子孙）
         roots = by_parent.get(0, [])
         roots_main = [r for r in roots if int(r.get("id") or 0) != 0]
         roots_uncat = [r for r in roots if int(r.get("id") or 0) == 0]
+        seen: set[int] = set()
         for r in roots_main:
+            cid = int(r.get("id") or 0)
             out.append(r)
-            walk(int(r.get("id") or 0))
+            walk(cid, seen)
         out.extend(roots_uncat)
         return out
 
@@ -536,29 +544,71 @@ class GoodsStore:
         if not cat or cat in {"all", "全部商品", "全部分类"}:
             return []
         rows = self.list_categories()
-        by_id = {int(r.get("id") or 0): r for r in rows}
         by_parent: dict[int, list[dict[str, Any]]] = {}
         for r in rows:
             by_parent.setdefault(int(r.get("parent_id") or 0), []).append(r)
         hit = next((r for r in rows if (r.get("name") or "") == cat), None)
         names = {cat}
         if hit:
-            stack = [int(hit.get("id") or 0)]
-            while stack:
-                pid = stack.pop()
-                for ch in by_parent.get(pid, []):
-                    names.add(str(ch.get("name") or ""))
-                    stack.append(int(ch.get("id") or 0))
+            hid = int(hit.get("id") or 0)
+            # id=0「未分类」不可再展开 parent_id=0 的根列表（会把全部分类吞进来）
+            if hid:
+                stack = [hid]
+                seen: set[int] = set()
+                while stack:
+                    pid = stack.pop()
+                    if pid in seen or pid == 0:
+                        continue
+                    seen.add(pid)
+                    for ch in by_parent.get(pid, []):
+                        cid = int(ch.get("id") or 0)
+                        names.add(str(ch.get("name") or ""))
+                        if cid:
+                            stack.append(cid)
             path = str(hit.get("name_path") or "")
             if path:
                 names.add(path)
         return [n for n in names if n]
+
+    def category_subtree_ids(self, category_id: int = 0, category: str = "") -> list[int]:
+        """分类树节点 id 集合（含子类）。id=0 仅表示未分类自身，不展开根列表。"""
+        rows = self.list_categories()
+        by_parent: dict[int, list[dict[str, Any]]] = {}
+        for r in rows:
+            by_parent.setdefault(int(r.get("parent_id") or 0), []).append(r)
+        hit = None
+        cid0 = int(category_id or 0)
+        if cid0:
+            hit = next((r for r in rows if int(r.get("id") or 0) == cid0), None)
+        cat = (category or "").strip()
+        if hit is None and cat and cat not in {"all", "全部商品", "全部分类"}:
+            hit = next((r for r in rows if (r.get("name") or "") == cat), None)
+        if not hit:
+            return []
+        root_id = int(hit.get("id") or 0)
+        if root_id == 0:
+            return [0]
+        out: list[int] = []
+        stack = [root_id]
+        seen: set[int] = set()
+        while stack:
+            pid = stack.pop()
+            if pid in seen or pid == 0:
+                continue
+            seen.add(pid)
+            out.append(pid)
+            for ch in by_parent.get(pid, []):
+                kid = int(ch.get("id") or 0)
+                if kid:
+                    stack.append(kid)
+        return out
 
     def list_products(
         self,
         *,
         q: str = "",
         category: str = "",
+        category_id: int = 0,
         only_enabled: bool = True,
         limit: int = 500,
         offset: int = 0,
@@ -567,17 +617,45 @@ class GoodsStore:
         args_p: list[Any] = []
         if only_enabled:
             where_p.append("COALESCE(p.is_stop,0)=0")
+        cat_ids = self.category_subtree_ids(category_id=int(category_id or 0), category=category)
         cat_names = self.category_filter_names(category)
-        if cat_names:
+        # 有 category_id 时补齐名称（档案里大量 category_id 为空，仍靠 category 文本）
+        if cat_ids and not cat_names:
+            rows = self.list_categories()
+            by_id = {int(r.get("id") or 0): r for r in rows}
+            for i in cat_ids:
+                r = by_id.get(i)
+                if not r:
+                    continue
+                if r.get("name"):
+                    cat_names.append(str(r["name"]))
+                if r.get("name_path"):
+                    cat_names.append(str(r["name_path"]))
+            # 去重保序
+            seen_n: set[str] = set()
+            cat_names = [n for n in cat_names if n and not (n in seen_n or seen_n.add(n))]
+        cat_clauses: list[str] = []
+        if cat_ids and any(i != 0 for i in cat_ids):
+            real_ids = [i for i in cat_ids if i != 0]
+            placeholders = ",".join("?" * len(real_ids))
+            cat_clauses.append(f"COALESCE(p.category_id,0) IN ({placeholders})")
+            args_p.extend(real_ids)
+        if cat_ids == [0] or (cat_names == ["未分类"]):
+            cat_clauses.append(
+                "(COALESCE(p.category_id,0)=0 AND TRIM(COALESCE(p.category,'')) IN ('', '未分类'))"
+            )
+        if cat_names and cat_names != ["未分类"]:
             placeholders = ",".join("?" * len(cat_names))
             # 精确匹配叶子名，或 path 前缀（少数商品可能写成 端子类/TE）
-            where_p.append(
+            cat_clauses.append(
                 f"(p.category IN ({placeholders}) OR "
                 + " OR ".join(["p.category LIKE ?" for _ in cat_names])
                 + ")"
             )
             args_p.extend(cat_names)
             args_p.extend([f"{n}%" for n in cat_names])
+        if cat_clauses:
+            where_p.append("(" + " OR ".join(cat_clauses) + ")")
         if q.strip():
             where_p.append(
                 "(p.sku LIKE ? OR p.name LIKE ? OR IFNULL(p.barcode,'') LIKE ? OR IFNULL(p.mem_code,'') LIKE ?)"

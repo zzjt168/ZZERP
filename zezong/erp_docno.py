@@ -34,6 +34,9 @@ DOC_PREFIX: dict[str, str] = {
     "voucher": "KJPZ",
     "transfer": "ZZD",
     "acct_adjust": "ZHTZ",
+    "opening_stock": "QCKC",
+    "opening_ar": "QCYS",
+    "opening_ap": "QCYF",
 }
 
 DOC_PREFIX_TITLE: dict[str, str] = {

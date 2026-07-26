@@ -130,6 +130,7 @@ def auth_from_env() -> dict[str, str]:
 
 
 def auth_from_cdp(cdp: str = "http://127.0.0.1:9222") -> dict[str, str]:
+    """从已登录 Chrome 取鉴权。API 头 token 必须用 loginInfo.JWTModelToken（不是 jwtToken）。"""
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
@@ -140,34 +141,32 @@ def auth_from_cdp(cdp: str = "http://127.0.0.1:9222") -> dict[str, str]:
             if not browser.contexts:
                 return {}
             ctx = browser.contexts[0]
-            page = next((pg for pg in ctx.pages if "graspishop" in pg.url), ctx.pages[0])
-            if "login" in page.url:
+            pages = [pg for pg in ctx.pages if "graspishop" in pg.url]
+            page = next((pg for pg in pages if "workSpace" in pg.url), None) or (
+                pages[0] if pages else (ctx.pages[0] if ctx.pages else None)
+            )
+            if page is None:
                 return {}
             data = page.evaluate(
-                """() => {
-              const out = {};
-              for (let i = 0; i < localStorage.length; i++) {
-                const k = localStorage.key(i);
-                out[k] = localStorage.getItem(k);
-              }
-              return out;
-            }"""
+                """() => ({
+                  loginInfo: sessionStorage.getItem('loginInfo')
+                    || localStorage.getItem('loginInfo') || '',
+                  esn: sessionStorage.getItem('ESN')
+                    || localStorage.getItem('ESN') || '',
+                })"""
             )
             token = esn = None
-            for k, v in (data or {}).items():
-                if not v:
-                    continue
-                if k.lower() == "token":
-                    token = str(v).strip('"')
-                if k.lower() == "esn":
-                    esn = str(v).strip('"')
+            li_raw = (data or {}).get("loginInfo") or ""
+            if li_raw:
                 try:
-                    obj = json.loads(v) if str(v).startswith("{") else None
+                    li = json.loads(li_raw)
                 except Exception:
-                    obj = None
-                if isinstance(obj, dict):
-                    token = token or obj.get("token") or obj.get("Token")
-                    esn = esn or obj.get("esn") or obj.get("ESN")
+                    li = {}
+                if isinstance(li, dict):
+                    # 网页 API 鉴权必须用 JWTModelToken；jwtToken 会导致 RetCode -1
+                    token = li.get("JWTModelToken") or li.get("token") or li.get("Token")
+                    esn = li.get("ESN") or li.get("esn")
+            esn = esn or (data or {}).get("esn")
             if token and esn:
                 Path("/tmp/gjp_auth.json").write_text(
                     json.dumps({"token": token, "esn": esn}, ensure_ascii=False),
