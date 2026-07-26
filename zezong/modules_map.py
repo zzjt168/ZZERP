@@ -12,6 +12,24 @@ from typing import Any
 # 模块 ID → 元数据
 MODULES: list[dict[str, Any]] = [
     {
+        "id": "advisor",
+        "title": "经营参谋",
+        "owner": "老板 / 管理层 · Cursor 主维护",
+        "one_liner": "ERP+汇报+微信投喂 → 经营策略 / 人员 / 薪酬 初步判断",
+        "pain_points": [
+            "老板有判断，但数据散在管家婆、微信群、各人汇报里",
+            "管理层需要同一套「先看什么、先拍什么」的语言",
+            "薪酬与编制调整容易凭感觉，缺毛利与汇报对照",
+        ],
+        "ai_decisions": [
+            "本周经营策略该紧还是该攻？",
+            "谁该加资源、谁该观察、谁该谈绩效？",
+            "发薪与编制建议是否破毛利警戒线？",
+        ],
+        "data_feeds": ["ERP概况", "工作汇报", "微信投喂", "销售贡献", "人效薪酬", "Cursor简报"],
+        "status": "live",
+    },
+    {
         "id": "command",
         "title": "司令台",
         "owner": "总经理 / 总指挥",

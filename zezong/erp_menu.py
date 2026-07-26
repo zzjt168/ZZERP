@@ -196,15 +196,19 @@ FULL_MENU: list[dict[str, Any]] = [
                     _i("stock_transfer", "移仓单", status="live", can_new=True, doc_type="stock_transfer"),
                     _i("stock_check", "盘点单", status="live", can_new=True, doc_type="stock_check"),
                     _i("stock_adjust", "库存调整单", status="live", can_new=True, doc_type="stock_adjust"),
+                    _i("cost_adjust", "成本调整单", status="live", can_new=True, doc_type="stock_adjust"),
                     _i("other_in", "其他入库单", status="live", can_new=True, doc_type="other_in"),
                     _i("other_out", "其他出库单", status="live", can_new=True, doc_type="other_out"),
+                    _i("batch_check", "分量盘点单", status="live", can_new=True, doc_type="stock_check"),
                 ],
             ),
             _col(
                 "库存报表",
                 [
                     _i("stock_query", "库存查询", status="live"),
+                    _i("stock_history", "历史库存查询", status="live"),
                     _i("stock_dist", "库存分布表", status="live"),
+                    _i("rfid", "RFID报表", status="live"),
                     _i("turnover", "库存周转率报表", status="live"),
                 ],
             ),
@@ -224,6 +228,7 @@ FULL_MENU: list[dict[str, Any]] = [
         status="live",
         flyout_title="财务业务流程图",
         columns=[
+            # 对齐管家婆：左列单据 + 右列报表；预收/预付/核销单独一列，避免左列过长出滑块
             _col(
                 "财务业务",
                 [
@@ -231,7 +236,16 @@ FULL_MENU: list[dict[str, Any]] = [
                     _i("payment", "付款单", status="live", can_new=True, doc_type="payment"),
                     _i("other_expense", "其他费用单", status="live", can_new=True, doc_type="other_expense"),
                     _i("other_income", "其他收入单", status="live", can_new=True, doc_type="other_income"),
-                    _i("transfer", "账户转账单", status="live", can_new=True, doc_type="transfer"),
+                    _i("voucher", "会计凭证", status="live", can_new=True, doc_type="voucher"),
+                    _i("transfer", "账户转款单", status="live", can_new=True, doc_type="transfer"),
+                    _i("acct_adjust", "账户调整单", status="live", can_new=True, doc_type="acct_adjust"),
+                ],
+            ),
+            _col(
+                "预收预付",
+                [
+                    _i("pre_receipt", "预收款单", status="live", can_new=True, doc_type="pre_receipt"),
+                    _i("pre_payment", "预付款单", status="live", can_new=True, doc_type="pre_payment"),
                     _i("writeoff", "核销单", status="live", can_new=True, doc_type="writeoff"),
                 ],
             ),
@@ -318,6 +332,7 @@ FULL_MENU: list[dict[str, Any]] = [
                 [
                     _i("a_wh", "仓库档案", status="live"),
                     _i("a_logistics", "物流商档案", status="live"),
+                    _i("a_addr", "地址管理", status="live"),
                 ],
             ),
         ],
@@ -446,15 +461,20 @@ FULL_MENU: list[dict[str, Any]] = [
                 [
                     _i("smart_todo", "我的待办", status="live", module="todo"),
                     _i("smart_report", "工作汇报", status="live", module="report"),
-                    _i("smart_assist_doc", "AI助手录单", status="live", module="assist_doc", badge="AI"),
                 ],
             ),
             _col(
                 "经营指挥",
                 [
                     _i("smart_advisor", "经营参谋", status="live", module="advisor", badge="AI"),
+                    _i("smart_ai_order", "AI助手录单", status="live", module="ai_order", badge="AI"),
                     _i("smart_sales", "销售作战", status="live", module="sales"),
                     _i("smart_payroll", "人效薪酬", status="live", module="payroll"),
+                ],
+            ),
+            _col(
+                "决策组织",
+                [
                     _i("smart_cash", "资金风控", status="live", module="cash"),
                     _i("smart_command", "司令台", status="live", module="command"),
                     _i("smart_org", "组织人才", status="live", module="org"),

@@ -39,8 +39,7 @@
   POST /api/erp/stock/closing       {}  # 结存快照
   POST /api/erp/gjp/live_sync {mode:auto|pull|live|pending, kinds?, pagesize?}
   POST /api/erp/gjp/session   {token, esn}  # 本机保存网页会话（*.local.json）
-  POST /api/erp/ai-assist/parse   {text}  # 一句话意图分析（不落单）
-  POST /api/erp/ai-assist/create  {text, overrides?}  # 生成草稿单据
+  POST /api/erp/gjp/goods_list / goods_categories / goods_detail
 """
 from __future__ import annotations
 
@@ -540,6 +539,11 @@ def handle_erp_get(
             return {"ok": False, "error": "仅老板可查看模拟污染清单", "need": "erp.operators"}
         return list_pollution(_store(cfg)) | {"user": user}
 
+    if path == "/api/erp/ai-order/examples":
+        from .ai_order_assist import EXAMPLES
+
+        return {"ok": True, "examples": EXAMPLES, "user": user}
+
     if path.startswith("/api/erp/item/"):
         item_id = path.rsplit("/", 1)[-1]
         item = find_item(item_id)
@@ -558,33 +562,43 @@ def handle_erp_post(
 ) -> dict[str, Any]:
     from .erp_rbac import require_doc_write, require_perm
 
-    if path == "/api/erp/ai-assist/parse":
-        from .ai_assist_doc import parse_intent
+    store = _store(cfg)
 
-        text = str(body.get("text") or body.get("q") or "").strip()
-        prefer_llm = body.get("prefer_llm", True) is not False
+    if path == "/api/erp/ai-order/parse":
+        from .ai_order_assist import parse_utterance
+
+        text = str(body.get("text") or body.get("utterance") or "").strip()
+        use_llm = bool(body.get("use_llm", True))
         try:
-            return parse_intent(text, cfg, prefer_llm=prefer_llm) | {"user": user}
-        except Exception as e:  # noqa: BLE001
-            return {"ok": False, "error": f"意图分析失败：{e}"}
-
-    if path == "/api/erp/ai-assist/create":
-        from .ai_assist_doc import create_draft_from_intent
-
-        text = str(body.get("text") or body.get("q") or "").strip()
-        overrides = body.get("overrides") if isinstance(body.get("overrides"), dict) else {}
-        # 允许顶层直接改 doc_type/partner/lines
-        for k in ("doc_type", "partner", "warehouse", "note", "lines"):
-            if k in body and k not in overrides:
-                overrides[k] = body[k]
-        try:
-            return create_draft_from_intent(text, cfg, user=user, overrides=overrides)
+            draft = parse_utterance(text, store, cfg, use_llm=use_llm)
+            return {**draft, "user": user}
         except ValueError as e:
             return {"ok": False, "error": str(e)}
-        except Exception as e:  # noqa: BLE001
-            return {"ok": False, "error": f"生成草稿失败：{e}"}
 
-    store = _store(cfg)
+    if path == "/api/erp/ai-order/create":
+        from .ai_order_assist import create_draft_from_parse, parse_utterance
+
+        parsed = body.get("draft") if isinstance(body.get("draft"), dict) else None
+        text = str(body.get("text") or body.get("utterance") or "").strip()
+        use_llm = bool(body.get("use_llm", True))
+        try:
+            if not parsed:
+                if not text:
+                    return {"ok": False, "error": "请先说一句话或提交草稿预览"}
+                parsed = parse_utterance(text, store, cfg, use_llm=use_llm)
+            # 允许前端改过类型/往来/明细
+            for k in ("doc_type", "partner", "warehouse", "note", "lines"):
+                if k in body and body[k] is not None:
+                    parsed[k] = body[k]
+            dtype = str(parsed.get("doc_type") or "so")
+            denied = require_doc_write(user, dtype)
+            if denied:
+                return denied
+            result = create_draft_from_parse(store, parsed, user=user)
+            return {**result, "user": user}
+        except ValueError as e:
+            return {"ok": False, "error": str(e)}
+
     if path == "/api/erp/docs":
         dtype = str(body.get("type") or "").strip()
         if dtype not in DOC_TYPES:

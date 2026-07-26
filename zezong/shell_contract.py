@@ -111,16 +111,18 @@ def check_shell_contract() -> list[dict[str, Any]]:
         }
     )
 
-    # 4) 飞出非空（除 overview/favorites/divider/smart）
+    # 4) 飞出非空（除 overview/favorites；AI智管须有下级）
     empty_flyouts = []
     for nav in FULL_MENU:
         nid = nav.get("id")
-        if nid in {"favorites", "overview", "smart_divider"} or nav.get("kind") == "smart":
+        if nid in {"favorites", "overview", "menu_settings"} or nav.get("kind") == "footer":
             continue
         cols = nav.get("columns") or []
         n = sum(len(c.get("items") or []) for c in cols)
-        if n == 0:
-            empty_flyouts.append(nid)
+        # 需要飞出的入口：带 columns 的 erp 导航，或 AI智管
+        if nid == "ai_smart" or (nav.get("kind") != "smart" and "columns" in nav):
+            if n == 0:
+                empty_flyouts.append(nid)
     results.append(
         {
             "id": "flyout_then_item",
