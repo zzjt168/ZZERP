@@ -33,6 +33,8 @@
   POST /api/erp/docs/update   {id, partner?, warehouse?, lines?, amount?, note?}  # 仅草稿
   POST /api/erp/docs/confirm  {id}
   POST /api/erp/docs/void     {id}
+  POST /api/erp/docs/red-storno {id}  # 红冲：生成红字对冲单（≠退货≠删除）
+  POST /api/erp/docs/return-from-order {id, convert_qtys?}  # 退货：开销退/进退（订单或销售/进货单）
   POST /api/erp/absorb        {}  # 一键：导出+pull+live+pending
   GET  /api/erp/stock/cost-recalc?dry=1
   POST /api/erp/stock/cost-recalc   {dry_run?}
@@ -577,6 +579,11 @@ def handle_erp_get(
             return {"ok": False, "error": "仅老板可查看模拟污染清单", "need": "erp.operators"}
         return list_pollution(_store(cfg)) | {"user": user}
 
+    if path == "/api/erp/onboarding":
+        from .onboarding_guide import build_guide
+
+        return build_guide(_store(cfg), user=user)
+
     if path == "/api/erp/ai-order/examples":
         from .ai_order_assist import EXAMPLES
 
@@ -601,6 +608,19 @@ def handle_erp_post(
     from .erp_rbac import require_doc_write, require_perm
 
     store = _store(cfg)
+
+    if path == "/api/erp/onboarding/mark":
+        from .onboarding_guide import mark_task
+
+        try:
+            return mark_task(
+                store,
+                str(body.get("task_key") or body.get("id") or ""),
+                done=bool(body.get("done", True)),
+                user=user,
+            )
+        except ValueError as e:
+            return {"ok": False, "error": str(e)}
 
     if path == "/api/erp/ai-order/parse":
         from .ai_order_assist import parse_utterance
@@ -921,6 +941,67 @@ def handle_erp_post(
                 return denied
             doc = store.recall_order(doc_id, user=user)
             return {"ok": True, "doc": doc}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/docs/return-from-order":
+        try:
+            doc_id = int(body.get("id") or 0)
+            existing = store.get_document(doc_id)
+            src = str(existing.get("doc_type") or "")
+            mapping = {
+                "so": "sales_return",
+                "po": "purchase_return",
+                "outbound": "sales_return",
+                "inbound": "purchase_return",
+            }
+            target = mapping.get(src, "")
+            if not target:
+                return {
+                    "ok": False,
+                    "error": "退货只能从销售订单/销售单或进货订单/进货单开。开错单请用红冲。",
+                }
+            denied = require_doc_write(user, target)
+            if denied:
+                return denied
+            convert_qtys = None
+            if isinstance(body.get("convert_qtys"), dict):
+                convert_qtys = {str(k): float(v or 0) for k, v in body["convert_qtys"].items()}
+            elif isinstance(body.get("lines"), list):
+                convert_qtys = {}
+                for ln in body["lines"]:
+                    if not isinstance(ln, dict):
+                        continue
+                    key = str(ln.get("sku") or ln.get("product_name") or ln.get("name") or "").strip()
+                    if key:
+                        convert_qtys[key] = float(ln.get("qty") or 0)
+            post_now = body.get("post_now")
+            if post_now is None:
+                post_now = True
+            doc = store.create_return_document(
+                doc_id,
+                user=user,
+                convert_qtys=convert_qtys,
+                post_now=bool(post_now),
+            )
+            return {"ok": True, "doc": doc}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/docs/red-storno":
+        try:
+            doc_id = int(body.get("id") or 0)
+            existing = store.get_document(doc_id)
+            denied = require_doc_write(user, str(existing.get("doc_type") or ""))
+            if denied:
+                return denied
+            result = store.red_storno_document(doc_id, user=user)
+            return {
+                "ok": True,
+                "doc": result.get("red"),
+                "original": result.get("original"),
+                "red": result.get("red"),
+            }
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": str(e)}
 

@@ -545,6 +545,7 @@ FULL_MENU: list[dict[str, Any]] = [
             _col(
                 "经营指挥",
                 [
+                    _i("smart_onboard", "新手入门", status="live", module="onboard", badge="入门"),
                     _i("smart_advisor", "经营参谋", status="live", module="advisor", badge="AI"),
                     _i("smart_ai_order", "AI助手录单", status="live", module="ai_order", badge="AI"),
                     _i("smart_sales", "销售作战", status="live", module="sales"),

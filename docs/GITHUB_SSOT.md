@@ -25,6 +25,7 @@
 | 操作员账号 / 登录配权 | `zezong/operators_store.py` · `docs/OPERATORS_SSOT.md` |
 | 岗位权限（红亮黑灭） | `zezong/post_perm_catalog.py` · `docs/POST_PERMISSIONS_UI.md` |
 | AI 助手录单 | `zezong/ai_order_assist.py` · `docs/AI_ORDER_ASSIST.md` |
+| 新手入门（四步上手） | `zezong/onboarding_guide.py` · `docs/ONBOARDING_GUIDE.md` |
 
 ## 日常命令
 

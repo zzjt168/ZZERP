@@ -94,6 +94,7 @@
                 <span class="val" id="auditNotifyVal">0</span>
               </button>
             </div>
+            <button type="button" class="btn-red" id="btnHomeOnboard" style="width:100%;margin-top:12px">新手入门 · 四步上手</button>
           </div>
         </div>
 
@@ -994,8 +995,8 @@
   const money = (n) => Number(n || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const statusCls = (s) => {
     if (s === 'confirmed' || s === 'posted' || s === 'done' || s === 'completed' || s === '已完成' || s === '全部调用') return 'status-ok';
-    if (s === 'partial' || s === '部分调用' || s === '已过账') return 'status-posted';
-    if (s === 'void' || s === '已作废') return 'status-void';
+    if (s === 'partial' || s === '部分调用' || s === '已过账' || s === '红冲单') return 'status-posted';
+    if (s === 'void' || s === '已作废' || s === '已红冲') return 'status-void';
     return 'status-draft';
   };
   const statusText = (s, row) => {
@@ -1677,11 +1678,11 @@
       });
     }
     // 其它智管技能（可从飞出挂入）
-    const SMART_MODS = { todo: 1, report: 1, payroll: 1, sales: 1, cash: 1, command: 1, org: 1, ai_order: 1, advisor: 1, seal: 1 };
+    const SMART_MODS = { todo: 1, report: 1, payroll: 1, sales: 1, cash: 1, command: 1, org: 1, ai_order: 1, advisor: 1, seal: 1, onboard: 1 };
     const SMART_ID_MOD = {
       smart_todo: 'todo', smart_report: 'report', smart_payroll: 'payroll', smart_sales: 'sales',
       smart_cash: 'cash', smart_command: 'command', smart_org: 'org', smart_ai_order: 'ai_order',
-      smart_advisor: 'advisor', smart_seal: 'seal',
+      smart_advisor: 'advisor', smart_seal: 'seal', smart_onboard: 'onboard',
     };
     const smartMod = (it.module && SMART_MODS[it.module]) ? it.module : (SMART_ID_MOD[id] || '');
     if (smartMod) {
@@ -1805,7 +1806,15 @@
       openSettingsHub(id, it.title || id);
       return;
     }
-    if (id === 's_backup' || id === 'svc_guide' || id === 's_init') {
+    if (id === 'svc_guide' || id === 'smart_onboard') {
+      return openSmartModule({
+        module: 'onboard',
+        title: title || '新手入门',
+        id: id || 'svc_guide',
+        blurb: '建档案 → 录期初 → 做业务 → 看报表',
+      });
+    }
+    if (id === 's_backup' || id === 's_init') {
       openArchiveOrGuide(id, it.title || id);
       return;
     }
@@ -2002,15 +2011,12 @@
     renderTabs();
     const body = $('soonBody');
     if (id === 'svc_guide') {
-      body.innerHTML = `<div class="card"><h3>新手入门</h3>
-        <ol style="line-height:1.8">
-          <li>销售下<strong>销售订单</strong>（或工作台快速开单）</li>
-          <li>仓库把销订<strong>转销售单过账</strong>、做进货/移仓</li>
-          <li>财务开<strong>收款/付款</strong></li>
-          <li>试用清单见服务器 docs/TRIAL_WEEK_CHECKLIST.md</li>
-        </ol>
-        <p style="color:#64748b">分权：销售不能直接出库/收款，这是故意的（对齐管家婆）。</p></div>`;
-      return;
+      return openSmartModule({
+        module: 'onboard',
+        title: title || '新手入门',
+        id: 'svc_guide',
+        blurb: '建档案 → 录期初 → 做业务 → 看报表',
+      });
     }
     if (id === 's_backup') {
       const j = await api('/api/erp/overview?period=month').catch(() => ({}));
@@ -2805,7 +2811,7 @@
     const chips = orderLike
       ? [
           ['', '全部'], ['draft', '草稿'], ['confirmed', '已过账'],
-          ['partial', '部分调用'], ['done', '已完成'], ['void', '已作废'],
+          ['partial', '部分调用'], ['done', '已完成'],
         ]
       : [
           ['', '全部'], ['draft', '草稿'], ['confirmed', '已过账'], ['void', '已作废'],
@@ -2966,10 +2972,11 @@
             <span class="doc-more-wrap">
               <button type="button" class="link doc-more-btn">更多</button>
               <div class="doc-more-menu" hidden>
-                <button type="button" data-act="copy" data-id="${r.id}">复制单据</button>
-                <button type="button" data-act="recall" data-id="${r.id}" ${r.status === 'confirmed' ? '' : 'disabled'}>撤回</button>
+                <button type="button" data-act="copy" data-id="${r.id}">复制草稿</button>
+                <button type="button" data-act="recall" data-id="${r.id}" ${r.status === 'confirmed' ? '' : 'disabled'}>弃审</button>
+                <button type="button" data-act="return" data-id="${r.id}" ${r.status === 'confirmed' ? '' : 'disabled'}>退货</button>
                 <button type="button" data-act="force-complete" data-id="${r.id}" ${(r.status === 'confirmed' && r.gjp_state !== '已完成') ? '' : 'disabled'}>强制完成</button>
-                <button type="button" data-act="force-delete" data-id="${r.id}" ${(r.status === 'draft' || r.status === 'void') ? '' : 'disabled'}>强制删除</button>
+                <button type="button" data-act="force-delete" data-id="${r.id}">强制删除</button>
                 <button type="button" data-act="open" data-id="${r.id}">详情</button>
               </div>
             </span>
@@ -3043,10 +3050,34 @@
             return;
           }
           if (act === 'recall') {
-            if (!confirm('撤回过账？将回到草稿（须尚未转出进货单/销售单）')) return;
+            if (!confirm('弃审？将回到草稿，可修改后再过账。\n若已转出销售单/进货单，须先删除那些正式单。')) return;
             const j = await api('/api/erp/docs/recall', { method: 'POST', body: JSON.stringify({ id }) });
-            if (!j.ok) { toast(j.error || '撤回失败', 'err'); return; }
-            toast('已撤回为草稿');
+            if (!j.ok) { toast(j.error || '弃审失败', 'err'); return; }
+            toast('已弃审为草稿');
+            loadDocs();
+            return;
+          }
+          if (act === 'return') {
+            const j0 = await api('/api/erp/docs/' + id);
+            if (!j0.ok) { toast(j0.error || '打不开', 'err'); return; }
+            const qtys = await promptReturnOrder(j0.doc || {});
+            if (qtys == null) return;
+            const j = await api('/api/erp/docs/return-from-order', {
+              method: 'POST',
+              body: JSON.stringify({ id, convert_qtys: Object.keys(qtys).length ? qtys : undefined }),
+            });
+            if (!j.ok) { toast(j.error || '退货失败', 'err'); return; }
+            toast('退货单已过账 ' + (j.doc && j.doc.doc_no) + ' · 货物已入库/出库');
+            openDocDetail(j.doc.id);
+            loadDocs();
+            return;
+          }
+          if (act === 'red') {
+            if (!confirm('红冲本单？\n会生成一张红字对冲单并过账，原单保留为「已红冲」。\n这不是退货：货若在客户手里，请用「退货」而不是红冲。')) return;
+            const j = await api('/api/erp/docs/red-storno', { method: 'POST', body: JSON.stringify({ id }) });
+            if (!j.ok) { toast(j.error || '红冲失败', 'err'); return; }
+            toast('已红冲 → ' + (j.red && j.red.doc_no));
+            openDocDetail(j.red.id);
             loadDocs();
             return;
           }
@@ -3059,7 +3090,7 @@
             return;
           }
           if (act === 'force-delete') {
-            if (!confirm('强制删除？不可恢复')) return;
+            if (!confirm('强制删除？不可恢复。\n订单若已转正式单，须先删销售单/进货单。')) return;
             const j = await api('/api/erp/docs/force-delete', { method: 'POST', body: JSON.stringify({ id }) });
             if (!j.ok) { toast(j.error || '删除失败', 'err'); return; }
             toast('已删除');
@@ -3088,12 +3119,11 @@
     const targetLab = dtype === 'po' ? '进货单' : '销售单';
     const alreadyHint = (d.convert_remaining_qty != null)
       ? `（剩余可转 ${d.convert_remaining_qty}）` : '';
-    const lines = (d.lines || []).map((ln, i) => {
+    const lines = (d.lines || []).map((ln) => {
       const key = String(ln.sku || ln.product_name || '').trim();
       const qty = Number(ln.qty || 0);
-      return { key, sku: ln.sku || '', name: ln.product_name || ln.name || '', qty, i };
+      return { key, sku: ln.sku || '', name: ln.product_name || ln.name || '', qty };
     }).filter((x) => x.key && x.qty > 0);
-    // 简单交互：先问模式
     const mode = prompt(
       `转出为${targetLab}${alreadyHint}\n输入 all=全部剩余；或输入数字=第一行本次数量；取消则退出`,
       'all'
@@ -3101,14 +3131,13 @@
     if (mode == null) return null;
     const m = String(mode).trim().toLowerCase();
     if (m === '' || m === 'all' || m === '全部') {
-      return {}; // empty → backend 转全部剩余
+      return {};
     }
     const n = Number(m);
     if (!(n > 0) || !lines.length) {
       toast('请输入 all 或大于0的数量', 'err');
       return null;
     }
-    // 多行时弹第二次：按「货号:数量,货号:数量」；单行直接用
     if (lines.length === 1) {
       return { [lines[0].key]: n };
     }
@@ -3133,6 +3162,27 @@
       return null;
     }
     return map;
+  }
+
+  /** 订单退货：默认全量；可填本次退货数量 */
+  async function promptReturnOrder(d) {
+    const dtype = d.doc_type || '';
+    const lab = dtype === 'po' ? '进货退货（出库）' : '销售退货（入库）';
+    const mode = prompt(
+      `从本订单开${lab}并过账\n输入 all=按订单数量全退；或输入数字=第一行本次退货数`,
+      'all'
+    );
+    if (mode == null) return null;
+    const m = String(mode).trim().toLowerCase();
+    if (m === '' || m === 'all' || m === '全部') return {};
+    const n = Number(m);
+    const lines = (d.lines || []).filter((ln) => Number(ln.qty || 0) > 0);
+    if (!(n > 0) || !lines.length) {
+      toast('请输入 all 或大于0的数量', 'err');
+      return null;
+    }
+    const key = String(lines[0].sku || lines[0].product_name || '').trim();
+    return { [key]: n };
   }
 
   async function convertSelectedOrders() {
@@ -4707,6 +4757,7 @@
       if (mod === 'command') { await renderSmartCommand(body, title, nav); return; }
       if (mod === 'advisor') { await renderSmartAdvisor(body, title, nav, seq); return; }
       if (mod === 'ai_order') { await renderSmartAiOrder(body, title, nav); return; }
+      if (mod === 'onboard') { await renderOnboardingGuide(body, title); return; }
       if (mod === 'org') { await renderSmartOrg(body, title, nav); return; }
       if (body.dataset.loadSeq !== String(seq)) return;
       body.innerHTML = `<div class="card"><h3>${title}</h3><p>${nav.blurb || ''} · 已挂菜单。</p></div>`;
@@ -4714,6 +4765,150 @@
       if (body.dataset.loadSeq !== String(seq)) return;
       body.innerHTML = `<div class="card empty">${title}：${e.message || '加载失败'}</div>`;
     }
+  }
+
+  async function renderOnboardingGuide(body, title) {
+    let guide = null;
+    let stepId = '';
+    let taskId = '';
+
+    const goTo = (goto) => {
+      if (!goto || typeof goto !== 'object') return;
+      const t = goto.type;
+      if (t === 'menu' && goto.id) {
+        openItem({ id: goto.id, title: goto.title || goto.id, status: 'live' });
+        return;
+      }
+      if (t === 'doc' && goto.doc_type) {
+        openItem({ id: goto.doc_type, title: goto.title || goto.doc_type, doc_type: goto.doc_type, status: 'live' });
+        return;
+      }
+      if (t === 'module' && goto.module) {
+        openSmartModule({ module: goto.module, title: goto.title || goto.module, id: 'smart_' + goto.module });
+        return;
+      }
+      if (t === 'action' && goto.id === 'absorb') {
+        const b = $('btnAbsorb');
+        if (b) b.click();
+        else alert('请点顶部「吸收管家婆」');
+        return;
+      }
+      if (t === 'doc_help') {
+        alert(
+          '业务闭环精髓（必记）：\n\n'
+          + '1）建档案：员工/商品/客户/供应商\n'
+          + '2）录期初：库存与往来摸清（或吸收管家婆）\n'
+          + '3）做业务：销订→仓库出库→财务收款；进货订→仓库入库→付款\n'
+          + '4）看报表：库存/销售/对账\n\n'
+          + '铁律：销售开单不出库；采购开单不收货；动库存只有仓库。\n'
+          + '详文：docs/ERP_CORE_FLOW_AND_ER.md'
+        );
+      }
+    };
+
+    const paint = async () => {
+      body.innerHTML = '<div class="card">新手入门加载中…</div>';
+      try {
+        guide = await api('/api/erp/onboarding');
+      } catch (e) {
+        body.innerHTML = `<div class="card empty">${e.message || '加载失败'}</div>`;
+        return;
+      }
+      if (!guide || guide.ok === false) {
+        body.innerHTML = `<div class="card empty">${(guide && guide.error) || '加载失败'}</div>`;
+        return;
+      }
+      if (!stepId) stepId = guide.current_step || (guide.steps && guide.steps[0] && guide.steps[0].id) || 'archives';
+      const step = (guide.steps || []).find((s) => s.id === stepId) || (guide.steps || [])[0];
+      if (!step) {
+        body.innerHTML = '<div class="card empty">暂无入门步骤</div>';
+        return;
+      }
+      if (!taskId || !(step.tasks || []).some((t) => t.id === taskId)) {
+        const firstOpen = (step.tasks || []).find((t) => !t.done);
+        taskId = (firstOpen && firstOpen.id) || ((step.tasks || [])[0] && (step.tasks || [])[0].id) || '';
+      }
+      const task = (step.tasks || []).find((t) => t.id === taskId) || (step.tasks || [])[0];
+      const pct = (guide.progress && guide.progress.pct) || 0;
+      const stepBar = (guide.steps || []).map((s, i) => {
+        const on = s.id === step.id ? ' on' : '';
+        const done = s.complete ? ' done' : '';
+        return `<button type="button" class="ob-step${on}${done}" data-step="${s.id}">
+          <span class="ob-n">${i + 1}</span>
+          <span class="ob-t">${s.title}</span>
+          <span class="ob-p">${s.done_count}/${s.task_count}</span>
+        </button>`;
+      }).join('');
+      const taskTabs = (step.tasks || []).map((t) =>
+        `<button type="button" class="ob-task-tab${t.id === (task && task.id) ? ' on' : ''}${t.done ? ' done' : ''}" data-task="${t.id}">${t.title}${t.done ? ' ✓' : ''}</button>`
+      ).join('');
+      const counts = guide.counts || {};
+      const tip = task
+        ? `<div class="ob-why"><strong>为什么要做：</strong>${task.desc || ''}</div>
+           <div class="ob-actions">
+             <button type="button" class="btn-red" id="obGo">去新增 / 去办理</button>
+             <button type="button" class="btn-ghost" id="obMark">${task.done ? '取消完成标记' : '我已完成'}</button>
+           </div>
+           <p class="ob-meta">${task.auto_done ? '系统已检测到相关数据 ✓' : (task.manual_done ? '你已手动勾选完成' : '完成后点「我已完成」，或做完业务后自动点亮')}</p>`
+        : '<p class="empty">本步暂无任务</p>';
+
+      body.innerHTML = `<div class="ob-page">
+        <div class="ob-hd">
+          <div>
+            <h3>${title || '新手入门'}</h3>
+            <p class="smart-sub">${guide.thesis || ''}</p>
+          </div>
+          <div class="ob-pct"><span>${pct}%</span><small>总进度 ${guide.progress.done}/${guide.progress.total}</small></div>
+        </div>
+        <div class="ob-steps">${stepBar}</div>
+        <div class="ob-iron">${(guide.iron_rules || []).map((r) => `<span>${r}</span>`).join('')}</div>
+        <div class="card ob-main">
+          <div class="ob-step-title">第 ${(guide.steps || []).findIndex((s) => s.id === step.id) + 1} 步 · ${step.title}</div>
+          <p class="ob-blurb">${step.blurb || ''}</p>
+          <div class="ob-task-tabs">${taskTabs}</div>
+          <div class="ob-task-body">
+            <h4>${(task && task.title) || ''}</h4>
+            ${tip}
+          </div>
+        </div>
+        <div class="card ob-stats">
+          <h4>账套现状（自动检测）</h4>
+          <div class="ob-stat-grid">
+            <div><b>${counts.operators || 0}</b><span>操作员</span></div>
+            <div><b>${counts.products || 0}</b><span>商品</span></div>
+            <div><b>${counts.customers || 0}</b><span>客户</span></div>
+            <div><b>${counts.suppliers || 0}</b><span>供应商</span></div>
+            <div><b>${counts.inventory || 0}</b><span>有库存 SKU</span></div>
+            <div><b>${counts.so_confirmed || 0}</b><span>已过账销订</span></div>
+            <div><b>${counts.outbound_confirmed || 0}</b><span>已过账出库</span></div>
+            <div><b>${counts.cash_confirmed || 0}</b><span>收付款单</span></div>
+          </div>
+        </div>
+      </div>`;
+
+      body.querySelectorAll('.ob-step').forEach((b) => {
+        b.onclick = () => { stepId = b.dataset.step; taskId = ''; paint(); };
+      });
+      body.querySelectorAll('.ob-task-tab').forEach((b) => {
+        b.onclick = () => { taskId = b.dataset.task; paint(); };
+      });
+      if ($('obGo') && task) $('obGo').onclick = () => goTo(task.goto);
+      if ($('obMark') && task) {
+        $('obMark').onclick = async () => {
+          try {
+            await api('/api/erp/onboarding/mark', {
+              method: 'POST',
+              body: JSON.stringify({ task_key: task.task_key, done: !task.done }),
+            });
+            await paint();
+            toast(task.done ? '已取消标记' : '已记为完成');
+          } catch (e) {
+            alert(e.message || '标记失败');
+          }
+        };
+      }
+    };
+    await paint();
   }
 
   async function renderSmartSeal(body, title) {
@@ -6183,16 +6378,28 @@
     const confirmBtn = (d.status === 'draft' && canWriteDocType(dtype))
       ? `<button type="button" class="btn-red" id="btnDocConfirm" style="margin-left:8px">${(dtype === 'so' || dtype === 'po') ? '过账订单' : '过账'}</button>`
       : '';
-    const voidBtn = (d.status !== 'void' && canWriteDocType(dtype))
+    const voidBtn = (d.status === 'draft' && canWriteDocType(dtype) && dtype !== 'so' && dtype !== 'po')
       ? `<button type="button" class="btn-ghost" id="btnDocVoid" style="margin-left:8px">作废</button>`
       : '';
-    const recallBtn = ((dtype === 'so' || dtype === 'po') && d.status === 'confirmed' && canWriteDocType(dtype)
-      && !['已完成', '全部调用', '部分调用'].includes(String(d.gjp_state || '')))
-      ? `<button type="button" class="btn-ghost" id="btnDocRecall" style="margin-left:8px">撤回</button>` : '';
+    const redBtn = (d.status === 'confirmed' && canWriteDocType(dtype)
+      && !['so', 'po'].includes(dtype)
+      && !['已红冲', '红冲单'].includes(String(d.gjp_state || ''))
+      && ['outbound','inbound','sales_return','purchase_return','other_in','other_out','stock_adjust','receipt','payment','other_expense','other_income','pre_receipt','pre_payment','acct_adjust','writeoff'].includes(dtype))
+      ? `<button type="button" class="btn-ghost" id="btnDocRed" style="margin-left:8px">红冲</button>`
+      : '';
+    const recallBtn = ((dtype === 'so' || dtype === 'po') && d.status === 'confirmed' && canWriteDocType(dtype))
+      ? `<button type="button" class="btn-ghost" id="btnDocRecall" style="margin-left:8px">弃审</button>` : '';
+    const returnBtn = ((((dtype === 'so' || dtype === 'outbound') && canWriteDocType('sales_return'))
+      || ((dtype === 'po' || dtype === 'inbound') && canWriteDocType('purchase_return')))
+      && d.status === 'confirmed'
+      && !['已红冲', '红冲单'].includes(String(d.gjp_state || '')))
+      ? `<button type="button" class="btn-ghost" id="btnDocReturn" style="margin-left:8px">退货</button>` : '';
+    const forceDelBtn = ((dtype === 'so' || dtype === 'po') && canWriteDocType(dtype))
+      ? `<button type="button" class="btn-ghost" id="btnDocForceDel" style="margin-left:8px">强制删除</button>` : '';
     const forceDoneBtn = ((dtype === 'so' || dtype === 'po') && d.status === 'confirmed' && d.gjp_state !== '已完成' && canWriteDocType(dtype))
       ? `<button type="button" class="btn-ghost" id="btnDocForceDone" style="margin-left:8px">强制完成</button>` : '';
     const copyBtn = canWriteDocType(dtype)
-      ? `<button type="button" class="btn-ghost" id="btnDocCopy" style="margin-left:8px">复制单据</button>` : '';
+      ? `<button type="button" class="btn-ghost" id="btnDocCopy" style="margin-left:8px">复制草稿</button>` : '';
     const whLine = d.warehouse_to
       ? `<div><b>出仓→入仓</b> ${d.warehouse || '—'} → ${d.warehouse_to}</div>`
       : `<div><b>默认仓</b> ${d.warehouse || '—'} <span style="color:#94a3b8;font-size:12px">（明细可分仓）</span></div>`;
@@ -6202,12 +6409,18 @@
       ? ''
       : `<tr><td colspan="10"><div class="empty">暂无明细 · 点「改单」补录，或顶栏「吸收管家婆」</div></td></tr>`;
     const orderFlowHint = (dtype === 'so' || dtype === 'po')
-      ? `<p style="color:#0f766e;font-size:13px;margin:8px 0">订单状态：<b>草稿 → 已过账 → 部分调用 → 已完成</b>。一次只到/发一部分就选「部分数量」转单；剩余发完后自动变已完成。</p>`
+      ? `<p style="color:#0f766e;font-size:13px;margin:8px 0">订单四态：<b>草稿 → 已过账 → 部分调用 → 已完成</b>（无「已作废」）。弃审/强制删除前须先删掉已转的销售单/进货单。客户真退货点「退货」；开错单不要用退货。</p>`
+      : '';
+    const billHint = ['outbound','inbound','sales_return','purchase_return'].includes(dtype)
+      ? `<p style="color:#0f766e;font-size:13px;margin:8px 0"><b>退货</b>＝客户/供应商真退货，开退货单入库/出库。<b>红冲</b>＝单据开错，生成红字对冲（原单+红字成对留痕），不是退货、也不是删除。</p>`
+      : '';
+    const childHint = (dtype === 'so' || dtype === 'po') && Number(d.child_bill_count || 0) > 0
+      ? `<p style="color:#b45309;font-size:13px">已转出正式单 ${d.child_bill_count} 张：${(d.child_bill_nos || []).join('、') || '—'}（房子还在，不能弃审/删订单）</p>`
       : '';
     $('docDetailBody').innerHTML = `
       <div class="toolbar" style="margin-bottom:10px">
         <span class="${statusCls(d.gjp_state || d.status)}">${statusText(d.status, d)}</span>
-        ${editBtn}${confirmBtn}${convertBtn}${recallBtn}${forceDoneBtn}${copyBtn}${voidBtn}
+        ${editBtn}${confirmBtn}${convertBtn}${returnBtn}${redBtn}${recallBtn}${forceDoneBtn}${copyBtn}${forceDelBtn}${voidBtn}
         <button type="button" class="btn-ghost" id="btnDocPrint" style="margin-left:8px">打印</button>
         <button type="button" class="btn-ghost" id="btnDocReload" style="margin-left:8px">刷新明细</button>
       </div>
@@ -6223,6 +6436,8 @@
       </div>
       <p style="color:#64748b;font-size:12px;margin:8px 0">金额 = 数量 × 折后单价；折扣为系数（如 0.95 = 95 折）</p>
       ${orderFlowHint}
+      ${billHint}
+      ${childHint}
       ${stockHint ? `<p style="color:#b45309;font-size:13px">${stockHint}</p>` : ''}
       <div class="table-wrap" style="margin-top:12px">
         <table class="gjp"><thead><tr><th>#</th><th>商品编号</th><th>商品名称</th><th>仓库</th><th>单位</th><th>数量</th><th>${priceHead}</th><th>折扣</th><th>折后单价</th><th>金额(元)</th></tr></thead>
@@ -6271,7 +6486,7 @@
     const btnVoid = $('btnDocVoid');
     if (btnVoid) {
       btnVoid.onclick = async () => {
-        if (!confirm('确认作废本单？')) return;
+        if (!confirm('确认作废本草稿？已过账单请用「红冲」，不要作废。')) return;
         const j = await api('/api/erp/docs/void', { method: 'POST', body: JSON.stringify({ id: d.id }) });
         if (!j.ok) { toast(j.error || '作废失败', 'err'); return; }
         toast('已作废');
@@ -6279,14 +6494,63 @@
         refreshHome();
       };
     }
+    const btnRed = $('btnDocRed');
+    if (btnRed) {
+      btnRed.onclick = async () => {
+        if (!confirm('红冲本单？\n生成红字对冲单并过账，原单标「已红冲」成对留痕。\n客户真退货请点「退货」，不要红冲。')) return;
+        btnRed.disabled = true;
+        try {
+          const j = await api('/api/erp/docs/red-storno', { method: 'POST', body: JSON.stringify({ id: d.id }) });
+          if (!j.ok) { toast(j.error || '红冲失败', 'err'); btnRed.disabled = false; return; }
+          toast('已红冲 → ' + (j.red && j.red.doc_no));
+          openDocDetail(j.red.id);
+          refreshHome();
+        } catch (e) {
+          toast(e.message || '红冲失败', 'err');
+          btnRed.disabled = false;
+        }
+      };
+    }
     const btnRecall = $('btnDocRecall');
     if (btnRecall) {
       btnRecall.onclick = async () => {
-        if (!confirm('撤回过账？回到草稿（须尚未转单）')) return;
+        if (!confirm('弃审？回到草稿后可修改再过账。\n若已转销售单/进货单，须先删除那些正式单。')) return;
         const j = await api('/api/erp/docs/recall', { method: 'POST', body: JSON.stringify({ id: d.id }) });
-        if (!j.ok) { toast(j.error || '撤回失败', 'err'); return; }
-        toast('已撤回为草稿');
+        if (!j.ok) { toast(j.error || '弃审失败', 'err'); return; }
+        toast('已弃审为草稿');
         openDocDetail(d.id);
+        refreshHome();
+      };
+    }
+    const btnReturn = $('btnDocReturn');
+    if (btnReturn) {
+      btnReturn.onclick = async () => {
+        const qtys = await promptReturnOrder(d);
+        if (qtys == null) return;
+        btnReturn.disabled = true;
+        try {
+          const j = await api('/api/erp/docs/return-from-order', {
+            method: 'POST',
+            body: JSON.stringify({ id: d.id, convert_qtys: Object.keys(qtys).length ? qtys : undefined }),
+          });
+          if (!j.ok) { toast(j.error || '退货失败', 'err'); btnReturn.disabled = false; return; }
+          toast('退货单已过账 ' + (j.doc && j.doc.doc_no));
+          openDocDetail(j.doc.id);
+          refreshHome();
+        } catch (e) {
+          toast(e.message || '退货失败', 'err');
+          btnReturn.disabled = false;
+        }
+      };
+    }
+    const btnForceDel = $('btnDocForceDel');
+    if (btnForceDel) {
+      btnForceDel.onclick = async () => {
+        if (!confirm('强制删除本订单？不可恢复。\n若已转正式单，请先删除销售单/进货单。')) return;
+        const j = await api('/api/erp/docs/force-delete', { method: 'POST', body: JSON.stringify({ id: d.id }) });
+        if (!j.ok) { toast(j.error || '删除失败', 'err'); return; }
+        toast('已删除');
+        showTab('home');
         refreshHome();
       };
     }
@@ -6351,6 +6615,14 @@
       closeFlyout();
       onNav({ id: 'menu_settings', title: '菜单设置', kind: 'footer', status: 'live' });
     };
+  }
+  if ($('btnHomeOnboard')) {
+    $('btnHomeOnboard').onclick = () => openSmartModule({
+      module: 'onboard',
+      title: '新手入门',
+      id: 'svc_guide',
+      blurb: '建档案 → 录期初 → 做业务 → 看报表',
+    });
   }
   $('btnAbsorb').onclick = async () => {
     if (!isBossOwner()) {
