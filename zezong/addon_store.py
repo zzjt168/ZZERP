@@ -1,0 +1,522 @@
+"""管家婆扩展模块嫁接层（网店/短信/会员/设备/套餐/条码等）。
+
+数据落在 erp_settings JSON，可增删改查；短信发送为本地台账（不接真网关）。
+菜单 status=live 后由此驱动页面，避免再落 soon 空壳。
+"""
+from __future__ import annotations
+
+import time
+import uuid
+from datetime import datetime
+from typing import Any
+
+from .erp_store import ErpStore
+
+# kind → (settings_key, title, columns, defaults_seed)
+ADDON_KINDS: dict[str, dict[str, Any]] = {
+    "goods_combo": {
+        "key": "addon_goods_combo",
+        "title": "套餐商品",
+        "columns": ["name", "skus", "price", "note", "status"],
+        "labels": {"name": "套餐名", "skus": "含货号(逗号)", "price": "套餐价", "note": "备注", "status": "状态"},
+        "seed": [],
+    },
+    "barcode_mgr": {
+        "key": "addon_barcodes",
+        "title": "条码管理",
+        "columns": ["barcode", "sku", "name", "note"],
+        "labels": {"barcode": "条码", "sku": "货号", "name": "品名", "note": "备注"},
+        "seed": [],
+    },
+    "rfid": {
+        "key": "addon_rfid_tags",
+        "title": "RFID 报表",
+        "columns": ["epc", "sku", "warehouse", "qty", "note"],
+        "labels": {"epc": "EPC", "sku": "货号", "warehouse": "仓库", "qty": "数量", "note": "备注"},
+        "seed": [],
+        "report_only": False,
+    },
+    "r_paytong": {
+        "key": "addon_paytong",
+        "title": "支付通对账单",
+        "columns": ["trade_no", "channel", "amt", "partner", "paid_at", "note"],
+        "labels": {
+            "trade_no": "流水号",
+            "channel": "渠道",
+            "amt": "金额",
+            "partner": "往来",
+            "paid_at": "支付时间",
+            "note": "备注",
+        },
+        "seed": [],
+    },
+    "r_share_hist": {
+        "key": "addon_share_hist",
+        "title": "分享历史",
+        "columns": ["what", "channel", "by", "shared_at", "note"],
+        "labels": {"what": "内容", "channel": "渠道", "by": "分享人", "shared_at": "时间", "note": "备注"},
+        "seed": [],
+    },
+    "r_gift": {
+        "key": "addon_gifts",
+        "title": "赠品报表",
+        "columns": ["sku", "name", "qty", "partner", "doc_no", "note"],
+        "labels": {
+            "sku": "货号",
+            "name": "品名",
+            "qty": "数量",
+            "partner": "客户",
+            "doc_no": "关联单",
+            "note": "备注",
+        },
+        "seed": [],
+    },
+    "s_device": {
+        "key": "addon_devices",
+        "title": "设备管理",
+        "columns": ["name", "kind", "sn", "status", "note"],
+        "labels": {"name": "设备名", "kind": "类型", "sn": "序列号", "status": "状态", "note": "备注"},
+        "seed": [{"name": "本机浏览器", "kind": "网页端", "sn": "local", "status": "在线", "note": "默认"}],
+    },
+    "s_migrate": {
+        "key": "addon_print_templates",
+        "title": "跨账套迁移及打印模板",
+        "columns": ["name", "doc_type", "content", "note"],
+        "labels": {"name": "模板名", "doc_type": "单据类型", "content": "模板内容", "note": "备注"},
+        "seed": [
+            {"name": "销售单简版", "doc_type": "outbound", "content": "{{doc_no}} {{partner}} {{total_amt}}", "note": "默认"},
+        ],
+    },
+    "s_fields": {
+        "key": "addon_custom_fields",
+        "title": "自定义字段",
+        "columns": ["entity", "field", "label", "required", "note"],
+        "labels": {
+            "entity": "对象(商品/客户/单据)",
+            "field": "字段名",
+            "label": "显示名",
+            "required": "必填",
+            "note": "备注",
+        },
+        "seed": [
+            {"entity": "商品", "field": "spec", "label": "规格", "required": "否", "note": ""},
+            {"entity": "客户", "field": "level", "label": "等级", "required": "否", "note": ""},
+        ],
+    },
+    "svc_buy": {
+        "key": "addon_svc_buy",
+        "title": "购买/续期/加用户",
+        "columns": ["item", "qty", "amt", "expire", "note"],
+        "labels": {"item": "项目", "qty": "数量", "amt": "金额", "expire": "到期", "note": "备注"},
+        "seed": [{"item": "泽众智管本机账套", "qty": "1", "amt": "0", "expire": "自建", "note": "不依赖官方商城续费"}],
+    },
+    "svc_mall": {
+        "key": "addon_svc_mall",
+        "title": "官方商城",
+        "columns": ["sku", "name", "price", "note"],
+        "labels": {"sku": "货号", "name": "名称", "price": "标价", "note": "备注"},
+        "seed": [{"sku": "ZZ-LOCAL", "name": "本机自建无需购买", "price": "0", "note": "占位嫁接"}],
+    },
+    "member_levels": {
+        "key": "addon_member_levels",
+        "title": "会员等级",
+        "columns": ["name", "discount", "points_rate", "note"],
+        "labels": {"name": "等级", "discount": "折扣%", "points_rate": "积分倍率", "note": "备注"},
+        "seed": [
+            {"name": "普通", "discount": "100", "points_rate": "1", "note": ""},
+            {"name": "银卡", "discount": "95", "points_rate": "1.2", "note": ""},
+            {"name": "金卡", "discount": "90", "points_rate": "1.5", "note": ""},
+        ],
+    },
+    "ws_list": {
+        "key": "addon_webshops",
+        "title": "网店列表",
+        "columns": ["name", "platform", "shop_id", "status", "note"],
+        "labels": {
+            "name": "店铺名",
+            "platform": "平台",
+            "shop_id": "店铺ID",
+            "status": "状态",
+            "note": "备注",
+        },
+        "seed": [],
+    },
+    "ws_map": {
+        "key": "addon_ws_map",
+        "title": "商品下载与对应",
+        "columns": ["shop", "remote_sku", "local_sku", "name", "note"],
+        "labels": {
+            "shop": "网店",
+            "remote_sku": "网店货号",
+            "local_sku": "本机货号",
+            "name": "品名",
+            "note": "备注",
+        },
+        "seed": [],
+    },
+    "ws_order": {
+        "key": "addon_ws_orders",
+        "title": "网店订单",
+        "columns": ["order_no", "shop", "buyer", "amt", "status", "note"],
+        "labels": {
+            "order_no": "网店单号",
+            "shop": "店铺",
+            "buyer": "买家",
+            "amt": "金额",
+            "status": "状态",
+            "note": "备注",
+        },
+        "seed": [],
+    },
+    "ws_after": {
+        "key": "addon_ws_after",
+        "title": "网店售后单",
+        "columns": ["after_no", "order_no", "shop", "reason", "status", "note"],
+        "labels": {
+            "after_no": "售后单号",
+            "order_no": "原单号",
+            "shop": "店铺",
+            "reason": "原因",
+            "status": "状态",
+            "note": "备注",
+        },
+        "seed": [],
+    },
+    "ws_out": {
+        "key": "addon_ws_out",
+        "title": "网店出库单",
+        "columns": ["out_no", "order_no", "sku", "qty", "status", "note"],
+        "labels": {
+            "out_no": "出库单号",
+            "order_no": "网店单号",
+            "sku": "货号",
+            "qty": "数量",
+            "status": "状态",
+            "note": "备注",
+        },
+        "seed": [],
+    },
+    "ws_in": {
+        "key": "addon_ws_in",
+        "title": "网店入库单",
+        "columns": ["in_no", "order_no", "sku", "qty", "status", "note"],
+        "labels": {
+            "in_no": "入库单号",
+            "order_no": "网店单号",
+            "sku": "货号",
+            "qty": "数量",
+            "status": "状态",
+            "note": "备注",
+        },
+        "seed": [],
+    },
+    "sms_sign": {
+        "key": "addon_sms_signs",
+        "title": "签名管理",
+        "columns": ["sign", "status", "note"],
+        "labels": {"sign": "签名", "status": "状态", "note": "备注"},
+        "seed": [{"sign": "润邦电子", "status": "启用", "note": "默认"}],
+    },
+    "sms_tpl": {
+        "key": "addon_sms_tpl",
+        "title": "正文模板管理",
+        "columns": ["name", "content", "status", "note"],
+        "labels": {"name": "模板名", "content": "正文", "status": "状态", "note": "备注"},
+        "seed": [
+            {
+                "name": "发货通知",
+                "content": "您好，您的订单{{order_no}}已发货。",
+                "status": "启用",
+                "note": "",
+            }
+        ],
+    },
+    "sms_set": {
+        "key": "addon_sms_set",
+        "title": "短信设置",
+        "columns": ["provider", "api_key_hint", "sign_default", "enabled", "note"],
+        "labels": {
+            "provider": "通道",
+            "api_key_hint": "密钥提示(勿存真密钥)",
+            "sign_default": "默认签名",
+            "enabled": "启用",
+            "note": "备注",
+        },
+        "seed": [
+            {
+                "provider": "本地台账(未接真网关)",
+                "api_key_hint": "configured_at_env",
+                "sign_default": "润邦电子",
+                "enabled": "是",
+                "note": "发送只记台账不真发",
+            }
+        ],
+        "singleton": True,
+    },
+    "sms_pkg": {
+        "key": "addon_sms_pkg",
+        "title": "短信套餐",
+        "columns": ["name", "quota", "used", "expire", "note"],
+        "labels": {"name": "套餐", "quota": "总量", "used": "已用", "expire": "到期", "note": "备注"},
+        "seed": [{"name": "本机台账套餐", "quota": "1000", "used": "0", "expire": "自建", "note": ""}],
+    },
+    "sms_push": {
+        "key": "addon_sms_push_rules",
+        "title": "短信推送",
+        "columns": ["event", "tpl", "enabled", "note"],
+        "labels": {"event": "事件", "tpl": "模板", "enabled": "启用", "note": "备注"},
+        "seed": [
+            {"event": "销售出库", "tpl": "发货通知", "enabled": "否", "note": "可改启用"},
+            {"event": "收款确认", "tpl": "发货通知", "enabled": "否", "note": ""},
+        ],
+    },
+    "sms_mass": {
+        "key": "addon_sms_mass",
+        "title": "群发短信",
+        "columns": ["phones", "sign", "content", "status", "created_at", "note"],
+        "labels": {
+            "phones": "手机号(逗号)",
+            "sign": "签名",
+            "content": "正文",
+            "status": "状态",
+            "created_at": "时间",
+            "note": "备注",
+        },
+        "seed": [],
+    },
+    "sms_detail": {
+        "key": "addon_sms_sends",
+        "title": "短信发送明细",
+        "columns": ["phone", "sign", "content", "status", "created_at", "note"],
+        "labels": {
+            "phone": "手机",
+            "sign": "签名",
+            "content": "正文",
+            "status": "状态",
+            "created_at": "时间",
+            "note": "备注",
+        },
+        "seed": [],
+    },
+    "sms_vol": {
+        "key": "addon_sms_sends",
+        "title": "短信发送量统计",
+        "aggregate": "sms_vol",
+        "columns": ["day", "cnt", "ok", "fail"],
+        "labels": {"day": "日期", "cnt": "条数", "ok": "成功", "fail": "失败"},
+        "seed": [],
+    },
+}
+
+# 菜单 id 别名 → kind
+MENU_TO_KIND = {
+    "goods_combo": "goods_combo",
+    "barcode_mgr": "barcode_mgr",
+    "rfid": "rfid",
+    "r_paytong": "r_paytong",
+    "r_share_hist": "r_share_hist",
+    "r_gift": "r_gift",
+    "s_device": "s_device",
+    "s_migrate": "s_migrate",
+    "s_fields": "s_fields",
+    "svc_buy": "svc_buy",
+    "svc_mall": "svc_mall",
+    "member_levels": "member_levels",
+    "ws_list": "ws_list",
+    "ws_map": "ws_map",
+    "ws_order": "ws_order",
+    "ws_after": "ws_after",
+    "ws_out": "ws_out",
+    "ws_in": "ws_in",
+    "sms_sign": "sms_sign",
+    "sms_tpl": "sms_tpl",
+    "sms_set": "sms_set",
+    "sms_pkg": "sms_pkg",
+    "sms_push": "sms_push",
+    "sms_mass": "sms_mass",
+    "sms_detail": "sms_detail",
+    "sms_vol": "sms_vol",
+}
+
+
+def _now() -> str:
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def _new_id() -> str:
+    return uuid.uuid4().hex[:12]
+
+
+class AddonStore:
+    def __init__(self, store: ErpStore) -> None:
+        self.store = store
+
+    def _meta(self, kind: str) -> dict[str, Any]:
+        k = MENU_TO_KIND.get(kind, kind)
+        meta = ADDON_KINDS.get(k)
+        if not meta:
+            raise KeyError(f"未知扩展模块: {kind}")
+        return {"kind": k, **meta}
+
+    def _load_rows(self, meta: dict[str, Any]) -> list[dict[str, Any]]:
+        key = meta["key"]
+        rows = self.store.get_setting(key, None)
+        if not isinstance(rows, list) or not rows:
+            seed = list(meta.get("seed") or [])
+            out = []
+            for s in seed:
+                row = {"id": _new_id(), "created_at": _now(), **s}
+                out.append(row)
+            if out:
+                self.store.set_setting(key, out)
+            return out
+        return [dict(r) for r in rows if isinstance(r, dict)]
+
+    def _save_rows(self, meta: dict[str, Any], rows: list[dict[str, Any]]) -> None:
+        self.store.set_setting(meta["key"], rows)
+
+    def list_kind(self, kind: str) -> dict[str, Any]:
+        meta = self._meta(kind)
+        rows = self._load_rows(meta)
+        if meta.get("aggregate") == "sms_vol":
+            buckets: dict[str, dict[str, int]] = {}
+            for r in rows:
+                day = str(r.get("created_at") or "")[:10] or "未知"
+                b = buckets.setdefault(day, {"day": day, "cnt": 0, "ok": 0, "fail": 0})
+                b["cnt"] += 1
+                st = str(r.get("status") or "")
+                if st in {"成功", "已发送", "sent", "ok"}:
+                    b["ok"] += 1
+                elif st in {"失败", "fail"}:
+                    b["fail"] += 1
+            agg = sorted(buckets.values(), key=lambda x: x["day"], reverse=True)
+            return {
+                "ok": True,
+                "kind": meta["kind"],
+                "title": meta["title"],
+                "columns": meta["columns"],
+                "labels": meta["labels"],
+                "rows": agg,
+                "can_add": False,
+                "note": "按发送明细汇总；发送走本地台账。",
+            }
+        # 条码：若空则从商品档案抽一版只读补充
+        if meta["kind"] == "barcode_mgr" and not rows:
+            try:
+                products = self.store.list_products()[:200]
+                for p in products:
+                    bc = str(p.get("barcode") or "").strip()
+                    if not bc:
+                        continue
+                    rows.append(
+                        {
+                            "id": f"p{p.get('id')}",
+                            "barcode": bc,
+                            "sku": p.get("sku"),
+                            "name": p.get("name"),
+                            "note": "来自商品档案",
+                            "created_at": _now(),
+                        }
+                    )
+            except Exception:  # noqa: BLE001
+                pass
+        return {
+            "ok": True,
+            "kind": meta["kind"],
+            "title": meta["title"],
+            "columns": meta["columns"],
+            "labels": meta["labels"],
+            "rows": rows,
+            "can_add": not meta.get("aggregate"),
+            "singleton": bool(meta.get("singleton")),
+            "note": "本机嫁接模块：可增删改；短信不接真网关，只记账。",
+        }
+
+    def upsert(self, kind: str, body: dict[str, Any], *, user: str = "") -> dict[str, Any]:
+        meta = self._meta(kind)
+        if meta.get("aggregate"):
+            return {"ok": False, "error": "统计页不可手工新增"}
+        rows = self._load_rows(meta)
+        rid = str(body.get("id") or "").strip()
+        cols = list(meta["columns"])
+        payload = {c: str(body.get(c) or "").strip() for c in cols}
+        if meta["kind"] == "sms_mass":
+            # 群发：写 mass + 拆明细
+            payload.setdefault("status", "已记账")
+            payload.setdefault("created_at", _now())
+            if not payload.get("content"):
+                return {"ok": False, "error": "请填写短信正文"}
+            if not payload.get("phones"):
+                return {"ok": False, "error": "请填写手机号"}
+            row = {"id": rid or _new_id(), "created_at": _now(), "by": user, **payload}
+            if rid:
+                for i, r in enumerate(rows):
+                    if str(r.get("id")) == rid:
+                        rows[i] = {**r, **row}
+                        break
+                else:
+                    rows.insert(0, row)
+            else:
+                rows.insert(0, row)
+            self._save_rows(meta, rows)
+            # 明细
+            detail_meta = self._meta("sms_detail")
+            details = self._load_rows(detail_meta)
+            for phone in [p.strip() for p in payload["phones"].replace(";", ",").split(",") if p.strip()]:
+                details.insert(
+                    0,
+                    {
+                        "id": _new_id(),
+                        "phone": phone,
+                        "sign": payload.get("sign") or "",
+                        "content": payload.get("content") or "",
+                        "status": "已记账",
+                        "created_at": _now(),
+                        "note": f"群发 {row['id']}",
+                    },
+                )
+            self._save_rows(detail_meta, details[:2000])
+            # 套餐已用 +1 * n
+            try:
+                pkg_meta = self._meta("sms_pkg")
+                pkgs = self._load_rows(pkg_meta)
+                if pkgs:
+                    n = len([p for p in payload["phones"].replace(";", ",").split(",") if p.strip()])
+                    pkgs[0]["used"] = str(int(float(pkgs[0].get("used") or 0)) + n)
+                    self._save_rows(pkg_meta, pkgs)
+            except Exception:  # noqa: BLE001
+                pass
+            return self.list_kind(kind)
+
+        if meta.get("singleton") and rows and not rid:
+            rid = str(rows[0].get("id") or "")
+        if not any(payload.values()):
+            return {"ok": False, "error": "请至少填写一项"}
+        if rid:
+            hit = False
+            for i, r in enumerate(rows):
+                if str(r.get("id")) == rid:
+                    rows[i] = {**r, **payload, "id": rid, "updated_at": _now(), "updated_by": user}
+                    hit = True
+                    break
+            if not hit:
+                rows.insert(0, {"id": rid, "created_at": _now(), "by": user, **payload})
+        else:
+            rows.insert(0, {"id": _new_id(), "created_at": _now(), "by": user, **payload})
+        self._save_rows(meta, rows)
+        return self.list_kind(kind)
+
+    def delete(self, kind: str, row_id: str) -> dict[str, Any]:
+        meta = self._meta(kind)
+        if meta.get("aggregate"):
+            return {"ok": False, "error": "统计页不可删"}
+        rid = str(row_id or "").strip()
+        rows = self._load_rows(meta)
+        new_rows = [r for r in rows if str(r.get("id")) != rid]
+        if len(new_rows) == len(rows):
+            return {"ok": False, "error": f"记录不存在: {rid}"}
+        self._save_rows(meta, new_rows)
+        return self.list_kind(kind)
+
+    def kinds(self) -> list[dict[str, str]]:
+        return [{"id": k, "title": v["title"]} for k, v in ADDON_KINDS.items()]

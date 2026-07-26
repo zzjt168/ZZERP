@@ -221,14 +221,10 @@ class SealStampPage(QWidget):
         try:
             from PIL import Image
 
+            from .mark_matte import make_transparent
+
             im = Image.open(path).convert("RGBA")
-            # 去白底
-            px = im.load()
-            for y in range(im.height):
-                for x in range(im.width):
-                    r, g, b, a = px[x, y]
-                    if r > 235 and g > 235 and b > 235:
-                        px[x, y] = (r, g, b, 0)
+            im = make_transparent(im, kind="seal")
             name = Path(path).stem
             dest = dest_dir / f"{name}.png"
             im.save(dest, "PNG")

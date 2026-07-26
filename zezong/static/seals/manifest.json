@@ -33,5 +33,12 @@
     "name": "湖北枣能集团·行政部专用",
     "kind": "行政部专用章",
     "file": "hubei_zaoneng_admin.png"
+  },
+  {
+    "id": "hetong_zhuanyong",
+    "short": "合同专用章",
+    "name": "合同专用章",
+    "kind": "合同专用章",
+    "file": "hetong_zhuanyong.png"
   }
 ]

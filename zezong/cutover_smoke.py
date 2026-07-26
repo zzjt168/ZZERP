@@ -35,53 +35,28 @@ def run(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     check("仓库可出库", can_write_doc("林凤娟", "outbound"))
     check("财务可收款", can_write_doc("裴衣非", "receipt"))
 
-    sku = f"CUT-{datetime.now().strftime('%H%M%S')}"
-    store.upsert_product(sku, "停租冒烟商品", unit="PCS", cost=1, price=10)
-    # 仓管入库
-    inbound = store.create_document(
-        "inbound",
-        partner_name="停租冒烟供应商",
-        warehouse="默认仓",
-        created_by="林凤娟",
-        lines=[{"sku": sku, "product_name": "停租冒烟商品", "qty": 5, "price": 1}],
-    )
-    inbound = store.confirm_document(int(inbound["id"]), user="林凤娟")
-    check("仓库入库过账", inbound.get("status") == "confirmed", inbound.get("doc_no", ""))
+    # 污染数据统一走 sim_pollution 标记，冒烟结束硬删（不留停租脏数据）
+    from .sim_pollution import TAG, run_sim, purge_pollution
 
-    so = store.create_document(
-        "so",
-        partner_name="停租冒烟客户",
-        warehouse="默认仓",
-        created_by="王霜琴",
-        lines=[{"sku": sku, "product_name": "停租冒烟商品", "qty": 2, "price": 10}],
-    )
-    check("销售开销订", bool(so.get("id")), so.get("doc_no", ""))
+    sim = run_sim(cfg, user="张正博", clean=False)
+    check("模拟全链路(入库出库收款退货退款)", bool(sim.get("ok")), sim.get("boss_line", ""))
+    for s in sim.get("steps") or []:
+        check("· " + str(s.get("name")), bool(s.get("ok")), str(s.get("detail") or ""))
 
-    # 仓库转销售单
-    out = store.convert_order_to_bill(int(so["id"]), user="林凤娟")
-    check("仓库转出库过账", out.get("status") == "confirmed", out.get("doc_no", ""))
-
-    receipt = store.create_document(
-        "receipt",
-        partner_name="停租冒烟客户",
-        created_by="裴衣非",
-        total_amt_override=20,
-        remark="停租冒烟收款",
-    )
-    receipt = store.confirm_document(int(receipt["id"]), user="裴衣非")
-    check("财务收款过账", receipt.get("status") == "confirmed", receipt.get("doc_no", ""))
-
-    # 往来 / 仓库可写
+    # 往来 / 仓库可写（额外能力，非污染主路径）
     try:
-        store.upsert_partner("停租冒烟客户B", kind="customer", contact="测", phone="1")
+        store.upsert_partner(f"SIM-冒烟往来B", kind="customer", contact="测", phone="1", note=TAG)
         check("往来建档", True)
     except Exception as e:  # noqa: BLE001
         check("往来建档", False, str(e))
     try:
-        store.add_warehouse("停租冒烟仓")
+        store.add_warehouse("SIM-冒烟仓")
         check("仓库建档", True)
     except Exception as e:  # noqa: BLE001
         check("仓库建档", False, str(e))
+
+    purge = purge_pollution(store, user="张正博", hard=True)
+    check("污染一键清除", bool(purge.get("ok")), purge.get("boss_line", ""))
 
     result = {
         "ok": ok,
@@ -89,8 +64,10 @@ def run(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
         "checks": checks,
         "pass": sum(1 for c in checks if c["ok"]),
         "total": len(checks),
+        "sim": {"docs": sim.get("docs"), "tag": TAG},
+        "purge": purge.get("deleted"),
         "boss_line": (
-            "停租冒烟全绿：可按 CUTOVER_EXECUTABLE 开试用一周"
+            "停租冒烟全绿且污染已清：可按 CUTOVER_EXECUTABLE 开试用一周"
             if ok
             else "停租冒烟有红项：先修再试用，管家婆双开别停"
         ),

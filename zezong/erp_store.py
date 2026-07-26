@@ -29,6 +29,9 @@ DOC_TYPES = {
     "sales_return": "销售退货单",
     "receipt": "收款单",
     "payment": "付款单",
+    "pre_receipt": "预收款单",
+    "pre_payment": "预付款单",
+    "writeoff": "核销单",
     "other_expense": "其他费用单",
     "other_income": "其他收入单",
     "voucher": "会计凭证",
@@ -41,6 +44,22 @@ DOC_TYPES = {
     "stock_adjust": "库存调整单",
 }
 
+# 收付类（无实物库存明细；含预收/预付/核销）
+CASH_DOC_TYPES = {
+    "receipt",
+    "payment",
+    "pre_receipt",
+    "pre_payment",
+    "writeoff",
+    "other_expense",
+    "other_income",
+    "voucher",
+    "transfer",
+    "acct_adjust",
+}
+# 过账时动现金流（核销只对账、不动现金）
+CASHFLOW_DOC_TYPES = {"receipt", "payment", "pre_receipt", "pre_payment", "acct_adjust", "other_income"}
+
 # 对齐管家婆 iShop 字头（见 docs/ERP_REVERSE_FROM_LEDGER.md）
 DOC_PREFIX = {
     "po": "JHDD",
@@ -49,6 +68,9 @@ DOC_PREFIX = {
     "outbound": "XSD",
     "receipt": "SKD",
     "payment": "FKD",
+    "pre_receipt": "YSK",
+    "pre_payment": "YFK",
+    "writeoff": "HXD",
     "sales_return": "XSTH",
     "purchase_return": "JHTD",
     "other_in": "QTRK",
@@ -766,7 +788,7 @@ class ErpStore:
         partner_id = None
         if partner_name.strip():
             kind = "supplier" if doc_type in {"po", "inbound", "purchase_return", "payment"} else "customer"
-            if doc_type in {"receipt", "payment", "other_expense", "voucher", "transfer", "acct_adjust", "other_income"}:
+            if doc_type in CASH_DOC_TYPES:
                 kind = "both"
             if doc_type == "sales_return":
                 kind = "customer"
@@ -780,7 +802,7 @@ class ErpStore:
         total_qty = 0.0
         total_amt = 0.0
         norm_lines: list[dict[str, Any]] = []
-        cash_types = {"receipt", "payment", "other_expense", "voucher", "transfer", "acct_adjust", "other_income"}
+        cash_types = CASH_DOC_TYPES
         for ln in lines:
             qty = float(ln.get("qty") or 0)
             price = float(ln.get("price") or 0)
@@ -820,6 +842,12 @@ class ErpStore:
                     pname, sku = "账户调整", "ADJ"
                 elif doc_type == "other_income":
                     pname, sku = "其他收入", "INC"
+                elif doc_type == "pre_receipt":
+                    pname, sku = "预收款", "PRE_R"
+                elif doc_type == "pre_payment":
+                    pname, sku = "预付款", "PRE_P"
+                elif doc_type == "writeoff":
+                    pname, sku = "核销", "WOFF"
                 else:
                     pname, sku = "款项", "CASH"
             pid = None
@@ -854,6 +882,9 @@ class ErpStore:
                     "transfer": "账户互转",
                     "acct_adjust": "账户调整",
                     "other_income": "其他收入",
+                    "pre_receipt": "预收款",
+                    "pre_payment": "预付款",
+                    "writeoff": "核销",
                 }.get(doc_type, "款项")
                 fee_sku = {
                     "other_expense": "FEE",
@@ -861,6 +892,9 @@ class ErpStore:
                     "transfer": "XFER",
                     "acct_adjust": "ADJ",
                     "other_income": "INC",
+                    "pre_receipt": "PRE_R",
+                    "pre_payment": "PRE_P",
+                    "writeoff": "WOFF",
                 }.get(doc_type, "CASH")
                 norm_lines = [
                     {
@@ -1150,12 +1184,14 @@ class ErpStore:
                     if abs(delta) < 1e-9:
                         continue
                     self._move_stock(con, ln["product_id"], ln.get("sku"), ln_wh, delta, doc)
-        if doc_type in {"receipt", "payment", "acct_adjust", "other_income"}:
+        if doc_type in CASHFLOW_DOC_TYPES:
             amt = float(doc["total_amt"] or 0)
             if doc_type == "acct_adjust":
                 self._nudge_cashflow("receipt" if amt >= 0 else "payment", abs(amt))
-            elif doc_type == "other_income":
+            elif doc_type in {"other_income", "pre_receipt"}:
                 self._nudge_cashflow("receipt", amt)
+            elif doc_type == "pre_payment":
+                self._nudge_cashflow("payment", amt)
             else:
                 self._nudge_cashflow(doc_type, amt)
         return self.get_document(doc_id)
@@ -1206,17 +1242,17 @@ class ErpStore:
                     (f"\n[作废 by {user} {self._now()}]", doc_id),
                 )
         # 资金单：已过账再作废必须反冲（否则银行余额越作废越错）
-        if was_confirmed and doc["doc_type"] in {"receipt", "payment", "acct_adjust", "other_income"}:
+        if was_confirmed and doc["doc_type"] in CASHFLOW_DOC_TYPES:
             amt = float(doc.get("total_amt") or 0)
             dt = doc["doc_type"]
             if dt == "acct_adjust":
                 # 确认时：正数当收款；作废反向
                 self._nudge_cashflow("payment" if amt >= 0 else "receipt", abs(amt))
-            elif dt == "other_income":
-                self._nudge_cashflow("payment", amt)  # 反冲收款
+            elif dt in {"other_income", "pre_receipt"}:
+                self._nudge_cashflow("payment", amt)  # 反冲收款/预收
             elif dt == "receipt":
                 self._nudge_cashflow("payment", amt)
-            elif dt == "payment":
+            elif dt in {"payment", "pre_payment"}:
                 self._nudge_cashflow("receipt", amt)
         return self.get_document(doc_id)
 
@@ -1407,7 +1443,7 @@ class ErpStore:
         if doc.get("status") != "draft":
             raise ValueError(f"仅草稿可改单（当前：{doc.get('status')}）")
         doc_type = str(doc.get("doc_type") or "")
-        cash_types = {"receipt", "payment", "other_expense", "voucher", "transfer", "acct_adjust", "other_income"}
+        cash_types = CASH_DOC_TYPES
 
         pname = partner_name if partner_name is not None else str(doc.get("partner_name") or "")
         partner_id = doc.get("partner_id")

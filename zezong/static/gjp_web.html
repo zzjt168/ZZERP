@@ -55,9 +55,10 @@
       <div class="flyout-hd">
         <button type="button" id="btnFlyoutClose" class="fly-back" title="收起" aria-label="收起">‹</button>
         <button type="button" class="fly-flow-title" id="btnFlyoutTitle" title="业务流程图">
-          <span class="fly-flow-ico" aria-hidden="true"></span>
+          <span class="fly-flow-ico" aria-hidden="true" id="flyFlowIco"></span>
           <span id="flyoutTitle">业务</span>
         </button>
+        <button type="button" class="fly-gear" id="btnFlyGear" title="菜单设置" aria-label="菜单设置" style="display:none">⚙</button>
       </div>
       <div class="flyout-cols" id="flyoutBody"></div>
     </div>
@@ -678,6 +679,9 @@
     return hasErpPerm(need);
   }
   let sideOpen = true;
+  let menuCache = [];
+  let flyHoverTimer = null;
+  let flyPinnedNavId = '';
   let period = 'month';  // 对齐管家婆首页默认「本月」
   let ovPeriod = 'month';
   let ovTrendMetric = 'profit';
@@ -1040,6 +1044,7 @@
       if (labels) $('who').textContent = user + ' · ' + labels;
     }
     setCompanyLabel(j.company || '公司应用');
+    menuCache = menu.slice();
     const nav = $('sideNav');
     const foot = $('sideFoot');
     nav.innerHTML = '';
@@ -1057,6 +1062,8 @@
       b.dataset.id = n.id;
       b.innerHTML = `<span class="ico">${n.icon || '•'}</span><span>${n.title}</span>`;
       b.onclick = () => onNav(n);
+      // 桌面端：悬浮即出飞出层（对齐管家婆）
+      b.onmouseenter = () => onNavHover(n, b);
       // 菜单设置钉底（对齐管家婆）
       if (n.kind === 'footer' || n.id === 'menu_settings') {
         if (foot) foot.appendChild(b);
@@ -1065,18 +1072,9 @@
       }
       nav.appendChild(b);
     });
-    // 常用功能菜单（对齐管家婆工作台）
-    const quick = [
-      { id: 'history', title: '经营历程', c: 'c1', live: true },
-      { id: 'r_pl', title: '利润表', c: 'c2', live: true },
-      { id: 'stock_query', title: '库存查询', c: 'c5', live: true },
-      { id: 'overdue_arap', title: '超期应收应付查询', c: 'c3', live: true },
-      { id: 'quick_sale', title: '快速开单', c: 'c4', live: true, need: 'erp.sales.write' },
-      { id: 'r_op_daily', title: '操作员日报', c: 'c4', live: true },
-      { id: 'goods_list', title: '商品信息', sub: '+新增', c: 'c6', live: true },
-      { id: 'stock_dist', title: '库存分布', c: 'c1', live: true },
-      { id: 'doc_stats', title: '单据综合统计', c: 'c2', live: true },
-    ];
+    bindFlyoutHoverBridge();
+    // 常用功能菜单（对齐管家婆工作台 + 常用飞出）
+    const quick = favoriteQuickItems();
     const qg = $('quickGrid');
     qg.innerHTML = '';
     quick.forEach((q) => {
@@ -1084,17 +1082,29 @@
       if (q.need && !hasErpPerm(q.need)) return;
       const b = document.createElement('button');
       b.type = 'button';
-      const sub = q.sub ? `<span class="qi-sub">${q.sub}</span>` : '';
-      b.innerHTML = `<span class="qi ${q.c}">▣</span><span class="qi-label">${q.title}${sub}</span>`;
-      b.onclick = () => {
-        if (q.live) {
-          openItem({ id: q.id, title: q.title, status: 'live', doc_type: null });
-        } else {
-          openItem({ id: q.id, title: q.title, status: 'soon' });
-        }
-      };
+      const sub = q.can_new ? `<span class="qi-sub">+新增</span>` : '';
+      b.innerHTML = `<span class="qi ${q.c || 'c1'}">▣</span><span class="qi-label">${q.title}${sub}</span>`;
+      b.onclick = () => openItem({ id: q.id, title: q.title, status: 'live', can_new: !!q.can_new });
       qg.appendChild(b);
     });
+  }
+
+  /** 管家婆「常用」飞出清单（截图 00-常用 / 悬浮常用） */
+  function favoriteQuickItems() {
+    return [
+      { id: 'history', title: '经营历程', c: 'c1', live: true },
+      { id: 'r_price_track', title: '价格跟踪报表', c: 'c2', live: true },
+      { id: 'stock_query', title: '库存查询', c: 'c5', live: true },
+      { id: 'overdue_arap', title: '超期应收应付查询', c: 'c3', live: true },
+      { id: 'r_op_daily', title: '操作员日报', c: 'c4', live: true },
+      { id: 'goods_list', title: '商品信息', c: 'c6', live: true, can_new: true },
+      { id: 'r_psi', title: '进销存综合分析', c: 'c1', live: true },
+      { id: 'r_profit_analysis', title: '利润分析', c: 'c2', live: true },
+      { id: 'stock_history', title: '历史库存查询', c: 'c5', live: true },
+      { id: 'r_po_exec', title: '进货订单执行表', c: 'c3', live: true },
+      { id: 'r_tier', title: '客户分层管理', c: 'c4', live: true },
+      { id: 'quick_sale', title: '快速开单', c: 'c4', live: true, need: 'erp.sales.write' },
+    ];
   }
 
   function setNavActive(id) {
@@ -1103,15 +1113,159 @@
     });
   }
 
+  function setNavHot(id) {
+    document.querySelectorAll('.nav-item').forEach((el) => {
+      el.classList.toggle('nav-hot', !!id && el.dataset.id === id && !el.classList.contains('on'));
+    });
+  }
+
+  function desktopNavHover() {
+    return window.matchMedia('(min-width: 901px)').matches;
+  }
+
+  function positionFlyoutNear(btn) {
+    const fly = $('flyout');
+    if (!fly || !btn) return;
+    const body = $('appBody');
+    if (!body) return;
+    const br = btn.getBoundingClientRect();
+    const ar = body.getBoundingClientRect();
+    let top = Math.max(0, br.top - ar.top);
+    // 常用窄飞出：顶对齐当前侧栏项；过高则上移以免裁切
+    const maxH = Math.min(ar.height * 0.72, 560);
+    if (top + maxH > ar.height - 8) top = Math.max(0, ar.height - maxH - 8);
+    fly.style.top = top + 'px';
+    fly.style.bottom = 'auto';
+    fly.style.maxHeight = maxH + 'px';
+  }
+
+  function resetFlyoutPosition() {
+    const fly = $('flyout');
+    if (!fly) return;
+    fly.style.top = '0';
+    fly.style.bottom = '0';
+    fly.style.maxHeight = '';
+  }
+
+  function bindFlyoutHoverBridge() {
+    const fly = $('flyout');
+    const side = $('side');
+    if (!fly || fly.dataset.bridge === '1') return;
+    fly.dataset.bridge = '1';
+    const keep = () => {
+      if (flyHoverTimer) { clearTimeout(flyHoverTimer); flyHoverTimer = null; }
+    };
+    const leave = () => {
+      if (flyHoverTimer) clearTimeout(flyHoverTimer);
+      flyHoverTimer = setTimeout(() => {
+        if (!desktopNavHover()) return;
+        closeFlyout();
+        setNavHot('');
+      }, 220);
+    };
+    fly.addEventListener('mouseenter', keep);
+    fly.addEventListener('mouseleave', leave);
+    if (side) {
+      side.addEventListener('mouseleave', (e) => {
+        // 移向飞出层时不关
+        const to = e.relatedTarget;
+        if (to && (fly.contains(to) || fly === to)) return;
+        leave();
+      });
+    }
+  }
+
+  function onNavHover(nav, btn) {
+    if (!desktopNavHover() || !nav) return;
+    if (flyHoverTimer) { clearTimeout(flyHoverTimer); flyHoverTimer = null; }
+    // 概况 / 智管模块 / 菜单设置：悬浮只亮蓝，不弹飞出
+    if (nav.id === 'overview' || nav.kind === 'smart' || nav.kind === 'smart_divider'
+        || nav.kind === 'footer' || nav.id === 'menu_settings') {
+      setNavHot(nav.id);
+      return;
+    }
+    if (nav.id === 'favorites') {
+      openFavoritesFlyout(btn);
+      return;
+    }
+    const cols = nav.columns || [];
+    const nItems = cols.reduce((a, c) => a + (c.items || []).length, 0);
+    if (nItems > 0) {
+      setNavHot(nav.id);
+      openFlyout(nav, { hoverBtn: btn });
+    }
+  }
+
+  function openFavoritesFlyout(btn) {
+    setNavHot('favorites');
+    flyPinnedNavId = 'favorites';
+    const fly = $('flyout');
+    const body = $('flyoutBody');
+    $('flyoutTitle').textContent = '常用功能';
+    if ($('flyFlowIco')) $('flyFlowIco').style.display = 'none';
+    if ($('btnFlyGear')) $('btnFlyGear').style.display = '';
+    fly.classList.remove('flyout-wide', 'flyout-flow', 'flyout-flow2');
+    fly.classList.add('flyout-fav');
+    positionFlyoutNear(btn || document.querySelector('.nav-item[data-id="favorites"]'));
+    body.innerHTML = '';
+    const col = document.createElement('div');
+    col.className = 'flyout-col';
+    favoriteQuickItems().forEach((q) => {
+      if (q.need && !hasErpPerm(q.need)) return;
+      const row = document.createElement('div');
+      row.className = 'fly-row';
+      const nameBtn = document.createElement('button');
+      nameBtn.type = 'button';
+      nameBtn.className = 'fly-name';
+      nameBtn.textContent = q.title;
+      nameBtn.onclick = () => {
+        closeFlyout();
+        if (q.id === 'quick_sale') {
+          ensureTab('home', '我的工作台'); showTab('home');
+          const qs = $('qsProduct'); if (qs) qs.focus();
+          return;
+        }
+        openItem({ id: q.id, title: q.title, status: 'live', can_new: !!q.can_new });
+      };
+      row.appendChild(nameBtn);
+      if (q.can_new) {
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'fly-add';
+        addBtn.textContent = '+ 新增';
+        addBtn.onclick = (ev) => {
+          ev.stopPropagation();
+          closeFlyout();
+          if (q.id === 'goods_list') {
+            openGoodsEdit(0).catch((e) => alert(e.message || '新增商品失败'));
+            return;
+          }
+          openItem({ id: q.id, title: q.title, status: 'live', can_new: true });
+        };
+        row.appendChild(addBtn);
+      }
+      col.appendChild(row);
+    });
+    body.appendChild(col);
+    fly.classList.add('on');
+    fly.setAttribute('aria-hidden', 'false');
+  }
+
   function onNav(nav) {
     setNavActive(nav.id);
+    setNavHot('');
     if (nav.id === 'favorites') {
-      closeFlyout();
+      // 点击：进工作台；桌面同时可再看常用飞出
       ensureTab('home', '我的工作台');
       showTab('home');
       refreshHome();
-      const qg = $('quickGrid');
-      if (qg) qg.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (desktopNavHover()) {
+        openFavoritesFlyout(document.querySelector('.nav-item[data-id="favorites"]'));
+      } else {
+        closeFlyout();
+        const qg = $('quickGrid');
+        if (qg) qg.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
       return;
     }
     if (nav.id === 'overview') {
@@ -1174,13 +1328,19 @@
     openFlyout(nav);
   }
 
-  function openFlyout(nav) {
+  function openFlyout(nav, opts) {
     // 管家婆精髓：业务流程图 = 左「单据名」+ 右红「+ 新增」；报表/数据处理无新增
+    opts = opts || {};
+    flyPinnedNavId = nav.id || '';
     $('flyoutTitle').textContent = nav.flyout_title || nav.title || '业务';
+    if ($('flyFlowIco')) $('flyFlowIco').style.display = '';
+    if ($('btnFlyGear')) $('btnFlyGear').style.display = 'none';
     const body = $('flyoutBody');
     body.innerHTML = '';
     const cols = nav.columns || [];
     const fly = $('flyout');
+    fly.classList.remove('flyout-fav');
+    resetFlyoutPosition();
     // 列数决定宽度：3 列=管家婆标准业务飞出 688px；2 列稍窄；≥5 报表加宽
     fly.classList.toggle('flyout-wide', cols.length >= 5);
     fly.classList.toggle('flyout-flow', cols.length === 3);
@@ -1197,8 +1357,14 @@
         row.className = 'fly-row' + (it.status === 'soon' ? ' soon' : '');
         const nameBtn = document.createElement('button');
         nameBtn.type = 'button';
-        nameBtn.className = 'fly-name';
+        nameBtn.className = 'fly-name' + (it.badge ? ' has-badge' : '');
         nameBtn.textContent = it.title + (it.status === 'soon' ? ' · 即将' : '');
+        if (it.badge) {
+          const badge = document.createElement('span');
+          badge.className = 'fly-badge';
+          badge.textContent = String(it.badge).toUpperCase();
+          nameBtn.appendChild(badge);
+        }
         nameBtn.onclick = () => { closeFlyout(); openItem(it); };
         row.appendChild(nameBtn);
         if (it.status === 'live' && it.can_new) {
@@ -1249,9 +1415,15 @@
   }
 
   function closeFlyout() {
-    $('flyout').classList.remove('on');
-    $('flyout').classList.remove('flyout-wide', 'flyout-flow', 'flyout-flow2');
-    $('flyout').setAttribute('aria-hidden', 'true');
+    const fly = $('flyout');
+    fly.classList.remove('on');
+    fly.classList.remove('flyout-wide', 'flyout-flow', 'flyout-flow2', 'flyout-fav');
+    fly.setAttribute('aria-hidden', 'true');
+    if ($('btnFlyGear')) $('btnFlyGear').style.display = 'none';
+    if ($('flyFlowIco')) $('flyFlowIco').style.display = '';
+    resetFlyoutPosition();
+    flyPinnedNavId = '';
+    setNavHot('');
   }
 
   async function openStockDataTool(id, title, restoreOnly) {
@@ -1323,11 +1495,22 @@
     };
   }
 
+  const ADDON_MENU_IDS = new Set([
+    'goods_combo','barcode_mgr','rfid','r_paytong','r_share_hist','r_gift',
+    's_device','s_migrate','s_fields','svc_buy','svc_mall','member_levels',
+    'ws_list','ws_map','ws_order','ws_after','ws_out','ws_in',
+    'sms_mass','sms_push','sms_sign','sms_tpl','sms_pkg','sms_set','sms_vol','sms_detail',
+  ]);
+
   function openItem(it) {
-    if (!it || it.status === 'soon') {
-      const t = (it && it.title) || '功能';
-      const id0 = (it && it.id) || 'soon';
-      openStubTab(id0, t, `<div class="card"><h3>${t}</h3><p>骨架已挂（对齐管家婆灰项），内容后续接通。过渡期请继续用管家婆此功能。</p></div>`);
+    if (!it) {
+      openStubTab('soon', '功能', `<div class="card"><h3>功能</h3><p>未指定入口。</p></div>`);
+      return;
+    }
+    // 智管技能（可从销售等飞出挂入，如合同盖章new）
+    const SMART_MODS = { seal: 1, todo: 1, report: 1, payroll: 1, sales: 1, cash: 1, command: 1, org: 1 };
+    if (it.module && SMART_MODS[it.module]) {
+      openSmartModule({ module: it.module, title: it.title || it.module, id: it.id, blurb: it.blurb || '' });
       return;
     }
     const id = it.id;
@@ -1446,12 +1629,15 @@
       openSettingsHub(id, it.title || id);
       return;
     }
-    if (id === 's_backup' || id === 'svc_guide' || id === 's_init'
-        || id === 's_device' || id === 's_migrate' || id === 's_fields') {
+    if (id === 's_backup' || id === 'svc_guide' || id === 's_init') {
       openArchiveOrGuide(id, it.title || id);
       return;
     }
-    if (it.doc_type || ['so','outbound','po','inbound','receipt','payment','sales_return','purchase_return','other_expense','other_income','voucher','transfer','acct_adjust','other_in','other_out','stock_transfer','stock_check','stock_adjust'].includes(id)) {
+    if (ADDON_MENU_IDS.has(id)) {
+      openAddonPage(id, it.title || id);
+      return;
+    }
+    if (it.doc_type || ['so','outbound','po','inbound','receipt','payment','pre_receipt','pre_payment','writeoff','sales_return','purchase_return','other_expense','other_income','voucher','transfer','acct_adjust','other_in','other_out','stock_transfer','stock_check','stock_adjust'].includes(id)) {
       const dtype = it.doc_type || id;
       openDocsListTab(id || dtype, it.title || dtype, dtype, '', '', it.title || '');
       return;
@@ -1482,6 +1668,85 @@
       return;
     }
     openStubTab(id, it.title || id, `<div class="card"><h3>${it.title || id}</h3><p>已挂菜单，业务页后续接通。</p></div>`);
+  }
+
+  async function openAddonPage(id, title, restoreOnly) {
+    const key = 'soon:' + id;
+    tabCtx[key] = { title: title || id, addonId: id };
+    ensureTab(key, title || id);
+    activeTab = key;
+    document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.dataset.key === 'soon'));
+    renderTabs();
+    const body = $('soonBody');
+    body.innerHTML = `<div class="card"><p style="color:#64748b">加载 ${title || id}…</p></div>`;
+    const j = await api('/api/erp/addon?kind=' + encodeURIComponent(id)).catch((e) => ({ ok: false, error: e.message || '加载失败' }));
+    if (!j || j.ok === false) {
+      body.innerHTML = `<div class="card"><h3>${title || id}</h3><p style="color:#b91c1c">${(j && j.error) || '加载失败'}</p></div>`;
+      return;
+    }
+    const cols = j.columns || [];
+    const labels = j.labels || {};
+    const rows = j.rows || [];
+    const th = cols.map((c) => `<th>${labels[c] || c}</th>`).join('') + (j.can_add === false ? '' : '<th>操作</th>');
+    const trs = rows.length
+      ? rows.map((r) => {
+          const tds = cols.map((c) => `<td>${String(r[c] != null ? r[c] : '').replace(/</g, '&lt;')}</td>`).join('');
+          const del = j.can_add === false
+            ? ''
+            : `<td><button type="button" class="btn-ghost btn-addon-del" data-id="${r.id || ''}">删除</button></td>`;
+          return `<tr>${tds}${del}</tr>`;
+        }).join('')
+      : `<tr><td colspan="${cols.length + 1}" style="color:#64748b">暂无数据，可在下方新增</td></tr>`;
+    let form = '';
+    if (j.can_add !== false) {
+      const fields = cols.map((c) => {
+        const multi = c === 'content' || c === 'phones' || c === 'skus';
+        if (multi) {
+          return `<label style="display:flex;flex-direction:column;gap:4px;min-width:200px;flex:1">${labels[c] || c}
+            <textarea class="addon-f" data-k="${c}" rows="2" style="width:100%"></textarea></label>`;
+        }
+        return `<label style="display:flex;flex-direction:column;gap:4px;min-width:140px">${labels[c] || c}
+          <input class="addon-f" data-k="${c}" style="min-width:140px"/></label>`;
+      }).join('');
+      form = `<div style="margin-top:14px;padding-top:12px;border-top:1px solid #e2e8f0">
+        <h4 style="margin:0 0 8px">新增 / 保存</h4>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">${fields}
+          <button type="button" class="btn-red" id="btnAddonSave">保存</button>
+        </div>
+        <p style="color:#64748b;font-size:12px;margin:8px 0 0">${j.note || ''}</p>
+      </div>`;
+    } else {
+      form = `<p style="color:#64748b;font-size:12px;margin:12px 0 0">${j.note || '只读统计'}</p>`;
+    }
+    body.innerHTML = `<div class="card">
+      <h3>${j.title || title || id}</h3>
+      <p style="color:#64748b;font-size:13px;margin:0 0 10px">已嫁接本机模块 · 共 ${rows.length} 条</p>
+      <div style="overflow:auto"><table class="data"><thead><tr>${th}</tr></thead><tbody>${trs}</tbody></table></div>
+      ${form}
+    </div>`;
+    body.querySelectorAll('.btn-addon-del').forEach((btn) => {
+      btn.onclick = async () => {
+        if (!confirm('确认删除？')) return;
+        const r = await api('/api/erp/addon', {
+          method: 'POST',
+          body: JSON.stringify({ kind: id, action: 'delete', id: btn.getAttribute('data-id') }),
+        }).catch((e) => ({ ok: false, error: e.message }));
+        if (r && r.ok === false) alert(r.error || '删除失败');
+        else openAddonPage(id, title);
+      };
+    });
+    if ($('btnAddonSave')) {
+      $('btnAddonSave').onclick = async () => {
+        const payload = { kind: id, action: 'upsert' };
+        body.querySelectorAll('.addon-f').forEach((el) => {
+          payload[el.getAttribute('data-k')] = el.value;
+        });
+        const r = await api('/api/erp/addon', { method: 'POST', body: JSON.stringify(payload) })
+          .catch((e) => ({ ok: false, error: e.message }));
+        if (r && r.ok === false) alert(r.error || '保存失败');
+        else openAddonPage(id, title);
+      };
+    }
   }
 
   async function openSettingsHub(id, title, restoreOnly) {
@@ -2397,6 +2662,10 @@
       }
       if (ctx.smartMod) {
         openSmartModule({ module: ctx.smartMod, title: ctx.title || ctx.smartMod, id: key });
+        return;
+      }
+      if (ctx.addonId && key.startsWith('soon:')) {
+        openAddonPage(ctx.addonId, ctx.title, true);
         return;
       }
       if (ctx.guideId && (key.startsWith('soon:') || key.startsWith('settings:'))) {
@@ -3845,31 +4114,84 @@
   async function renderSmartSeal(body, title) {
     webSealFile = null;
     webSealId = '';
+    let webSealCatalog = [];
+    let webMineCatalog = [];
+    let webSealPlacements = [];
+    let webSealActivePid = '';
+    let webSealPageUrl = '';
+    let dragState = null;
+    let webMarkPending = null;
+
     body.innerHTML = `<div class="smart-page">
       <div class="smart-hd">
         <div>
           <h3>${title}</h3>
-          <p class="smart-sub">与手机 App 同章库 · 选章 → 导入 PDF/图片 → 一键盖章</p>
+          <p class="smart-sub">对齐苹果版办公盖章：五公司章 · 导入合同预放 · 拍照章/签名自动去底去噪转 PNG（无收费、无水印）</p>
         </div>
-        <a class="btn-ghost" href="/seal" target="_blank" rel="noopener">手机全屏版</a>
       </div>
       <div class="smart-seal-grid">
         <div class="card">
-          <h4>内置公司章</h4>
+          <h4>内置公司章（5）</h4>
+          <p class="smart-hint">点章放到合同上；可「预放全部」后拖到签名处。</p>
           <div class="smart-seal-strip" id="webSealStrip"><div class="empty">加载章库…</div></div>
-          <img id="webSealImg" class="smart-seal-preview" alt="章预览" style="display:none"/>
+          <div class="smart-actions" style="margin-top:10px;flex-wrap:wrap">
+            <button type="button" class="btn-ghost" id="webSealAddOne">放到合同上</button>
+            <button type="button" class="btn-ghost" id="webSealAddAll">预放五公司章</button>
+            <button type="button" class="btn-ghost" id="webSealClear">清空预放</button>
+          </div>
+          <h4 style="margin-top:16px">我的印章 / 签名</h4>
+          <p class="smart-hint">拍照或相册导入 → 自动去纸底/噪点 → 透明 PNG，可盖到合同上。</p>
+          <div class="smart-actions" style="flex-wrap:wrap">
+            <label class="btn-ghost smart-file-btn">导入印章图<input type="file" id="webMarkSealIn" accept="image/*" hidden/></label>
+            <label class="btn-ghost smart-file-btn">导入签名图<input type="file" id="webMarkSigIn" accept="image/*" hidden/></label>
+          </div>
+          <div class="smart-mark-preview" id="webMarkPreview" style="display:none">
+            <div class="smart-mark-before">
+              <span>原图</span>
+              <img id="webMarkRaw" alt="原图"/>
+            </div>
+            <div class="smart-mark-after">
+              <span>去底后 PNG</span>
+              <img id="webMarkClean" alt="处理后"/>
+            </div>
+            <div class="smart-actions" style="margin-top:8px;width:100%">
+              <input id="webMarkName" placeholder="名称（可选）" style="flex:1;min-width:120px;padding:8px 10px;border:1px solid var(--gjp-line);border-radius:6px"/>
+              <button type="button" class="btn-red" id="webMarkSave">保存到我的章库</button>
+            </div>
+          </div>
+          <div class="smart-seal-strip" id="webMineStrip" style="margin-top:10px"></div>
+          <div class="smart-ok" id="webMarkMsg"></div>
+          <div class="smart-err" id="webMarkErr"></div>
         </div>
         <div class="card">
           <h4>导入合同</h4>
+          <p class="smart-hint">图片会做扫描增强（提亮、去灰）；PDF 取末页预放，盖章时写入该页。</p>
           <div class="smart-actions">
             <label class="btn-ghost smart-file-btn">导入图片<input type="file" id="webSealImgIn" accept="image/*" hidden/></label>
             <label class="btn-red smart-file-btn">导入 PDF/文档<input type="file" id="webSealDocIn" accept="application/pdf,image/*" hidden/></label>
           </div>
           <div class="smart-file-chip" id="webSealChip">还没选文件</div>
+          <label class="smart-size-row">章大小
+            <input type="range" id="webSealScale" min="0.1" max="0.42" step="0.01" value="0.18"/>
+            <span id="webSealScaleVal">18%</span>
+          </label>
           <button type="button" class="btn-red" id="webBtnStamp" style="width:100%;margin-top:12px">一键盖章</button>
           <div class="smart-ok" id="webSealMsg"></div>
           <div class="smart-err" id="webSealErr"></div>
           <a id="webSealDl" class="smart-dl" style="display:none" href="#">下载已盖章文件</a>
+        </div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <div class="kpi-bar">
+          <h4 style="margin:0">预放位置</h4>
+          <span class="smart-hint" id="webSealPlaceHint">导入合同后，把章拖到签名处</span>
+        </div>
+        <div class="seal-place-stage" id="webSealStage">
+          <div class="seal-place-empty" id="webSealPlaceEmpty">先导入 PDF 或图片合同</div>
+          <div class="seal-place-fit" id="webSealFit" style="display:none">
+            <img id="webSealPage" class="seal-place-page" alt="合同预览" draggable="false"/>
+            <div id="webSealOverlays" class="seal-place-overlays"></div>
+          </div>
         </div>
       </div>
       <div class="card" style="margin-top:12px">
@@ -3878,48 +4200,295 @@
       </div>
     </div>`;
 
-    const pickSeal = (id, seals) => {
-      webSealId = id;
-      const hit = (seals || []).find((s) => s.id === id);
-      const img = $('webSealImg');
-      if (img) {
-        img.style.display = '';
-        img.src = '/api/seal-preview?id=' + encodeURIComponent(id) + '&t=' + Date.now();
-        img.alt = (hit && (hit.short || hit.name)) || id;
+    const sealImgUrl = (id, bust) => {
+      const q = 'id=' + encodeURIComponent(id)
+        + (token ? ('&token=' + encodeURIComponent(token)) : '')
+        + (bust ? ('&t=' + bust) : '');
+      return '/api/seal-preview?' + q;
+    };
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const activePlacement = () => webSealPlacements.find((p) => p.id === webSealActivePid);
+
+    const syncScaleUi = () => {
+      const p = activePlacement();
+      const range = $('webSealScale');
+      const lab = $('webSealScaleVal');
+      if (!range || !lab) return;
+      const sc = p ? p.scale : 0.18;
+      range.value = String(sc);
+      lab.textContent = Math.round(sc * 100) + '%';
+    };
+
+    const paintOverlays = () => {
+      const box = $('webSealOverlays');
+      if (!box) return;
+      box.innerHTML = webSealPlacements.map((p) => {
+        const on = p.id === webSealActivePid ? ' on' : '';
+        return `<div class="seal-place-mark${on}" data-pid="${p.id}" style="left:${p.rel_x * 100}%;top:${p.rel_y * 100}%;width:${p.scale * 100}%">
+          <img src="${sealImgUrl(p.seal_id)}" alt="" draggable="false"
+            onerror="this.onerror=null;this.src='/api/seal-preview?id=${encodeURIComponent(p.seal_id)}'"/>
+          <i class="seal-place-handle" data-resize="${p.id}"></i>
+          <button type="button" class="seal-place-x" data-rm="${p.id}" title="去掉">×</button>
+        </div>`;
+      }).join('');
+      box.querySelectorAll('.seal-place-mark').forEach((el) => {
+        el.onpointerdown = (ev) => {
+          if (ev.target.closest('[data-rm]') || ev.target.closest('[data-resize]')) return;
+          webSealActivePid = el.dataset.pid;
+          paintOverlays();
+          syncScaleUi();
+          const fit = $('webSealFit');
+          const p = activePlacement();
+          if (!fit || !p) return;
+          const rect = fit.getBoundingClientRect();
+          dragState = {
+            mode: 'move',
+            pid: p.id,
+            startX: ev.clientX,
+            startY: ev.clientY,
+            ox: p.rel_x,
+            oy: p.rel_y,
+            ow: rect.width,
+            oh: rect.height,
+            oscale: p.scale,
+          };
+          el.setPointerCapture(ev.pointerId);
+          ev.preventDefault();
+        };
+      });
+      box.querySelectorAll('[data-resize]').forEach((h) => {
+        h.onpointerdown = (ev) => {
+          const pid = h.getAttribute('data-resize');
+          webSealActivePid = pid;
+          const p = activePlacement();
+          const fit = $('webSealFit');
+          if (!p || !fit) return;
+          const rect = fit.getBoundingClientRect();
+          dragState = {
+            mode: 'resize',
+            pid,
+            startX: ev.clientX,
+            startY: ev.clientY,
+            oscale: p.scale,
+            short: Math.min(rect.width, rect.height),
+          };
+          h.setPointerCapture(ev.pointerId);
+          paintOverlays();
+          syncScaleUi();
+          ev.preventDefault();
+          ev.stopPropagation();
+        };
+      });
+      box.querySelectorAll('[data-rm]').forEach((btn) => {
+        btn.onclick = (ev) => {
+          ev.stopPropagation();
+          const pid = btn.getAttribute('data-rm');
+          webSealPlacements = webSealPlacements.filter((p) => p.id !== pid);
+          if (webSealActivePid === pid) webSealActivePid = (webSealPlacements[0] && webSealPlacements[0].id) || '';
+          paintOverlays();
+          syncScaleUi();
+          $('webSealPlaceHint').textContent = webSealPlacements.length
+            ? `已预放 ${webSealPlacements.length} 枚章 · 拖动调整位置`
+            : '导入合同后，把章拖到签名处';
+        };
+      });
+    };
+
+    const onPointerMove = (ev) => {
+      if (!dragState) return;
+      const p = webSealPlacements.find((x) => x.id === dragState.pid);
+      if (!p) return;
+      if (dragState.mode === 'move') {
+        const dx = (ev.clientX - dragState.startX) / Math.max(dragState.ow, 1);
+        const dy = (ev.clientY - dragState.startY) / Math.max(dragState.oh, 1);
+        p.rel_x = clamp(dragState.ox + dx, 0.05, 0.95);
+        p.rel_y = clamp(dragState.oy + dy, 0.05, 0.95);
+      } else {
+        const delta = ((ev.clientX - dragState.startX) + (ev.clientY - dragState.startY)) / 2;
+        p.scale = clamp(dragState.oscale + delta / Math.max(dragState.short, 1), 0.1, 0.42);
+        syncScaleUi();
       }
-      document.querySelectorAll('#webSealStrip .smart-seal-item').forEach((el) => {
+      const el = document.querySelector(`.seal-place-mark[data-pid="${p.id}"]`);
+      if (el) {
+        el.style.left = (p.rel_x * 100) + '%';
+        el.style.top = (p.rel_y * 100) + '%';
+        el.style.width = (p.scale * 100) + '%';
+      }
+    };
+    const onPointerUp = () => { dragState = null; };
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+
+    const pickSeal = (id) => {
+      webSealId = id;
+      document.querySelectorAll('#webSealStrip .smart-seal-item, #webMineStrip .smart-seal-item').forEach((el) => {
         el.classList.toggle('on', el.dataset.id === id);
       });
     };
 
+    const addPlacement = (sealId, relX, relY, scale) => {
+      if (!webSealPageUrl) {
+        $('webSealErr').textContent = '请先导入合同，才能预放印章';
+        return null;
+      }
+      const pid = 'p_' + sealId + '_' + Date.now() + '_' + Math.floor(Math.random() * 999);
+      const item = {
+        id: pid,
+        seal_id: sealId,
+        rel_x: relX != null ? relX : 0.72,
+        rel_y: relY != null ? relY : 0.78,
+        scale: scale != null ? scale : Number(($('webSealScale') && $('webSealScale').value) || 0.18),
+        rotate_deg: -10,
+      };
+      webSealPlacements.push(item);
+      webSealActivePid = pid;
+      paintOverlays();
+      syncScaleUi();
+      $('webSealErr').textContent = '';
+      $('webSealPlaceHint').textContent = `已预放 ${webSealPlacements.length} 枚章 · 拖动调整位置`;
+      return item;
+    };
+
+    const bindStripClicks = (root) => {
+      if (!root) return;
+      root.querySelectorAll('.smart-seal-item').forEach((el) => {
+        el.onclick = () => {
+          const id = el.dataset.id;
+          pickSeal(id);
+          if (webSealPageUrl) addPlacement(id);
+        };
+      });
+    };
+
+    const renderMineStrip = () => {
+      const box = $('webMineStrip');
+      if (!box) return;
+      if (!webMineCatalog.length) {
+        box.innerHTML = '<div class="empty">还没有我的印章/签名，上面导入一张即可</div>';
+        return;
+      }
+      const bust = Date.now();
+      box.innerHTML = webMineCatalog.map((s) => `
+        <button type="button" class="smart-seal-item" data-id="${s.id}">
+          <img src="/static/seals/${encodeURIComponent(s.id)}.png?t=${bust}" alt=""
+            onerror="this.onerror=null;this.src='${sealImgUrl(s.id, bust)}'"/>
+          <span class="n">${s.short || s.name || s.id}</span>
+          <span class="k">${s.kind || ''}</span>
+        </button>`).join('');
+      bindStripClicks(box);
+    };
+
     const loadStrip = async () => {
-      let seals = [];
+      let company = [];
+      let mine = [];
       try {
         const j = await api('/api/seals');
-        seals = j.seals || [];
+        company = j.company || (j.seals || []).filter((s) => (s.source || 'company') === 'company');
+        mine = j.mine || (j.seals || []).filter((s) => s.source === 'user');
+        if (!company.length && (j.seals || []).length) {
+          company = (j.seals || []).slice(0, 5);
+        }
       } catch (_) {
         try {
-          seals = await fetch('/static/seals/manifest.json', { cache: 'no-store' }).then((r) => r.json());
+          company = await fetch('/static/seals/manifest.json', { cache: 'no-store' }).then((r) => r.json());
         } catch (e2) {
           $('webSealStrip').innerHTML = `<div class="empty">${e2.message || '章库加载失败'}</div>`;
           return;
         }
       }
-      if (!seals.length) {
-        $('webSealStrip').innerHTML = '<div class="empty">暂无可用印章（检查岗位盖章权限）</div>';
-        return;
+      webSealCatalog = company;
+      webMineCatalog = mine;
+      if (!company.length) {
+        $('webSealStrip').innerHTML = '<div class="empty">暂无五公司章（检查名录/权限）</div>';
+      } else {
+        $('webSealStrip').innerHTML = company.map((s) => `
+          <button type="button" class="smart-seal-item" data-id="${s.id}">
+            <img src="/static/seals/${encodeURIComponent(s.id)}.png" alt=""
+              onerror="this.onerror=null;this.src='/api/seal-preview?id=${encodeURIComponent(s.id)}'"/>
+            <span class="n">${s.short || s.name || s.id}</span>
+            <span class="k">${s.kind || '公章'}</span>
+          </button>`).join('');
+        bindStripClicks($('webSealStrip'));
+        pickSeal(company[0].id);
       }
-      $('webSealStrip').innerHTML = seals.map((s) => `
-        <button type="button" class="smart-seal-item" data-id="${s.id}">
-          <img src="/static/seals/${encodeURIComponent(s.id)}.png" alt=""
-            onerror="this.onerror=null;this.src='/api/seal-preview?id=${encodeURIComponent(s.id)}'"/>
-          <span class="n">${s.short || s.name || s.id}</span>
-          <span class="k">${s.kind || '公章'}</span>
-        </button>`).join('');
-      $('webSealStrip').querySelectorAll('.smart-seal-item').forEach((el) => {
-        el.onclick = () => pickSeal(el.dataset.id, seals);
-      });
-      pickSeal(seals[0].id, seals);
+      renderMineStrip();
+    };
+
+    const runMarkPipeline = async (file, kind) => {
+      $('webMarkMsg').textContent = '';
+      $('webMarkErr').textContent = '正在去底去噪…';
+      try {
+        const packed = await fileToB64(file);
+        const j = await api('/api/mark-matte', {
+          method: 'POST',
+          body: JSON.stringify({ data_b64: packed.data_b64, kind }),
+        });
+        if (!j.ok && j.error) throw new Error(j.error);
+        webMarkPending = { kind, data_b64: packed.data_b64, name: file.name.replace(/\.[^.]+$/, '') };
+        const box = $('webMarkPreview');
+        box.style.display = '';
+        $('webMarkRaw').src = 'data:' + (file.type || 'image/png') + ';base64,' + packed.data_b64;
+        $('webMarkClean').src = 'data:image/png;base64,' + j.preview_b64;
+        $('webMarkName').value = webMarkPending.name || '';
+        $('webMarkErr').textContent = '';
+        $('webMarkMsg').textContent = j.needs_matting
+          ? '已抠掉纸底/噪点，确认后点保存'
+          : '已整理为透明 PNG，确认后点保存';
+      } catch (e) {
+        $('webMarkErr').textContent = e.message || '处理失败';
+      }
+    };
+    if ($('webMarkSealIn')) {
+      $('webMarkSealIn').onchange = () => {
+        const f = $('webMarkSealIn').files && $('webMarkSealIn').files[0];
+        if (f) runMarkPipeline(f, 'seal');
+        $('webMarkSealIn').value = '';
+      };
+    }
+    if ($('webMarkSigIn')) {
+      $('webMarkSigIn').onchange = () => {
+        const f = $('webMarkSigIn').files && $('webMarkSigIn').files[0];
+        if (f) runMarkPipeline(f, 'signature');
+        $('webMarkSigIn').value = '';
+      };
+    }
+    if ($('webMarkSave')) {
+      $('webMarkSave').onclick = async () => {
+        if (!webMarkPending) { $('webMarkErr').textContent = '请先导入印章或签名图'; return; }
+        $('webMarkErr').textContent = '';
+        try {
+          const j = await api('/api/mark-save', {
+            method: 'POST',
+            body: JSON.stringify({
+              data_b64: webMarkPending.data_b64,
+              kind: webMarkPending.kind,
+              name: ($('webMarkName') && $('webMarkName').value) || webMarkPending.name || '',
+            }),
+          });
+          if (!j.ok && j.error) throw new Error(j.error);
+          $('webMarkMsg').textContent = '已保存：' + ((j.mark && j.mark.name) || '我的章');
+          webMarkPending = null;
+          $('webMarkPreview').style.display = 'none';
+          await loadStrip();
+          if (j.mark && j.mark.id) {
+            pickSeal(j.mark.id);
+            if (webSealPageUrl) addPlacement(j.mark.id);
+          }
+        } catch (e) {
+          $('webMarkErr').textContent = e.message || '保存失败';
+        }
+      };
+    }
+
+    const showPreview = (dataUrl) => {
+      webSealPageUrl = dataUrl;
+      const empty = $('webSealPlaceEmpty');
+      const fit = $('webSealFit');
+      const page = $('webSealPage');
+      if (empty) empty.style.display = 'none';
+      if (fit) fit.style.display = '';
+      if (page) page.src = dataUrl;
+      paintOverlays();
     };
 
     const onPick = async (inp) => {
@@ -3928,30 +4497,101 @@
       webSealFile = await fileToB64(f);
       $('webSealChip').textContent = webSealFile.name;
       $('webSealMsg').textContent = '';
-      $('webSealErr').textContent = '';
+      $('webSealErr').textContent = '正在生成预览…';
+      $('webSealDl').style.display = 'none';
+      webSealPlacements = [];
+      webSealActivePid = '';
+      paintOverlays();
       inp.value = '';
+      try {
+        const low = (f.name || '').toLowerCase();
+        if (low.endsWith('.pdf')) {
+          const j = await api('/api/doc-preview', {
+            method: 'POST',
+            body: JSON.stringify({
+              filename: webSealFile.name,
+              data_b64: webSealFile.data_b64,
+              page: 'last',
+            }),
+          });
+          if (!j.ok && j.error) throw new Error(j.error);
+          showPreview('data:image/png;base64,' + j.preview_b64);
+        } else {
+          showPreview('data:' + (f.type || 'image/png') + ';base64,' + webSealFile.data_b64);
+        }
+        $('webSealErr').textContent = '';
+        $('webSealPlaceHint').textContent = '点左侧印章预放到合同上，可多枚一起盖';
+      } catch (e) {
+        $('webSealErr').textContent = e.message || '预览失败';
+      }
     };
     $('webSealImgIn').onchange = () => onPick($('webSealImgIn'));
     $('webSealDocIn').onchange = () => onPick($('webSealDocIn'));
+    $('webSealAddOne').onclick = () => {
+      if (!webSealId) { $('webSealErr').textContent = '请先选章'; return; }
+      addPlacement(webSealId);
+    };
+    $('webSealAddAll').onclick = () => {
+      if (!webSealPageUrl) { $('webSealErr').textContent = '请先导入合同'; return; }
+      if (!webSealCatalog.length) return;
+      webSealPlacements = [];
+      const n = webSealCatalog.length;
+      webSealCatalog.forEach((s, i) => {
+        const col = i % 3;
+        const row = Math.floor(i / 3);
+        addPlacement(
+          s.id,
+          0.28 + col * 0.22,
+          0.55 + row * 0.16,
+          0.16
+        );
+      });
+      $('webSealMsg').textContent = `已预放 ${n} 枚公司章，拖到各自签名处后再盖章`;
+    };
+    $('webSealClear').onclick = () => {
+      webSealPlacements = [];
+      webSealActivePid = '';
+      paintOverlays();
+      syncScaleUi();
+      $('webSealPlaceHint').textContent = '预放已清空';
+    };
+    $('webSealScale').oninput = () => {
+      const sc = Number($('webSealScale').value);
+      $('webSealScaleVal').textContent = Math.round(sc * 100) + '%';
+      const p = activePlacement();
+      if (p) { p.scale = sc; paintOverlays(); }
+    };
+
     $('webBtnStamp').onclick = async () => {
       $('webSealMsg').textContent = '';
       $('webSealErr').textContent = '';
       $('webSealDl').style.display = 'none';
       if (!webSealFile) { $('webSealErr').textContent = '请先导入合同'; return; }
-      if (!webSealId) { $('webSealErr').textContent = '请先选章'; return; }
+      if (!webSealPlacements.length) {
+        if (webSealId) addPlacement(webSealId, 0.78, 0.82, 0.18);
+      }
+      if (!webSealPlacements.length) { $('webSealErr').textContent = '请先预放至少一枚印章'; return; }
       const btn = $('webBtnStamp');
       btn.disabled = true; btn.textContent = '盖章中…';
       try {
         const j = await api('/api/stamp', {
           method: 'POST',
           body: JSON.stringify({
-            seal_id: webSealId,
+            seal_id: webSealPlacements[0].seal_id,
             filename: webSealFile.name,
             data_b64: webSealFile.data_b64,
+            pages: 'last',
+            placements: webSealPlacements.map((p) => ({
+              seal_id: p.seal_id,
+              rel_x: p.rel_x,
+              rel_y: p.rel_y,
+              scale: p.scale,
+              rotate_deg: p.rotate_deg,
+            })),
           }),
         });
         if (!j.ok && j.error) throw new Error(j.error);
-        $('webSealMsg').textContent = '搞定了：' + (j.name || '已盖章');
+        $('webSealMsg').textContent = '搞定了：' + (j.name || '已盖章') + (j.placed ? `（${j.placed} 枚章）` : '');
         const a = $('webSealDl');
         a.href = j.download_url || ('/api/download/' + encodeURIComponent(j.name || ''));
         a.download = j.name || 'stamped';
@@ -4564,6 +5204,12 @@
   if ($('btnFlyoutTitle')) {
     // 对齐管家婆：红字「××业务流程图」可点；暂作收起（流程图页后续可接）
     $('btnFlyoutTitle').onclick = () => closeFlyout();
+  }
+  if ($('btnFlyGear')) {
+    $('btnFlyGear').onclick = () => {
+      closeFlyout();
+      onNav({ id: 'menu_settings', title: '菜单设置', kind: 'footer', status: 'live' });
+    };
   }
   $('btnAbsorb').onclick = async () => {
     const btn = $('btnAbsorb');

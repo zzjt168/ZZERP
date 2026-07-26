@@ -22,7 +22,20 @@ from urllib.parse import parse_qs, urlparse
 
 from .auth_passwords import passwords_enabled, verify_password
 from .config import load_config
-from .seal_stamp import list_seals, output_dir, resolve_seal_path, stamp_image_file, stamp_pdf_file
+from .seal_stamp import (
+    list_company_seals,
+    list_seals,
+    list_user_marks,
+    normalize_placements,
+    output_dir,
+    render_doc_preview_png,
+    resolve_seal_path,
+    save_user_mark,
+    stamp_image_file,
+    stamp_image_with_placements,
+    stamp_pdf_file,
+    stamp_pdf_with_placements,
+)
 
 HOST = "0.0.0.0"
 PORT = 8765
@@ -121,17 +134,23 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             self._html(load_mobile_html())
             return
         if u.path.startswith("/static/"):
-            name = Path(u.path).name
-            if ".." in name or not name:
+            # 支持子目录：/static/seals/xiangyang_zelian.png（安卓预制章同步位）
+            rel = u.path[len("/static/") :].lstrip("/")
+            if (not rel) or ".." in rel.split("/") or rel.startswith("\\"):
                 self._json(404, {"ok": False, "error": "not found"})
                 return
-            path = STATIC_DIR / name
+            path = (STATIC_DIR / rel).resolve()
+            try:
+                path.relative_to(STATIC_DIR.resolve())
+            except ValueError:
+                self._json(404, {"ok": False, "error": "not found"})
+                return
             if not path.exists() or not path.is_file():
                 self._json(404, {"ok": False, "error": "not found"})
                 return
             data = path.read_bytes()
-            ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
-            if name.endswith(".webmanifest"):
+            ctype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+            if path.name.endswith(".webmanifest"):
                 ctype = "application/manifest+json"
             self.send_response(200)
             self.send_header("Content-Type", ctype)
@@ -261,16 +280,30 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             if err:
                 self._json(403, {"ok": False, "error": err})
                 return
-            seals = [
-                {
+            def _pack(s: dict[str, Any]) -> dict[str, Any]:
+                return {
                     "id": s.get("id"),
                     "short": s.get("short") or s.get("name"),
                     "name": s.get("name"),
                     "kind": s.get("kind") or "公章",
+                    "source": s.get("source") or "company",
+                    "mark_kind": s.get("mark_kind") or "seal",
                 }
-                for s in list_seals(cfg)
-            ]
-            self._json(200, {"ok": True, "seals": seals})
+
+            company = [_pack(s) for s in list_company_seals(cfg)]
+            mine = [_pack(s) for s in list_user_marks(cfg)]
+            # 兼容旧客户端：seals = 五公司 + 我的
+            seals = company + mine
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "seals": seals,
+                    "company": company,
+                    "mine": mine,
+                    "company_count": len(company),
+                },
+            )
             return
         if u.path == "/api/report/mine":
             user = self._user()
@@ -316,10 +349,12 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "files": files})
             return
         if u.path == "/api/seal-preview":
-            if not self._user():
+            # 缩略图：已登录，或 ?token=（<img> 无法带自定义头）
+            qs = parse_qs(u.query)
+            tok = (qs.get("token") or [""])[0] or self.headers.get("X-Zezong-Token") or ""
+            if not (self.sessions.get(tok) or self._user()):
                 self._json(401, {"ok": False, "error": "请先登录"})
                 return
-            qs = parse_qs(u.query)
             sid = (qs.get("id") or [""])[0]
             path = resolve_seal_path(_cfg(), sid)
             if not path.exists():
@@ -483,6 +518,140 @@ class SealMobileHandler(BaseHTTPRequestHandler):
                 },
             )
             return
+        if u.path == "/api/mark-matte":
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            cfg = _cfg()
+            err = _require_module(user, "seal", cfg)
+            if err:
+                self._json(403, {"ok": False, "error": err})
+                return
+            b64 = str(body.get("data_b64") or "")
+            kind = str(body.get("kind") or "seal")
+            if kind not in {"seal", "signature"}:
+                kind = "seal"
+            if not b64:
+                self._json(400, {"ok": False, "error": "缺少图片"})
+                return
+            try:
+                raw = base64.b64decode(b64)
+            except Exception:  # noqa: BLE001
+                self._json(400, {"ok": False, "error": "图片解码失败"})
+                return
+            if len(raw) > 20 * 1024 * 1024:
+                self._json(400, {"ok": False, "error": "图片太大（限20MB）"})
+                return
+            try:
+                import io
+
+                from PIL import Image
+
+                from .mark_matte import needs_matting, process_mark_to_png_bytes
+
+                im = Image.open(io.BytesIO(raw)).convert("RGBA")
+                needed = needs_matting(im)
+                png = process_mark_to_png_bytes(im, kind=kind)  # type: ignore[arg-type]
+            except Exception as e:  # noqa: BLE001
+                self._json(500, {"ok": False, "error": f"处理失败：{e}"})
+                return
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "mime": "image/png",
+                    "preview_b64": base64.b64encode(png).decode("ascii"),
+                    "needs_matting": needed,
+                    "kind": kind,
+                },
+            )
+            return
+        if u.path == "/api/mark-save":
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            cfg = _cfg()
+            err = _require_module(user, "seal", cfg)
+            if err:
+                self._json(403, {"ok": False, "error": err})
+                return
+            b64 = str(body.get("data_b64") or "")
+            kind = str(body.get("kind") or "seal")
+            name = str(body.get("name") or "")
+            if not b64:
+                self._json(400, {"ok": False, "error": "缺少图片"})
+                return
+            try:
+                raw = base64.b64decode(b64)
+            except Exception:  # noqa: BLE001
+                self._json(400, {"ok": False, "error": "图片解码失败"})
+                return
+            if len(raw) > 20 * 1024 * 1024:
+                self._json(400, {"ok": False, "error": "图片太大（限20MB）"})
+                return
+            try:
+                saved = save_user_mark(cfg, raw=raw, kind=kind, name=name)
+                # 同步到 static 供网页直接显示
+                try:
+                    from .seal_stamp import sync_static_seals
+
+                    sync_static_seals(cfg)
+                except Exception:  # noqa: BLE001
+                    pass
+            except Exception as e:  # noqa: BLE001
+                self._json(500, {"ok": False, "error": f"保存失败：{e}"})
+                return
+            self._json(200, {"ok": True, "mark": saved})
+            return
+        if u.path == "/api/doc-preview":
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            cfg = _cfg()
+            err = _require_module(user, "seal", cfg)
+            if err:
+                self._json(403, {"ok": False, "error": err})
+                return
+            filename = str(body.get("filename") or "contract.bin")
+            b64 = str(body.get("data_b64") or "")
+            page = str(body.get("page") or "last")
+            if not b64:
+                self._json(400, {"ok": False, "error": "缺少文件"})
+                return
+            try:
+                raw = base64.b64decode(b64)
+            except Exception:  # noqa: BLE001
+                self._json(400, {"ok": False, "error": "文件解码失败"})
+                return
+            if len(raw) > 40 * 1024 * 1024:
+                self._json(400, {"ok": False, "error": "文件太大（限40MB）"})
+                return
+            suffix = Path(filename).suffix.lower() or ".bin"
+            with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+                tmp.write(raw)
+                src = Path(tmp.name)
+            try:
+                png = render_doc_preview_png(src, page=page)
+            except Exception as e:  # noqa: BLE001
+                self._json(500, {"ok": False, "error": f"预览失败：{e}"})
+                return
+            finally:
+                try:
+                    src.unlink(missing_ok=True)
+                except Exception:  # noqa: BLE001
+                    pass
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "mime": "image/png",
+                    "preview_b64": base64.b64encode(png).decode("ascii"),
+                },
+            )
+            return
         if u.path == "/api/stamp":
             user = self._user()
             if not user:
@@ -496,8 +665,10 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             seal_id = str(body.get("seal_id") or "")
             filename = str(body.get("filename") or "contract.bin")
             b64 = str(body.get("data_b64") or "")
-            if not seal_id or not b64:
-                self._json(400, {"ok": False, "error": "缺少章或文件"})
+            pages = str(body.get("pages") or "last")
+            placements = normalize_placements(body.get("placements"), default_seal_id=seal_id)
+            if (not placements) or not b64:
+                self._json(400, {"ok": False, "error": "缺少章或文件（请先预放印章）"})
                 return
             try:
                 raw = base64.b64decode(b64)
@@ -507,16 +678,43 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             if len(raw) > 40 * 1024 * 1024:
                 self._json(400, {"ok": False, "error": "文件太大（限40MB）"})
                 return
-            seal_path = resolve_seal_path(cfg, seal_id)
             suffix = Path(filename).suffix.lower() or ".bin"
             with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
                 tmp.write(raw)
                 src = Path(tmp.name)
             try:
                 if suffix == ".pdf":
-                    out = stamp_pdf_file(src, cfg, seal_path=seal_path, pages="last")
+                    if len(placements) == 1 and not body.get("placements"):
+                        out = stamp_pdf_file(
+                            src,
+                            cfg,
+                            seal_path=resolve_seal_path(cfg, placements[0]["seal_id"]),
+                            pages=pages,
+                            rel_x=float(placements[0]["rel_x"]),
+                            rel_y=float(placements[0]["rel_y"]),
+                            scale=float(placements[0]["scale"]),
+                            rotate_deg=float(placements[0]["rotate_deg"]),
+                        )
+                    else:
+                        out = stamp_pdf_with_placements(
+                            src, cfg, placements, pages=pages
+                        )
                 elif suffix in {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".heic"}:
-                    out = stamp_image_file(src, cfg, seal_path=seal_path, enhance="scan")
+                    if len(placements) == 1 and not body.get("placements"):
+                        out = stamp_image_file(
+                            src,
+                            cfg,
+                            seal_path=resolve_seal_path(cfg, placements[0]["seal_id"]),
+                            enhance="scan",
+                            rel_x=float(placements[0]["rel_x"]),
+                            rel_y=float(placements[0]["rel_y"]),
+                            scale=float(placements[0]["scale"]),
+                            rotate_deg=float(placements[0]["rotate_deg"]),
+                        )
+                    else:
+                        out = stamp_image_with_placements(
+                            src, cfg, placements, enhance="scan"
+                        )
                 else:
                     self._json(400, {"ok": False, "error": "只支持 PDF / 图片"})
                     return
@@ -536,6 +734,7 @@ class SealMobileHandler(BaseHTTPRequestHandler):
                     "path": str(out),
                     "download_url": f"/api/download/{out.name}",
                     "by": user,
+                    "placed": len(placements),
                 },
             )
             return

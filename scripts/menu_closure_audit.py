@@ -37,6 +37,12 @@ STRONG = {
     # 业务标签闭环：调价/拆装/成本/分量盘点 + 商品分类报表 + 设置枢纽
     "price_adjust", "cost_adjust", "batch_check", "asm_doc",
     "goods_category", "s_basic", "s_doc", "s_backup", "s_init",
+    # 原 soon 已嫁接：财务预收预付核销 + 扩展模块
+    "pre_receipt", "pre_payment", "writeoff",
+    "goods_combo", "barcode_mgr", "rfid", "r_paytong", "r_share_hist", "r_gift",
+    "s_device", "s_migrate", "s_fields", "svc_buy", "svc_mall", "member_levels",
+    "ws_list", "ws_map", "ws_order", "ws_after", "ws_out", "ws_in",
+    "sms_mass", "sms_push", "sms_sign", "sms_tpl", "sms_pkg", "sms_set", "sms_vol", "sms_detail",
 }
 PARTIAL = {
     # 暂无：上一轮 partial 已升 ok
@@ -46,7 +52,11 @@ PARTIAL = {
 def handled_ids() -> set[str]:
     m = re.search(r"function openItem\(it\) \{([\s\S]*?)\n  \}\n\n  async function openArchiveOrGuide", HTML)
     body = m.group(1) if m else ""
+    # openItem 前可能插入了 ADDON_MENU_IDS / openAddonPage，扩大扫描窗
+    m = re.search(r"const ADDON_MENU_IDS([\s\S]*?)\n  async function openSettingsHub", HTML)
+    body = (body or "") + ((m.group(1) if m else "") or "")
     ids = set(re.findall(r"id === '([a-z0-9_]+)'", body))
+    ids |= set(re.findall(r"'([a-z0-9_]+)'", body))
     m2 = re.search(r"it\.doc_type \|\| \[([^\]]+)\]", body)
     if m2:
         ids |= set(re.findall(r"'([a-z_]+)'", m2.group(1)))
@@ -54,6 +64,10 @@ def handled_ids() -> set[str]:
     m3 = re.search(r"const ARCH_MENU = \{([\s\S]*?)\};", HTML)
     if m3:
         ids |= set(re.findall(r"(a_[a-z]+)\s*:", m3.group(1)))
+    # 扩展模块显式集合
+    m4 = re.search(r"const ADDON_MENU_IDS = new Set\(\[([\s\S]*?)\]\)", HTML)
+    if m4:
+        ids |= set(re.findall(r"'([a-z0-9_]+)'", m4.group(1)))
     return ids
 
 

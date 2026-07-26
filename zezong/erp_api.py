@@ -504,6 +504,29 @@ def handle_erp_get(
         )
         return {"ok": True, "settings": data if isinstance(data, dict) else {}, "user": user}
 
+    if path == "/api/erp/addon":
+        from .addon_store import AddonStore, MENU_TO_KIND
+
+        kind = _q1(query, "kind", "") or ""
+        if not kind:
+            return {"ok": True, "kinds": AddonStore(_store(cfg)).kinds(), "user": user}
+        if kind not in MENU_TO_KIND and kind not in {v for v in MENU_TO_KIND.values()}:
+            return {"ok": False, "error": f"未知扩展模块 {kind}"}
+        try:
+            data = AddonStore(_store(cfg)).list_kind(kind)
+            data["user"] = user
+            return data
+        except KeyError as e:
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/sim/pollution":
+        from .erp_rbac import has_perm
+        from .sim_pollution import list_pollution
+
+        if not has_perm(user, "erp.operators"):
+            return {"ok": False, "error": "仅老板可查看模拟污染清单", "need": "erp.operators"}
+        return list_pollution(_store(cfg)) | {"user": user}
+
     if path.startswith("/api/erp/item/"):
         item_id = path.rsplit("/", 1)[-1]
         item = find_item(item_id)
@@ -532,7 +555,18 @@ def handle_erp_post(
             return denied
         partner = str(body.get("partner") or "未命名往来").strip()
         note = str(body.get("note") or body.get("remark") or "").strip()
-        if dtype in {"receipt", "payment", "other_expense", "other_income", "voucher", "transfer", "acct_adjust"}:
+        if dtype in {
+            "receipt",
+            "payment",
+            "pre_receipt",
+            "pre_payment",
+            "writeoff",
+            "other_expense",
+            "other_income",
+            "voucher",
+            "transfer",
+            "acct_adjust",
+        }:
             amt = float(body.get("amount") or 0)
             if dtype == "acct_adjust":
                 if abs(amt) < 1e-9:
@@ -586,7 +620,16 @@ def handle_erp_post(
                 return denied
             dtype = str(existing.get("doc_type") or "")
             cashish = dtype in {
-                "receipt", "payment", "other_expense", "other_income", "voucher", "transfer", "acct_adjust",
+                "receipt",
+                "payment",
+                "pre_receipt",
+                "pre_payment",
+                "writeoff",
+                "other_expense",
+                "other_income",
+                "voucher",
+                "transfer",
+                "acct_adjust",
             }
             lines_arg = None
             amt_override = None
@@ -968,6 +1011,47 @@ def handle_erp_post(
         cur["note"] = str(body.get("note") if body.get("note") is not None else cur.get("note") or "")
         saved = store.set_setting("return_rate", cur)
         return {"ok": True, "settings": saved, "user": user}
+
+    if path == "/api/erp/addon":
+        from .addon_store import AddonStore, MENU_TO_KIND
+
+        kind = str(body.get("kind") or "").strip()
+        if not kind or (kind not in MENU_TO_KIND and kind not in set(MENU_TO_KIND.values())):
+            return {"ok": False, "error": "请指定 kind"}
+        store_a = AddonStore(store)
+        action = str(body.get("action") or "upsert").strip()
+        try:
+            if action == "delete":
+                data = store_a.delete(kind, str(body.get("id") or ""))
+            else:
+                data = store_a.upsert(kind, body if isinstance(body, dict) else {}, user=user)
+            data["user"] = user
+            return data
+        except (KeyError, ValueError) as e:
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/sim/run":
+        from .erp_rbac import has_perm
+        from .sim_pollution import run_sandbox
+
+        if not has_perm(user, "erp.operators"):
+            return {"ok": False, "error": "仅老板可跑模拟污染链路", "need": "erp.operators"}
+        # 默认跑全环节沙箱并清污染；body.keep=true 则保留供抽查
+        clean = not bool(body.get("keep"))
+        if "clean" in body:
+            clean = bool(body.get("clean"))
+        return run_sandbox(cfg, user=user or "张正博", clean=clean)
+
+    if path == "/api/erp/sim/purge":
+        from .erp_rbac import has_perm
+        from .sim_pollution import purge_pollution
+
+        if not has_perm(user, "erp.operators"):
+            return {"ok": False, "error": "仅老板可清除模拟污染", "need": "erp.operators"}
+        hard = body.get("hard")
+        if hard is None:
+            hard = True
+        return purge_pollution(store, user=user or "张正博", hard=bool(hard))
 
     if path == "/api/erp/partners":
         from .erp_rbac import has_perm, require_perm

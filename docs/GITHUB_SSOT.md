@@ -6,10 +6,21 @@
 
 ## 规矩
 
-1. 功能改动先落本库 → `git commit` → `git push origin main`
-2. 不推：`.venv`、`tmp`、`dist`、手机 `build/`、截图包、`config.json`、密钥、**数据库 `*.db`、真章与已盖章文件**
-3. 新模块（进销存 / 盖章 / 智管）都进本库，不另开散落目录当权威源
+1. **自动上 GitHub（默认）：** 功能改完且本地验证通过 → `git commit` → `git push origin main`；以 GitHub `main` 为代码权威源（SSOT）
+2. 不推：`.venv`、`tmp`、`dist`、手机 `build/`、截图包、`config.json`、密钥、**数据库 `*.db`、用户临时测试章**（`user_seal_*.png`）
+3. 新模块（进销存 / 盖章 / 智管 / 网店短信嫁接）都进本库，不另开散落目录当权威源
 4. **数据不在 GitHub**：资料库 `/Users/admin/ai-hq/泽众人效管理系统` 须单独备份。详见 [`DATA_NOT_ON_GITHUB.md`](DATA_NOT_ON_GITHUB.md)（丢 Mac 复原清单）
+5. 老板说「只改本地 / 不要推」时跳过 push；其余默认推满 `zzjt168/ZZERP`
+
+## 代码 SSOT 指针（本库内）
+
+| 主题 | 路径 |
+|------|------|
+| 菜单 live/soon | `zezong/erp_menu.py` · `docs/MENU_CLOSURE_AUDIT.md` · `docs/FEATURE_CATALOG.md` |
+| 能力真相 / 停租分 | `docs/CAPABILITY_TRUTH.md` · `docs/REPLACE_READY_GATE.md` |
+| 扩展模块（网店/短信/会员等） | `zezong/addon_store.py` · `GET/POST /api/erp/addon` |
+| 沙箱 / 细测 | `zezong/sim_pollution.py` · `zezong/feature_deep_test.py` |
+| 单据与库存口径 | `zezong/erp_store.py` · `docs/ERP_CALC_口径.md` |
 
 ## 日常命令
 
