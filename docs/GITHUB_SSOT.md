@@ -30,6 +30,8 @@
 | 期初开账 | `zezong/opening_import.py` · `docs/OPENING_AND_COST_ACCEPTANCE.md` |
 | 双轨日对账 | `zezong/dual_track_recon.py` |
 | 对账/执行表抽查（D3） | `zezong/recon_exec_audit.py` · `docs/RECON_EXEC_AUDIT.md` |
+| 销售/财务报表加厚 | `zezong/erp_store.py`（`sales_report` / `finance_statements`）· `GET /api/erp/sales-report` |
+| Mac 桌面 Claude 启动器（镜像） | `ops/mac-desktop/`（本机权威：`AI-HQ/scripts/desktop/`；全权默认 **122B**） |
 
 ## 日常命令
 
