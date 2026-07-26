@@ -3577,13 +3577,19 @@ class ErpStore:
         return out
 
     def order_exec(self, order_type: str = "so", *, limit: int = 200) -> list[dict[str, Any]]:
-        """订单执行表：订单数量 vs 已转正式单数量（按 ref_doc_no 关联）。"""
+        """订单执行表：订单数量 vs 已转正式单数量（按 ref_doc_no 关联）。
+
+        口径与 order_converted_qty / 执行态一致：
+        - 只计已过账正式单（不含草稿、不含作废）
+        - 排除红冲单
+        - 表头或明细行 ref_doc_no 任一命中订单号即计入
+        """
         order_type = "po" if order_type == "po" else "so"
         bill_type = "inbound" if order_type == "po" else "outbound"
         with self._conn() as con:
             orders = con.execute(
                 """
-                SELECT id, doc_no, doc_date, partner_name, total_qty, total_amt, status
+                SELECT id, doc_no, doc_date, partner_name, total_qty, total_amt, status, gjp_state
                 FROM documents
                 WHERE doc_type=? AND status!='void'
                 ORDER BY doc_date DESC, id DESC
@@ -3596,15 +3602,47 @@ class ErpStore:
                 ono = o["doc_no"]
                 fulfilled = con.execute(
                     """
-                    SELECT COALESCE(SUM(total_qty),0) q, COALESCE(SUM(total_amt),0) a, COUNT(*) n
-                    FROM documents
-                    WHERE doc_type=? AND status!='void' AND IFNULL(ref_doc_no,'')=?
+                    SELECT COALESCE(SUM(d.total_qty),0) q,
+                           COALESCE(SUM(d.total_amt),0) a,
+                           COUNT(DISTINCT d.id) n
+                    FROM documents d
+                    WHERE d.doc_type=?
+                      AND d.status='confirmed'
+                      AND IFNULL(TRIM(d.gjp_state),'') != '红冲单'
+                      AND IFNULL(d.remark,'') NOT LIKE '红冲原单：%'
+                      AND (
+                        IFNULL(d.ref_doc_no,'') = ?
+                        OR EXISTS (
+                          SELECT 1 FROM document_lines l
+                          WHERE l.document_id=d.id AND IFNULL(l.ref_doc_no,'')=?
+                        )
+                      )
                     """,
-                    (bill_type, ono),
+                    (bill_type, ono, ono),
                 ).fetchone()
                 oq = float(o["total_qty"] or 0)
                 fq = float(fulfilled["q"] or 0)
                 pct = round(100.0 * fq / oq, 1) if oq > 0 else (100.0 if fq > 0 else 0.0)
+                doc = {
+                    "id": o["id"],
+                    "doc_no": ono,
+                    "doc_type": order_type,
+                    "status": o["status"],
+                    "gjp_state": o["gjp_state"],
+                    "lines": [
+                        dict(x)
+                        for x in con.execute(
+                            "SELECT sku, product_name, qty FROM document_lines WHERE document_id=?",
+                            (int(o["id"]),),
+                        ).fetchall()
+                    ],
+                }
+                exec_state = self.compute_order_exec_state(doc)
+                explain = ""
+                if fq > oq + 1e-6 and oq > 0:
+                    explain = "已转数量大于订单（可能多次超转/补单，需人工核）"
+                elif o["status"] == "draft" and fq > 0:
+                    explain = "订单仍是草稿但已有过账正式单关联"
                 out.append(
                     {
                         "order_id": o["id"],
@@ -3612,6 +3650,8 @@ class ErpStore:
                         "doc_date": o["doc_date"],
                         "partner_name": o["partner_name"] or "",
                         "status": o["status"],
+                        "gjp_state": o["gjp_state"] or "",
+                        "exec_state": exec_state,
                         "order_qty": oq,
                         "order_amt": float(o["total_amt"] or 0),
                         "fulfilled_qty": fq,
@@ -3620,6 +3660,8 @@ class ErpStore:
                         "exec_pct": pct,
                         "order_type": order_type,
                         "bill_type": bill_type,
+                        "explain": explain,
+                        "basis": "confirmed_ref_header_or_line",
                     }
                 )
             return out

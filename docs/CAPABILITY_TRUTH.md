@@ -7,7 +7,7 @@
 | 问题 | 答案 |
 |------|------|
 | 现在能停租吗？ | **还不能正式停。** `replace_ready≈50`（门槛 1–5 自动化全绿）；期初开账/双轨脚本已就绪；**张永昊代理人试用 7/7 已绿**，待老板确认真人日常无翻车再到 **100**。 |
-| 这轮在干什么？ | 按 `docs/STOP_RENT_DIMENSIONS.md` 一条条啃：成本✓ → 期初✓ → 双轨脚本✓ → 等人确认。 |
+| 这轮在干什么？ | 按 `docs/STOP_RENT_DIMENSIONS.md`：成本✓ 期初✓ 双轨✓ **对账/执行表✓** → 等人确认。 |
 | 一共有多少功能？ | 侧栏飞出叶子 **150**（已接通 150）；以 `python -m zezong.sim_pollution catalog` → `docs/FEATURE_CATALOG.md` 为准。总手册 SSOT：`docs/泽众ERP技术手册系统逆向重构.md`。 |
 
 ## 模拟污染（可清）
@@ -50,4 +50,7 @@ PYTHONPATH=. python -m zezong.sim_pollution list
 ## 过渡期铁律
 
 **双开；replace_ready&lt;100 别停租。**  
-下一关：老板点头确认真人日常后，再抬到 100。试用管理员帐号 **张永昊/zzgfdsa 保留**。
+下一关：填管家婆昨日销额/库存数，连跑双轨对账 ≥7 天；老板确认真人日常后抬到 100。试用帐号 **张永昊/zzgfdsa 保留**。
+期初开账：`PYTHONPATH=. python -m zezong.opening_import --from payload.json`  
+双轨对账：`PYTHONPATH=. python -m zezong.dual_track_recon --gjp-sales … --gjp-qty …`  
+维度清单：`docs/STOP_RENT_DIMENSIONS.md`

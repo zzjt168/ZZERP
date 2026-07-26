@@ -590,9 +590,15 @@ def handle_erp_get(
     if path == "/api/erp/dual-track/recon":
         from .dual_track_recon import run_recon
 
-        q = cfg.get("_query") if isinstance(cfg.get("_query"), dict) else {}
         # GET：只出本地快照（不强制管家婆数）
         return run_recon(_store(cfg), day=None, save=True) | {"user": user}
+
+    if path == "/api/erp/recon-exec-audit":
+        from .recon_exec_audit import run_audit
+
+        partners = int(_q1(query, "partners", "30") or 30)
+        orders = int(_q1(query, "orders", "300") or 300)
+        return run_audit(_store(cfg), partners=partners, orders=orders, save=True) | {"user": user}
 
     if path == "/api/erp/ai-order/examples":
         from .ai_order_assist import EXAMPLES

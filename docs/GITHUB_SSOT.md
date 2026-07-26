@@ -29,6 +29,7 @@
 | 停租维度清单 | `docs/STOP_RENT_DIMENSIONS.md` |
 | 期初开账 | `zezong/opening_import.py` · `docs/OPENING_AND_COST_ACCEPTANCE.md` |
 | 双轨日对账 | `zezong/dual_track_recon.py` |
+| 对账/执行表抽查（D3） | `zezong/recon_exec_audit.py` · `docs/RECON_EXEC_AUDIT.md` |
 
 ## 日常命令
 
