@@ -4,7 +4,7 @@
 1. 库存变动只能仓库开：销售单出库、进货单入库、退货动库、移仓/盘点/调整
 2. 销售主管：销售订单 + 客户；可看出库/库存，但不可出库过账
 3. 采购经理：进货订单 + 供应商；收货入库归仓库
-4. 操作员分权管理：仅实际老板张正博（兼委外审计）；聘请的总部总经理/CEO 陈犇不管分权
+4. 操作员分权管理：仅实际老板（张正博 / 管家婆「委外审计」）；聘请的总部总经理/CEO 陈犇不管分权
 """
 from __future__ import annotations
 
@@ -552,14 +552,17 @@ def operators_board() -> dict[str, Any]:
             "perms": op.get("perms") or {},
         }
         flat.append(row)
-        primary = str(op.get("role_post") or (posts[0] if posts else ""))
+        # 卡片只按管家婆「所属角色」挂人，不因兼职岗位重复出现在别的卡
+        primary = str(op.get("role_post") or "")
         if primary:
             by_post.setdefault(primary, []).append(row)
-        for p in posts:
-            if p != primary:
-                by_post.setdefault(p, []).append(row)
 
     cards = []
+    # 管家婆也会展示空岗位卡（采购经理/行政/包装/保安）
+    always_show = {
+        "owner", "ceo", "sales_lead", "purchase_mgr", "finance", "warehouse",
+        "purchase_wh", "admin_ops", "packaging", "security",
+    }
     for p in order:
         members = by_post.get(p) or []
         # 去重同账号
@@ -571,7 +574,7 @@ def operators_board() -> dict[str, Any]:
                 continue
             seen.add(a)
             uniq.append(m)
-        if not uniq and p not in {"owner", "ceo", "sales_lead", "finance", "warehouse", "purchase_mgr"}:
+        if not uniq and p not in always_show:
             continue
         cards.append(
             {
@@ -594,13 +597,18 @@ def operators_board() -> dict[str, Any]:
                 "member_count": len(members),
             }
         )
+    # 本机额外账号不计入黄条「管家婆 16」；黄条仍显示总启用数
     enabled = sum(1 for r in flat if r.get("enabled"))
+    gjp_like = [r for r in flat if str(r.get("account") or "") not in {"18071566168", "zzgfdsa"}]
+    gjp_on = sum(1 for r in gjp_like if r.get("enabled"))
     return {
         "cards": cards,
         "rows": flat,
         "user_count": len(flat),
         "enabled_count": enabled,
-        "banner": f"用户数：{len(flat)}，启用：{enabled}（同一账号可在电脑端、手机端、Pad、POS 端登录）",
+        "gjp_user_count": len(gjp_like),
+        "gjp_enabled_count": gjp_on,
+        "banner": f"用户数：{len(gjp_like)}，启用：{gjp_on}（同一账号可在电脑端、手机端、Pad、POS 端登录）· 本机另保留试用/别名",
         "role_options": [
             {"post": "owner", "label": POST_LABEL_ZH["owner"]},
             {"post": "ceo", "label": POST_LABEL_ZH["ceo"]},
@@ -741,7 +749,7 @@ def deny_reason(permission: str) -> str:
         "erp.inventory.write": "库存调整仅仓库可开",
         "erp.stock_moves.write": "移仓仅仓库可开",
         "erp.stocktake.write": "盘点仅仓库可开",
-        "erp.operators": "操作员分权仅实际老板（张正博）可管",
+        "erp.operators": "操作员分权仅实际老板（张正博 / 委外审计）可管",
         "erp.finance.write": "收付款单仅财务可开",
         "erp.sales.write": "无销售开单权限",
         "erp.purchase.write": "无采购开单权限",
@@ -806,7 +814,7 @@ def session_rbac(person_name: str | None) -> dict[str, Any]:
         "iron_rules": [
             "库存变动只能仓库开（出库/入库/移仓/盘点）",
             "销售开单不出库；采购开单不收货",
-            "操作员分权仅实际老板张正博",
-            "登录键=操作员账号（英文/数字）；单据制单人=姓名",
+            "操作员分权仅实际老板（张正博 / 管家婆委外审计）",
+            "登录键=管家婆操作员账号；单据制单人=操作员姓名",
         ],
     }

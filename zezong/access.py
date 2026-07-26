@@ -20,6 +20,8 @@ from .roles import APPOINTMENTS
 LOGIN_ALIASES: dict[str, str] = {
     "zzgfdsa": "张永昊",
     "18071566168": "张正博",
+    "19315214308": "委外审计",
+    "yunyingbu": "唐冲",
 }
 
 
@@ -87,6 +89,7 @@ ERP_MODULE: frozenset[str] = frozenset({"erp"})
 PUBLIC_MODULES: frozenset[str] = frozenset(
     {
         "command",
+        "advisor",  # 经营参谋（策略/人员/薪酬建议；财务数字对非授权脱敏）
         "sales",
         "seal",
         "org",
@@ -304,7 +307,7 @@ def org_overview() -> dict[str, Any]:
 
 
 def redact_brief_for_viewer(brief: dict[str, Any], person_name: str | None, cfg: dict[str, Any] | None = None) -> dict[str, Any]:
-    """司令台简报脱敏：非财务看不到发薪合计、用工成本、财务决策明细数字。"""
+    """司令台/经营参谋脱敏：非财务看不到发薪合计、用工成本、财务决策明细数字。"""
     out = dict(brief)
     if can_view_finance(person_name, cfg):
         return out
@@ -343,4 +346,27 @@ def redact_brief_for_viewer(brief: dict[str, Any], person_name: str | None, cfg:
         else:
             must.append(d)
     out["must_decide_today"] = must
+    # 经营参谋：薪酬块整体收口；策略里含薪酬数字的条目改提示
+    if "payroll" in out:
+        out["payroll"] = [
+            {
+                "level": "财务内部",
+                "title": "薪酬与资金建议已脱敏",
+                "detail": "请财务或总经理在「人效薪酬 / 资金风控」查看完整数字。",
+                "owner": "财务部",
+            }
+        ]
+    if "strategy" in out:
+        strat = []
+        for s in out.get("strategy") or []:
+            if str(s.get("level") or "") in {"薪酬策略", "紧急"} and "毛利" in str(s.get("detail") or ""):
+                strat.append(
+                    {
+                        **s,
+                        "detail": "（金额已脱敏）请财务同事对照毛利封顶线给出编制与发薪建议。",
+                    }
+                )
+            else:
+                strat.append(s)
+        out["strategy"] = strat
     return out

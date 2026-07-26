@@ -1,9 +1,10 @@
 """操作员账号 SSOT —— 对齐管家婆 iShop「操作员信息 / 账号权限」。
 
-唯一登录键 = ``account``（英文或数字，如手机号 ``18071566168``、试用号 ``zzgfdsa``）。
-会话真名 = ``name``（单据 created_by、任职 APPOINTMENTS 仍用真名）。
+唯一登录键 = ``account``（与管家婆一致，可含中文组名+手机号，如 ``销售3组19890511775``）。
+会话真名 = ``name``（单据 created_by、任职 APPOINTMENTS 用操作员姓名）。
 
 字段口径见 docs/OPERATORS_SSOT.md。
+名册版本：与管家婆现网同步时 bump ``REGISTRY_VERSION``。
 """
 from __future__ import annotations
 
@@ -14,6 +15,9 @@ from typing import Any
 from .erp_store import ErpStore
 
 SETTING_KEY = "operators_registry"
+VERSION_KEY = "operators_registry_version"
+# 管家婆截图同步日：海南润邦电子 16 用户
+REGISTRY_VERSION = "gjp-20260726"
 
 # 管家婆角色下拉 → 泽众岗位码
 ROLE_POST_OPTIONS: list[dict[str, str]] = [
@@ -44,7 +48,11 @@ POST_TO_TITLE: dict[str, str] = {
     "audit": "委外审计管理员",
 }
 
-ACCOUNT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+# 管家婆账号：中文组名 + 数字 / 纯手机 / 英文；允许中间空格
+ACCOUNT_RE = re.compile(
+    r"^[\w\u4e00-\u9fff][\w\u4e00-\u9fff.\- ]{0,63}$",
+    re.UNICODE,
+)
 
 
 def _deep_merge_perms(base: dict[str, Any], patch: dict[str, Any] | None) -> dict[str, Any]:
@@ -64,7 +72,7 @@ def default_account_perms(*, full: bool = True) -> dict[str, Any]:
     """账号权限默认值（对齐管家婆操作员详情页开关）。"""
     on = bool(full)
     return {
-        "order_discount_limit": "",  # 整单优惠上限金额，空=不限
+        "order_discount_limit": "",
         "cost_view": on,
         "doc_view_start_enabled": False,
         "doc_view_start_date": "",
@@ -85,9 +93,9 @@ def default_account_perms(*, full: bool = True) -> dict[str, Any]:
             "price_type": on,
             "gift": on,
         },
-        "warehouse_scope": "all",  # all | specified | none
+        "warehouse_scope": "all",
         "warehouses": [],
-        "other_creator_docs": "view",  # none | view | edit
+        "other_creator_docs": "view",
         "archive_arap": {
             "enabled": on,
             "customer_ar": on,
@@ -104,212 +112,91 @@ def default_account_perms(*, full: bool = True) -> dict[str, Any]:
             "other_io": on,
         },
         "customer_credit_edit": on,
-        "access_ports": "all",  # all | specified
+        "access_ports": "all",
+    }
+
+
+def _row(
+    account: str,
+    name: str,
+    role_post: str,
+    *,
+    perms: dict[str, Any],
+    mobile: str = "",
+    remark: str = "",
+    today: str,
+) -> dict[str, Any]:
+    phone = mobile or ""
+    return {
+        "account": account,
+        "name": name,
+        "mobile": mobile,
+        "phone": phone,
+        "role_post": role_post,
+        "default_warehouse": "默认仓",
+        "bind_salesperson": name,
+        "join_date": today,
+        "enabled": True,
+        "remark": remark,
+        "perms": perms,
     }
 
 
 def _seed_rows() -> list[dict[str, Any]]:
-    """首次种子：账号唯一；张正博用手机号；张永昊用 zzgfdsa。"""
+    """管家婆 iShop 现网名册（海南润邦电子 · 用户 16）。
+
+    另保留：张正博旧号、张永昊试用号，便于本机连续登录。
+    """
     full = default_account_perms(full=True)
     limited = default_account_perms(full=False)
     limited["cost_view"] = False
     limited["sales_price_edit"]["discount_limit"] = "0.9"
     today = date.today().isoformat()
+    r = _row
     return [
-        {
-            "account": "18071566168",
-            "name": "张正博",
-            "mobile": "18071566168",
-            "phone": "18071566168",
-            "role_post": "owner",
-            "default_warehouse": "默认仓",
-            "bind_salesperson": "张正博",
-            "join_date": today,
-            "enabled": True,
-            "remark": "实际老板兼委外审计；操作员分权可管",
-            "perms": full,
-        },
-        {
-            "account": "zzgfdsa",
-            "name": "张永昊",
-            "mobile": "",
-            "phone": "",
-            "role_post": "owner",
-            "default_warehouse": "默认仓",
-            "bind_salesperson": "张永昊",
-            "join_date": today,
-            "enabled": True,
-            "remark": "试用管理员；帐号保留",
-            "perms": full,
-        },
-        {
-            "account": "chenben001",
-            "name": "陈犇",
-            "mobile": "",
-            "phone": "",
-            "role_post": "ceo",
-            "default_warehouse": "默认仓",
-            "bind_salesperson": "陈犇",
-            "join_date": today,
-            "enabled": True,
-            "remark": "聘请总部总经理/CEO",
-            "perms": full,
-        },
-        {
-            "account": "lili001",
-            "name": "李力",
-            "mobile": "",
-            "phone": "",
-            "role_post": "ceo",
-            "default_warehouse": "默认仓",
-            "bind_salesperson": "李力",
-            "join_date": today,
-            "enabled": True,
-            "remark": "端子销售总监兼总部副总",
-            "perms": full,
-        },
-        {
-            "account": "liuyi001",
-            "name": "刘毅",
-            "mobile": "",
-            "phone": "",
-            "role_post": "finance",
-            "default_warehouse": "默认仓",
-            "bind_salesperson": "刘毅",
-            "join_date": today,
-            "enabled": True,
-            "remark": "财务兼法人",
-            "perms": full,
-        },
-        {
-            "account": "peiyifei001",
-            "name": "裴衣非",
-            "mobile": "",
-            "phone": "",
-            "role_post": "finance",
-            "default_warehouse": "默认仓",
-            "bind_salesperson": "裴衣非",
-            "join_date": today,
-            "enabled": True,
-            "remark": "",
-            "perms": full,
-        },
-        {
-            "account": "majie001",
-            "name": "马洁",
-            "mobile": "",
-            "phone": "",
-            "role_post": "finance",
-            "default_warehouse": "默认仓",
-            "bind_salesperson": "马洁",
-            "join_date": today,
-            "enabled": True,
-            "remark": "",
-            "perms": full,
-        },
-        {
-            "account": "linfengjuan001",
-            "name": "林凤娟",
-            "mobile": "",
-            "phone": "",
-            "role_post": "warehouse",
-            "default_warehouse": "默认仓",
-            "bind_salesperson": "林凤娟",
-            "join_date": today,
-            "enabled": True,
-            "remark": "",
-            "perms": full,
-        },
-        {
-            "account": "peixiangjing001",
-            "name": "裴向静",
-            "mobile": "",
-            "phone": "",
-            "role_post": "warehouse",
-            "default_warehouse": "默认仓",
-            "bind_salesperson": "裴向静",
-            "join_date": today,
-            "enabled": True,
-            "remark": "仓储兼绣花销售",
-            "perms": full,
-        },
-        {
-            "account": "wangshuangqin001",
-            "name": "王霜琴",
-            "mobile": "",
-            "phone": "",
-            "role_post": "sales_lead",
-            "default_warehouse": "默认仓",
-            "bind_salesperson": "王霜琴",
-            "join_date": today,
-            "enabled": True,
-            "remark": "",
-            "perms": limited,
-        },
-        {
-            "account": "lirong001",
-            "name": "李荣",
-            "mobile": "",
-            "phone": "",
-            "role_post": "sales_lead",
-            "default_warehouse": "默认仓",
-            "bind_salesperson": "李荣",
-            "join_date": today,
-            "enabled": True,
-            "remark": "运营部经理",
-            "perms": limited,
-        },
-        {
-            "account": "hemaohua001",
-            "name": "贺茂华",
-            "mobile": "",
-            "phone": "",
-            "role_post": "admin_ops",
-            "default_warehouse": "默认仓",
-            "bind_salesperson": "贺茂华",
-            "join_date": today,
-            "enabled": True,
-            "remark": "行政总监兼包装销售",
-            "perms": limited,
-        },
-        {
-            "account": "tangchong001",
-            "name": "唐冲",
-            "mobile": "",
-            "phone": "",
-            "role_post": "admin_ops",
-            "default_warehouse": "默认仓",
-            "bind_salesperson": "唐冲",
-            "join_date": today,
-            "enabled": True,
-            "remark": "",
-            "perms": limited,
-        },
-        {
-            "account": "raoxiaochuan001",
-            "name": "饶小川",
-            "mobile": "",
-            "phone": "",
-            "role_post": "purchase_mgr",
-            "default_warehouse": "默认仓",
-            "bind_salesperson": "饶小川",
-            "join_date": today,
-            "enabled": True,
-            "remark": "",
-            "perms": full,
-        },
+        # —— 老板/CEO ——
+        r("19315214308", "委外审计", "owner", perms=full, mobile="19315214308",
+          remark="管家婆老板主账号；实际老板张正博用此号", today=today),
+        # —— 销售主管 ——
+        r("采购1组17817363818", "贺青山", "sales_lead", perms=limited, mobile="17817363818", today=today),
+        r("销售3组19890511775", "刘毅", "sales_lead", perms=limited, mobile="19890511775", today=today),
+        r("仓库1组18371009701", "王霜琴", "sales_lead", perms=limited, mobile="18371009701", today=today),
+        r("包装组 13797673930", "李冬阳", "sales_lead", perms=limited, mobile="13797673930", today=today),
+        r("行政部13797673930", "李蓉", "sales_lead", perms=limited, mobile="13797673930",
+          remark="管家婆姓名李蓉", today=today),
+        r("销售6组", "裴志乾", "sales_lead", perms=limited, today=today),
+        # —— 财务主管 CFO ——
+        r("财务部18986370617", "裴甜甜", "finance", perms=full, mobile="18986370617", today=today),
+        r("仓库3组15918636822", "饶小川", "finance", perms=full, mobile="15918636822", today=today),
+        r("13554931621", "马洁", "finance", perms=full, mobile="13554931621", today=today),
+        # —— 仓库主管 ——
+        r("仓库2组15323410794", "林凤娟", "warehouse", perms=full, mobile="15323410794", today=today),
+        # —— 总经理 CEO ——
+        r("销售1组18186742621", "李力", "ceo", perms=full, mobile="18186742621",
+          remark="端子销售兼总部", today=today),
+        r("总经理18827537725", "陈犇", "ceo", perms=full, mobile="18827537725", today=today),
+        # —— 采购兼仓库 ——
+        r("yunyingbu", "唐冲", "purchase_wh", perms=full, today=today),
+        r("19871689646", "裴向静", "purchase_wh", perms=full, mobile="19871689646", today=today),
+        r("19171987617", "周加余", "purchase_wh", perms=full, mobile="19171987617", today=today),
+        # —— 本机额外（不在管家婆 16 人黄条内，但本地保留）——
+        r("18071566168", "张正博", "owner", perms=full, mobile="18071566168",
+          remark="本机别名；与管家婆「委外审计」同一人", today=today),
+        r("zzgfdsa", "张永昊", "owner", perms=full,
+          remark="试用管理员；帐号保留", today=today),
     ]
 
 
 def _normalize_account(raw: str) -> str:
-    return str(raw or "").strip()
+    # 压缩多空格，保留管家婆「包装组 137…」单空格
+    return re.sub(r"\s+", " ", str(raw or "").strip())
 
 
 def _validate_account(account: str) -> None:
     if not account:
-        raise ValueError("请填写操作员账号（英文或数字）")
+        raise ValueError("请填写操作员账号（与管家婆一致）")
     if not ACCOUNT_RE.match(account):
-        raise ValueError("操作员账号须为英文或数字（可含 . _ -），勿用中文")
+        raise ValueError("操作员账号格式不对（可与管家婆相同：中文组名+数字/手机/英文）")
 
 
 class OperatorsStore:
@@ -317,11 +204,13 @@ class OperatorsStore:
         self.store = store or ErpStore(cfg)
 
     def ensure_seeded(self) -> list[dict[str, Any]]:
+        ver = str(self.store.get_setting(VERSION_KEY, "") or "")
         rows = self.store.get_setting(SETTING_KEY, None)
-        if isinstance(rows, list) and rows:
+        if ver == REGISTRY_VERSION and isinstance(rows, list) and rows:
             return [self._public(r) for r in rows if isinstance(r, dict)]
         seed = _seed_rows()
         self.store.set_setting(SETTING_KEY, seed)
+        self.store.set_setting(VERSION_KEY, REGISTRY_VERSION)
         self._sync_appointments(seed)
         return [self._public(r) for r in seed]
 
@@ -334,7 +223,7 @@ class OperatorsStore:
     def get_by_account(self, account: str) -> dict[str, Any] | None:
         acc = _normalize_account(account)
         for r in self.ensure_seeded():
-            if str(r.get("account") or "") == acc:
+            if _normalize_account(str(r.get("account") or "")) == acc:
                 return r
         return None
 
@@ -352,7 +241,6 @@ class OperatorsStore:
             return None
         hit = self.get_by_account(u) or self.get_by_name(u)
         if not hit:
-            # 大小写不敏感账号
             low = u.lower()
             for r in self.ensure_seeded():
                 if str(r.get("account") or "").lower() == low:
@@ -372,7 +260,7 @@ class OperatorsStore:
                     "account": acc,
                     "name": name,
                     "label": f"{name}（{acc}）" if acc and name else (acc or name),
-                    "value": acc,  # 登录下拉 value=账号
+                    "value": acc,
                 }
             )
         out.sort(key=lambda x: x.get("name") or "")
@@ -398,9 +286,8 @@ class OperatorsStore:
         if not rows:
             rows = _seed_rows()
 
-        # 账号唯一；姓名也尽量唯一（一人一号）
         for r in rows:
-            if str(r.get("account")) == account:
+            if _normalize_account(str(r.get("account"))) == account:
                 continue
             if str(r.get("name") or "") == name:
                 raise ValueError(f"姓名「{name}」已有账号 {r.get('account')}，请改名或改原账号")
@@ -431,7 +318,7 @@ class OperatorsStore:
 
         replaced = False
         for i, r in enumerate(rows):
-            if str(r.get("account")) == account:
+            if _normalize_account(str(r.get("account"))) == account:
                 old_perms = r.get("perms") if isinstance(r.get("perms"), dict) else default_perms
                 payload["perms"] = _deep_merge_perms(old_perms, perms_in)
                 rows[i] = {**r, **payload}
@@ -449,7 +336,7 @@ class OperatorsStore:
         rows = [dict(r) for r in (self.store.get_setting(SETTING_KEY, None) or []) if isinstance(r, dict)]
         acc = _normalize_account(account)
         for i, r in enumerate(rows):
-            if str(r.get("account")) == acc:
+            if _normalize_account(str(r.get("account"))) == acc:
                 rows[i] = {**r, "enabled": bool(enabled), "updated_by": actor}
                 self.store.set_setting(SETTING_KEY, rows)
                 return self._public(rows[i])
@@ -466,14 +353,17 @@ class OperatorsStore:
             if not name or not title:
                 continue
             cur = list(roles_mod.APPOINTMENTS.get(name) or [])
-            # owner 常兼审计：张正博保留委外审计
-            if name == "张正博" and "委外审计管理员" not in cur:
+            # 老板号兼审计
+            if name in {"张正博", "委外审计"} and "委外审计管理员" not in cur:
                 cur.append("委外审计管理员")
+            if name == "李力" and "端子部销售总监" not in cur:
+                cur.append("端子部销售总监")
             if title not in cur:
-                # 主角色放首位
                 cur = [title] + [x for x in cur if x != title]
             else:
                 cur = [title] + [x for x in cur if x != title]
+            if name in {"张正博", "委外审计"} and "老板" not in cur:
+                cur = ["老板"] + [x for x in cur if x != "老板"]
             roles_mod.APPOINTMENTS[name] = cur
             if name not in roles_mod.APPOINTMENT_NOTES and r.get("remark"):
                 roles_mod.APPOINTMENT_NOTES[name] = str(r.get("remark") or "")
