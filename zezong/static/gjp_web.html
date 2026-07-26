@@ -1112,10 +1112,8 @@
     nav.innerHTML = '';
     if (foot) foot.innerHTML = '';
     menu.forEach((n) => {
-      if (n.kind === 'smart_divider') {
-        const hr = document.createElement('div');
-        hr.style.cssText = 'height:1px;background:#4b5563;margin:8px 12px';
-        nav.appendChild(hr);
+      if (n.kind === 'smart_divider' || n.id === 'smart_divider') {
+        // 兼容旧分隔线；现已改为「AI智管」飞出
         return;
       }
       const b = document.createElement('button');
@@ -1190,23 +1188,46 @@
     if (!fly || !btn) return;
     const body = $('appBody');
     if (!body) return;
-    const br = btn.getBoundingClientRect();
-    const ar = body.getBoundingClientRect();
-    let top = Math.max(0, br.top - ar.top);
-    // 常用窄飞出：顶对齐当前侧栏项；过高则上移以免裁切
-    const maxH = Math.min(ar.height * 0.72, 560);
-    if (top + maxH > ar.height - 8) top = Math.max(0, ar.height - maxH - 8);
-    fly.style.top = top + 'px';
-    fly.style.bottom = 'auto';
-    fly.style.maxHeight = maxH + 'px';
+    const place = () => {
+      const br = btn.getBoundingClientRect();
+      const ar = body.getBoundingClientRect();
+      // 管家婆标准：飞出顶 = 当前左侧选项卡顶
+      let top = Math.max(0, Math.round(br.top - ar.top));
+      fly.style.bottom = 'auto';
+      fly.style.height = 'auto';
+      fly.style.top = top + 'px';
+      // 先放开高度量真实内容，再按剩余空间收口（保持顶对齐，宁可内部滚动也不拉满整栏）
+      fly.style.maxHeight = 'none';
+      const contentH = fly.scrollHeight || fly.offsetHeight || 240;
+      const room = Math.max(120, Math.floor(ar.height - top - 8));
+      if (contentH <= room) {
+        fly.style.maxHeight = contentH + 'px';
+      } else if (room >= 160) {
+        fly.style.maxHeight = room + 'px';
+      } else {
+        // 贴底选项卡：略上移，仍尽量靠近该选项卡
+        const maxH = Math.min(contentH, Math.floor(ar.height * 0.72), 560);
+        top = Math.max(0, Math.floor(ar.height - maxH - 8));
+        fly.style.top = top + 'px';
+        fly.style.maxHeight = maxH + 'px';
+      }
+    };
+    place();
+    requestAnimationFrame(place);
   }
 
   function resetFlyoutPosition() {
     const fly = $('flyout');
     if (!fly) return;
-    fly.style.top = '0';
-    fly.style.bottom = '0';
+    fly.style.top = '';
+    fly.style.bottom = '';
+    fly.style.height = '';
     fly.style.maxHeight = '';
+  }
+
+  function navBtnFor(id) {
+    if (!id) return null;
+    return document.querySelector('.nav-item[data-id="' + id + '"]');
   }
 
   function bindFlyoutHoverBridge() {
@@ -1240,9 +1261,14 @@
   function onNavHover(nav, btn) {
     if (!desktopNavHover() || !nav) return;
     if (flyHoverTimer) { clearTimeout(flyHoverTimer); flyHoverTimer = null; }
-    // 概况 / 智管模块 / 菜单设置：悬浮只亮蓝，不弹飞出
-    if (nav.id === 'overview' || nav.kind === 'smart' || nav.kind === 'smart_divider'
-        || nav.kind === 'footer' || nav.id === 'menu_settings') {
+    // 概况 / 无下级菜单的入口 / 菜单设置：悬浮只亮蓝，不弹飞出
+    // AI智管有飞出列，与销售等同理要弹出
+    if (nav.id === 'overview' || nav.kind === 'smart_divider' || nav.kind === 'footer'
+        || nav.id === 'menu_settings') {
+      setNavHot(nav.id);
+      return;
+    }
+    if (nav.kind === 'smart' && !(nav.columns && nav.columns.length) && nav.module) {
       setNavHot(nav.id);
       return;
     }
@@ -1369,14 +1395,13 @@
       });
       return;
     }
-    // 商品/客户/库存：对齐管家婆，先出业务流程图飞出层（勿直跳列表页）
     // 列表入口在飞出项里（商品信息 / 客户 / 库存查询）
-    if (nav.kind === 'smart' && nav.module) {
+    if (nav.kind === 'smart' && nav.module && !(nav.columns && nav.columns.length)) {
       closeFlyout();
       openSmartModule(nav);
       return;
     }
-    if (nav.kind === 'smart_divider') {
+    if (nav.kind === 'smart_divider' || nav.id === 'smart_divider') {
       return;
     }
     const cols = nav.columns || [];
@@ -1402,7 +1427,6 @@
     const cols = nav.columns || [];
     const fly = $('flyout');
     fly.classList.remove('flyout-fav');
-    resetFlyoutPosition();
     // 列数决定宽度：3 列=管家婆标准业务飞出 688px；2 列稍窄；≥5 报表加宽
     fly.classList.toggle('flyout-wide', cols.length >= 5);
     fly.classList.toggle('flyout-flow', cols.length === 3);
@@ -1474,6 +1498,9 @@
     });
     fly.classList.add('on');
     fly.setAttribute('aria-hidden', 'false');
+    const anchor = opts.hoverBtn || navBtnFor(nav.id);
+    if (anchor) positionFlyoutNear(anchor);
+    else resetFlyoutPosition();
   }
 
   function closeFlyout() {
@@ -1569,13 +1596,29 @@
       openStubTab('soon', '功能', `<div class="card"><h3>功能</h3><p>未指定入口。</p></div>`);
       return;
     }
-    // 智管技能（可从销售等飞出挂入，如合同盖章new）
-    const SMART_MODS = { seal: 1, todo: 1, report: 1, payroll: 1, sales: 1, cash: 1, command: 1, org: 1 };
-    if (it.module && SMART_MODS[it.module]) {
-      openSmartModule({ module: it.module, title: it.title || it.module, id: it.id, blurb: it.blurb || '' });
+    const id = String(it.id || '');
+    const title = String(it.title || '');
+    // 合同盖章new：销售飞出入口必须接到真功能（勿落「已挂菜单」占位）
+    if (
+      id === 'contract_seal_new'
+      || id === 'smart_seal'
+      || it.module === 'seal'
+      || title.indexOf('合同盖章') >= 0
+    ) {
+      openSmartModule({
+        module: 'seal',
+        title: title || '合同盖章new',
+        id: id || 'contract_seal_new',
+        blurb: it.blurb || '网页盖章 · 与手机 App 同章库',
+      });
       return;
     }
-    const id = it.id;
+    // 其它智管技能（可从飞出挂入）
+    const SMART_MODS = { todo: 1, report: 1, payroll: 1, sales: 1, cash: 1, command: 1, org: 1, advisor: 1, assist_doc: 1 };
+    if (it.module && SMART_MODS[it.module]) {
+      openSmartModule({ module: it.module, title: title || it.module, id: id, blurb: it.blurb || '' });
+      return;
+    }
     if (id === 'goods_list') {
       ensureTab('goods', '商品信息'); showTab('goods'); loadGoodsCategories(); loadGoods(); return;
     }
@@ -2724,6 +2767,11 @@
       }
       if (ctx.smartMod) {
         openSmartModule({ module: ctx.smartMod, title: ctx.title || ctx.smartMod, id: key });
+        return;
+      }
+      // 旧占位页签：标题含合同盖章 → 自动改接真功能
+      if ((ctx.title || '').indexOf('合同盖章') >= 0 || key.indexOf('contract_seal') >= 0 || key.indexOf('smart_seal') >= 0) {
+        openSmartModule({ module: 'seal', title: ctx.title || '合同盖章new', id: 'contract_seal_new' });
         return;
       }
       if (ctx.addonId && key.startsWith('soon:')) {
@@ -4231,7 +4279,10 @@
   async function openSmartModule(nav) {
     const mod = nav.module || '';
     const title = nav.title || mod;
-    const key = 'soon:smart_' + (mod || nav.id || 'mod');
+    // 统一盖章页签 key，避免旧占位页 soon:contract_seal_new 残留
+    const key = mod === 'seal'
+      ? 'soon:smart_seal'
+      : ('soon:smart_' + (mod || nav.id || 'mod'));
     tabCtx[key] = { title, html: '', smartMod: mod };
     ensureTab(key, title);
     activeTab = key;
@@ -4247,6 +4298,8 @@
       if (mod === 'sales') { await renderSmartSales(body, title); return; }
       if (mod === 'cash') { await renderSmartCash(body, title); return; }
       if (mod === 'command') { await renderSmartCommand(body, title, nav); return; }
+      if (mod === 'advisor') { await renderSmartAdvisor(body, title, nav); return; }
+      if (mod === 'assist_doc') { await renderSmartAssistDoc(body, title, nav); return; }
       if (mod === 'org') { await renderSmartOrg(body, title, nav); return; }
       body.innerHTML = `<div class="card"><h3>${title}</h3><p>${nav.blurb || ''} · 已挂菜单。</p></div>`;
     } catch (e) {
@@ -4279,7 +4332,7 @@
           <div class="smart-seal-strip" id="webSealStrip"><div class="empty">加载章库…</div></div>
           <div class="smart-actions" style="margin-top:10px;flex-wrap:wrap">
             <button type="button" class="btn-ghost" id="webSealAddOne">放到合同上</button>
-            <button type="button" class="btn-ghost" id="webSealAddAll">预放五公司章</button>
+            <button type="button" class="btn-ghost" id="webSealAddAll">预放全部公司章</button>
             <button type="button" class="btn-ghost" id="webSealClear">清空预放</button>
           </div>
           <h4 style="margin-top:16px">我的印章 / 签名</h4>
@@ -4736,7 +4789,8 @@
         if (!j.ok && j.error) throw new Error(j.error);
         $('webSealMsg').textContent = '搞定了：' + (j.name || '已盖章') + (j.placed ? `（${j.placed} 枚章）` : '');
         const a = $('webSealDl');
-        a.href = j.download_url || ('/api/download/' + encodeURIComponent(j.name || ''));
+        const dlBase = j.download_url || ('/api/download/' + encodeURIComponent(j.name || ''));
+        a.href = dlBase + (token ? ((dlBase.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token)) : '');
         a.download = j.name || 'stamped';
         a.textContent = '下载 ' + (j.name || '已盖章文件');
         a.style.display = '';
@@ -4750,18 +4804,61 @@
 
     const loadRecent = async () => {
       const box = $('webSealRecent');
+      const withTok = (url, extra) => {
+        if (!url) return '';
+        const base = url.split('?')[0];
+        const qs = new URLSearchParams((url.split('?')[1] || ''));
+        if (token) qs.set('token', token);
+        if (extra) Object.keys(extra).forEach((k) => qs.set(k, extra[k]));
+        const s = qs.toString();
+        return s ? (base + '?' + s) : base;
+      };
       try {
         const j = await api('/api/recent');
         const rows = j.rows || j.files || j.items || [];
         if (!rows.length) { box.innerHTML = '<div class="empty">暂无最近盖章记录</div>'; return; }
-        box.innerHTML = `<div class="table-wrap"><table class="gjp"><thead><tr><th>文件</th><th>时间</th><th></th></tr></thead><tbody>
+        box.innerHTML = `<div class="table-wrap"><table class="gjp"><thead><tr><th>文件</th><th>时间</th><th>操作</th></tr></thead><tbody>
           ${rows.slice(0, 20).map((r) => {
             const name = r.name || r.filename || r.title || '—';
             const at = r.at || r.mtime || r.created_at || '';
-            const url = r.download_url || (r.name ? ('/api/download/' + encodeURIComponent(r.name)) : '');
-            return `<tr><td>${name}</td><td>${at}</td><td>${url ? `<a class="link" href="${url}" target="_blank">下载</a>` : ''}</td></tr>`;
+            const safe = encodeURIComponent(name);
+            const viewUrl = withTok(r.view_url || ('/api/download/' + safe), { inline: '1' });
+            const dlUrl = withTok(r.download_url || ('/api/download/' + safe));
+            return `<tr data-name="${safe}">
+              <td title="${name}">${name}</td>
+              <td>${at}</td>
+              <td class="gjp-row-acts">
+                <button type="button" class="link" data-act="view" data-name="${safe}">查看</button>
+                <a class="link" href="${dlUrl}" download="${name}">下载</a>
+                <button type="button" class="link-red" data-act="del" data-name="${safe}">删除</button>
+              </td>
+            </tr>`;
           }).join('')}
         </tbody></table></div>`;
+        box.querySelectorAll('[data-act="view"]').forEach((btn) => {
+          btn.onclick = () => {
+            const n = decodeURIComponent(btn.getAttribute('data-name') || '');
+            const url = withTok('/api/download/' + encodeURIComponent(n), { inline: '1' });
+            window.open(url, '_blank', 'noopener');
+          };
+        });
+        box.querySelectorAll('[data-act="del"]').forEach((btn) => {
+          btn.onclick = async () => {
+            const n = decodeURIComponent(btn.getAttribute('data-name') || '');
+            if (!n) return;
+            if (!confirm('确定删除「' + n + '」？删除后无法恢复。')) return;
+            try {
+              const j = await api('/api/stamp-delete', {
+                method: 'POST',
+                body: JSON.stringify({ name: n }),
+              });
+              if (!j.ok && j.error) throw new Error(j.error);
+              await loadRecent();
+            } catch (e) {
+              alert(e.message || '删除失败');
+            }
+          };
+        });
       } catch (_) {
         box.innerHTML = '<div class="empty">最近记录暂不可用（不影响盖章）</div>';
       }
@@ -5091,6 +5188,267 @@
     body.innerHTML = html;
   }
 
+  async function renderSmartAssistDoc(body, title, nav) {
+    let lastDraft = null;
+    const examples = [
+      '给华南电子卖端子连接器 100个 单价2.5',
+      '向深圳包装厂采购纸箱 50箱 单价8',
+      '客户广州绣花要绣花线 200卷 单价1.2',
+      '给张三发货出库 端子 30个',
+    ];
+    const paint = (draft, msg) => {
+      const lines = (draft && draft.lines) || [];
+      const warns = (draft && draft.warnings) || [];
+      const lineRows = lines.length
+        ? lines.map((ln, i) => `<tr>
+            <td>${i + 1}</td>
+            <td>${ln.product_name || ln.sku || ''}</td>
+            <td>${ln.qty ?? ''}</td>
+            <td>${ln.price ?? 0}</td>
+            <td>${ln.matched ? '已匹配商品档' : '新建名'}</td>
+          </tr>`).join('')
+        : '<tr><td colspan="5" class="empty">暂无明细</td></tr>';
+      body.innerHTML = `<div class="smart-page">
+        <div class="smart-hd"><div>
+          <h3>${title || 'AI助手录单'}</h3>
+          <p class="smart-sub">说一句话 → 自动判断销售单/采购单/出入库 → 生成草稿（不过账，可再改）</p>
+        </div></div>
+        <div class="card">
+          <label style="display:block;font-size:13px;color:#64748b;margin-bottom:6px">员工原话</label>
+          <textarea id="assistText" rows="4" placeholder="例如：给华南电子卖端子连接器 100个 单价2.5"
+            style="width:100%;padding:10px 12px;border:1px solid var(--gjp-line);border-radius:8px;resize:vertical;font-size:14px;line-height:1.5"></textarea>
+          <div class="smart-actions" style="margin-top:10px;flex-wrap:wrap;gap:8px">
+            <button type="button" class="btn-ghost" id="assistParse">分析意图</button>
+            <button type="button" class="btn-red" id="assistCreate">生成草稿</button>
+            <button type="button" class="btn-ghost" id="assistClear">清空</button>
+          </div>
+          <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px">
+            ${examples.map((ex) => `<button type="button" class="btn-ghost assist-ex" style="font-size:12px;padding:4px 8px">${ex}</button>`).join('')}
+          </div>
+          <div class="smart-ok" id="assistMsg" style="margin-top:8px">${msg || ''}</div>
+          <div class="smart-err" id="assistErr"></div>
+        </div>
+        <div class="card" id="assistPreview" style="${draft ? '' : 'display:none'}">
+          <h4>识别结果</h4>
+          <div class="smart-kpi" style="margin:8px 0">
+            <div class="smart-kpi-card"><div class="l">单据</div><div class="v">${(draft && draft.doc_label) || '—'}</div></div>
+            <div class="smart-kpi-card"><div class="l">往来</div><div class="v" style="font-size:16px">${(draft && draft.partner) || '—'}</div></div>
+            <div class="smart-kpi-card"><div class="l">把握</div><div class="v">${draft && draft.confidence != null ? Math.round(draft.confidence * 100) + '%' : '—'}</div></div>
+            <div class="smart-kpi-card"><div class="l">引擎</div><div class="v" style="font-size:14px">${(draft && draft.engine) === 'omlx' ? '本地大脑' : '规则'}</div></div>
+          </div>
+          <label style="font-size:12px;color:#64748b">单据类型
+            <select id="assistType" style="margin-left:6px;padding:4px 8px">
+              <option value="so">销售订单</option>
+              <option value="po">采购订单</option>
+              <option value="outbound">销售出库单</option>
+              <option value="inbound">进货单</option>
+              <option value="sales_return">销售退货</option>
+              <option value="purchase_return">进货退货</option>
+            </select>
+          </label>
+          <label style="display:block;margin-top:8px;font-size:12px;color:#64748b">往来单位
+            <input id="assistPartner" style="width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--gjp-line);border-radius:6px"/>
+          </label>
+          <div class="table-wrap" style="margin-top:10px">
+            <table class="gjp"><thead><tr><th>#</th><th>商品</th><th>数量</th><th>单价</th><th>匹配</th></tr></thead>
+            <tbody>${lineRows}</tbody></table>
+          </div>
+          ${warns.length ? `<ul class="smart-bullets" style="margin-top:8px">${warns.map((w) => `<li>${w}</li>`).join('')}</ul>` : ''}
+          <p class="smart-sub" style="margin-top:8px">${(draft && draft.llm_status) || ''}</p>
+        </div>
+      </div>`;
+      if ($('assistText') && draft && draft.text) $('assistText').value = draft.text;
+      if ($('assistType') && draft) $('assistType').value = draft.doc_type || 'so';
+      if ($('assistPartner') && draft) $('assistPartner').value = draft.partner || '';
+      body.querySelectorAll('.assist-ex').forEach((b) => {
+        b.onclick = () => { if ($('assistText')) $('assistText').value = b.textContent || ''; };
+      });
+      if ($('assistClear')) $('assistClear').onclick = () => {
+        lastDraft = null;
+        paint(null, '');
+      };
+      if ($('assistParse')) $('assistParse').onclick = async () => {
+        const text = (($('assistText') && $('assistText').value) || '').trim();
+        if (!text) { if ($('assistErr')) $('assistErr').textContent = '先写一句话'; return; }
+        if ($('assistErr')) $('assistErr').textContent = '';
+        if ($('assistMsg')) $('assistMsg').textContent = '分析中…';
+        try {
+          const r = await api('/api/erp/ai-assist/parse', {
+            method: 'POST',
+            body: JSON.stringify({ text, prefer_llm: true }),
+          });
+          if (!r || r.ok === false) {
+            if ($('assistErr')) $('assistErr').textContent = (r && r.error) || '分析失败';
+            if ($('assistMsg')) $('assistMsg').textContent = '';
+            return;
+          }
+          lastDraft = r;
+          paint(r, '已分析，可改抬头/类型后点「生成草稿」');
+        } catch (e) {
+          if ($('assistErr')) $('assistErr').textContent = e.message || '分析失败';
+          if ($('assistMsg')) $('assistMsg').textContent = '';
+        }
+      };
+      if ($('assistCreate')) $('assistCreate').onclick = async () => {
+        const text = (($('assistText') && $('assistText').value) || '').trim();
+        if (!text) { if ($('assistErr')) $('assistErr').textContent = '先写一句话'; return; }
+        if ($('assistErr')) $('assistErr').textContent = '';
+        if ($('assistMsg')) $('assistMsg').textContent = '生成草稿中…';
+        const overrides = {};
+        if ($('assistType')) overrides.doc_type = $('assistType').value;
+        if ($('assistPartner')) overrides.partner = $('assistPartner').value.trim();
+        if (lastDraft && lastDraft.lines) overrides.lines = lastDraft.lines;
+        try {
+          const r = await api('/api/erp/ai-assist/create', {
+            method: 'POST',
+            body: JSON.stringify({ text, overrides }),
+          });
+          if (!r || r.ok === false) {
+            if ($('assistErr')) $('assistErr').textContent = (r && r.error) || '生成失败';
+            if ($('assistMsg')) $('assistMsg').textContent = '';
+            if (r && r.draft) { lastDraft = r.draft; paint(r.draft, ''); }
+            return;
+          }
+          lastDraft = r.draft || lastDraft;
+          paint(lastDraft, r.message || '草稿已生成');
+          const doc = r.doc || {};
+          if (doc.id) {
+            try { openDocDetail(doc.id); } catch (_) {}
+            toast(r.message || ('草稿 ' + (doc.doc_no || '')));
+          }
+        } catch (e) {
+          if ($('assistErr')) $('assistErr').textContent = e.message || '生成失败';
+          if ($('assistMsg')) $('assistMsg').textContent = '';
+        }
+      };
+    };
+    paint(null, nav && nav.blurb ? nav.blurb : '');
+  }
+
+  async function renderSmartAdvisor(body, title, nav) {
+    const paint = async () => {
+      body.innerHTML = '<div class="card">经营参谋加载中…</div>';
+      let j;
+      try {
+        j = await api('/api/advisor');
+      } catch (e) {
+        body.innerHTML = `<div class="card empty">${e.message || '加载失败'}</div>`;
+        return;
+      }
+      const lights = j.traffic_lights || {};
+      const cov = j.report_coverage || {};
+      const listBlock = (items, emptyTxt) => {
+        const arr = items || [];
+        if (!arr.length) return `<div class="empty">${emptyTxt}</div>`;
+        return `<ul class="smart-bullets">${arr.map((it) => {
+          if (typeof it === 'string') return `<li>${it}</li>`;
+          const lv = it.level ? `<span class="advisor-lv">${it.level}</span> ` : '';
+          const own = it.owner ? `<div class="m">责任：${it.owner}</div>` : '';
+          return `<li><div class="t">${lv}${it.title || ''}</div><div class="m">${it.detail || ''}</div>${own}</li>`;
+        }).join('')}</ul>`;
+      };
+      const cb = j.cursor_brief;
+      let cursorHtml = '<div class="empty">Cursor 正式简报尚未写入；下面是系统规则引擎的初步判断。投喂数据后对 Cursor 说「更新经营参谋」即可刷新。</div>';
+      if (cb) {
+        if (cb.format === 'markdown' || cb.body) {
+          cursorHtml = `<div class="advisor-cursor"><div class="t">${cb.title || 'Cursor 简报'}</div>
+            <div class="m">${cb._mtime || cb.mtime || ''} · ${cb.by || 'Cursor'}</div>
+            <pre class="advisor-pre">${(cb.body || cb.summary || '').slice(0, 4000)}</pre></div>`;
+        } else {
+          cursorHtml = `<div class="advisor-cursor"><div class="t">${cb.title || 'Cursor 简报'}</div>
+            <div class="m">${cb.written_at || cb._mtime || ''} · ${cb.by || 'Cursor'}</div>
+            <p>${cb.summary || ''}</p>
+            <h5>策略</h5>${listBlock(cb.strategy, '—')}
+            <h5>人员</h5>${listBlock(cb.people, '—')}
+            <h5>薪酬</h5>${listBlock(cb.payroll, '—')}
+          </div>`;
+        }
+      }
+      const inbox = j.inbox || [];
+      body.innerHTML = `<div class="smart-page">
+        <div class="smart-hd">
+          <div>
+            <h3>${title}</h3>
+            <p class="smart-sub">Cursor 主维护 · ERP + 工作汇报 + 微信投喂 → 给老板与管理层的初步判断</p>
+          </div>
+          <button type="button" class="btn-ghost" id="webAdvRefresh">刷新</button>
+        </div>
+        ${j._redacted ? `<div class="smart-hint" style="margin-bottom:8px">${j._redact_note || '已脱敏'}</div>` : ''}
+        ${smartKpiHtml([
+          { label: '红灯', value: String(lights.red || 0) },
+          { label: '黄灯', value: String(lights.yellow || 0) },
+          { label: '近14天汇报人数', value: String(cov.active_count || 0) },
+          { label: '发薪日', value: j.pay_date || '—' },
+        ])}
+        <div class="smart-seal-grid" style="margin-top:12px">
+          <div class="card">
+            <h4>经营策略</h4>
+            ${listBlock(j.strategy, '暂无策略建议')}
+          </div>
+          <div class="card">
+            <h4>人员建议</h4>
+            ${listBlock(j.people, '暂无人员建议')}
+          </div>
+        </div>
+        <div class="card" style="margin-top:12px">
+          <h4>薪酬 / 资金建议</h4>
+          ${listBlock(j.payroll, '暂无薪酬建议（或已脱敏）')}
+        </div>
+        <div class="card" style="margin-top:12px">
+          <h4>今日必决</h4>
+          ${listBlock((j.must_decide_today || []).map((d) => ({
+            level: d.severity, title: d.title, detail: (d.reason || '') + ' → ' + (d.action || ''), owner: d.owner
+          })), '暂无必决项')}
+        </div>
+        <div class="card" style="margin-top:12px">
+          <h4>Cursor 正式简报</h4>
+          ${cursorHtml}
+        </div>
+        <div class="card" style="margin-top:12px">
+          <h4>投喂经营 / 微信汇报</h4>
+          <p class="smart-hint">把群里的工作汇报或一段经营说明粘贴过来；Cursor 会拿来更新判断。</p>
+          <input id="webAdvTitle" placeholder="标题（可选，如：销售群7.26汇报）" style="width:100%;margin:8px 0;padding:8px 10px;border:1px solid var(--gjp-line);border-radius:6px"/>
+          <textarea id="webAdvText" rows="6" placeholder="粘贴微信文字或经营说明…" style="width:100%;padding:10px;border:1px solid var(--gjp-line);border-radius:6px;resize:vertical"></textarea>
+          <div class="smart-actions" style="margin-top:8px">
+            <button type="button" class="btn-red" id="webAdvFeed">提交投喂</button>
+            <button type="button" class="btn-ghost" id="webAdvCmd">打开司令台</button>
+          </div>
+          <div class="smart-ok" id="webAdvMsg"></div>
+          <div class="smart-err" id="webAdvErr"></div>
+          <h5 style="margin-top:12px">最近投喂</h5>
+          ${inbox.length ? `<ul class="smart-bullets">${inbox.map((f) => `<li><div class="t">${f.name}</div><div class="m">${f.mtime} · ${(f.preview || '').slice(0, 80)}</div></li>`).join('')}</ul>` : '<div class="empty">还没有投喂，先粘贴一段试试</div>'}
+        </div>
+      </div>`;
+      $('webAdvRefresh').onclick = () => paint();
+      $('webAdvCmd').onclick = () => openSmartModule({ module: 'command', title: '司令台' });
+      $('webAdvFeed').onclick = async () => {
+        $('webAdvMsg').textContent = '';
+        $('webAdvErr').textContent = '';
+        const text = ($('webAdvText').value || '').trim();
+        if (!text) { $('webAdvErr').textContent = '请先粘贴内容'; return; }
+        try {
+          const r = await api('/api/advisor/feed', {
+            method: 'POST',
+            body: JSON.stringify({
+              text,
+              title: ($('webAdvTitle').value || '').trim(),
+              kind: 'wechat',
+            }),
+          });
+          if (!r.ok && r.error) throw new Error(r.error);
+          $('webAdvMsg').textContent = r.parsed_count
+            ? `已收下，并识别出 ${r.parsed_count} 人的汇报条目`
+            : '已收下，等 Cursor 更新经营参谋';
+          $('webAdvText').value = '';
+          await paint();
+        } catch (e) {
+          $('webAdvErr').textContent = e.message || '提交失败';
+        }
+      };
+    };
+    await paint();
+  }
+
   async function renderSmartCommand(body, title, nav) {
     const [ov, todo] = await Promise.all([
       api('/api/erp/overview?period=month'),
@@ -5110,6 +5468,7 @@
       ])}
       <div class="smart-actions" style="margin-top:12px">
         <button type="button" class="btn-red" id="webCmdTodo">去待办</button>
+        <button type="button" class="btn-ghost" id="webCmdAdvisor">经营参谋</button>
         <button type="button" class="btn-ghost" id="webCmdAudit">去审核中心</button>
         <button type="button" class="btn-ghost" id="webCmdStock">库存预警</button>
         <button type="button" class="btn-ghost" id="webCmdOv">经营概况</button>
@@ -5125,6 +5484,7 @@
     </div>`;
     $('webCmdRefresh').onclick = () => openSmartModule(nav);
     $('webCmdTodo').onclick = () => openSmartModule({ module: 'todo', title: '我的待办' });
+    $('webCmdAdvisor').onclick = () => openSmartModule({ module: 'advisor', title: '经营参谋' });
     $('webCmdAudit').onclick = () => { ensureTab('home', '我的工作台'); showTab('home'); };
     $('webCmdStock').onclick = () => openItem({ id: 'stock_query', title: '库存查询', status: 'live' });
     $('webCmdOv').onclick = () => { ensureTab('overview', '概况'); showTab('overview'); refreshOverview(); };

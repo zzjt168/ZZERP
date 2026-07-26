@@ -39,7 +39,8 @@
   POST /api/erp/stock/closing       {}  # 结存快照
   POST /api/erp/gjp/live_sync {mode:auto|pull|live|pending, kinds?, pagesize?}
   POST /api/erp/gjp/session   {token, esn}  # 本机保存网页会话（*.local.json）
-  POST /api/erp/gjp/goods_list / goods_categories / goods_detail
+  POST /api/erp/ai-assist/parse   {text}  # 一句话意图分析（不落单）
+  POST /api/erp/ai-assist/create  {text, overrides?}  # 生成草稿单据
 """
 from __future__ import annotations
 
@@ -556,6 +557,32 @@ def handle_erp_post(
     user: str,
 ) -> dict[str, Any]:
     from .erp_rbac import require_doc_write, require_perm
+
+    if path == "/api/erp/ai-assist/parse":
+        from .ai_assist_doc import parse_intent
+
+        text = str(body.get("text") or body.get("q") or "").strip()
+        prefer_llm = body.get("prefer_llm", True) is not False
+        try:
+            return parse_intent(text, cfg, prefer_llm=prefer_llm) | {"user": user}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": f"意图分析失败：{e}"}
+
+    if path == "/api/erp/ai-assist/create":
+        from .ai_assist_doc import create_draft_from_intent
+
+        text = str(body.get("text") or body.get("q") or "").strip()
+        overrides = body.get("overrides") if isinstance(body.get("overrides"), dict) else {}
+        # 允许顶层直接改 doc_type/partner/lines
+        for k in ("doc_type", "partner", "warehouse", "note", "lines"):
+            if k in body and k not in overrides:
+                overrides[k] = body[k]
+        try:
+            return create_draft_from_intent(text, cfg, user=user, overrides=overrides)
+        except ValueError as e:
+            return {"ok": False, "error": str(e)}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": f"生成草稿失败：{e}"}
 
     store = _store(cfg)
     if path == "/api/erp/docs":

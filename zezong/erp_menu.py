@@ -3,8 +3,8 @@
 产品铁律（老板口径 · 双 App）：
 1. 管家婆继续租用 = 日常开单正本；泽众智管 = 全量备份镜像 + 智能统子；
 2. 左侧 ≥60% 必须是管家婆同款进销存菜单（常用→短信），员工不用重新学位置；
-3. 销售作战 / 工作汇报 / 司令台等「智能扩展」挂在骨架**后面**；
-   合同盖章挂在「销售」飞出内，标题「合同盖章new」（NEW 技能），不占左侧智管长列表；
+3. 「AI智管」挂在管家婆骨架后面，下级飞出：待办/汇报/销售作战等；
+   合同盖章挂在「销售」飞出内（合同盖章new），不占左侧长列表；
 4. 手机可同时装管家婆 + 泽众智管两个 App（可接受）；数据靠导出吸收/日后官方 API 同步。
 
 样式：左侧深色主导航 + 飞出「业务流程图」。未接通入口 status=soon。
@@ -431,79 +431,38 @@ FULL_MENU: list[dict[str, Any]] = [
             ),
         ],
     ),
-    # —— 智管扩展：短信之后；合同盖章已迁入「销售」飞出（合同盖章new）——
+    # —— AI智管：短信之后整组飞出（合同盖章在「销售 → 合同盖章new」）——
     _nav(
-        "smart_divider",
-        "智管",
-        icon="──",
+        "ai_smart",
+        "AI智管",
+        icon="✦",
         kind="smart",
         status="live",
+        flyout_title="AI智管",
         blurb="泽众自研 · 网页与手机同功能",
+        columns=[
+            _col(
+                "日常办公",
+                [
+                    _i("smart_todo", "我的待办", status="live", module="todo"),
+                    _i("smart_report", "工作汇报", status="live", module="report"),
+                    _i("smart_assist_doc", "AI助手录单", status="live", module="assist_doc", badge="AI"),
+                ],
+            ),
+            _col(
+                "经营指挥",
+                [
+                    _i("smart_advisor", "经营参谋", status="live", module="advisor", badge="AI"),
+                    _i("smart_sales", "销售作战", status="live", module="sales"),
+                    _i("smart_payroll", "人效薪酬", status="live", module="payroll"),
+                    _i("smart_cash", "资金风控", status="live", module="cash"),
+                    _i("smart_command", "司令台", status="live", module="command"),
+                    _i("smart_org", "组织人才", status="live", module="org"),
+                ],
+            ),
+        ],
     ),
-    _nav(
-        "smart_todo",
-        "我的待办",
-        icon="✅",
-        kind="smart",
-        status="live",
-        blurb="审批 · 催交 · 消息",
-        module="todo",
-    ),
-    _nav(
-        "smart_report",
-        "工作汇报",
-        icon="📝",
-        kind="smart",
-        status="live",
-        blurb="每日汇报 · 人效原料",
-        module="report",
-    ),
-    _nav(
-        "smart_sales",
-        "销售作战",
-        icon="🎯",
-        kind="smart",
-        status="live",
-        blurb="三线态势 · 毛利 · 独立站",
-        module="sales",
-    ),
-    _nav(
-        "smart_payroll",
-        "人效薪酬",
-        icon="💵",
-        kind="smart",
-        status="live",
-        blurb="发薪建议 · 未汇报 · 风险",
-        module="payroll",
-    ),
-    _nav(
-        "smart_cash",
-        "资金风控",
-        icon="🏦",
-        kind="smart",
-        status="live",
-        blurb="六公司资金 · 发薪缺口",
-        module="cash",
-    ),
-    _nav(
-        "smart_command",
-        "司令台",
-        icon="🎛️",
-        kind="smart",
-        status="live",
-        blurb="今日必决 · 红黄绿灯",
-        module="command",
-    ),
-    _nav(
-        "smart_org",
-        "组织人才",
-        icon="👥",
-        kind="smart",
-        status="live",
-        blurb="岗位花名册 · 备份风险",
-        module="org",
-    ),
-    # 菜单设置：渲染时钉在侧栏底部（对齐管家婆），不跟智管项混排
+    # 菜单设置：渲染时钉在侧栏底部（对齐管家婆），不跟 AI智管混排
     _nav(
         "menu_settings",
         "菜单设置",
@@ -520,11 +479,18 @@ def company_name(cfg: dict[str, Any] | None = None) -> str:
 
 
 def erp_menu_items() -> list[dict[str, Any]]:
-    return [m for m in FULL_MENU if m.get("kind") != "smart" or m.get("id") == "smart_divider"]
+    return [m for m in FULL_MENU if m.get("kind") != "smart"]
 
 
 def smart_menu_items() -> list[dict[str, Any]]:
-    return [m for m in FULL_MENU if m.get("kind") == "smart" and m.get("id") != "smart_divider"]
+    """AI智管飞出内的技能项。"""
+    for nav in FULL_MENU:
+        if nav.get("id") == "ai_smart":
+            items: list[dict[str, Any]] = []
+            for col in nav.get("columns") or []:
+                items.extend(list(col.get("items") or []))
+            return items
+    return []
 
 
 def find_item(item_id: str) -> dict[str, Any] | None:
