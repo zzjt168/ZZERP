@@ -475,7 +475,7 @@ function openErpNavItem(nav){
   const kind=nav.kind||'erp';
   const mod=nav.module||'';
   const id=nav.id||'';
-  if(kind==='smart' && mod){
+  if(kind==='smart' && mod && !(nav.columns||[]).length){
     openErpDrawer(false);
     if(mod==='seal'){ showPage('pageSeal'); loadSeals(); }
     else if(mod==='report'){ openReport(); }
@@ -706,7 +706,7 @@ function renderErpFlyout(nav){
   body.innerHTML = cols.map(col=>{
     const items=(col.items||[]).map(it=>{
       const soon = it.status==='soon' ? '<span class="soon">即将</span>' : '';
-      return `<div class="erp-flyout-item" data-item-id="${it.id||''}" data-status="${it.status||'soon'}" data-doc="${it.doc_type||''}" data-can-new="${it.can_new?1:0}" data-title="${it.title||''}">
+      return `<div class="erp-flyout-item" data-item-id="${it.id||''}" data-status="${it.status||'soon'}" data-doc="${it.doc_type||''}" data-can-new="${it.can_new?1:0}" data-title="${it.title||''}" data-module="${it.module||''}">
         <span>${it.title||''}</span>${soon}</div>`;
     }).join('');
     return `<div class="erp-flyout-col"><h3>${col.title||''}</h3>${items}</div>`;
@@ -717,12 +717,30 @@ function renderErpFlyout(nav){
       const doc=el.getAttribute('data-doc');
       const itemId=el.getAttribute('data-item-id');
       const titleTxt=el.getAttribute('data-title')||'';
+      const mod=el.getAttribute('data-module')||'';
+      if(mod){
+        openErpFlyout(false);
+        openErpDrawer(false);
+        if(mod==='seal'){ showPage('pageSeal'); loadSeals(); }
+        else if(mod==='report'){ openReport(); }
+        else if(mod==='payroll'){ openPayroll(); }
+        else if(mod==='sales'){ openSales(); }
+        else if(mod==='cash'){ openCash(); }
+        else if(mod==='todo'){ switchTab('tabTodo'); loadTodo(); }
+        else if(mod==='command' || mod==='org'){ alert('请在电脑网页端打开：AI智管 → '+titleTxt); }
+        else if(mod==='ai_order' || mod==='advisor'){ alert('请在电脑网页端打开：AI智管 → '+titleTxt+'（手机端下一版同步）'); }
+        else alert('即将上线');
+        return;
+      }
       if(itemId==='goods_list'){ loadErpStock(true); return; }
       if(itemId==='stock_query' || itemId==='r_stock' || itemId==='stock_history'){ loadErpStock(false); return; }
       if(itemId==='customer_list' || itemId==='customer_recon'){ loadErpPartners('customer', titleTxt||'客户'); return; }
       if(itemId==='sales_analysis' || itemId==='so_exec'){ loadErpReport('sales', titleTxt||'销售分析'); return; }
       if(itemId==='purchase_analysis' || itemId==='po_exec'){ loadErpReport('purchase', titleTxt||'进货分析'); return; }
       if(itemId==='supplier_list' || itemId==='supplier_recon'){ loadErpPartners('supplier', titleTxt||'供应商'); return; }
+      if(itemId==='contract_seal_new' || (titleTxt||'').indexOf('合同盖章')>=0){
+        openErpFlyout(false); openErpDrawer(false); showPage('pageSeal'); loadSeals(); return;
+      }
       if(st!=='live'){ alert('菜单已挂好，内容即将充实'); return; }
       if(doc){ loadErpDocList(doc, titleTxt||doc); return; }
       openErpDrawer(false);
@@ -736,7 +754,7 @@ function renderErpNav(menu){
   const root=$('erpNavList');
   if(!root) return;
   root.innerHTML = erpMenuCache.map(m=>{
-    if(m.id==='smart_divider') return `<div class="erp-nav-item divider">${m.blurb||m.title||'智管'}</div>`;
+    if(m.id==='smart_divider') return '';
     const ic=m.icon||'·';
     return `<div class="erp-nav-item" data-id="${m.id}">
       <span>${ic}</span><span>${m.title||''}</span></div>`;

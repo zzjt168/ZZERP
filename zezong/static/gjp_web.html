@@ -751,7 +751,7 @@
     po: '进货订单', inbound: '进货单', so: '销售订单', outbound: '销售单',
     sales_return: '销售退货单', purchase_return: '进货退货单',
     receipt: '收款单', payment: '付款单', other_expense: '其他费用单', other_income: '其他收入单',
-    voucher: '会计凭证', transfer: '账户转账单', acct_adjust: '账户调整单',
+    voucher: '会计凭证', transfer: '账户转款单', acct_adjust: '账户调整单',
     other_in: '其他入库单', other_out: '其他出库单',
     stock_adjust: '库存调整单', stock_transfer: '移仓单', stock_check: '盘点单',
   };
@@ -1191,26 +1191,35 @@
     const place = () => {
       const br = btn.getBoundingClientRect();
       const ar = body.getBoundingClientRect();
-      // 管家婆标准：飞出顶 = 当前左侧选项卡顶
-      let top = Math.max(0, Math.round(br.top - ar.top));
+      const topIdeal = Math.max(0, Math.round(br.top - ar.top));
       fly.style.bottom = 'auto';
       fly.style.height = 'auto';
-      fly.style.top = top + 'px';
-      // 先放开高度量真实内容，再按剩余空间收口（保持顶对齐，宁可内部滚动也不拉满整栏）
+      fly.style.top = topIdeal + 'px';
       fly.style.maxHeight = 'none';
-      const contentH = fly.scrollHeight || fly.offsetHeight || 240;
-      const room = Math.max(120, Math.floor(ar.height - top - 8));
-      if (contentH <= room) {
-        fly.style.maxHeight = contentH + 'px';
-      } else if (room >= 160) {
-        fly.style.maxHeight = room + 'px';
+      const contentH = Math.max(fly.scrollHeight || 0, fly.offsetHeight || 0, 160);
+      const roomDown = Math.max(0, Math.floor(ar.height - topIdeal - 8));
+      let top = topIdeal;
+      let maxH = contentH;
+      if (contentH <= roomDown) {
+        // 空间够：顶对齐 + 刚好包住内容
+        maxH = contentH;
+      } else if (roomDown >= 220) {
+        // 空间尚可：坚持顶对齐，裁切（无可见滑块，滚轮可滚）
+        maxH = roomDown;
       } else {
-        // 贴底选项卡：略上移，仍尽量靠近该选项卡
-        const maxH = Math.min(contentH, Math.floor(ar.height * 0.72), 560);
+        // 贴底选项卡：略上移，保证二级菜单至少能看全/看大半，避免只剩标题条
+        maxH = Math.min(contentH, Math.floor(ar.height * 0.78), 560);
         top = Math.max(0, Math.floor(ar.height - maxH - 8));
-        fly.style.top = top + 'px';
-        fly.style.maxHeight = maxH + 'px';
+        // 上移后仍尽量靠近该选项卡（不要漂到屏幕顶）
+        if (top < topIdeal - 8) {
+          /* keep shifted top */
+        } else {
+          top = topIdeal;
+          maxH = Math.max(roomDown, 120);
+        }
       }
+      fly.style.top = top + 'px';
+      fly.style.maxHeight = maxH + 'px';
     };
     place();
     requestAnimationFrame(place);
@@ -1427,10 +1436,13 @@
     const cols = nav.columns || [];
     const fly = $('flyout');
     fly.classList.remove('flyout-fav');
-    // 列数决定宽度：3 列=管家婆标准业务飞出 688px；2 列稍窄；≥5 报表加宽
+    // 列数决定宽度：3 列=管家婆标准业务飞出 688px；2 列稍窄；1 列窄条；≥5 报表加宽
     fly.classList.toggle('flyout-wide', cols.length >= 5);
     fly.classList.toggle('flyout-flow', cols.length === 3);
+    fly.classList.toggle('flyout-flow4', cols.length === 4);
     fly.classList.toggle('flyout-flow2', cols.length === 2);
+    fly.classList.toggle('flyout-slim', cols.length === 1);
+    fly.dataset.cols = String(cols.length);
     cols.forEach((col) => {
       const div = document.createElement('div');
       div.className = 'flyout-col';
@@ -1506,7 +1518,8 @@
   function closeFlyout() {
     const fly = $('flyout');
     fly.classList.remove('on');
-    fly.classList.remove('flyout-wide', 'flyout-flow', 'flyout-flow2', 'flyout-fav');
+    fly.classList.remove('flyout-wide', 'flyout-flow', 'flyout-flow2', 'flyout-flow4', 'flyout-slim', 'flyout-fav');
+    fly.removeAttribute('data-cols');
     fly.setAttribute('aria-hidden', 'true');
     if ($('btnFlyGear')) $('btnFlyGear').style.display = 'none';
     if ($('flyFlowIco')) $('flyFlowIco').style.display = '';
@@ -1614,9 +1627,13 @@
       return;
     }
     // 其它智管技能（可从飞出挂入）
-    const SMART_MODS = { todo: 1, report: 1, payroll: 1, sales: 1, cash: 1, command: 1, org: 1, advisor: 1, assist_doc: 1 };
+    const SMART_MODS = { todo: 1, report: 1, payroll: 1, sales: 1, cash: 1, command: 1, org: 1, ai_order: 1 };
     if (it.module && SMART_MODS[it.module]) {
       openSmartModule({ module: it.module, title: title || it.module, id: id, blurb: it.blurb || '' });
+      return;
+    }
+    if (id === 'smart_ai_order' || it.module === 'ai_order') {
+      openSmartModule({ module: 'ai_order', title: title || 'AI助手录单', id: id || 'smart_ai_order', blurb: it.blurb || '' });
       return;
     }
     if (id === 'goods_list') {
@@ -4299,7 +4316,7 @@
       if (mod === 'cash') { await renderSmartCash(body, title); return; }
       if (mod === 'command') { await renderSmartCommand(body, title, nav); return; }
       if (mod === 'advisor') { await renderSmartAdvisor(body, title, nav); return; }
-      if (mod === 'assist_doc') { await renderSmartAssistDoc(body, title, nav); return; }
+      if (mod === 'ai_order') { await renderSmartAiOrder(body, title, nav); return; }
       if (mod === 'org') { await renderSmartOrg(body, title, nav); return; }
       body.innerHTML = `<div class="card"><h3>${title}</h3><p>${nav.blurb || ''} · 已挂菜单。</p></div>`;
     } catch (e) {
@@ -5188,141 +5205,149 @@
     body.innerHTML = html;
   }
 
-  async function renderSmartAssistDoc(body, title, nav) {
+  async function renderSmartAiOrder(body, title) {
     let lastDraft = null;
-    const examples = [
-      '给华南电子卖端子连接器 100个 单价2.5',
-      '向深圳包装厂采购纸箱 50箱 单价8',
-      '客户广州绣花要绣花线 200卷 单价1.2',
-      '给张三发货出库 端子 30个',
-    ];
-    const paint = (draft, msg) => {
-      const lines = (draft && draft.lines) || [];
-      const warns = (draft && draft.warnings) || [];
-      const lineRows = lines.length
-        ? lines.map((ln, i) => `<tr>
-            <td>${i + 1}</td>
-            <td>${ln.product_name || ln.sku || ''}</td>
-            <td>${ln.qty ?? ''}</td>
-            <td>${ln.price ?? 0}</td>
-            <td>${ln.matched ? '已匹配商品档' : '新建名'}</td>
-          </tr>`).join('')
-        : '<tr><td colspan="5" class="empty">暂无明细</td></tr>';
+    let keepLlm = true;
+    const paint = (j) => {
+      const lines = (j && j.lines) || [];
+      const warns = (j && j.warnings) || [];
+      const dt = (j && j.doc_type) || 'so';
+      const lineRows = lines.map((ln, i) => `<tr>
+        <td contenteditable="true" data-k="product_name" data-i="${i}">${ln.product_name || ln.name || ''}</td>
+        <td contenteditable="true" data-k="sku" data-i="${i}">${ln.sku || ''}</td>
+        <td contenteditable="true" data-k="qty" data-i="${i}">${ln.qty ?? ''}</td>
+        <td contenteditable="true" data-k="price" data-i="${i}">${ln.price ?? ''}</td>
+      </tr>`).join('') || '<tr><td colspan="4" class="empty">尚未解析</td></tr>';
       body.innerHTML = `<div class="smart-page">
-        <div class="smart-hd"><div>
-          <h3>${title || 'AI助手录单'}</h3>
-          <p class="smart-sub">说一句话 → 自动判断销售单/采购单/出入库 → 生成草稿（不过账，可再改）</p>
-        </div></div>
-        <div class="card">
-          <label style="display:block;font-size:13px;color:#64748b;margin-bottom:6px">员工原话</label>
-          <textarea id="assistText" rows="4" placeholder="例如：给华南电子卖端子连接器 100个 单价2.5"
-            style="width:100%;padding:10px 12px;border:1px solid var(--gjp-line);border-radius:8px;resize:vertical;font-size:14px;line-height:1.5"></textarea>
-          <div class="smart-actions" style="margin-top:10px;flex-wrap:wrap;gap:8px">
-            <button type="button" class="btn-ghost" id="assistParse">分析意图</button>
-            <button type="button" class="btn-red" id="assistCreate">生成草稿</button>
-            <button type="button" class="btn-ghost" id="assistClear">清空</button>
+        <div class="smart-hd">
+          <div>
+            <h3>${title || 'AI助手录单'}</h3>
+            <p class="smart-sub">说一句话 → 自动判断销售订单 / 销售单 / 进货订单 → 生成草稿（不过账，核对后再过账）</p>
           </div>
-          <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px">
-            ${examples.map((ex) => `<button type="button" class="btn-ghost assist-ex" style="font-size:12px;padding:4px 8px">${ex}</button>`).join('')}
-          </div>
-          <div class="smart-ok" id="assistMsg" style="margin-top:8px">${msg || ''}</div>
-          <div class="smart-err" id="assistErr"></div>
         </div>
-        <div class="card" id="assistPreview" style="${draft ? '' : 'display:none'}">
-          <h4>识别结果</h4>
+        <div class="card">
+          <label style="display:block;font-size:13px;color:#64748b;margin-bottom:6px">员工意图（一句话）</label>
+          <textarea id="aiOrdText" rows="3" placeholder="例如：给华为卖100个端子，单价2.5"
+            style="width:100%;padding:10px 12px;border:1px solid var(--gjp-line);border-radius:8px;resize:vertical;font-size:15px"></textarea>
+          <div class="smart-actions" style="margin-top:10px;flex-wrap:wrap;gap:8px;align-items:center">
+            <button type="button" class="btn-red" id="aiOrdParse">分析意图</button>
+            <button type="button" class="btn-red" id="aiOrdOneShot" style="background:#0f766e">一键出草稿</button>
+            <button type="button" class="btn-ghost" id="aiOrdCreate" ${j ? '' : 'disabled'}>确认生成草稿</button>
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#64748b">
+              <input type="checkbox" id="aiOrdLlm" ${keepLlm ? 'checked' : ''}/> 本地大脑增强（未开机则自动用规则）
+            </label>
+          </div>
+          <div class="smart-hint" id="aiOrdEx" style="margin-top:10px"></div>
+          <div class="smart-err" id="aiOrdErr"></div>
+          <div class="smart-ok" id="aiOrdOk"></div>
+        </div>
+        <div class="card" id="aiOrdPreview" style="${j ? '' : 'display:none'}">
+          <h4>草稿预览</h4>
           <div class="smart-kpi" style="margin:8px 0">
-            <div class="smart-kpi-card"><div class="l">单据</div><div class="v">${(draft && draft.doc_label) || '—'}</div></div>
-            <div class="smart-kpi-card"><div class="l">往来</div><div class="v" style="font-size:16px">${(draft && draft.partner) || '—'}</div></div>
-            <div class="smart-kpi-card"><div class="l">把握</div><div class="v">${draft && draft.confidence != null ? Math.round(draft.confidence * 100) + '%' : '—'}</div></div>
-            <div class="smart-kpi-card"><div class="l">引擎</div><div class="v" style="font-size:14px">${(draft && draft.engine) === 'omlx' ? '本地大脑' : '规则'}</div></div>
+            <div class="smart-kpi-card"><div class="l">单据类型</div>
+              <select id="aiOrdType" style="margin-top:6px;font-size:14px;padding:4px 8px;border-radius:6px;border:1px solid var(--gjp-line)">
+                <option value="so" ${dt === 'so' ? 'selected' : ''}>销售订单</option>
+                <option value="outbound" ${dt === 'outbound' ? 'selected' : ''}>销售单（出库）</option>
+                <option value="po" ${dt === 'po' ? 'selected' : ''}>进货订单</option>
+              </select>
+            </div>
+            <div class="smart-kpi-card"><div class="l">往来单位</div><div class="v" style="font-size:16px" contenteditable="true" id="aiOrdPartner">${(j && j.partner) || ''}</div></div>
+            <div class="smart-kpi-card"><div class="l">把握</div><div class="v" style="font-size:16px">${j && j.confidence != null ? Math.round(j.confidence * 100) + '%' : '—'}</div></div>
+            <div class="smart-kpi-card"><div class="l">引擎</div><div class="v" style="font-size:14px">${(j && j.engine) || '—'}</div></div>
           </div>
-          <label style="font-size:12px;color:#64748b">单据类型
-            <select id="assistType" style="margin-left:6px;padding:4px 8px">
-              <option value="so">销售订单</option>
-              <option value="po">采购订单</option>
-              <option value="outbound">销售出库单</option>
-              <option value="inbound">进货单</option>
-              <option value="sales_return">销售退货</option>
-              <option value="purchase_return">进货退货</option>
-            </select>
-          </label>
-          <label style="display:block;margin-top:8px;font-size:12px;color:#64748b">往来单位
-            <input id="assistPartner" style="width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--gjp-line);border-radius:6px"/>
-          </label>
-          <div class="table-wrap" style="margin-top:10px">
-            <table class="gjp"><thead><tr><th>#</th><th>商品</th><th>数量</th><th>单价</th><th>匹配</th></tr></thead>
-            <tbody>${lineRows}</tbody></table>
-          </div>
-          ${warns.length ? `<ul class="smart-bullets" style="margin-top:8px">${warns.map((w) => `<li>${w}</li>`).join('')}</ul>` : ''}
-          <p class="smart-sub" style="margin-top:8px">${(draft && draft.llm_status) || ''}</p>
+          <p class="smart-sub">${(j && j.intent_reason) || ''}</p>
+          ${warns.length ? `<ul class="smart-bullets">${warns.map((w) => `<li>${w}</li>`).join('')}</ul>` : ''}
+          <div class="table-wrap"><table class="gjp"><thead><tr><th>品名</th><th>货号</th><th>数量</th><th>单价</th></tr></thead>
+            <tbody id="aiOrdLines">${lineRows}</tbody></table></div>
+          <p class="smart-hint">可改类型、往来、品名、数量、单价后再点「确认生成草稿」。只出草稿，不会直接过账。</p>
         </div>
       </div>`;
-      if ($('assistText') && draft && draft.text) $('assistText').value = draft.text;
-      if ($('assistType') && draft) $('assistType').value = draft.doc_type || 'so';
-      if ($('assistPartner') && draft) $('assistPartner').value = draft.partner || '';
-      body.querySelectorAll('.assist-ex').forEach((b) => {
-        b.onclick = () => { if ($('assistText')) $('assistText').value = b.textContent || ''; };
-      });
-      if ($('assistClear')) $('assistClear').onclick = () => {
-        lastDraft = null;
-        paint(null, '');
-      };
-      if ($('assistParse')) $('assistParse').onclick = async () => {
-        const text = (($('assistText') && $('assistText').value) || '').trim();
-        if (!text) { if ($('assistErr')) $('assistErr').textContent = '先写一句话'; return; }
-        if ($('assistErr')) $('assistErr').textContent = '';
-        if ($('assistMsg')) $('assistMsg').textContent = '分析中…';
-        try {
-          const r = await api('/api/erp/ai-assist/parse', {
-            method: 'POST',
-            body: JSON.stringify({ text, prefer_llm: true }),
+      if ($('aiOrdText') && j && j.source_text) $('aiOrdText').value = j.source_text;
+      api('/api/erp/ai-order/examples').then((ex) => {
+        const box = $('aiOrdEx');
+        if (!box || !ex.examples) return;
+        box.innerHTML = '试试：' + ex.examples.map((t) =>
+          `<button type="button" class="btn-ghost ai-ord-ex" style="margin:2px 4px;font-size:12px">${t}</button>`
+        ).join('');
+        box.querySelectorAll('.ai-ord-ex').forEach((b) => {
+          b.onclick = () => { if ($('aiOrdText')) $('aiOrdText').value = b.textContent; };
+        });
+      }).catch(() => {});
+      const syncDraftFromUi = () => {
+        if (!lastDraft) return lastDraft;
+        const partnerEl = $('aiOrdPartner');
+        if (partnerEl) lastDraft.partner = partnerEl.textContent.trim();
+        const typeEl = $('aiOrdType');
+        if (typeEl) {
+          lastDraft.doc_type = typeEl.value;
+          lastDraft.doc_type_label = ({ so: '销售订单', outbound: '销售单', po: '进货订单' })[typeEl.value] || typeEl.value;
+        }
+        const tb = $('aiOrdLines');
+        if (tb && lastDraft.lines) {
+          tb.querySelectorAll('[data-k]').forEach((cell) => {
+            const i = Number(cell.dataset.i);
+            const k = cell.dataset.k;
+            if (!lastDraft.lines[i]) return;
+            const v = cell.textContent.trim();
+            lastDraft.lines[i][k] = k === 'qty' || k === 'price' ? Number(v) || 0 : v;
           });
-          if (!r || r.ok === false) {
-            if ($('assistErr')) $('assistErr').textContent = (r && r.error) || '分析失败';
-            if ($('assistMsg')) $('assistMsg').textContent = '';
-            return;
-          }
-          lastDraft = r;
-          paint(r, '已分析，可改抬头/类型后点「生成草稿」');
-        } catch (e) {
-          if ($('assistErr')) $('assistErr').textContent = e.message || '分析失败';
-          if ($('assistMsg')) $('assistMsg').textContent = '';
+        }
+        return lastDraft;
+      };
+      const doParse = async () => {
+        const text = ($('aiOrdText') && $('aiOrdText').value || '').trim();
+        if (!text) { if ($('aiOrdErr')) $('aiOrdErr').textContent = '请先说一句话'; return null; }
+        keepLlm = !!($('aiOrdLlm') && $('aiOrdLlm').checked);
+        if ($('aiOrdErr')) $('aiOrdErr').textContent = '';
+        if ($('aiOrdOk')) $('aiOrdOk').textContent = '分析中…';
+        const r = await api('/api/erp/ai-order/parse', {
+          method: 'POST',
+          body: JSON.stringify({ text, use_llm: keepLlm }),
+        });
+        if (!r || r.ok === false) throw new Error((r && r.error) || '分析失败');
+        lastDraft = r;
+        paint(r);
+        if ($('aiOrdOk')) $('aiOrdOk').textContent = '已理解意图，请核对后生成草稿';
+        return r;
+      };
+      const doCreate = async () => {
+        syncDraftFromUi();
+        if (!lastDraft) { alert('请先分析意图'); return; }
+        if ($('aiOrdErr')) $('aiOrdErr').textContent = '';
+        const r = await api('/api/erp/ai-order/create', {
+          method: 'POST',
+          body: JSON.stringify({ draft: lastDraft }),
+        });
+        if (!r || r.ok === false) throw new Error((r && r.error) || '生成失败');
+        const d = r.doc || {};
+        if ($('aiOrdOk')) {
+          $('aiOrdOk').textContent = `草稿已生成：${d.doc_no || d.id || ''}（${d.type_label || lastDraft.doc_type_label || ''}）· 未过账 · 可在业务草稿里打开`;
+        }
+        toast('草稿已生成 ' + (d.doc_no || ''));
+        return r;
+      };
+      if ($('aiOrdParse')) $('aiOrdParse').onclick = async () => {
+        try { await doParse(); } catch (e) {
+          if ($('aiOrdOk')) $('aiOrdOk').textContent = '';
+          if ($('aiOrdErr')) $('aiOrdErr').textContent = e.message || '分析失败';
         }
       };
-      if ($('assistCreate')) $('assistCreate').onclick = async () => {
-        const text = (($('assistText') && $('assistText').value) || '').trim();
-        if (!text) { if ($('assistErr')) $('assistErr').textContent = '先写一句话'; return; }
-        if ($('assistErr')) $('assistErr').textContent = '';
-        if ($('assistMsg')) $('assistMsg').textContent = '生成草稿中…';
-        const overrides = {};
-        if ($('assistType')) overrides.doc_type = $('assistType').value;
-        if ($('assistPartner')) overrides.partner = $('assistPartner').value.trim();
-        if (lastDraft && lastDraft.lines) overrides.lines = lastDraft.lines;
+      if ($('aiOrdOneShot')) $('aiOrdOneShot').onclick = async () => {
         try {
-          const r = await api('/api/erp/ai-assist/create', {
-            method: 'POST',
-            body: JSON.stringify({ text, overrides }),
-          });
-          if (!r || r.ok === false) {
-            if ($('assistErr')) $('assistErr').textContent = (r && r.error) || '生成失败';
-            if ($('assistMsg')) $('assistMsg').textContent = '';
-            if (r && r.draft) { lastDraft = r.draft; paint(r.draft, ''); }
-            return;
-          }
-          lastDraft = r.draft || lastDraft;
-          paint(lastDraft, r.message || '草稿已生成');
-          const doc = r.doc || {};
-          if (doc.id) {
-            try { openDocDetail(doc.id); } catch (_) {}
-            toast(r.message || ('草稿 ' + (doc.doc_no || '')));
-          }
+          await doParse();
+          await doCreate();
         } catch (e) {
-          if ($('assistErr')) $('assistErr').textContent = e.message || '生成失败';
-          if ($('assistMsg')) $('assistMsg').textContent = '';
+          if ($('aiOrdOk')) $('aiOrdOk').textContent = '';
+          if ($('aiOrdErr')) $('aiOrdErr').textContent = e.message || '失败';
+        }
+      };
+      if ($('aiOrdCreate')) $('aiOrdCreate').onclick = async () => {
+        try { await doCreate(); } catch (e) {
+          if ($('aiOrdErr')) $('aiOrdErr').textContent = e.message || '生成失败';
         }
       };
     };
-    paint(null, nav && nav.blurb ? nav.blurb : '');
+    paint(null);
   }
 
   async function renderSmartAdvisor(body, title, nav) {
