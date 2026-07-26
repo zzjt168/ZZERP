@@ -96,13 +96,15 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <Button
                 android:id="@+id/btnPrevSeal"
                 android:layout_width="48dp"
-                android:layout_height="96dp"
+                android:layout_height="132dp"
                 android:background="#1E3A8A"
                 android:text="‹"
                 android:textColor="#FFFFFF"
@@ -112,14 +114,17 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 android:gravity="center"
                 android:orientation="vertical"
                 android:padding="8dp">
 
                 <ImageView
                     android:id="@+id/sealPreview"
-                    android:layout_width="96dp"
-                    android:layout_height="96dp"
+                    android:layout_width="128dp"
+                    android:layout_height="128dp"
+                    android:adjustViewBounds="true"
                     android:contentDescription="印章"
                     android:scaleType="fitCenter" />
 
@@ -145,7 +150,7 @@
             <Button
                 android:id="@+id/btnNextSeal"
                 android:layout_width="48dp"
-                android:layout_height="96dp"
+                android:layout_height="132dp"
                 android:background="#1E3A8A"
                 android:text="›"
                 android:textColor="#FFFFFF"

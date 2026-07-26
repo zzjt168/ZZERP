@@ -18,7 +18,7 @@ import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from .auth_passwords import passwords_enabled, verify_password
 from .config import load_config
@@ -117,6 +117,28 @@ class SealMobileHandler(BaseHTTPRequestHandler):
         tok = self.headers.get("X-Zezong-Token") or ""
         return self.sessions.get(tok)
 
+    def _user_qs(self, qs: dict[str, list[str]] | None = None) -> str | None:
+        """登录用户：请求头，或 ?token=（<a>/<img> 无法带自定义头）。"""
+        u = self._user()
+        if u:
+            return u
+        if qs is None:
+            return None
+        tok = (qs.get("token") or [""])[0] or ""
+        return self.sessions.get(tok) if tok else None
+
+    def _stamp_output_path(self, name: str) -> Path | None:
+        # 浏览器下载链常带 %E5%B7%B2… 编码，需还原成「已盖章」等真实文件名
+        name = Path(unquote(str(name or ""))).name
+        if (not name) or name.startswith(".") or ".." in name:
+            return None
+        path = (output_dir(_cfg()) / name).resolve()
+        try:
+            path.relative_to(output_dir(_cfg()).resolve())
+        except ValueError:
+            return None
+        return path
+
     def do_OPTIONS(self) -> None:  # noqa: N802
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -135,7 +157,7 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             return
         if u.path.startswith("/static/"):
             # 支持子目录：/static/seals/xiangyang_zelian.png（安卓预制章同步位）
-            rel = u.path[len("/static/") :].lstrip("/")
+            rel = unquote(u.path[len("/static/") :].lstrip("/"))
             if (not rel) or ".." in rel.split("/") or rel.startswith("\\"):
                 self._json(404, {"ok": False, "error": "not found"})
                 return
@@ -231,7 +253,10 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             from .erp_api import handle_erp_get
 
             q = parse_qs(u.query or "")
-            self._json(200, handle_erp_get(u.path, q, _cfg(), user))
+            try:
+                self._json(200, handle_erp_get(u.path, q, _cfg(), user))
+            except Exception as e:  # noqa: BLE001
+                self._json(500, {"ok": False, "error": f"进销存接口异常：{e}"})
             return
         # OA：通讯录 / 待办 / 审批详情
         if u.path.startswith("/api/contacts") or u.path.startswith("/api/todo") or u.path.startswith("/api/approve/"):
@@ -346,15 +371,38 @@ class SealMobileHandler(BaseHTTPRequestHandler):
                             "name": fp.name,
                             "mtime": mtime,
                             "download_url": f"/api/download/{fp.name}",
+                            "view_url": f"/api/download/{fp.name}?inline=1",
                         }
                     )
             self._json(200, {"ok": True, "files": files})
             return
+        if u.path == "/api/advisor":
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            cfg = _cfg()
+            err = _require_module(user, "advisor", cfg)
+            if err:
+                self._json(403, {"ok": False, "error": err})
+                return
+            from .access import redact_brief_for_viewer
+            from .ai_advisor import build_advisor_pack
+
+            qs = parse_qs(u.query or "")
+            period = (qs.get("period") or [None])[0]
+            try:
+                pack = build_advisor_pack(cfg, period)
+                pack = redact_brief_for_viewer(pack, user, cfg)
+            except Exception as e:  # noqa: BLE001
+                self._json(500, {"ok": False, "error": f"经营参谋失败：{e}"})
+                return
+            self._json(200, pack)
+            return
         if u.path == "/api/seal-preview":
             # 缩略图：已登录，或 ?token=（<img> 无法带自定义头）
             qs = parse_qs(u.query)
-            tok = (qs.get("token") or [""])[0] or self.headers.get("X-Zezong-Token") or ""
-            if not (self.sessions.get(tok) or self._user()):
+            if not self._user_qs(qs):
                 self._json(401, {"ok": False, "error": "请先登录"})
                 return
             sid = (qs.get("id") or [""])[0]
@@ -371,20 +419,24 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             self.wfile.write(data)
             return
         if u.path.startswith("/api/download/"):
-            if not self._user():
+            qs = parse_qs(u.query)
+            if not self._user_qs(qs):
                 self._json(401, {"ok": False, "error": "请先登录"})
                 return
             name = Path(u.path).name
-            path = output_dir(_cfg()) / name
-            if not path.exists() or ".." in name:
+            path = self._stamp_output_path(name)
+            if path is None or not path.exists() or not path.is_file():
                 self._json(404, {"ok": False, "error": "文件不存在"})
                 return
             data = path.read_bytes()
             ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
+            inline = (qs.get("inline") or ["0"])[0] in {"1", "true", "yes"}
+            disp = "inline" if inline else "attachment"
             self.send_response(200)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
-            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+            self.send_header("Content-Disposition", f'{disp}; filename="{name}"')
+            self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(data)
             return
@@ -417,7 +469,10 @@ class SealMobileHandler(BaseHTTPRequestHandler):
                 return
             from .erp_api import handle_erp_post
 
-            self._json(200, handle_erp_post(u.path, body if isinstance(body, dict) else {}, _cfg(), user))
+            try:
+                self._json(200, handle_erp_post(u.path, body if isinstance(body, dict) else {}, _cfg(), user))
+            except Exception as e:  # noqa: BLE001
+                self._json(500, {"ok": False, "error": f"进销存写入异常：{e}"})
             return
         # OA POST
         if u.path.startswith("/api/todo/") or u.path.startswith("/api/approve/"):
@@ -654,6 +709,55 @@ class SealMobileHandler(BaseHTTPRequestHandler):
                     "preview_b64": base64.b64encode(png).decode("ascii"),
                 },
             )
+            return
+        if u.path == "/api/advisor/feed":
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            cfg = _cfg()
+            err = _require_module(user, "advisor", cfg)
+            if err:
+                self._json(403, {"ok": False, "error": err})
+                return
+            from .ai_advisor import save_feed
+
+            text = str(body.get("text") or body.get("content") or "")
+            title = str(body.get("title") or "")
+            kind = str(body.get("kind") or "wechat")
+            try:
+                result = save_feed(cfg, text=text, title=title, kind=kind, by=user)
+            except Exception as e:  # noqa: BLE001
+                self._json(500, {"ok": False, "error": str(e)})
+                return
+            if not result.get("ok"):
+                self._json(400, result)
+                return
+            self._json(200, result)
+            return
+        if u.path == "/api/stamp-delete":
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            err = _require_module(user, "seal", _cfg())
+            if err:
+                self._json(403, {"ok": False, "error": err})
+                return
+            name = str(body.get("name") or body.get("filename") or "").strip()
+            path = self._stamp_output_path(name)
+            if path is None:
+                self._json(400, {"ok": False, "error": "文件名无效"})
+                return
+            if not path.exists() or not path.is_file():
+                self._json(404, {"ok": False, "error": "文件不存在"})
+                return
+            try:
+                path.unlink()
+            except Exception as e:  # noqa: BLE001
+                self._json(500, {"ok": False, "error": f"删除失败：{e}"})
+                return
+            self._json(200, {"ok": True, "deleted": path.name})
             return
         if u.path == "/api/stamp":
             user = self._user()

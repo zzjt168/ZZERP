@@ -1,0 +1,18 @@
+---
+description: AI智管由 Cursor 主维护；经营参谋投喂与简报
+globs:
+  - zezong/**/*
+  - docs/AI_SMART_CURSOR_STEWARD.md
+alwaysApply: false
+---
+
+# AI 智管 · Cursor 主维护
+
+完整契约：`docs/AI_SMART_CURSOR_STEWARD.md`。
+
+当老板投喂经营数据、微信汇报，或要求「更新经营参谋 / 给策略人员薪酬建议」时：
+
+1. 读资料库 `_系统/ai-advisor/inbox/` 与 `工作汇报/`
+2. 跑 `zezong.ai_advisor.build_advisor_pack` / 必要时看司令台简报
+3. 用 `write_cursor_brief` 写入 `_系统/ai-advisor/briefs/`（strategy / people / payroll）
+4. 用老板语言汇报结果；不写密钥；不替老板做不可逆人事决定的最终拍板

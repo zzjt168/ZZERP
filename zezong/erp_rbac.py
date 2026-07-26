@@ -193,13 +193,14 @@ PACKAGING: frozenset[str] = frozenset(
     }
 )
 
-# 行政：监督只读 + 同步；不含操作员分权
-ADMIN_OPS: frozenset[str] = VIEW_CORE | frozenset({"erp.gjp.sync"})
+# 行政：监督只读；不含操作员分权、不含吸收管家婆（节奏由老板把握）
+ADMIN_OPS: frozenset[str] = VIEW_CORE
 
 # 委外审计：全模块只读监督；操作员分权仅「老板」岗（张正博）有，不单靠审计岗
-AUDIT: frozenset[str] = VIEW_CORE | frozenset({"erp.gjp.sync"})
+AUDIT: frozenset[str] = VIEW_CORE
 
-CEO: frozenset[str] = frozenset(ERP_PERMISSIONS) - frozenset({"erp.operators"})
+# 聘请 CEO：全模块经营权，但「吸收管家婆」与操作员分权留给实际老板
+CEO: frozenset[str] = frozenset(ERP_PERMISSIONS) - frozenset({"erp.operators", "erp.gjp.sync"})
 
 OWNER: frozenset[str] = frozenset(ERP_PERMISSIONS)
 
@@ -207,17 +208,14 @@ PURCHASE_WH: frozenset[str] = PURCHASE | WAREHOUSE
 
 SECURITY: frozenset[str] = frozenset({"erp.workbench"})
 
-WAREHOUSE_SYNC = WAREHOUSE | frozenset({"erp.gjp.sync"})
-FINANCE_SYNC = FINANCE | frozenset({"erp.gjp.sync"})
-
 POST_PERMISSIONS: dict[str, frozenset[str]] = {
     "owner": OWNER,
     "ceo": CEO,
     "sales_lead": SALES_LEAD,
     "purchase_mgr": PURCHASE,
-    "warehouse": WAREHOUSE_SYNC,
-    "purchase_wh": PURCHASE_WH | frozenset({"erp.gjp.sync"}),
-    "finance": FINANCE_SYNC,
+    "warehouse": WAREHOUSE,
+    "purchase_wh": PURCHASE_WH,
+    "finance": FINANCE,
     "admin_ops": ADMIN_OPS,
     "audit": AUDIT,
     "packaging": PACKAGING,
@@ -591,7 +589,7 @@ def deny_reason(permission: str) -> str:
         "erp.finance.write": "收付款单仅财务可开",
         "erp.sales.write": "无销售开单权限",
         "erp.purchase.write": "无采购开单权限",
-        "erp.gjp.sync": "无管家婆同步权限",
+        "erp.gjp.sync": "仅老板可吸收管家婆（切换节奏由老板把握）",
     }
     return hints.get(permission, f"无权限：{permission}")
 
@@ -601,6 +599,22 @@ def require_perm(person_name: str | None, permission: str) -> dict[str, Any] | N
     if has_perm(person_name, permission):
         return None
     return {"ok": False, "error": deny_reason(permission), "need": permission}
+
+
+def is_boss_owner(person_name: str | None) -> bool:
+    """是否挂「老板」岗（owner）。吸收管家婆按钮仅此岗可点。"""
+    return "owner" in posts_of(person_name)
+
+
+def require_boss_absorb(person_name: str | None) -> dict[str, Any] | None:
+    """顶栏「吸收管家婆」闸门：必须老板岗，不能靠其它岗自定义放权绕过。"""
+    if is_boss_owner(person_name):
+        return None
+    return {
+        "ok": False,
+        "error": "仅老板可点「吸收管家婆」——团队无感切换的节奏由老板把握",
+        "need": "owner",
+    }
 
 
 def perm_for_doc_write(doc_type: str) -> str | None:
@@ -653,6 +667,7 @@ def session_rbac(person_name: str | None) -> dict[str, Any]:
             "库存变动只能仓库开（出库/入库/移仓/盘点）",
             "销售开单不出库；采购开单不收货",
             "操作员分权仅实际老板（张正博 / 管家婆委外审计）",
+            "「吸收管家婆」仅老板可点，切换节奏由老板把握",
             "登录键=管家婆操作员账号；单据制单人=操作员姓名",
         ],
     }

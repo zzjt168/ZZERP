@@ -39,7 +39,7 @@
     <div class="search"><input id="globalQ" type="search" placeholder="搜单号 / 品名 / 客户 · 回车" autocomplete="off"/></div>
     <div id="globalHits" class="global-hits" style="display:none"></div>
     <div class="spacer"></div>
-    <button type="button" class="btn-absorb" id="btnAbsorb" title="一键：导出吸收 + 网页增量 + 补明细">吸收管家婆</button>
+    <button type="button" class="btn-absorb" id="btnAbsorb" title="仅老板：把管家婆全部单据与状态覆盖进泽众（切换节奏由你把握）">吸收管家婆</button>
     <span class="user" id="who">—</span>
     <button type="button" class="icon-btn" id="btnLogout" title="切换账号">⎋</button>
   </header>
@@ -120,11 +120,17 @@
         <div id="lowStockBanner" class="low-stock-banner" style="display:none"></div>
         </div>
 
-        <!-- iShop 风格：快速销售开单（购物车） -->
+        <!-- iShop 风格：快速开单（仅订单草稿；正式出入库走订单转单） -->
         <div class="card" id="quickSaleCard">
           <div class="kpi-bar">
             <h3 style="margin:0">快速开单 · 像点外卖</h3>
-            <button type="button" class="btn-red" id="btnQuickSaleFocus">开单（F1）</button>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <div class="seg" id="qsKindSeg" aria-label="订单类型">
+                <button type="button" data-k="so" class="on">销售订单</button>
+                <button type="button" data-k="po">进货订单</button>
+              </div>
+              <button type="button" class="btn-red" id="btnQuickSaleFocus">开单（F1）</button>
+            </div>
           </div>
           <div class="qs-row">
             <input id="qsPartner" list="qsPartnerList" placeholder="客户（可模糊）" style="flex:1"/>
@@ -143,10 +149,10 @@
           <div class="qs-foot">
             <strong>合计 <span id="qsTotal">0.00</span></strong>
             <div>
-              <button type="button" class="btn-ghost" id="btnQsDraft">存草稿</button>
-              <button type="button" class="btn-red" id="btnQsConfirm">过账销售单</button>
+              <button type="button" class="btn-red" id="btnQsDraft">存销售订单草稿</button>
             </div>
           </div>
+          <p class="muted" style="margin:8px 0 0;font-size:12px;line-height:1.45">公司规矩：此处只生成<strong>订单草稿</strong>。核对后到「销售订单/进货订单」先过账，再点「转销售单/转进货单」；不在此直接出库入库。</p>
         </div>
 
         <div class="card">
@@ -273,7 +279,7 @@
       </section>
 
       <!-- 商品信息（对齐管家婆） -->
-      <section class="panel" id="panelGoods" data-key="goods">
+      <section class="panel panel-fill-list" id="panelGoods" data-key="goods">
         <div class="toolbar goods-toolbar">
           <button type="button" class="btn-red" id="btnNewGoods">＋ 新增商品</button>
           <button type="button" class="btn-ghost" id="btnQuickGoods">快速新增</button>
@@ -356,7 +362,7 @@
       </section>
 
       <!-- 库存 -->
-      <section class="panel" id="panelStock" data-key="stock">
+      <section class="panel panel-fill-list" id="panelStock" data-key="stock">
         <div class="toolbar">
           <input type="search" id="stockQ" placeholder="搜货号 / 品名"/>
           <button type="button" class="btn-ghost" id="btnStockRefresh">刷新</button>
@@ -374,7 +380,7 @@
       </section>
 
       <!-- 往来 -->
-      <section class="panel" id="panelPartners" data-key="partners">
+      <section class="panel panel-fill-list" id="panelPartners" data-key="partners">
         <div class="toolbar">
           <div class="seg" id="partnerKind">
             <button type="button" data-k="customer" class="on">客户</button>
@@ -397,7 +403,7 @@
       </section>
 
       <!-- 仓库档案 -->
-      <section class="panel" id="panelWarehouses" data-key="warehouses">
+      <section class="panel panel-fill-list" id="panelWarehouses" data-key="warehouses">
         <div class="toolbar">
           <strong>仓库档案</strong>
           <input id="whNewName" placeholder="新仓库名称" style="max-width:180px"/>
@@ -577,7 +583,7 @@
       </div>
 
       <!-- 单据列表 -->
-      <section class="panel" id="panelDocs" data-key="docs">
+      <section class="panel panel-fill-list" id="panelDocs" data-key="docs">
         <div class="toolbar">
           <strong id="docsTitle">单据</strong>
           <button type="button" class="btn-red" id="btnNewDoc" style="display:none">＋ 新增</button>
@@ -585,6 +591,9 @@
             <!-- 由 syncDocsStatusChips 按单据类型渲染管家婆同款选项卡 -->
           </div>
           <input type="search" id="docsQ" placeholder="搜单号 / 往来"/>
+          <button type="button" class="btn-ghost" id="btnDocsPrintList" title="打印当前列表">打印列表</button>
+          <button type="button" class="btn-ghost" id="btnDocsExportList" title="导出当前列表">导出列表</button>
+          <button type="button" class="btn-red" id="btnDocsConvert" style="display:none">进货订单转进货单</button>
           <button type="button" class="btn-ghost" id="btnDocsRefresh">刷新</button>
         </div>
         <div class="card" style="padding:0;overflow:hidden">
@@ -592,6 +601,7 @@
             <table class="gjp" id="docsTable">
               <thead>
                 <tr>
+                  <th style="width:36px"><input type="checkbox" id="docsCheckAll" title="全选"/></th>
                   <th>#</th><th>单号</th><th>类型</th><th>日期</th><th>往来</th>
                   <th>仓库</th><th>数量</th><th>金额</th><th>状态</th><th>操作</th>
                 </tr>
@@ -713,6 +723,11 @@
     return list.indexOf(p) >= 0;
   }
 
+  function isBossOwner() {
+    const posts = (rbac && rbac.erp_posts) || [];
+    return posts.indexOf('owner') >= 0;
+  }
+
   const DOC_WRITE_PERM = {
     so: 'erp.sales.write', outbound: 'erp.sales.ship', sales_return: 'erp.sales.return',
     po: 'erp.purchase.write', inbound: 'erp.purchase.receive', purchase_return: 'erp.purchase.receive',
@@ -747,7 +762,6 @@
   let activeTab = 'home';
   /** 多页签状态：docs:so / report:r_pl / partners:customer … 避免互相冲掉 */
   let tabCtx = {};
-  let reportBorrowed = false;
   const DOC_NEW_LABELS = {
     po: '进货订单', inbound: '进货单', so: '销售订单', outbound: '销售单',
     sales_return: '销售退货单', purchase_return: '进货退货单',
@@ -762,6 +776,12 @@
   let goodsTotal = 0;
   let goodsCatsCache = [];
   let reportMode = ''; // customer_recon | supplier_recon | sales_analysis | purchase_analysis | so_exec | po_exec
+  let reportBorrowed = false;
+  let _reportLoadSeq = 0;
+  let _soonLoadSeq = 0;
+  let _archLoadSeq = 0;
+  /** 登录 enterApp 世代：收尾勿强行回工作台，避免冲掉已点开的菜单 */
+  let _enterGen = 0;
   let goodsEditDraft = null;
   let archiveKind = 'settle';
   let archiveCategory = 'all';
@@ -869,27 +889,25 @@
     toast('已加入 · ' + warehouse);
   }
 
-  async function qsSubmit(doConfirm) {
-    const partner = ($('qsPartner').value || '').trim() || '未命名客户';
+  async function qsSubmit() {
+    const kind = (window.__qsKind === 'po') ? 'po' : 'so';
+    const partnerPh = kind === 'po' ? '未命名供应商' : '未命名客户';
+    const partner = ($('qsPartner').value || '').trim() || partnerPh;
     if (!qsCart.length) { toast('购物车是空的', 'err'); return; }
-    const canShip = canWriteDocType('outbound');
-    const canOrder = canWriteDocType('so');
-    if (doConfirm && !canShip && canOrder) {
-      toast('你的岗位只能下销售订单，不能直接出库过账——已改为存销订', 'err');
-      doConfirm = false;
-    }
-    if (!canShip && !canOrder) {
-      toast('无销售开单权限，请换仓库/销售账号', 'err');
+    // 公司规矩：快速开单只出订单草稿，禁止在此直接出入库过账
+    if (!canWriteDocType(kind)) {
+      toast(kind === 'po' ? '无进货订单权限，请换采购账号' : '无销售订单权限，请换销售账号', 'err');
       return;
     }
-    const dtype = canShip ? 'outbound' : 'so';
     const whSet = [...new Set(qsCart.map((l) => l.warehouse || '默认仓'))];
     const warehouse = whSet[0] || '默认仓';
     const body = {
-      type: dtype,
+      type: kind,
       partner,
       warehouse,
-      note: whSet.length > 1 ? ('快速开单·按行分仓:' + whSet.join('/')) : '快速开单',
+      note: whSet.length > 1
+        ? ('快速开单·按行分仓:' + whSet.join('/'))
+        : (kind === 'po' ? '快速开单·待核对后转进货单' : '快速开单·待核对后转销售单'),
       lines: qsCart.map((l) => ({
         sku: l.sku,
         product_name: l.product_name,
@@ -900,19 +918,24 @@
     };
     const j = await api('/api/erp/docs', { method: 'POST', body: JSON.stringify(body) });
     if (!j.ok) { toast(j.error || '开单失败', 'err'); return; }
-    let doc = j.doc;
-    if (doConfirm) {
-      const c = await api('/api/erp/docs/confirm', { method: 'POST', body: JSON.stringify({ id: doc.id }) });
-      if (!c.ok) { toast('草稿已存，过账失败：' + (c.error || ''), 'err'); openDocDetail(doc.id); return; }
-      doc = c.doc;
-      toast('已过账 ' + doc.doc_no);
-    } else {
-      toast('草稿已存 ' + doc.doc_no + (dtype === 'so' ? '（销售订单）' : ''));
-    }
+    const doc = j.doc;
+    const lab = kind === 'po' ? '进货订单草稿' : '销售订单草稿';
+    toast(lab + '已存 ' + doc.doc_no + ' · 请到订单列表核对过账后再转单');
     qsCart = [];
     renderQsCart();
     openDocDetail(doc.id);
     refreshHome();
+  }
+
+  function syncQsKindUi() {
+    const kind = (window.__qsKind === 'po') ? 'po' : 'so';
+    document.querySelectorAll('#qsKindSeg button').forEach((b) => {
+      b.classList.toggle('on', b.dataset.k === kind);
+    });
+    const inp = $('qsPartner');
+    if (inp) inp.placeholder = kind === 'po' ? '供应商（可模糊）' : '客户（可模糊）';
+    const btn = $('btnQsDraft');
+    if (btn) btn.textContent = kind === 'po' ? '存进货订单草稿' : '存销售订单草稿';
   }
 
   async function runGlobalSearch() {
@@ -994,13 +1017,32 @@
   async function api(path, opt = {}) {
     const headers = Object.assign({ 'Content-Type': 'application/json' }, opt.headers || {});
     if (token) headers['X-Zezong-Token'] = token;
-    const res = await fetch(path, Object.assign({}, opt, { headers }));
-    const j = await res.json().catch(() => ({ ok: false, error: '网络异常' }));
-    if (res.status === 401) {
-      logout(true);
-      throw new Error('请重新登录');
+    const maxTry = (opt && opt.retries != null) ? opt.retries : 2;
+    let lastErr = null;
+    for (let i = 0; i <= maxTry; i++) {
+      try {
+        const res = await fetch(path, Object.assign({}, opt, { headers }));
+        const j = await res.json().catch(() => ({ ok: false, error: '网络异常' }));
+        if (res.status === 401) {
+          logout(true);
+          throw new Error('请重新登录');
+        }
+        // 服务端偶发断连后空响应会落成 ok:false；可重试
+        if (!res.ok && res.status >= 500 && i < maxTry) {
+          await new Promise((r) => setTimeout(r, 200 * (i + 1)));
+          continue;
+        }
+        return j;
+      } catch (e) {
+        lastErr = e;
+        // Failed to fetch / 连接被重置：短重试（对账并发踩库时常见）
+        if (i < maxTry) {
+          await new Promise((r) => setTimeout(r, 250 * (i + 1)));
+          continue;
+        }
+      }
     }
-    return j;
+    throw (lastErr || new Error('网络异常'));
   }
 
   function logout(soft) {
@@ -1055,6 +1097,7 @@
   }
 
   async function enterApp() {
+    const gen = ++_enterGen;
     $('loginPage').style.display = 'none';
     $('app').classList.add('on');
     try {
@@ -1067,31 +1110,34 @@
         };
       }
     } catch (e) { /* ignore */ }
-    const labels = (rbac.erp_post_labels || []).join('·') || '';
-    $('who').textContent = labels ? (user + ' · ' + labels) : user;
-    // 销售岗只能下销订：按钮文案别写「过账销售单」误导
-    if ($('btnQsConfirm')) {
-      $('btnQsConfirm').textContent = canWriteDocType('outbound') ? '过账销售单' : '存销售订单';
-    }
-    if ($('btnAbsorb')) $('btnAbsorb').style.display = hasErpPerm('erp.gjp.sync') ? '' : 'none';
+    if (gen !== _enterGen) return;
+    // 顶栏右侧只显示使用员工姓名，不带岗位头衔
+    $('who').textContent = user || '—';
+    if ($('btnAbsorb')) $('btnAbsorb').style.display = isBossOwner() ? '' : 'none';
     if ($('btnNewGoods')) $('btnNewGoods').style.display = (hasErpPerm('erp.products.write') || hasErpPerm('erp.archives.write')) ? '' : 'none';
     await loadMenu();
+    if (gen !== _enterGen) return;
     openSide(true);
-    showTab('home');
+    // 仅当仍停在工作台时才落首页；用户/冒烟已点开其它菜单时禁止冲回
+    const stillHome = !activeTab || activeTab === 'home' || activeTab === 'favorites';
+    if (stillHome) showTab('home');
     await refreshHome();
-    // 登录后再预填快速开单客户（避免未登录 401）
-    try {
-      const pj = await api('/api/erp/partners?kind=customer');
-      const dl = $('qsPartnerList');
-      if (dl) {
-        dl.innerHTML = '';
-        (pj.rows || []).slice(0, 100).forEach((p) => {
-          const o = document.createElement('option');
-          o.value = p.name || '';
-          dl.appendChild(o);
-        });
-      }
-    } catch (_) { /* ignore */ }
+    if (gen !== _enterGen) return;
+    // 登录后再预填快速开单往来（避免未登录 401）
+    try { await loadQsPartners(); } catch (_) { /* ignore */ }
+  }
+
+  async function loadQsPartners() {
+    const kind = (window.__qsKind === 'po') ? 'supplier' : 'customer';
+    const pj = await api('/api/erp/partners?kind=' + kind);
+    const dl = $('qsPartnerList');
+    if (!dl) return;
+    dl.innerHTML = '';
+    (pj.rows || []).slice(0, 100).forEach((p) => {
+      const o = document.createElement('option');
+      o.value = p.name || '';
+      dl.appendChild(o);
+    });
   }
 
   async function loadMenu() {
@@ -1103,8 +1149,9 @@
         erp_post_labels: j.rbac.erp_post_labels || rbac.erp_post_labels || [],
         erp_posts: j.rbac.erp_posts || rbac.erp_posts || [],
       };
-      const labels = (rbac.erp_post_labels || []).join('·') || '';
-      if (labels) $('who').textContent = user + ' · ' + labels;
+      // 顶栏只显示姓名；岗位变化时同步吸收按钮可见性
+      $('who').textContent = user || '—';
+      if ($('btnAbsorb')) $('btnAbsorb').style.display = isBossOwner() ? '' : 'none';
     }
     setCompanyLabel(j.company || '公司应用');
     menuCache = menu.slice();
@@ -1150,7 +1197,7 @@
     });
   }
 
-  /** 管家婆「常用」飞出清单（截图 00-常用 / 悬浮常用） */
+  /** 管家婆「常用」飞出清单（截图 00-常用 / 悬浮常用）——11 项，不含快速开单 */
   function favoriteQuickItems() {
     return [
       { id: 'history', title: '经营历程', c: 'c1', live: true },
@@ -1164,7 +1211,6 @@
       { id: 'stock_history', title: '历史库存查询', c: 'c5', live: true },
       { id: 'r_po_exec', title: '进货订单执行表', c: 'c3', live: true },
       { id: 'r_tier', title: '客户分层管理', c: 'c4', live: true },
-      { id: 'quick_sale', title: '快速开单', c: 'c4', live: true, need: 'erp.sales.write' },
     ];
   }
 
@@ -1599,7 +1645,9 @@
   }
 
   const ADDON_MENU_IDS = new Set([
-    'goods_combo','barcode_mgr','rfid','r_paytong','r_share_hist','r_gift',
+    'goods_combo','barcode_mgr','barcode_map','barcode_plan','goods_agree',
+    'goods_unit','goods_spec','price_type','goods_nature',
+    'rfid','r_paytong','r_share_hist','r_gift',
     's_device','s_migrate','s_fields','svc_buy','svc_mall','member_levels',
     'ws_list','ws_map','ws_order','ws_after','ws_out','ws_in',
     'sms_mass','sms_push','sms_sign','sms_tpl','sms_pkg','sms_set','sms_vol','sms_detail',
@@ -1610,6 +1658,8 @@
       openStubTab('soon', '功能', `<div class="card"><h3>功能</h3><p>未指定入口。</p></div>`);
       return;
     }
+    // 任一菜单打开都抬高登录世代，阻止 enterApp 收尾 showTab('home') 冲页
+    _enterGen += 1;
     const id = String(it.id || '');
     const title = String(it.title || '');
     // 合同盖章new：销售飞出入口必须接到真功能（勿落「已挂菜单」占位）
@@ -1619,23 +1669,26 @@
       || it.module === 'seal'
       || title.indexOf('合同盖章') >= 0
     ) {
-      openSmartModule({
+      return openSmartModule({
         module: 'seal',
         title: title || '合同盖章new',
         id: id || 'contract_seal_new',
         blurb: it.blurb || '网页盖章 · 与手机 App 同章库',
       });
-      return;
     }
     // 其它智管技能（可从飞出挂入）
-    const SMART_MODS = { todo: 1, report: 1, payroll: 1, sales: 1, cash: 1, command: 1, org: 1, ai_order: 1 };
-    if (it.module && SMART_MODS[it.module]) {
-      openSmartModule({ module: it.module, title: title || it.module, id: id, blurb: it.blurb || '' });
-      return;
+    const SMART_MODS = { todo: 1, report: 1, payroll: 1, sales: 1, cash: 1, command: 1, org: 1, ai_order: 1, advisor: 1, seal: 1 };
+    const SMART_ID_MOD = {
+      smart_todo: 'todo', smart_report: 'report', smart_payroll: 'payroll', smart_sales: 'sales',
+      smart_cash: 'cash', smart_command: 'command', smart_org: 'org', smart_ai_order: 'ai_order',
+      smart_advisor: 'advisor', smart_seal: 'seal',
+    };
+    const smartMod = (it.module && SMART_MODS[it.module]) ? it.module : (SMART_ID_MOD[id] || '');
+    if (smartMod) {
+      return openSmartModule({ module: smartMod, title: title || smartMod, id: id, blurb: it.blurb || '' });
     }
     if (id === 'smart_ai_order' || it.module === 'ai_order') {
-      openSmartModule({ module: 'ai_order', title: title || 'AI助手录单', id: id || 'smart_ai_order', blurb: it.blurb || '' });
-      return;
+      return openSmartModule({ module: 'ai_order', title: title || 'AI助手录单', id: id || 'smart_ai_order', blurb: it.blurb || '' });
     }
     if (id === 'goods_list') {
       ensureTab('goods', '商品信息'); showTab('goods'); loadGoodsCategories(); loadGoods(); return;
@@ -1757,8 +1810,7 @@
       return;
     }
     if (ADDON_MENU_IDS.has(id)) {
-      openAddonPage(id, it.title || id);
-      return;
+      return openAddonPage(id, it.title || id);
     }
     if (it.doc_type || ['so','outbound','po','inbound','receipt','payment','pre_receipt','pre_payment','writeoff','sales_return','purchase_return','other_expense','other_income','voucher','transfer','acct_adjust','other_in','other_out','stock_transfer','stock_check','stock_adjust'].includes(id)) {
       const dtype = it.doc_type || id;
@@ -1794,6 +1846,7 @@
   }
 
   async function openAddonPage(id, title, restoreOnly) {
+    const seq = ++_soonLoadSeq;
     const key = 'soon:' + id;
     tabCtx[key] = { title: title || id, addonId: id };
     ensureTab(key, title || id);
@@ -1801,8 +1854,10 @@
     document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.dataset.key === 'soon'));
     renderTabs();
     const body = $('soonBody');
+    body.dataset.loadSeq = String(seq);
     body.innerHTML = `<div class="card"><p style="color:#64748b">加载 ${title || id}…</p></div>`;
     const j = await api('/api/erp/addon?kind=' + encodeURIComponent(id)).catch((e) => ({ ok: false, error: e.message || '加载失败' }));
+    if (body.dataset.loadSeq !== String(seq)) return;
     if (!j || j.ok === false) {
       body.innerHTML = `<div class="card"><h3>${title || id}</h3><p style="color:#b91c1c">${(j && j.error) || '加载失败'}</p></div>`;
       return;
@@ -2058,6 +2113,8 @@
   }
 
   async function loadArchive() {
+    const seq = ++_archLoadSeq;
+    const kindAtStart = archiveKind;
     const panel = $('panelArchives');
     if (!panel) return;
     const kind = archiveKind;
@@ -2067,10 +2124,12 @@
     if (q) qs.push('q=' + encodeURIComponent(q));
     if (archiveCategory && archiveCategory !== 'all') qs.push('category=' + encodeURIComponent(archiveCategory));
     if (qs.length) url += '?' + qs.join('&');
-    const j = await api(url);
     const head = $('archHead');
     const tb = $('archTable') && $('archTable').querySelector('tbody');
     const foot = $('archFoot');
+    if (tb) tb.innerHTML = '<tr><td class="empty">档案加载中…</td></tr>';
+    const j = await api(url).catch((e) => ({ ok: false, error: e.message || '加载失败' }));
+    if (seq !== _archLoadSeq || archiveKind !== kindAtStart) return;
     const cats = $('archCats');
     if (!tb || !head) return;
     if (!j.ok) {
@@ -2266,6 +2325,9 @@
   }
 
   async function loadReport() {
+    const seq = ++_reportLoadSeq;
+    const modeAtStart = reportMode;
+    const stillMine = () => seq === _reportLoadSeq && reportMode === modeAtStart;
     const titleMap = {
       customer_recon: '客户对账',
       supplier_recon: '供应商对账',
@@ -2307,7 +2369,12 @@
     kpis.style.display = 'none';
     kpis.innerHTML = '';
     head.innerHTML = '';
-    tb.innerHTML = '';
+    tb.innerHTML = '<tr><td class="empty">加载中…</td></tr>';
+    const beginPaint = () => {
+      if (!stillMine()) return false;
+      tb.innerHTML = '';
+      return true;
+    };
     // 借用报表诚实提示（页签标题仍用菜单名，避免团队以为进错页）
     const rctx = tabCtx[activeTab] || {};
     if (rctx.borrowed || reportBorrowed) {
@@ -2320,6 +2387,7 @@
           api('/api/erp/partner-balances?kind=customer'),
           api('/api/erp/partner-balances?kind=supplier'),
         ]);
+        if (!beginPaint()) return;
         $('reportTitle').textContent = '往来统计';
         const rows = []
           .concat((jc.rows || []).map((r) => ({ ...r, side: '客户' })))
@@ -2344,6 +2412,7 @@
       }
       if (reportMode === 'r_acct_io_old') {
         const j = await api('/api/erp/archives/settle');
+        if (!beginPaint()) return;
         $('reportTitle').textContent = '账户收支分析(旧)';
         kpis.style.display = '';
         kpis.innerHTML = `<div style="color:#64748b;font-size:13px">对照结算账户期初/当前余额（对齐管家婆旧版账户收支）</div>`;
@@ -2359,6 +2428,7 @@
       }
       if (reportMode === 'doc_stats') {
         const j = await api('/api/erp/doc-stats');
+        if (!beginPaint()) return;
         if (!j.ok) { tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`; return; }
         // 保留页签原标题（单据综合统计 / 进销存综合分析）
         if (!$('reportTitle').textContent || $('reportTitle').textContent === '报表') {
@@ -2377,6 +2447,7 @@
       }
       if (reportMode === 'address_book') {
         const j = await api('/api/erp/address-book');
+        if (!beginPaint()) return;
         if (!j.ok) { tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`; return; }
         $('reportTitle').textContent = j.title || '地址管理';
         kpis.style.display = '';
@@ -2394,6 +2465,7 @@
       if (reportMode === 'partner_cat_customer' || reportMode === 'partner_cat_supplier') {
         const kind = reportMode === 'partner_cat_supplier' ? 'supplier' : 'customer';
         const j = await api('/api/erp/partner-categories?kind=' + kind);
+        if (!beginPaint()) return;
         if (!j.ok) { tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`; return; }
         $('reportTitle').textContent = j.title || titleMap[reportMode];
         kpis.style.display = '';
@@ -2409,6 +2481,7 @@
       }
       if (reportMode === 'goods_category') {
         const j = await api('/api/erp/product-category-report');
+        if (!beginPaint()) return;
         if (!j.ok) { tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`; return; }
         $('reportTitle').textContent = j.title || '商品分类';
         const totalSku = (j.rows || []).reduce((s, r) => s + Number(r.product_count || 0), 0);
@@ -2436,6 +2509,7 @@
       }
       if (reportMode === 'warehouse_summary') {
         const j = await api('/api/erp/warehouse-summary');
+        if (!beginPaint()) return;
         if (!j.ok) { tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`; return; }
         if (!$('reportTitle').textContent || $('reportTitle').textContent === '报表') {
           $('reportTitle').textContent = j.title || '库存分布表';
@@ -2455,6 +2529,7 @@
       if (reportMode === 'r_balance' || reportMode === 'r_pl' || reportMode === 'r_cf') {
         const kind = reportMode === 'r_balance' ? 'balance' : (reportMode === 'r_cf' ? 'cf' : 'pl');
         const j = await api('/api/erp/finance-statements?kind=' + kind + '&period=' + encodeURIComponent(period || 'month'));
+        if (!beginPaint()) return;
         if (!j.ok) { tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`; return; }
         $('reportTitle').textContent = j.title || titleMap[reportMode];
         kpis.style.display = '';
@@ -2472,6 +2547,7 @@
       const bizKinds = ['brand','price_level','stock_history','r_stock_hist','r_sales_perf','r_repurchase','r_op_daily','r_tier','r_income','operators','turnover'];
       if (bizKinds.includes(reportMode)) {
         const j = await api('/api/erp/biz-report?kind=' + encodeURIComponent(reportMode));
+        if (!beginPaint()) return;
         if (!j.ok) { tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`; return; }
         $('reportTitle').textContent = j.title || titleMap[reportMode] || '报表';
         if (j.note) {
@@ -2514,7 +2590,9 @@
       }
       if (reportMode === 'overdue_arap') {
         const jc = await api('/api/erp/partner-aging?kind=customer&days=30');
+        if (!beginPaint()) return;
         const js = await api('/api/erp/partner-aging?kind=supplier&days=30');
+        if (!beginPaint()) return;
         const rows = []
           .concat((jc.rows || []).map((r) => ({ ...r, side: '应收' })))
           .concat((js.rows || []).map((r) => ({ ...r, side: '应付' })));
@@ -2539,19 +2617,41 @@
       if (reportMode === 'customer_recon' || reportMode === 'supplier_recon') {
         const kind = reportMode === 'supplier_recon' ? 'supplier' : 'customer';
         const j = await api('/api/erp/partner-balances?kind=' + kind);
+        if (!beginPaint()) return;
+        if (!j || j.ok === false) {
+          tb.innerHTML = `<tr><td colspan="7" class="empty">${(j && j.error) || '对账加载失败（可点刷新重试）'}</td></tr>`;
+          return;
+        }
         head.innerHTML = '<tr><th>#</th><th>往来</th><th>联系人</th><th>电话</th><th>借方</th><th>贷方</th><th>余额</th></tr>';
-        (j.rows || []).forEach((r, i) => {
-          const tr = document.createElement('tr');
-          tr.innerHTML = `<td>${i + 1}</td><td>${r.name || ''}</td><td>${r.contact || ''}</td><td>${r.phone || ''}</td>
-            <td>${money(r.debit)}</td><td>${money(r.credit)}</td><td><strong>${money(r.balance)}</strong> ${r.label || ''}</td>`;
-          tb.appendChild(tr);
-        });
-        if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="7" class="empty">暂无余额往来</td></tr>';
+        const rows = j.rows || [];
+        // 大表分段插入，避免一次 append 卡死主线程
+        const chunk = 80;
+        let i = 0;
+        const paintChunk = () => {
+          if (!stillMine()) return;
+          const end = Math.min(i + chunk, rows.length);
+          const frag = document.createDocumentFragment();
+          for (; i < end; i++) {
+            const r = rows[i];
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${i + 1}</td><td>${r.name || ''}</td><td>${r.contact || ''}</td><td>${r.phone || ''}</td>
+              <td>${money(r.debit)}</td><td>${money(r.credit)}</td><td><strong>${money(r.balance)}</strong> ${r.label || ''}</td>`;
+            frag.appendChild(tr);
+          }
+          tb.appendChild(frag);
+          if (i < rows.length) {
+            setTimeout(paintChunk, 0);
+          } else if (!rows.length) {
+            tb.innerHTML = '<tr><td colspan="7" class="empty">暂无余额往来（仅统计已过账单据）</td></tr>';
+          }
+        };
+        paintChunk();
         return;
       }
       if (reportMode === 'so_exec' || reportMode === 'po_exec') {
         const t = reportMode === 'po_exec' ? 'po' : 'so';
         const j = await api('/api/erp/order-exec?type=' + t);
+        if (!beginPaint()) return;
         head.innerHTML = '<tr><th>#</th><th>订单号</th><th>日期</th><th>往来</th><th>订量</th><th>已执行</th><th>执行%</th><th>状态</th></tr>';
         (j.rows || []).forEach((r, i) => {
           const tr = document.createElement('tr');
@@ -2566,6 +2666,7 @@
       if (reportMode === 'sales_analysis' || reportMode === 'purchase_analysis') {
         const kind = reportMode === 'purchase_analysis' ? 'purchase' : 'sales';
         const j = await api('/api/erp/analysis?kind=' + kind + '&period=' + encodeURIComponent(period || 'month'));
+        if (!beginPaint()) return;
         const k = j.kpis || {};
         kpis.style.display = '';
         if (kind === 'purchase') {
@@ -2660,6 +2761,11 @@
     };
     ensureTab(key, title || slotId);
     showTab(key);
+    // 防止串页：强制报表面板可见（偶发仍停在工作台）
+    const pr = $('panelReport');
+    if (pr && !pr.classList.contains('on')) {
+      document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.dataset.key === 'report'));
+    }
   }
 
   function openPartnersTab(kind, title) {
@@ -2694,12 +2800,12 @@
     const box = $('docsStatusChips');
     if (!box) return;
     const st = docsStatus || '';
-    // 订单类：管家婆有「部分调用 / 已完成」；其它单据：全部/草稿/已过账/已作废
+    // 订单四态：草稿 → 已过账 → 部分调用 → 已完成（对齐管家婆高级查询）
     const orderLike = ['so', 'po'].includes(docsType);
     const chips = orderLike
       ? [
-          ['', '全部'], ['draft', '草稿'], ['partial', '部分调用'],
-          ['done', '已完成'], ['confirmed', '已过账'], ['void', '已作废'],
+          ['', '全部'], ['draft', '草稿'], ['confirmed', '已过账'],
+          ['partial', '部分调用'], ['done', '已完成'], ['void', '已作废'],
         ]
       : [
           ['', '全部'], ['draft', '草稿'], ['confirmed', '已过账'], ['void', '已作废'],
@@ -2750,10 +2856,19 @@
   function showTab(key) {
     activeTab = key;
     const panel = panelKeyOf(key);
+    if (panel !== 'soon') _soonLoadSeq += 1;
+    if (panel !== 'report') _reportLoadSeq += 1;
+    if (panel !== 'archives') _archLoadSeq += 1;
     const ctx = tabCtx[key] || null;
     document.querySelectorAll('.panel').forEach((p) => {
       p.classList.toggle('on', p.dataset.key === panel);
     });
+    // 单据/商品等列表页：钉住页签与工具栏，仅表体滚动（对齐管家婆）
+    const contentEl = $('content');
+    const onPanel = document.querySelector('.panel.on');
+    if (contentEl) {
+      contentEl.classList.toggle('content--fill-list', !!(onPanel && onPanel.classList.contains('panel-fill-list')));
+    }
     if (panel === 'docs' && ctx) {
       applyDocsCtx(ctx);
       loadDocs();
@@ -2784,12 +2899,13 @@
         return;
       }
       if (ctx.smartMod) {
-        openSmartModule({ module: ctx.smartMod, title: ctx.title || ctx.smartMod, id: key });
+        // 页签切回：带 restoreOnly，避免与 openItem 并发二次加载把页面钉在「加载中」
+        openSmartModule({ module: ctx.smartMod, title: ctx.title || ctx.smartMod, id: key, restoreOnly: true });
         return;
       }
       // 旧占位页签：标题含合同盖章 → 自动改接真功能
       if ((ctx.title || '').indexOf('合同盖章') >= 0 || key.indexOf('contract_seal') >= 0 || key.indexOf('smart_seal') >= 0) {
-        openSmartModule({ module: 'seal', title: ctx.title || '合同盖章new', id: 'contract_seal_new' });
+        openSmartModule({ module: 'seal', title: ctx.title || '合同盖章new', id: 'contract_seal_new', restoreOnly: true });
         return;
       }
       if (ctx.addonId && key.startsWith('soon:')) {
@@ -2825,15 +2941,47 @@
     if (!sideOpen) closeFlyout();
   }
 
-  function fmtDocsRows(rows, tbody) {
+  function fmtDocsRows(rows, tbody, opts) {
+    opts = opts || {};
+    const fullOps = opts.fullOps === true; // 单据列表：勾选 + 生成/更多（首页「我的单据」仍用简版）
     tbody.innerHTML = '';
+    const cols = fullOps ? 11 : 10;
     if (!rows.length) {
-      tbody.innerHTML = `<tr><td colspan="10"><div class="empty">暂无单据</div></td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="${cols}"><div class="empty">暂无单据</div></td></tr>`;
       return;
     }
+    const listType = opts.docType || docsType || '';
+    const isOrderList = fullOps && (listType === 'so' || listType === 'po');
+    const genLab = listType === 'po' ? '生成进货单' : (listType === 'so' ? '生成销售单' : '');
     rows.forEach((r, i) => {
       const tr = document.createElement('tr');
+      const canGen = isOrderList && r.can_convert && r.status === 'confirmed'
+        && !['已完成', '全部调用'].includes(String(r.gjp_state || ''));
+      let opsHtml;
+      if (isOrderList) {
+        opsHtml = `<span class="doc-ops">
+            ${canGen ? `<button type="button" class="link doc-gen" data-id="${r.id}">${genLab}</button>` : ''}
+            <button type="button" class="link doc-open" data-id="${r.id}">详情</button>
+            <button type="button" class="link doc-print" data-id="${r.id}">打印</button>
+            <span class="doc-more-wrap">
+              <button type="button" class="link doc-more-btn">更多</button>
+              <div class="doc-more-menu" hidden>
+                <button type="button" data-act="copy" data-id="${r.id}">复制单据</button>
+                <button type="button" data-act="recall" data-id="${r.id}" ${r.status === 'confirmed' ? '' : 'disabled'}>撤回</button>
+                <button type="button" data-act="force-complete" data-id="${r.id}" ${(r.status === 'confirmed' && r.gjp_state !== '已完成') ? '' : 'disabled'}>强制完成</button>
+                <button type="button" data-act="force-delete" data-id="${r.id}" ${(r.status === 'draft' || r.status === 'void') ? '' : 'disabled'}>强制删除</button>
+                <button type="button" data-act="open" data-id="${r.id}">详情</button>
+              </div>
+            </span>
+          </span>`;
+      } else {
+        opsHtml = `<button type="button" class="link doc-open" data-id="${r.id}">查看</button>`;
+      }
+      const checkTd = fullOps
+        ? `<td><input type="checkbox" class="doc-check" data-id="${r.id}"/></td>`
+        : '';
       tr.innerHTML = `
+        ${checkTd}
         <td>${i + 1}</td>
         <td>${r.doc_no || ''}</td>
         <td>${(r.type_label || r.doc_type || '').split('（')[0]}</td>
@@ -2843,10 +2991,174 @@
         <td>${Number(r.total_qty || 0).toLocaleString('zh-CN')}</td>
         <td>${money(r.total_amt)}</td>
         <td class="${statusCls(r.gjp_state || r.status)}">${statusText(r.status, r)}</td>
-        <td><button type="button" class="link" data-id="${r.id}">查看</button></td>`;
-      tr.querySelector('.link').onclick = () => openDocDetail(r.id);
+        <td>${opsHtml}</td>`;
       tbody.appendChild(tr);
     });
+    tbody.querySelectorAll('.doc-open').forEach((b) => {
+      b.onclick = () => openDocDetail(Number(b.dataset.id));
+    });
+    if (!fullOps) return;
+    tbody.querySelectorAll('.doc-gen').forEach((b) => {
+      b.onclick = async () => {
+        try {
+          const id = Number(b.dataset.id);
+          const j = await api('/api/erp/docs/' + id);
+          if (!j.ok) { toast(j.error || '打不开', 'err'); return; }
+          const qtys = await promptConvertOrder(j.doc || {});
+          if (qtys == null) return;
+          await convertOrderById(id, Object.keys(qtys).length ? qtys : undefined);
+          loadDocs();
+          refreshHome();
+        } catch (e) {
+          toast(e.message || '转单失败', 'err');
+        }
+      };
+    });
+    tbody.querySelectorAll('.doc-print').forEach((b) => {
+      b.onclick = () => openDocDetail(Number(b.dataset.id)).then(() => setTimeout(() => window.print(), 400));
+    });
+    tbody.querySelectorAll('.doc-more-btn').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const menu = b.parentElement.querySelector('.doc-more-menu');
+        const open = menu && !menu.hidden;
+        document.querySelectorAll('.doc-more-menu').forEach((m) => { m.hidden = true; });
+        if (menu) menu.hidden = open;
+      };
+    });
+    tbody.querySelectorAll('.doc-more-menu button').forEach((b) => {
+      b.onclick = async (e) => {
+        e.stopPropagation();
+        const id = Number(b.dataset.id);
+        const act = b.dataset.act;
+        b.closest('.doc-more-menu').hidden = true;
+        try {
+          if (act === 'open') { openDocDetail(id); return; }
+          if (act === 'copy') {
+            const j = await api('/api/erp/docs/copy', { method: 'POST', body: JSON.stringify({ id }) });
+            if (!j.ok) { toast(j.error || '复制失败', 'err'); return; }
+            toast('已复制为草稿 ' + (j.doc && j.doc.doc_no));
+            openDocDetail(j.doc.id);
+            loadDocs();
+            return;
+          }
+          if (act === 'recall') {
+            if (!confirm('撤回过账？将回到草稿（须尚未转出进货单/销售单）')) return;
+            const j = await api('/api/erp/docs/recall', { method: 'POST', body: JSON.stringify({ id }) });
+            if (!j.ok) { toast(j.error || '撤回失败', 'err'); return; }
+            toast('已撤回为草稿');
+            loadDocs();
+            return;
+          }
+          if (act === 'force-complete') {
+            if (!confirm('强制完成？剩余未转数量将不再允许转单')) return;
+            const j = await api('/api/erp/docs/force-complete', { method: 'POST', body: JSON.stringify({ id }) });
+            if (!j.ok) { toast(j.error || '失败', 'err'); return; }
+            toast('已强制完成');
+            loadDocs();
+            return;
+          }
+          if (act === 'force-delete') {
+            if (!confirm('强制删除？不可恢复')) return;
+            const j = await api('/api/erp/docs/force-delete', { method: 'POST', body: JSON.stringify({ id }) });
+            if (!j.ok) { toast(j.error || '删除失败', 'err'); return; }
+            toast('已删除');
+            loadDocs();
+          }
+        } catch (err) {
+          toast(err.message || '操作失败', 'err');
+        }
+      };
+    });
+  }
+
+  async function convertOrderById(id, convertQtys) {
+    const body = { id };
+    if (convertQtys && Object.keys(convertQtys).length) body.convert_qtys = convertQtys;
+    const j = await api('/api/erp/docs/convert', { method: 'POST', body: JSON.stringify(body) });
+    if (!j.ok) throw new Error(j.error || '转换失败');
+    const st = j.source_order_state || (j.doc && j.doc.source_order_state) || '';
+    toast('已生成 ' + (j.doc && j.doc.doc_no) + (st ? (' · 原订单→' + st) : ' 并过账'));
+    return j.doc;
+  }
+
+  /** 转单前确认：可选「全部剩余」或按行填写本次数量（部分调用） */
+  async function promptConvertOrder(d) {
+    const dtype = d.doc_type || '';
+    const targetLab = dtype === 'po' ? '进货单' : '销售单';
+    const alreadyHint = (d.convert_remaining_qty != null)
+      ? `（剩余可转 ${d.convert_remaining_qty}）` : '';
+    const lines = (d.lines || []).map((ln, i) => {
+      const key = String(ln.sku || ln.product_name || '').trim();
+      const qty = Number(ln.qty || 0);
+      return { key, sku: ln.sku || '', name: ln.product_name || ln.name || '', qty, i };
+    }).filter((x) => x.key && x.qty > 0);
+    // 简单交互：先问模式
+    const mode = prompt(
+      `转出为${targetLab}${alreadyHint}\n输入 all=全部剩余；或输入数字=第一行本次数量；取消则退出`,
+      'all'
+    );
+    if (mode == null) return null;
+    const m = String(mode).trim().toLowerCase();
+    if (m === '' || m === 'all' || m === '全部') {
+      return {}; // empty → backend 转全部剩余
+    }
+    const n = Number(m);
+    if (!(n > 0) || !lines.length) {
+      toast('请输入 all 或大于0的数量', 'err');
+      return null;
+    }
+    // 多行时弹第二次：按「货号:数量,货号:数量」；单行直接用
+    if (lines.length === 1) {
+      return { [lines[0].key]: n };
+    }
+    const draft = lines.map((l) => `${l.sku || l.name}:${l.qty}`).join(',');
+    const raw = prompt(
+      `多行明细：按「货号:本次数量」逗号分隔填写（可改小实现部分调用）\n示例已填全部剩余，请改成今天实到/实发数量`,
+      draft
+    );
+    if (raw == null) return null;
+    const map = {};
+    String(raw).split(/[,，;；\n]+/).forEach((part) => {
+      const p = part.trim();
+      if (!p) return;
+      const idx = p.lastIndexOf(':') >= 0 ? p.lastIndexOf(':') : p.lastIndexOf('：');
+      if (idx < 0) return;
+      const k = p.slice(0, idx).trim();
+      const q = Number(p.slice(idx + 1).trim());
+      if (k && q > 0) map[k] = q;
+    });
+    if (!Object.keys(map).length) {
+      toast('未解析到有效数量', 'err');
+      return null;
+    }
+    return map;
+  }
+
+  async function convertSelectedOrders() {
+    const boxes = [...document.querySelectorAll('#docsTable .doc-check:checked')];
+    if (!boxes.length) {
+      toast('请先勾选要转单的订单（须已过账）', 'err');
+      return;
+    }
+    const tip = docsType === 'po'
+      ? `将选中的 ${boxes.length} 张进货订单转为进货单并过账？`
+      : `将选中的 ${boxes.length} 张销售订单转为销售单并过账？`;
+    if (!confirm(tip)) return;
+    let okN = 0;
+    const errs = [];
+    for (const b of boxes) {
+      try {
+        await convertOrderById(Number(b.dataset.id));
+        okN += 1;
+      } catch (e) {
+        errs.push((b.closest('tr')?.querySelector('td:nth-child(3)')?.textContent || b.dataset.id) + ': ' + (e.message || '失败'));
+      }
+    }
+    if (okN) toast(`成功转出 ${okN} 张`);
+    if (errs.length) alert('部分失败：\n' + errs.slice(0, 8).join('\n'));
+    loadDocs();
+    refreshHome();
   }
 
   function periodLabelPrefix(p) {
@@ -3842,10 +4154,14 @@
         <td>${r.email || ''}</td>
         <td>${r.note || ''}</td>
         <td>${r.status || '启用'}</td>
-        <td>${r.id_card ? r.id_card : '<span class="muted">未绑定，点击绑定</span>'}</td>`;
+        <td class="sp-idcard">${r.id_card
+          ? `<span class="sp-idcard-bound">${r.id_card}</span>`
+          : `<button type="button" class="sp-idcard-bind" data-act="bind">未绑定，点击绑定</button>`}</td>`;
       tr.querySelectorAll('.sp-ico').forEach((b) => {
         b.onclick = () => spAction(r, b.dataset.act);
       });
+      const bindBtn = tr.querySelector('.sp-idcard-bind');
+      if (bindBtn) bindBtn.onclick = () => spAction(r, 'bind');
       tb.appendChild(tr);
     });
   }
@@ -3901,8 +4217,11 @@
   }
 
   async function spAction(row, act) {
-    if (act === 'edit' || act === 'add') {
+    if (act === 'edit' || act === 'add' || act === 'bind') {
       openSpEdit(act === 'add' ? null : row);
+      if (act === 'bind' && $('spIdCard')) {
+        setTimeout(() => { try { $('spIdCard').focus(); } catch (_) {} }, 50);
+      }
       return;
     }
     if (act === 'del') {
@@ -3966,7 +4285,18 @@
         || String(r.remark || '').toLowerCase().includes(ql)
       );
     }
-    fmtDocsRows(rows, $('docsTable').querySelector('tbody'));
+    fmtDocsRows(rows, $('docsTable').querySelector('tbody'), { fullOps: true, docType: docsType });
+    const cv = $('btnDocsConvert');
+    if (cv) {
+      if (docsType === 'po' || docsType === 'so') {
+        cv.style.display = '';
+        cv.textContent = docsType === 'po' ? '进货订单转进货单' : '销售订单转销售单';
+      } else {
+        cv.style.display = 'none';
+      }
+    }
+    const ca = $('docsCheckAll');
+    if (ca) ca.checked = false;
   }
 
   let dnProductCache = [];
@@ -4352,26 +4682,36 @@
     const key = mod === 'seal'
       ? 'soon:smart_seal'
       : ('soon:smart_' + (mod || nav.id || 'mod'));
+    // 页签切回且已是本模块内容：勿重置为「加载中」（防与 openItem 竞态）
+    if (nav.restoreOnly && activeTab === key && $('soonBody') && !/加载中/.test(($('soonBody').innerText || ''))) {
+      document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.dataset.key === 'soon'));
+      renderTabs();
+      return;
+    }
+    const seq = ++_soonLoadSeq;
     tabCtx[key] = { title, html: '', smartMod: mod };
     ensureTab(key, title);
     activeTab = key;
     document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.dataset.key === 'soon'));
     renderTabs();
     const body = $('soonBody');
-    body.innerHTML = '<div class="card">加载中…</div>';
+    body.dataset.loadSeq = String(seq);
+    body.innerHTML = `<div class="card"><h3>${title}</h3><div class="empty">加载中…</div></div>`;
     try {
       if (mod === 'seal') { await renderSmartSeal(body, title); return; }
       if (mod === 'todo') { await renderSmartTodo(body, title); return; }
       if (mod === 'report') { await renderSmartReport(body, title); return; }
-      if (mod === 'payroll') { await renderSmartPayroll(body, title); return; }
-      if (mod === 'sales') { await renderSmartSales(body, title); return; }
-      if (mod === 'cash') { await renderSmartCash(body, title); return; }
+      if (mod === 'payroll') { await renderSmartPayroll(body, title, seq); return; }
+      if (mod === 'sales') { await renderSmartSales(body, title, seq); return; }
+      if (mod === 'cash') { await renderSmartCash(body, title, seq); return; }
       if (mod === 'command') { await renderSmartCommand(body, title, nav); return; }
-      if (mod === 'advisor') { await renderSmartAdvisor(body, title, nav); return; }
+      if (mod === 'advisor') { await renderSmartAdvisor(body, title, nav, seq); return; }
       if (mod === 'ai_order') { await renderSmartAiOrder(body, title, nav); return; }
       if (mod === 'org') { await renderSmartOrg(body, title, nav); return; }
+      if (body.dataset.loadSeq !== String(seq)) return;
       body.innerHTML = `<div class="card"><h3>${title}</h3><p>${nav.blurb || ''} · 已挂菜单。</p></div>`;
     } catch (e) {
+      if (body.dataset.loadSeq !== String(seq)) return;
       body.innerHTML = `<div class="card empty">${title}：${e.message || '加载失败'}</div>`;
     }
   }
@@ -4899,16 +5239,148 @@
               <td class="gjp-row-acts">
                 <button type="button" class="link" data-act="view" data-name="${safe}">查看</button>
                 <a class="link" href="${dlUrl}" download="${name}">下载</a>
+                <button type="button" class="link" data-act="share" data-name="${safe}">分享微信</button>
                 <button type="button" class="link-red" data-act="del" data-name="${safe}">删除</button>
               </td>
             </tr>`;
           }).join('')}
         </tbody></table></div>`;
+
+        const fetchStampBlob = async (n) => {
+          const url = withTok('/api/download/' + encodeURIComponent(n));
+          const res = await fetch(url, { headers: token ? { 'X-Zezong-Token': token } : {} });
+          if (!res.ok) {
+            let msg = '文件读取失败';
+            try { const j = await res.json(); if (j && j.error) msg = j.error; } catch (_) {}
+            throw new Error(msg);
+          }
+          const blob = await res.blob();
+          const mime = blob.type || (n.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/png');
+          return blob.type ? blob : new Blob([blob], { type: mime });
+        };
+
+        const downloadBlobLocal = (blob, n) => {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = n || '已盖章.png';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+        };
+
+        const openWechatSharePanel = (blob, n) => {
+          const old = document.getElementById('zzWechatShareMask');
+          if (old) old.remove();
+          const isImg = /\.(png|jpe?g|webp|gif)$/i.test(n) || (blob.type || '').startsWith('image/');
+          const mask = document.createElement('div');
+          mask.id = 'zzWechatShareMask';
+          mask.className = 'modal-mask';
+          mask.style.cssText = 'display:flex;align-items:center;justify-content:center;z-index:9999';
+          mask.innerHTML = `
+            <div class="modal-card" style="width:min(420px,92vw);padding:16px 18px 14px">
+              <div class="modal-hd" style="margin-bottom:8px">
+                <strong>分享到微信好友</strong>
+                <button type="button" class="link-muted" id="zzWsClose">关闭</button>
+              </div>
+              <p style="margin:0 0 12px;color:#4b5563;font-size:13px;line-height:1.5">
+                电脑网页不能直接打开微信选好友。请先拿到文件，再打开微信发给对方。
+              </p>
+              ${isImg ? `<div style="text-align:center;margin:0 0 12px;background:#f3f4f6;border-radius:8px;padding:10px">
+                <img id="zzWsPreview" alt="预览" style="max-width:100%;max-height:220px;object-fit:contain" />
+              </div>` : ''}
+              <div style="display:flex;flex-wrap:wrap;gap:8px">
+                ${isImg ? '<button type="button" class="btn-red" id="zzWsCopy">复制图片</button>' : ''}
+                <button type="button" class="btn-ghost" id="zzWsDl">下载文件</button>
+                <button type="button" class="btn-ghost" id="zzWsOpen">打开微信</button>
+              </div>
+              <p id="zzWsTip" style="margin:10px 0 0;color:#6b7280;font-size:12px">复制后：微信里选好友 → 粘贴发送</p>
+            </div>`;
+          document.body.appendChild(mask);
+          const close = () => mask.remove();
+          mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+          mask.querySelector('#zzWsClose').onclick = close;
+          if (isImg) {
+            const img = mask.querySelector('#zzWsPreview');
+            img.src = URL.createObjectURL(blob);
+            mask.querySelector('#zzWsCopy').onclick = async () => {
+              try {
+                if (!navigator.clipboard || !window.ClipboardItem) throw new Error('当前浏览器不支持复制图片');
+                await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })]);
+                mask.querySelector('#zzWsTip').textContent = '已复制。打开微信 → 选好友 → 粘贴发送';
+                toast('图片已复制，去微信粘贴发给好友', 'ok');
+              } catch (e) {
+                downloadBlobLocal(blob, n);
+                mask.querySelector('#zzWsTip').textContent = '复制失败，已帮你下载。打开微信发文件/相册即可';
+                toast((e && e.message) || '已改用下载', 'warn');
+              }
+            };
+          }
+          mask.querySelector('#zzWsDl').onclick = () => {
+            downloadBlobLocal(blob, n);
+            mask.querySelector('#zzWsTip').textContent = '已下载。打开微信 → 选好友 → 发文件';
+            toast('已下载，去微信发给好友', 'ok');
+          };
+          mask.querySelector('#zzWsOpen').onclick = () => {
+            // 尽量唤起本机微信（失败无妨，用户可手动开）
+            try { window.location.href = 'weixin://'; } catch (_) {}
+            toast('若未自动打开，请手动打开微信', 'ok');
+          };
+        };
+
+        const shareStampToWechat = async (n, triggerBtn) => {
+          if (!n) {
+            toast('没有可分享的文件', 'err');
+            return;
+          }
+          const btn = triggerBtn;
+          const oldText = btn ? btn.textContent : '';
+          if (btn) { btn.disabled = true; btn.textContent = '准备中…'; }
+          try {
+            toast('正在准备分享…', 'ok');
+            const blob = await fetchStampBlob(n);
+            const file = new File([blob], n, { type: blob.type || 'application/octet-stream' });
+            const canFileShare = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+            // 仅在明确支持「带文件分享」时用系统面板（手机可选微信）
+            if (canFileShare) {
+              try {
+                await navigator.share({
+                  title: '已盖章文件',
+                  text: '发给你一份盖好章的文件',
+                  files: [file],
+                });
+                toast('已打开分享，请选微信好友', 'ok');
+                return;
+              } catch (e) {
+                if (e && e.name === 'AbortError') {
+                  toast('已取消分享', 'ok');
+                  return;
+                }
+                // 其它错误继续走面板
+              }
+            }
+            openWechatSharePanel(blob, n);
+          } catch (e) {
+            toast((e && e.message) || '分享失败', 'err');
+            alert((e && e.message) || '分享失败');
+          } finally {
+            if (btn) { btn.disabled = false; btn.textContent = oldText || '分享微信'; }
+          }
+        };
+
         box.querySelectorAll('[data-act="view"]').forEach((btn) => {
           btn.onclick = () => {
             const n = decodeURIComponent(btn.getAttribute('data-name') || '');
             const url = withTok('/api/download/' + encodeURIComponent(n), { inline: '1' });
             window.open(url, '_blank', 'noopener');
+          };
+        });
+        box.querySelectorAll('[data-act="share"]').forEach((btn) => {
+          btn.onclick = (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const n = decodeURIComponent(btn.getAttribute('data-name') || '');
+            shareStampToWechat(n, btn);
           };
         });
         box.querySelectorAll('[data-act="del"]').forEach((btn) => {
@@ -5154,12 +5626,15 @@
     const loadMine = async () => {
       try {
         const j = await api('/api/report/mine');
+        const box = $('webReportMine');
+        if (!box) return;
         const rows = j.files || [];
-        $('webReportMine').innerHTML = rows.length
+        box.innerHTML = rows.length
           ? rows.map((f) => `<div class="smart-list-item"><div class="t">${f.name || ''}</div><div class="m">${f.mtime || ''}</div></div>`).join('')
           : '<div class="empty">还没有提交记录</div>';
       } catch (_) {
-        $('webReportMine').innerHTML = '<div class="empty">暂无法读取</div>';
+        const box = $('webReportMine');
+        if (box) box.innerHTML = '<div class="empty">暂无法读取</div>';
       }
     };
     $('webReportSubmit').onclick = async () => {
@@ -5182,9 +5657,17 @@
     await loadMine();
   }
 
-  async function renderSmartPayroll(body, title) {
+  async function renderSmartPayroll(body, title, seq) {
+    const my = String(seq != null ? seq : (body.dataset.loadSeq || ''));
     body.innerHTML = `<div class="smart-page"><div class="card"><h3>${title}</h3><div class="empty">加载中…</div></div></div>`;
-    const j = await api('/api/module/payroll');
+    let j;
+    try { j = await api('/api/module/payroll'); }
+    catch (e) {
+      if (body.dataset.loadSeq !== my) return;
+      body.innerHTML = `<div class="card empty">${title}：${e.message || '加载失败'}</div>`;
+      return;
+    }
+    if (body.dataset.loadSeq !== my) return;
     let html = `<div class="smart-page">
       <div class="smart-hd"><div><h3>${title}</h3>
         <p class="smart-sub">${j.period || ''} · 发薪日 ${j.pay_date || '—'}</p></div></div>
@@ -5203,9 +5686,17 @@
     body.innerHTML = html;
   }
 
-  async function renderSmartSales(body, title) {
+  async function renderSmartSales(body, title, seq) {
+    const my = String(seq != null ? seq : (body.dataset.loadSeq || ''));
     body.innerHTML = `<div class="smart-page"><div class="card"><h3>${title}</h3><div class="empty">加载中…</div></div></div>`;
-    const j = await api('/api/module/sales');
+    let j;
+    try { j = await api('/api/module/sales'); }
+    catch (e) {
+      if (body.dataset.loadSeq !== my) return;
+      body.innerHTML = `<div class="card empty">${title}：${e.message || '加载失败'}</div>`;
+      return;
+    }
+    if (body.dataset.loadSeq !== my) return;
     let html = `<div class="smart-page">
       <div class="smart-hd"><div><h3>${title}</h3><p class="smart-sub">三线态势 · 与手机销售作战同数据</p></div></div>`;
     if (j.thesis) html += `<div class="card smart-banner">${String(j.thesis).replace(/\n/g, '<br/>')}</div>`;
@@ -5237,9 +5728,17 @@
     body.innerHTML = html;
   }
 
-  async function renderSmartCash(body, title) {
+  async function renderSmartCash(body, title, seq) {
+    const my = String(seq != null ? seq : (body.dataset.loadSeq || ''));
     body.innerHTML = `<div class="smart-page"><div class="card"><h3>${title}</h3><div class="empty">加载中…</div></div></div>`;
-    const j = await api('/api/module/cash');
+    let j;
+    try { j = await api('/api/module/cash'); }
+    catch (e) {
+      if (body.dataset.loadSeq !== my) return;
+      body.innerHTML = `<div class="card empty">${title}：${e.message || '加载失败'}</div>`;
+      return;
+    }
+    if (body.dataset.loadSeq !== my) return;
     let html = `<div class="smart-page">
       <div class="smart-hd"><div><h3>${title}</h3><p class="smart-sub">六公司资金台账 · 与手机同口径</p></div></div>
       <div class="card smart-light ${j.light || ''}"><strong>${j.light_zh || '—'}</strong>
@@ -5402,16 +5901,19 @@
     paint(null);
   }
 
-  async function renderSmartAdvisor(body, title, nav) {
+  async function renderSmartAdvisor(body, title, nav, seq) {
     const paint = async () => {
-      body.innerHTML = '<div class="card">经营参谋加载中…</div>';
+      const my = String(seq != null ? seq : (body.dataset.loadSeq || ''));
+      body.innerHTML = '<div class="card"><h3>' + (title || '经营参谋') + '</h3><div class="empty">加载中…</div></div>';
       let j;
       try {
         j = await api('/api/advisor');
       } catch (e) {
+        if (body.dataset.loadSeq !== my) return;
         body.innerHTML = `<div class="card empty">${e.message || '加载失败'}</div>`;
         return;
       }
+      if (body.dataset.loadSeq !== my) return;
       const lights = j.traffic_lights || {};
       const cov = j.report_coverage || {};
       const listBlock = (items, emptyTxt) => {
@@ -5527,10 +6029,31 @@
   }
 
   async function renderSmartCommand(body, title, nav) {
-    const [ov, todo] = await Promise.all([
-      api('/api/erp/overview?period=month'),
-      api('/api/todo/summary').catch(() => ({})),
-    ]);
+    // 概况全量 overview 很慢；司令台只用轻量 KPI，避免一直「加载中」
+    let ov = {};
+    let todo = {};
+    try {
+      const light = Promise.all([
+        api('/api/erp/overview?period=month&lite=1').catch(() => api('/api/erp/overview?period=month')),
+        api('/api/todo/summary').catch(() => ({})),
+      ]);
+      const timed = new Promise((resolve) => setTimeout(() => resolve('timeout'), 4000));
+      const raced = await Promise.race([light.then((v) => ({ v })), timed.then((t) => ({ t }))]);
+      if (raced.v) {
+        ov = raced.v[0] || {};
+        todo = raced.v[1] || {};
+      } else {
+        // 超时仍画出可用壳，后台补数
+        light.then((v) => {
+          try {
+            if (document.getElementById('webCmdRefresh')) renderSmartCommand(body, title, nav);
+          } catch (_) { /* ignore */ }
+        });
+      }
+    } catch (e) {
+      body.innerHTML = `<div class="card empty">司令台：${e.message || '加载失败'}</div>`;
+      return;
+    }
     const t = ov.todos || {};
     const k = ov.kpi || {};
     const pend = (todo.pending_approve != null ? todo.pending_approve : todo.pending) || 0;
@@ -5559,12 +6082,12 @@
         </ul>
       </div>
     </div>`;
-    $('webCmdRefresh').onclick = () => openSmartModule(nav);
-    $('webCmdTodo').onclick = () => openSmartModule({ module: 'todo', title: '我的待办' });
-    $('webCmdAdvisor').onclick = () => openSmartModule({ module: 'advisor', title: '经营参谋' });
-    $('webCmdAudit').onclick = () => { ensureTab('home', '我的工作台'); showTab('home'); };
-    $('webCmdStock').onclick = () => openItem({ id: 'stock_query', title: '库存查询', status: 'live' });
-    $('webCmdOv').onclick = () => { ensureTab('overview', '概况'); showTab('overview'); refreshOverview(); };
+    if ($('webCmdRefresh')) $('webCmdRefresh').onclick = () => openSmartModule(nav);
+    if ($('webCmdTodo')) $('webCmdTodo').onclick = () => openSmartModule({ module: 'todo', title: '我的待办' });
+    if ($('webCmdAdvisor')) $('webCmdAdvisor').onclick = () => openSmartModule({ module: 'advisor', title: '经营参谋' });
+    if ($('webCmdAudit')) $('webCmdAudit').onclick = () => { ensureTab('home', '我的工作台'); showTab('home'); };
+    if ($('webCmdStock')) $('webCmdStock').onclick = () => openItem({ id: 'stock_query', title: '库存查询', status: 'live' });
+    if ($('webCmdOv')) $('webCmdOv').onclick = () => { ensureTab('overview', '概况'); showTab('overview'); refreshOverview(); };
   }
 
   async function renderSmartOrg(body, title, nav) {
@@ -5650,19 +6173,26 @@
         : (dtype === 'inbound' ? '进货单过账入库，按明细仓库增加库存。'
           : (dtype === 'sales_return' ? '销售退货过账入库，增加库存。'
             : (dtype === 'purchase_return' ? '进货退货过账出库，扣减库存。' : ''))));
-    const convertBtn = (dtype === 'so' && canWriteDocType('outbound') && d.can_convert !== false && (d.convert_remaining_qty == null || Number(d.convert_remaining_qty) > 0))
+    const convertBtn = (dtype === 'so' && canWriteDocType('outbound') && d.can_convert !== false && d.status === 'confirmed' && (d.convert_remaining_qty == null || Number(d.convert_remaining_qty) > 0))
       ? `<button type="button" class="btn-red" id="btnSoToOut" style="margin-left:8px">销售订单转销售单${d.convert_remaining_qty != null ? '（剩'+d.convert_remaining_qty+'）' : ''}</button>`
-      : ((dtype === 'po' && canWriteDocType('inbound') && d.can_convert !== false && (d.convert_remaining_qty == null || Number(d.convert_remaining_qty) > 0))
+      : ((dtype === 'po' && canWriteDocType('inbound') && d.can_convert !== false && d.status === 'confirmed' && (d.convert_remaining_qty == null || Number(d.convert_remaining_qty) > 0))
         ? `<button type="button" class="btn-red" id="btnPoToIn" style="margin-left:8px">进货订单转进货单${d.convert_remaining_qty != null ? '（剩'+d.convert_remaining_qty+'）' : ''}</button>` : '');
     const editBtn = (d.status === 'draft' && canWriteDocType(dtype))
       ? `<button type="button" class="btn-ghost" id="btnDocEdit" style="margin-left:8px">改单</button>`
       : '';
     const confirmBtn = (d.status === 'draft' && canWriteDocType(dtype))
-      ? `<button type="button" class="btn-red" id="btnDocConfirm" style="margin-left:8px">过账</button>`
+      ? `<button type="button" class="btn-red" id="btnDocConfirm" style="margin-left:8px">${(dtype === 'so' || dtype === 'po') ? '过账订单' : '过账'}</button>`
       : '';
     const voidBtn = (d.status !== 'void' && canWriteDocType(dtype))
       ? `<button type="button" class="btn-ghost" id="btnDocVoid" style="margin-left:8px">作废</button>`
       : '';
+    const recallBtn = ((dtype === 'so' || dtype === 'po') && d.status === 'confirmed' && canWriteDocType(dtype)
+      && !['已完成', '全部调用', '部分调用'].includes(String(d.gjp_state || '')))
+      ? `<button type="button" class="btn-ghost" id="btnDocRecall" style="margin-left:8px">撤回</button>` : '';
+    const forceDoneBtn = ((dtype === 'so' || dtype === 'po') && d.status === 'confirmed' && d.gjp_state !== '已完成' && canWriteDocType(dtype))
+      ? `<button type="button" class="btn-ghost" id="btnDocForceDone" style="margin-left:8px">强制完成</button>` : '';
+    const copyBtn = canWriteDocType(dtype)
+      ? `<button type="button" class="btn-ghost" id="btnDocCopy" style="margin-left:8px">复制单据</button>` : '';
     const whLine = d.warehouse_to
       ? `<div><b>出仓→入仓</b> ${d.warehouse || '—'} → ${d.warehouse_to}</div>`
       : `<div><b>默认仓</b> ${d.warehouse || '—'} <span style="color:#94a3b8;font-size:12px">（明细可分仓）</span></div>`;
@@ -5671,10 +6201,13 @@
     const emptyMsg = (d.lines || []).length
       ? ''
       : `<tr><td colspan="10"><div class="empty">暂无明细 · 点「改单」补录，或顶栏「吸收管家婆」</div></td></tr>`;
+    const orderFlowHint = (dtype === 'so' || dtype === 'po')
+      ? `<p style="color:#0f766e;font-size:13px;margin:8px 0">订单状态：<b>草稿 → 已过账 → 部分调用 → 已完成</b>。一次只到/发一部分就选「部分数量」转单；剩余发完后自动变已完成。</p>`
+      : '';
     $('docDetailBody').innerHTML = `
       <div class="toolbar" style="margin-bottom:10px">
-        <span class="${statusCls(d.status)}">${statusText(d.status)}</span>
-        ${editBtn}${convertBtn}${confirmBtn}${voidBtn}
+        <span class="${statusCls(d.gjp_state || d.status)}">${statusText(d.status, d)}</span>
+        ${editBtn}${confirmBtn}${convertBtn}${recallBtn}${forceDoneBtn}${copyBtn}${voidBtn}
         <button type="button" class="btn-ghost" id="btnDocPrint" style="margin-left:8px">打印</button>
         <button type="button" class="btn-ghost" id="btnDocReload" style="margin-left:8px">刷新明细</button>
       </div>
@@ -5689,6 +6222,7 @@
         <div><b>备注</b> ${d.remark || '—'}</div>
       </div>
       <p style="color:#64748b;font-size:12px;margin:8px 0">金额 = 数量 × 折后单价；折扣为系数（如 0.95 = 95 折）</p>
+      ${orderFlowHint}
       ${stockHint ? `<p style="color:#b45309;font-size:13px">${stockHint}</p>` : ''}
       <div class="table-wrap" style="margin-top:12px">
         <table class="gjp"><thead><tr><th>#</th><th>商品编号</th><th>商品名称</th><th>仓库</th><th>单位</th><th>数量</th><th>${priceHead}</th><th>折扣</th><th>折后单价</th><th>金额(元)</th></tr></thead>
@@ -5745,20 +6279,47 @@
         refreshHome();
       };
     }
+    const btnRecall = $('btnDocRecall');
+    if (btnRecall) {
+      btnRecall.onclick = async () => {
+        if (!confirm('撤回过账？回到草稿（须尚未转单）')) return;
+        const j = await api('/api/erp/docs/recall', { method: 'POST', body: JSON.stringify({ id: d.id }) });
+        if (!j.ok) { toast(j.error || '撤回失败', 'err'); return; }
+        toast('已撤回为草稿');
+        openDocDetail(d.id);
+        refreshHome();
+      };
+    }
+    const btnForce = $('btnDocForceDone');
+    if (btnForce) {
+      btnForce.onclick = async () => {
+        if (!confirm('强制完成？剩余未转数量将不再允许转单')) return;
+        const j = await api('/api/erp/docs/force-complete', { method: 'POST', body: JSON.stringify({ id: d.id }) });
+        if (!j.ok) { toast(j.error || '失败', 'err'); return; }
+        toast('已强制完成');
+        openDocDetail(d.id);
+        refreshHome();
+      };
+    }
+    const btnCopy = $('btnDocCopy');
+    if (btnCopy) {
+      btnCopy.onclick = async () => {
+        const j = await api('/api/erp/docs/copy', { method: 'POST', body: JSON.stringify({ id: d.id }) });
+        if (!j.ok) { toast(j.error || '复制失败', 'err'); return; }
+        toast('已复制为草稿 ' + (j.doc && j.doc.doc_no));
+        openDocDetail(j.doc.id);
+      };
+    }
     const btn = $('btnSoToOut') || $('btnPoToIn');
     if (btn) {
       btn.onclick = async () => {
-        const tip = dtype === 'po'
-          ? '对齐管家婆：将按剩余未收数量新建进货单并过账。确认？'
-          : '对齐管家婆：将按剩余未发数量新建销售单并过账。确认？';
-        if (!confirm(tip)) return;
+        const qtys = await promptConvertOrder(d);
+        if (qtys == null) return;
         btn.disabled = true;
         btn.textContent = '转换中…';
         try {
-          const j = await api('/api/erp/docs/convert', { method: 'POST', body: JSON.stringify({ id: d.id }) });
-          if (!j.ok) { alert(j.error || '转换失败'); btn.disabled = false; return; }
-          alert('已生成 ' + (j.doc && j.doc.doc_no) + ' 并过账');
-          openDocDetail(j.doc.id);
+          const jdoc = await convertOrderById(d.id, Object.keys(qtys).length ? qtys : undefined);
+          openDocDetail(jdoc.id);
           refreshHome();
         } catch (e) {
           alert(e.message || '转换失败');
@@ -5792,14 +6353,24 @@
     };
   }
   $('btnAbsorb').onclick = async () => {
+    if (!isBossOwner()) {
+      alert('仅老板可点「吸收管家婆」——切换节奏由老板把握');
+      return;
+    }
     const btn = $('btnAbsorb');
     const old = btn.textContent;
     btn.disabled = true;
-    btn.textContent = '吸收中…';
+    btn.textContent = '全量吸收中…';
     try {
       const j = await api('/api/erp/absorb', {
         method: 'POST',
-        body: JSON.stringify({ pagesize: 40, detail_limit: 15, limit: 120 }),
+        body: JSON.stringify({
+          full_cover: true,
+          pagesize: 100,
+          detail_limit: 80,
+          limit: 800,
+          refresh_states: true,
+        }),
       });
       alert(j.ok ? ('吸收完成\n' + (j.summary || '搞定')) : (j.error || j.summary || '失败'));
       refreshHome(); loadGoods();
@@ -5914,8 +6485,63 @@
   };
 
   if ($('btnQsAdd')) $('btnQsAdd').onclick = () => qsAddFromInput().catch((e) => toast(e.message, 'err'));
-  if ($('btnQsDraft')) $('btnQsDraft').onclick = () => qsSubmit(false).catch((e) => toast(e.message, 'err'));
-  if ($('btnQsConfirm')) $('btnQsConfirm').onclick = () => qsSubmit(true).catch((e) => toast(e.message, 'err'));
+  if ($('btnQsDraft')) $('btnQsDraft').onclick = () => qsSubmit().catch((e) => toast(e.message, 'err'));
+  if ($('qsKindSeg')) {
+    window.__qsKind = 'so';
+    syncQsKindUi();
+    $('qsKindSeg').onclick = (e) => {
+      const b = e.target.closest('button[data-k]');
+      if (!b) return;
+      window.__qsKind = b.dataset.k === 'po' ? 'po' : 'so';
+      syncQsKindUi();
+      loadQsPartners().catch(() => {});
+    };
+  }
+  if ($('btnDocsConvert')) $('btnDocsConvert').onclick = () => convertSelectedOrders().catch((e) => toast(e.message, 'err'));
+  if ($('docsCheckAll')) {
+    $('docsCheckAll').onchange = () => {
+      const on = $('docsCheckAll').checked;
+      document.querySelectorAll('#docsTable .doc-check').forEach((c) => { c.checked = on; });
+    };
+  }
+  if ($('btnDocsPrintList')) {
+    $('btnDocsPrintList').onclick = () => {
+      const wrap = $('docsTable');
+      if (!wrap) return;
+      const w = window.open('', '_blank');
+      if (!w) { toast('浏览器拦截了打印窗口', 'err'); return; }
+      w.document.write(`<html><head><title>单据列表</title><style>
+        table{border-collapse:collapse;width:100%;font:13px sans-serif}
+        th,td{border:1px solid #ccc;padding:4px 6px;text-align:left}
+        th{background:#f1f5f9}
+      </style></head><body><h3>${($('docsTitle')||{}).textContent||'单据列表'}</h3>${wrap.outerHTML}</body></html>`);
+      w.document.close();
+      w.focus();
+      w.print();
+    };
+  }
+  if ($('btnDocsExportList')) {
+    $('btnDocsExportList').onclick = () => {
+      const rows = [...document.querySelectorAll('#docsTable tbody tr')];
+      if (!rows.length) { toast('无数据可导出', 'err'); return; }
+      const lines = [['单号','类型','日期','往来','仓库','数量','金额','状态'].join(',')];
+      rows.forEach((tr) => {
+        const tds = [...tr.querySelectorAll('td')].map((td) => '"' + (td.textContent || '').trim().replace(/"/g, '""') + '"');
+        // fullOps: checkbox, #, 单号...
+        if (tds.length >= 10) lines.push([tds[2], tds[3], tds[4], tds[5], tds[6], tds[7], tds[8], tds[9]].join(','));
+      });
+      const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (docsType || 'docs') + '_list.csv';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast('已导出列表');
+    };
+  }
+  document.addEventListener('click', () => {
+    document.querySelectorAll('.doc-more-menu').forEach((m) => { m.hidden = true; });
+  });
   if ($('btnQuickSaleFocus')) $('btnQuickSaleFocus').onclick = () => {
     ensureTab('home', '我的工作台'); showTab('home');
     $('qsProduct').focus();
@@ -5968,6 +6594,10 @@
     if (activeTab !== 'home') return;
     refreshHome().catch(() => {});
   }, 30000);
+
+  // 冒烟/调试：暴露开菜单入口
+  window.openItem = openItem;
+  window.__zezongOpenItem = openItem;
 })();
 </script>
 </body>

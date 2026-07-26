@@ -105,6 +105,7 @@ def e2e_create_convert_confirm(cfg: dict[str, Any] | None = None) -> dict[str, A
             created_by="capability_audit",
             remark="体检开单",
         )
+        store.confirm_document(int(so["id"]), user="capability_audit")
         bill = store.convert_order_to_bill(int(so["id"]), user="capability_audit")
         q1 = _stock_sum(store, int(p["id"]))
         inbound = store.create_document(

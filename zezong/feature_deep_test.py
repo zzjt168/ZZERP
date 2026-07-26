@@ -25,6 +25,7 @@ from .sim_pollution import (
     TAG,
     assert_operator,
     purge_pollution,
+    purge_pollution_categories,
     _hub,
     _stamp,
     _stock_at,
@@ -242,13 +243,9 @@ def _extend_purge_extras(store: ErpStore, goods: GoodsStore) -> dict[str, int]:
                 store.set_setting(f"archive_{data['kind']}", keep_n)
         except Exception:  # noqa: BLE001
             pass
-    # 商品分类（高位 SIM id）
+    # 商品分类（含试用周 TRIAL- 残留；与 purge_pollution 同一套规则）
     try:
-        with goods._conn() as con:  # noqa: SLF001
-            cleaned["categories"] = con.execute(
-                "DELETE FROM product_categories WHERE name LIKE ? OR name LIKE ?",
-                (f"{PARTNER_PREFIX}%", f"%{TAG}%"),
-            ).rowcount
+        cleaned["categories"] = int(purge_pollution_categories(store).get("categories") or 0)
     except Exception:  # noqa: BLE001
         pass
     return cleaned

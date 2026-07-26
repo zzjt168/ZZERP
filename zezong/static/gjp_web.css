@@ -432,6 +432,80 @@ a { color: inherit; text-decoration: none; }
 
 /* 内容 */
 .content { flex: 1; min-width: 0; overflow: auto; padding: 12px 14px 24px; }
+/* 单据/档案列表：页签+工具栏钉住，仅表体滚动（对齐管家婆） */
+.content.content--fill-list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 12px;
+}
+.content.content--fill-list > .tabs {
+  flex-shrink: 0;
+  margin-bottom: 8px;
+  background: var(--gjp-bg);
+  z-index: 20;
+}
+.content.content--fill-list > .panel.on.panel-fill-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.content.content--fill-list > .panel.on.panel-fill-list > .toolbar,
+.content.content--fill-list > .panel.on.panel-fill-list > .goods-toolbar,
+.content.content--fill-list > .panel.on.panel-fill-list > .goods-subbar {
+  flex-shrink: 0;
+  background: var(--gjp-bg);
+  z-index: 15;
+}
+.content.content--fill-list > .panel.on.panel-fill-list > .card,
+.content.content--fill-list > .panel.on.panel-fill-list > .goods-layout,
+.content.content--fill-list > .panel.on.panel-fill-list > .arch-layout {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin-bottom: 0;
+}
+.content.content--fill-list > .panel.on.panel-fill-list > .goods-layout {
+  flex-direction: row;
+}
+.content.content--fill-list > .panel.on.panel-fill-list > .arch-layout {
+  flex-direction: row;
+}
+.content.content--fill-list > .panel.on.panel-fill-list .table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.content.content--fill-list > .panel.on.panel-fill-list table.gjp thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #f9fafb;
+  box-shadow: 0 1px 0 var(--gjp-line);
+}
+.content.content--fill-list > .panel.on.panel-fill-list .goods-layout > .cat-side {
+  overflow: auto;
+  min-height: 0;
+}
+.content.content--fill-list > .panel.on.panel-fill-list .goods-layout > .goods-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.content.content--fill-list > .panel.on.panel-fill-list .arch-layout > .arch-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .tabs {
   display: flex; gap: 2px; flex-wrap: wrap; margin-bottom: 10px;
 }
@@ -600,6 +674,23 @@ table.gjp .gjp-row-acts .link-red:last-child { margin-right: 0; }
 .link-muted {
   border: none; background: none; color: var(--gjp-muted); cursor: pointer; font-size: 0.78rem;
 }
+.doc-ops { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.doc-ops .link { border: none; background: none; color: #2563eb; cursor: pointer; font-size: 0.82rem; padding: 0; }
+.doc-more-wrap { position: relative; display: inline-block; }
+.doc-more-menu {
+  position: absolute; right: 0; top: 100%; z-index: 40;
+  min-width: 128px; background: #fff; border: 1px solid #e2e8f0;
+  border-radius: 6px; box-shadow: 0 8px 24px rgba(15,23,42,.12);
+  padding: 4px 0; margin-top: 4px;
+}
+.doc-more-menu[hidden] { display: none !important; }
+.doc-more-menu button {
+  display: block; width: 100%; text-align: left; border: none; background: none;
+  padding: 7px 12px; font-size: 0.82rem; color: #0f172a; cursor: pointer;
+}
+.doc-more-menu button:hover { background: #f1f5f9; }
+.doc-more-menu button:disabled { color: #94a3b8; cursor: default; }
+.doc-more-menu button:disabled:hover { background: none; }
 .goods-layout { display: flex; gap: 12px; min-height: 420px; }
 .cat-side {
   width: 220px; flex-shrink: 0; background: #fff;
@@ -1088,6 +1179,18 @@ table.gjp .gjp-row-acts .link-red:last-child { margin-right: 0; }
 }
 .sp-ico:hover { border-color: #93c5fd; background: #eff6ff; }
 .muted { color: var(--gjp-muted); font-size: 12px; }
+.sp-idcard-bind {
+  border: 0;
+  background: transparent;
+  color: #2563eb;
+  cursor: pointer;
+  padding: 0;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.sp-idcard-bind:hover { color: #1d4ed8; }
+.sp-idcard-bound { font-size: 12px; }
 
 .arch-layout { display: flex; gap: 12px; margin-top: 10px; align-items: stretch; }
 .arch-cats {

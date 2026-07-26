@@ -153,11 +153,36 @@ def state_to_local(statetext: str | None, state: Any = None) -> str:
     s = str(statetext or "")
     if "作废" in s:
         return "void"
-    if "过账" in s or "完成" in s or "执行" in s:
+    # 已过账 / 部分调用 / 已完成 / 全部调用 → 本地 confirmed（执行态另存 gjp_state）
+    if any(k in s for k in ("过账", "完成", "调用", "执行")):
         return "confirmed"
     if state in {4, 5, "4", "5"}:
         return "confirmed"
+    if "草稿" in s or not s.strip():
+        return "draft"
     return "draft"
+
+
+def normalize_gjp_state(statetext: str | None, *, audited: bool | None = None) -> str:
+    """管家婆订单/单据展示态归一：草稿|已过账|部分调用|已完成。"""
+    s = str(statetext or "").strip()
+    if "作废" in s:
+        return "已作废"
+    if "部分调用" in s or s == "部分":
+        return "部分调用"
+    if "全部调用" in s or s in {"已完成", "完成"}:
+        return "已完成"
+    if "已完成" in s:
+        return "已完成"
+    if "过账" in s:
+        return "已过账"
+    if "草稿" in s:
+        return "草稿"
+    if audited is True:
+        return "已过账"
+    if audited is False:
+        return "草稿"
+    return s or ("已过账" if audited else "草稿")
 
 
 def apply_list_header(store: ErpStore, row: dict[str, Any], doc_type: str) -> str | None:
@@ -184,7 +209,9 @@ def apply_list_header(store: ErpStore, row: dict[str, Any], doc_type: str) -> st
     billdate = str(row.get("billdate") or row.get("BillDate") or "")[:10]
     total = float(row.get("total") or row.get("Total") or 0)
     qty = float(row.get("qty") or row.get("Qty") or 0)
-    status = state_to_local(row.get("statetext") or row.get("StateText"), row.get("state"))
+    raw_state = str(row.get("statetext") or row.get("StateText") or "")
+    status = state_to_local(raw_state, row.get("state"))
+    gjp_state = normalize_gjp_state(raw_state, audited=(status == "confirmed"))
 
     with store._conn() as con:  # noqa: SLF001
         exist = con.execute("SELECT id FROM documents WHERE doc_no=?", (billno,)).fetchone()
@@ -212,14 +239,14 @@ def apply_list_header(store: ErpStore, row: dict[str, Any], doc_type: str) -> st
                     now,
                     emp,
                     str(billid) if billid is not None else None,
-                    str(row.get("statetext") or ""),
+                    gjp_state,
                 ),
             )
         else:
             store.apply_gjp_header(
                 billno,
                 gjp_bill_id=str(billid) if billid is not None else None,
-                gjp_state=str(row.get("statetext") or ""),
+                gjp_state=gjp_state or None,
                 salesperson=emp or None,
                 total_amt=total if total else None,
                 total_qty=qty if qty else None,
@@ -348,6 +375,11 @@ def apply_bill_detail(store: ErpStore, detail: dict[str, Any]) -> dict[str, Any]
         lines = _lines_from_finance_detail(detail)
     # 财务单：过账看 Effect/State；业务单看 IsAudit
     audited = bool(detail.get("IsAudit")) or int(detail.get("Effect") or 0) == 1 or int(detail.get("State") or 0) in (1, 4)
+    raw_state = str(detail.get("StateText") or detail.get("statetext") or detail.get("BillStateText") or "").strip()
+    # 详情若未带状态文案：已审核→已过账，否则草稿；切勿把订单的「部分调用/已完成」抹掉
+    if not raw_state:
+        raw_state = "已过账" if audited else "草稿"
+    gjp_state = normalize_gjp_state(raw_state, audited=audited)
     apply_list_header(
         store,
         {
@@ -362,37 +394,60 @@ def apply_bill_detail(store: ErpStore, detail: dict[str, Any]) -> dict[str, Any]
             "remarks": detail.get("Remarks"),
             "total": detail.get("Total") or detail.get("DebtTotal"),
             "qty": sum(float(x.get("qty") or 0) for x in lines),
-            "statetext": "已过账" if audited else "草稿",
+            "statetext": gjp_state,
             "state": 4 if audited else 0,
         },
         _guess_doc_type(billno),
     )
+    # 正式单表头关联订单号：优先详情 OBillNO，否则取明细行上最多的 OBillNO
+    obill = str(detail.get("OBillNO") or detail.get("ObillNO") or detail.get("OrderBillNO") or "").strip()
+    if not obill:
+        from collections import Counter
+
+        c = Counter(str(x.get("ref_doc_no") or "").strip() for x in lines if str(x.get("ref_doc_no") or "").strip())
+        if c:
+            obill = c.most_common(1)[0][0]
     header = {
         "gjp_bill_id": str(detail.get("BillID") or ""),
         "salesperson": str(detail.get("EmpName") or ""),
-        "gjp_state": "已过账" if audited else "",
+        "gjp_state": gjp_state,
     }
     doc = store.replace_document_lines(billno, lines)
+    # 订单：若本地已按转出量算出部分调用/已完成，不要被「仅已过账」的详情覆盖
+    dtype = _guess_doc_type(billno)
+    keep_exec = False
+    if dtype in {"so", "po"}:
+        cur_gs = str(doc.get("gjp_state") or "")
+        if cur_gs in {"部分调用", "已完成", "全部调用"} and gjp_state == "已过账":
+            keep_exec = True
     store.apply_gjp_header(
         billno,
         gjp_bill_id=header["gjp_bill_id"] or None,
         salesperson=header["salesperson"] or None,
-        gjp_state=header["gjp_state"] or None,
+        gjp_state=None if keep_exec else (header["gjp_state"] or None),
     )
     wh = str(detail.get("OutStoreName") or detail.get("StoreName") or doc.get("warehouse") or "默认仓")
     wh_to = str(detail.get("InStoreName") or "").strip()
     with store._conn() as con:  # noqa: SLF001
         con.execute(
-            """UPDATE documents SET partner_name=?, warehouse=?, warehouse_to=COALESCE(NULLIF(?,''), warehouse_to), remark=? WHERE doc_no=?""",
+            """UPDATE documents SET partner_name=?, warehouse=?, warehouse_to=COALESCE(NULLIF(?,''), warehouse_to),
+               remark=?, ref_doc_no=COALESCE(NULLIF(?,''), ref_doc_no) WHERE doc_no=?""",
             (
                 str(detail.get("SupName") or detail.get("CustName") or doc.get("partner_name") or ""),
                 wh,
                 wh_to,
                 str(detail.get("Remarks") or doc.get("remark") or ""),
+                obill,
                 billno,
             ),
         )
-    return store.get_document(int(doc["id"]))
+    out = store.get_document(int(doc["id"]))
+    if dtype in {"so", "po"}:
+        try:
+            out = store.refresh_order_exec_state(int(out["id"]))
+        except Exception:  # noqa: BLE001
+            pass
+    return out
 
 
 def _guess_doc_type(billno: str) -> str:

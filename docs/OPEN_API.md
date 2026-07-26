@@ -56,7 +56,7 @@ Base（本机）：`http://<服务器>:8765`
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| POST | `/api/erp/absorb` | **一键吸收**：导出 + 落盘包 + 网页增量 + 补明细 → `{summary, coverage}` |
+| POST | `/api/erp/absorb` | **一键全量吸收（仅老板）**：导出 + 全量单据状态覆盖 + 补明细 + 订单状态重算 → `{summary, coverage, full_cover}` |
 | POST | `/api/erp/gjp/live_sync` | `{mode:auto\|pull\|live\|pending\|discover_returns, kinds, limit?, force?, workers?}` |
 | POST | `/api/erp/gjp/session` | `{token,esn}` 保存网页会话（本机 `*.local.json`） |
 | POST | `/api/erp/gjp/bill_headers` | `{ kind, rows }` 列表行灌表头 |

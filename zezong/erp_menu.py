@@ -82,22 +82,42 @@ FULL_MENU: list[dict[str, Any]] = [
         "商品",
         icon="🛍️",
         status="live",
-        flyout_title="商品业务流程图",
+        # 管家婆商品飞出标题就是「商品」（不是业务流程图）
+        flyout_title="商品",
         columns=[
+            # 对齐管家婆：商品信息 / 套餐 / 商品管理组 / 条码组 / 协议价
             _col(
-                "商品业务",
+                "",
                 [
                     _i("goods_list", "商品信息", status="live", can_new=True),
                     _i("goods_combo", "套餐商品", status="live", can_new=True, score=True),
-                    _i("goods_category", "商品分类", status="live"),
                 ],
             ),
             _col(
-                "价格管理",
+                "商品管理",
                 [
+                    _i("goods_category", "商品分类", status="live"),
                     _i("brand", "品牌管理", status="live"),
                     _i("price_level", "价格等级", status="live"),
                     _i("price_adjust", "调价单", status="live", can_new=True, doc_type="stock_adjust"),
+                    _i("goods_unit", "商品单位", status="live"),
+                    _i("goods_spec", "商品规格", status="live"),
+                    _i("price_type", "价格类型", status="live"),
+                    _i("goods_nature", "商品性质档案", status="live"),
+                ],
+            ),
+            _col(
+                "条码管理",
+                [
+                    _i("barcode_mgr", "条码管理", status="live", can_new=True),
+                    _i("barcode_map", "条码对照表", status="live"),
+                    _i("barcode_plan", "条码方案", status="live"),
+                ],
+            ),
+            _col(
+                "",
+                [
+                    _i("goods_agree", "商品协议价格管理", status="live", can_new=True),
                 ],
             ),
         ],
@@ -110,14 +130,14 @@ FULL_MENU: list[dict[str, Any]] = [
         flyout_title="客户业务流程图",
         columns=[
             _col(
-                "客户业务",
+                "客户",
                 [
                     _i("customer_list", "客户", status="live", can_new=True),
                     _i("customer_category", "客户分类", status="live"),
                 ],
             ),
             _col(
-                "供应商业务",
+                "供应商",
                 [
                     _i("supplier_list", "供应商", status="live", can_new=True),
                     _i("supplier_category", "供应商分类", status="live"),
@@ -146,6 +166,7 @@ FULL_MENU: list[dict[str, Any]] = [
                 [
                     _i("supplier_recon", "供应商对账", status="live"),
                     _i("purchase_analysis", "进货分析", status="live"),
+                    _i("po_exec", "进货订单执行表", status="live"),
                 ],
             ),
         ],
@@ -164,6 +185,7 @@ FULL_MENU: list[dict[str, Any]] = [
                     _i("outbound", "销售单", status="live", can_new=True, doc_type="outbound"),
                     _i("sales_return", "销售退货单", status="live", can_new=True, doc_type="sales_return"),
                     _i("receipt", "收款单", status="live", can_new=True, doc_type="receipt"),
+                    _i("return_rate", "退换货率设置", status="live"),
                     _i(
                         "contract_seal_new",
                         "合同盖章new",
@@ -178,7 +200,7 @@ FULL_MENU: list[dict[str, Any]] = [
                 [
                     _i("customer_recon", "客户对账", status="live"),
                     _i("sales_analysis", "销售分析", status="live"),
-                    _i("return_rate", "退换货设置", status="live"),
+                    _i("so_exec", "销售订单执行表", status="live"),
                 ],
             ),
         ],
@@ -228,7 +250,7 @@ FULL_MENU: list[dict[str, Any]] = [
         status="live",
         flyout_title="财务业务流程图",
         columns=[
-            # 对齐管家婆：左列单据 + 右列报表；预收/预付/核销单独一列，避免左列过长出滑块
+            # 管家婆飞出两列：财务业务(7) + 单据报表(3)；预收/预付/核销挂主列末尾便于开单
             _col(
                 "财务业务",
                 [
@@ -239,11 +261,6 @@ FULL_MENU: list[dict[str, Any]] = [
                     _i("voucher", "会计凭证", status="live", can_new=True, doc_type="voucher"),
                     _i("transfer", "账户转款单", status="live", can_new=True, doc_type="transfer"),
                     _i("acct_adjust", "账户调整单", status="live", can_new=True, doc_type="acct_adjust"),
-                ],
-            ),
-            _col(
-                "预收预付",
-                [
                     _i("pre_receipt", "预收款单", status="live", can_new=True, doc_type="pre_receipt"),
                     _i("pre_payment", "预付款单", status="live", can_new=True, doc_type="pre_payment"),
                     _i("writeoff", "核销单", status="live", can_new=True, doc_type="writeoff"),
@@ -269,8 +286,12 @@ FULL_MENU: list[dict[str, Any]] = [
                 "进货",
                 [
                     _i("supplier_recon", "供应商对账", status="live"),
+                    _i("r_purchase_trend", "进货走势", status="live"),
                     _i("purchase_analysis", "进货分析", status="live"),
                     _i("r_purchase_detail", "进货明细表", status="live"),
+                    _i("r_po_exec", "进货订单执行表", status="live"),
+                    _i("r_inbound_stats", "进货单统计", status="live"),
+                    _i("r_po_track", "进货订单跟踪表", status="live"),
                 ],
             ),
             _col(
@@ -280,15 +301,25 @@ FULL_MENU: list[dict[str, Any]] = [
                     _i("r_sales_daily", "销售日报", status="live"),
                     _i("sales_analysis", "销售分析", status="live"),
                     _i("r_sales_rank", "销售排行报表", status="live"),
+                    _i("r_sales_detail", "销售明细表", status="live"),
+                    _i("r_so_exec", "销售订单执行表", status="live"),
                     _i("r_sales_perf", "业务员业绩分析", status="live"),
+                    _i("r_repurchase", "复购率统计", status="live"),
+                    _i("r_dist_analysis", "铺货分析", status="live"),
+                    _i("r_so_track", "销售订单跟踪表", status="live"),
                 ],
             ),
             _col(
                 "库存",
                 [
                     _i("r_stock", "库存查询", status="live"),
+                    _i("r_stock_hist", "历史库存查询", status="live"),
+                    _i("r_transfer", "移仓单统计", status="live"),
+                    _i("r_other_in_stats", "其他入库单统计", status="live"),
+                    _i("r_other_out_stats", "其他出库单统计", status="live"),
                     _i("r_dist", "库存分布表", status="live"),
                     _i("r_turn", "库存周转率报表", status="live"),
+                    _i("rfid", "RFID报表", status="live"),
                 ],
             ),
             _col(
@@ -297,17 +328,29 @@ FULL_MENU: list[dict[str, Any]] = [
                     _i("r_balance", "资产负债表", status="live"),
                     _i("r_pl", "利润表", status="live"),
                     _i("r_cf", "现金流量表", status="live"),
+                    _i("r_partner_stats", "往来统计", status="live"),
+                    _i("r_profit_analysis", "利润分析", status="live"),
+                    _i("r_acct_io_old", "账户收支分析(旧)", status="live"),
                     _i("r_overdue", "超期应收应付查询", status="live"),
                     _i("r_expense", "费用报表", status="live"),
+                    _i("r_income", "收入报表", status="live"),
+                    _i("r_paytong", "支付通对账单", status="live"),
                 ],
             ),
             _col(
-                "业务",
+                "业务报表",
                 [
                     _i("drafts", "业务草稿", status="live"),
                     _i("history", "经营历程", status="live", module="history"),
                     _i("doc_stats", "单据综合统计", status="live"),
+                    _i("r_psi", "进销存综合分析", status="live"),
+                    _i("r_op_daily", "操作员日报", status="live"),
+                    _i("r_price_track", "价格跟踪报表", status="live"),
+                    _i("r_tier", "客户分层管理", status="live"),
+                    _i("r_share_hist", "分享历史", status="live"),
+                    _i("r_gift", "赠品报表", status="live"),
                     _i("r_customer_analysis", "客户分析报表", status="live"),
+                    _i("asm_stats", "拆装单统计", status="live"),
                 ],
             ),
         ],
@@ -363,8 +406,21 @@ FULL_MENU: list[dict[str, Any]] = [
                 [
                     _i("s_basic", "基础设置", status="live"),
                     _i("s_doc", "单据设置", status="live"),
-                    _i("s_backup", "数据备份/还原", status="live"),
+                    _i("s_device", "设备管理", status="live", can_new=True),
+                    _i("s_migrate", "跨账套迁移及打印模板", status="live", can_new=True),
+                ],
+            ),
+            _col(
+                "其他管理",
+                [
                     _i("s_init", "系统初始化", status="live"),
+                    _i("s_backup", "数据备份/还原", status="live"),
+                ],
+            ),
+            _col(
+                "个性化设置",
+                [
+                    _i("s_fields", "自定义字段", status="live", can_new=True),
                 ],
             ),
         ],
@@ -378,8 +434,9 @@ FULL_MENU: list[dict[str, Any]] = [
             _col(
                 "服务",
                 [
-                    _i("svc_guide", "新手入门", status="live"),
                     _i("svc_buy", "购买/续期/加用户", status="live", score=False),
+                    _i("svc_mall", "官方商城", status="live", score=False),
+                    _i("svc_guide", "新手入门", status="live"),
                 ],
             ),
         ],
@@ -409,7 +466,15 @@ FULL_MENU: list[dict[str, Any]] = [
                 [
                     _i("ws_order", "网店订单", status="live", can_new=True, score=False),
                     _i("ws_after", "网店售后单", status="live", can_new=True, score=False),
+                    _i("ws_out", "网店出库单", status="live", can_new=True, score=False),
+                    _i("ws_in", "网店入库单", status="live", can_new=True, score=False),
+                ],
+            ),
+            _col(
+                "基础设置",
+                [
                     _i("ws_list", "网店列表", status="live", can_new=True, score=False),
+                    _i("ws_map", "商品下载与对应", status="live", can_new=True, score=False),
                 ],
             ),
         ],
@@ -424,6 +489,11 @@ FULL_MENU: list[dict[str, Any]] = [
                 "组装业务",
                 [
                     _i("asm_doc", "拆装单", status="live", can_new=True, doc_type="stock_adjust"),
+                ],
+            ),
+            _col(
+                "组装报表",
+                [
                     _i("asm_stats", "拆装单统计", status="live"),
                 ],
             ),
@@ -440,7 +510,16 @@ FULL_MENU: list[dict[str, Any]] = [
                 [
                     _i("sms_mass", "群发短信", status="live", can_new=True, score=False),
                     _i("sms_push", "短信推送", status="live", can_new=True, score=False),
+                    _i("sms_sign", "签名管理", status="live", can_new=True, score=False),
                     _i("sms_tpl", "正文模板管理", status="live", can_new=True, score=False),
+                    _i("sms_pkg", "短信套餐", status="live", score=False),
+                    _i("sms_set", "短信设置", status="live", score=False),
+                ],
+            ),
+            _col(
+                "短信报表",
+                [
+                    _i("sms_vol", "短信发送量统计", status="live", score=False),
                     _i("sms_detail", "短信发送明细", status="live", score=False),
                 ],
             ),

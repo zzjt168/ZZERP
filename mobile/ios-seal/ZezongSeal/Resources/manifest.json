@@ -14,6 +14,13 @@
     "file": "shenzhen_zezhong.png"
   },
   {
+    "id": "dongguan_zezhong",
+    "short": "泽众东莞",
+    "name": "深圳市泽众芯诚电子有限公司东莞市分公司",
+    "kind": "公章",
+    "file": "dongguan_zezhong.png"
+  },
+  {
     "id": "hainan_runbang",
     "short": "海南润邦",
     "name": "海南润邦电子有限公司",

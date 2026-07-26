@@ -222,31 +222,48 @@ class ErpStore:
             if col not in line_cols:
                 con.execute(f"ALTER TABLE document_lines ADD COLUMN {col} {decl}")
         # 库存：单仓 → 多仓 (product_id, warehouse)
+        # 必须在同一写锁内完成；并发 ErpStore() 会互相 DROP/RENAME 踩空表 inventory_mw
         create_sql = con.execute(
             "SELECT sql FROM sqlite_master WHERE type='table' AND name='inventory'"
         ).fetchone()
         sql = (create_sql["sql"] if create_sql else "") or ""
-        if sql and "PRIMARY KEY (product_id, warehouse)" not in sql.replace(" ", ""):
-            # 兼容 PRIMARY KEY(product_id, warehouse) 无空格写法
+        if sql:
             compact = sql.replace(" ", "").replace("\n", "")
-            if "PRIMARY KEY(product_id,warehouse)" not in compact:
-                con.execute(
-                    """CREATE TABLE IF NOT EXISTS inventory_mw (
-                         product_id INTEGER NOT NULL,
-                         warehouse TEXT NOT NULL DEFAULT '默认仓',
-                         qty REAL NOT NULL DEFAULT 0,
-                         updated_at TEXT NOT NULL,
-                         PRIMARY KEY (product_id, warehouse)
-                       )"""
-                )
-                con.execute(
-                    """INSERT OR IGNORE INTO inventory_mw(product_id,warehouse,qty,updated_at)
-                       SELECT product_id, COALESCE(NULLIF(warehouse,''),'默认仓'), qty,
-                              COALESCE(updated_at, ?) FROM inventory""",
-                    (self._now(),),
-                )
-                con.execute("DROP TABLE inventory")
-                con.execute("ALTER TABLE inventory_mw RENAME TO inventory")
+            already_mw = (
+                "PRIMARY KEY(product_id,warehouse)" in compact
+                or "PRIMARY KEY(product_id, warehouse)" in sql.replace("\n", "")
+            )
+            if not already_mw and "PRIMARY KEY (product_id, warehouse)" not in sql.replace(" ", ""):
+                # 再检一次：若上一并发已迁完，inventory 已是多仓主键
+                create_sql2 = con.execute(
+                    "SELECT sql FROM sqlite_master WHERE type='table' AND name='inventory'"
+                ).fetchone()
+                sql2 = (create_sql2["sql"] if create_sql2 else "") or ""
+                compact2 = sql2.replace(" ", "").replace("\n", "")
+                if "PRIMARY KEY(product_id,warehouse)" not in compact2:
+                    # 迁移中途崩溃残留的临时表先清掉
+                    con.execute("DROP TABLE IF EXISTS inventory_mw")
+                    con.execute(
+                        """CREATE TABLE inventory_mw (
+                             product_id INTEGER NOT NULL,
+                             warehouse TEXT NOT NULL DEFAULT '默认仓',
+                             qty REAL NOT NULL DEFAULT 0,
+                             updated_at TEXT NOT NULL,
+                             PRIMARY KEY (product_id, warehouse)
+                           )"""
+                    )
+                    inv_exists = con.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory'"
+                    ).fetchone()
+                    if inv_exists:
+                        con.execute(
+                            """INSERT OR IGNORE INTO inventory_mw(product_id,warehouse,qty,updated_at)
+                               SELECT product_id, COALESCE(NULLIF(warehouse,''),'默认仓'), qty,
+                                      COALESCE(updated_at, ?) FROM inventory""",
+                            (self._now(),),
+                        )
+                        con.execute("DROP TABLE inventory")
+                    con.execute("ALTER TABLE inventory_mw RENAME TO inventory")
         con.execute(
             """CREATE TABLE IF NOT EXISTS erp_settings (
                  key TEXT PRIMARY KEY,
@@ -268,8 +285,13 @@ class ErpStore:
 
     @contextmanager
     def _conn(self) -> Iterator[sqlite3.Connection]:
-        con = sqlite3.connect(str(self.path))
+        con = sqlite3.connect(str(self.path), timeout=30)
         con.row_factory = sqlite3.Row
+        try:
+            con.execute("PRAGMA journal_mode=WAL")
+            con.execute("PRAGMA busy_timeout=30000")
+        except sqlite3.Error:
+            pass
         con.execute("PRAGMA foreign_keys = ON")
         try:
             yield con
@@ -1009,7 +1031,12 @@ class ErpStore:
                 remain_total += max(0.0, float(ln.get("qty") or 0) - float(already.get(key) or 0))
             state = str(out.get("gjp_state") or "")
             out["convert_remaining_qty"] = round(remain_total, 4)
-            out["can_convert"] = remain_total > 1e-9 and state not in {"已完成", "全部调用"}
+            # 公司规矩：草稿须先过账订单，再转进货单/销售单
+            out["can_convert"] = (
+                out.get("status") == "confirmed"
+                and remain_total > 1e-9
+                and state not in {"已完成", "全部调用"}
+            )
         else:
             out["can_convert"] = False
             out["convert_remaining_qty"] = 0
@@ -1070,14 +1097,34 @@ class ErpStore:
                 clauses.append(f"doc_type IN ({placeholders})")
                 params.extend(types)
             if status:
-                # 管家婆订单态：部分调用 / 已完成（落 gjp_state）；其余走 status 字段
+                # 订单四态（管家婆）：草稿 / 已过账 / 部分调用 / 已完成
+                # status 字段：draft|confirmed|void；执行态落 gjp_state
                 st = str(status).strip()
                 if st in {"部分调用", "partial"}:
+                    clauses.append("doc_type IN ('so','po')")
+                    clauses.append("status='confirmed'")
                     clauses.append("gjp_state=?")
                     params.append("部分调用")
                 elif st in {"已完成", "done", "completed", "全部调用"}:
+                    clauses.append("doc_type IN ('so','po')")
+                    clauses.append("status='confirmed'")
                     clauses.append("(gjp_state=? OR gjp_state=?)")
                     params.extend(["已完成", "全部调用"])
+                elif st in {"已过账", "posted", "confirmed"}:
+                    # 已过账 = 已确认且尚未部分/全部转出（订单）；其它单据仅看 status
+                    clauses.append("status='confirmed'")
+                    clauses.append(
+                        """(
+                          doc_type NOT IN ('so','po')
+                          OR IFNULL(TRIM(gjp_state),'') IN ('', '已过账')
+                        )"""
+                    )
+                elif st in {"草稿", "draft"}:
+                    clauses.append("status=?")
+                    params.append("draft")
+                elif st in {"已作废", "void"}:
+                    clauses.append("status=?")
+                    params.append("void")
                 else:
                     clauses.append("status=?")
                     params.append(st)
@@ -1094,6 +1141,14 @@ class ErpStore:
         for r in rows:
             d = dict(r)
             d["type_label"] = DOC_TYPES.get(d["doc_type"], d["doc_type"])
+            # 列表轻量标记：能否「生成进货单/销售单」（精确剩余量在详情/转单时再算）
+            if d.get("doc_type") in {"so", "po"} and d.get("status") != "void":
+                gs = str(d.get("gjp_state") or "").strip()
+                d["can_convert"] = (
+                    d.get("status") == "confirmed" and gs not in {"已完成", "全部调用"}
+                )
+            else:
+                d["can_convert"] = False
             out.append(d)
         return out
 
@@ -1116,11 +1171,23 @@ class ErpStore:
             if bad:
                 raise ValueError("明细缺少正式商品，无法过账（请从库存选货，勿手填不存在货号）")
         # 单事务：CAS draft→confirmed + 动库存；失败整单回滚（防双击/并发双扣）
+        # 订单过账：状态→已过账（gjp_state），不动库存；正式单过账才动库存
         with self._conn() as con:
-            cur = con.execute(
-                "UPDATE documents SET status='confirmed', confirmed_by=?, confirmed_at=? WHERE id=? AND status='draft'",
-                (user, self._now(), doc_id),
-            )
+            if doc_type in {"so", "po"}:
+                cur = con.execute(
+                    """UPDATE documents SET status='confirmed', confirmed_by=?, confirmed_at=?,
+                       gjp_state=CASE
+                         WHEN IFNULL(TRIM(gjp_state),'') IN ('','草稿') THEN '已过账'
+                         ELSE gjp_state
+                       END
+                     WHERE id=? AND status='draft'""",
+                    (user, self._now(), doc_id),
+                )
+            else:
+                cur = con.execute(
+                    "UPDATE documents SET status='confirmed', confirmed_by=?, confirmed_at=? WHERE id=? AND status='draft'",
+                    (user, self._now(), doc_id),
+                )
             if cur.rowcount != 1:
                 latest = self.get_document(doc_id)
                 if latest.get("status") == "confirmed":
@@ -1556,24 +1623,142 @@ class ErpStore:
         return self.get_document(doc_id)
 
     def order_converted_qty(self, order_no: str, *, target_type: str) -> dict[str, float]:
-        """按货号汇总：该订单已转出的已过账正式单数量。"""
+        """按货号汇总：该订单已转出的已过账正式单数量。
+
+        关联来源（管家婆）：
+        1) 正式单表头 ref_doc_no = 订单号（本地转单写入）
+        2) 正式单明细行 ref_doc_no = OBillNO（吸收管家婆详情时常在行上）
+        """
+        order_no = str(order_no or "").strip()
+        if not order_no:
+            return {}
         with self._conn() as con:
             rows = con.execute(
                 """
                 SELECT COALESCE(NULLIF(TRIM(l.sku), ''), l.product_name) AS k, SUM(l.qty) AS q
                 FROM document_lines l
                 JOIN documents d ON d.id = l.document_id
-                WHERE d.ref_doc_no = ?
-                  AND d.doc_type = ?
+                WHERE d.doc_type = ?
                   AND d.status = 'confirmed'
+                  AND (
+                    IFNULL(d.ref_doc_no, '') = ?
+                    OR IFNULL(l.ref_doc_no, '') = ?
+                  )
                 GROUP BY k
                 """,
-                (order_no, target_type),
+                (target_type, order_no, order_no),
             ).fetchall()
         return {str(r["k"]): float(r["q"] or 0) for r in rows}
 
-    def convert_order_to_bill(self, doc_id: int, *, user: str = "") -> dict[str, Any]:
-        """销售订单→销售单 / 进货订单→进货单（幂等：只转剩余未发数量）。"""
+    def compute_order_exec_state(self, doc: dict[str, Any]) -> str:
+        """根据已转数量计算订单展示态：草稿 / 已过账 / 部分调用 / 已完成。"""
+        if doc.get("status") == "void":
+            return "已作废"
+        if doc.get("status") != "confirmed":
+            return "草稿"
+        if doc.get("doc_type") not in {"so", "po"}:
+            return "已过账"
+        target = "outbound" if doc["doc_type"] == "so" else "inbound"
+        already = self.order_converted_qty(str(doc.get("doc_no") or ""), target_type=target)
+        converted_any = False
+        all_done = True
+        lines = doc.get("lines") or []
+        if not lines:
+            # 无明细时尊重管家婆原态（若有），否则已过账
+            gs = str(doc.get("gjp_state") or "").strip()
+            if gs in {"部分调用", "已完成", "全部调用", "已过账"}:
+                return "已完成" if gs == "全部调用" else gs
+            return "已过账"
+        for ln in lines:
+            key = str(ln.get("sku") or ln.get("product_name") or "").strip()
+            qty = float(ln.get("qty") or 0)
+            done = float(already.get(key) or 0)
+            if done > 1e-9:
+                converted_any = True
+            if qty - done > 1e-9:
+                all_done = False
+        if all_done and converted_any:
+            return "已完成"
+        if converted_any:
+            return "部分调用"
+        return "已过账"
+
+    def refresh_order_exec_state(self, doc_id: int) -> dict[str, Any]:
+        """重算并写回单张订单的 gjp_state。"""
+        doc = self.get_document(doc_id)
+        if doc.get("doc_type") not in {"so", "po"}:
+            return doc
+        state = self.compute_order_exec_state(doc)
+        if doc.get("status") == "void":
+            return doc
+        with self._conn() as con:
+            if doc.get("status") == "draft":
+                con.execute(
+                    "UPDATE documents SET gjp_state=? WHERE id=?",
+                    ("草稿", doc_id),
+                )
+            else:
+                con.execute(
+                    "UPDATE documents SET gjp_state=? WHERE id=?",
+                    (state, doc_id),
+                )
+        return self.get_document(doc_id)
+
+    def refresh_all_order_exec_states(self, *, limit: int = 50000) -> dict[str, Any]:
+        """批量：回填正式单表头关联 + 重算全部销售/进货订单执行态。"""
+        backfilled = 0
+        refreshed = 0
+        with self._conn() as con:
+            # 行上有 OBillNO、表头为空 → 回填表头（取出现最多的关联单号）
+            rows = con.execute(
+                """
+                SELECT d.id AS doc_id,
+                       (
+                         SELECT l.ref_doc_no FROM document_lines l
+                         WHERE l.document_id = d.id AND IFNULL(TRIM(l.ref_doc_no),'') != ''
+                         GROUP BY l.ref_doc_no
+                         ORDER BY SUM(l.qty) DESC
+                         LIMIT 1
+                       ) AS obill
+                FROM documents d
+                WHERE d.doc_type IN ('outbound', 'inbound')
+                  AND IFNULL(TRIM(d.ref_doc_no), '') = ''
+                  AND d.status != 'void'
+                """
+            ).fetchall()
+            for r in rows:
+                obill = str(r["obill"] or "").strip()
+                if not obill:
+                    continue
+                con.execute(
+                    "UPDATE documents SET ref_doc_no=? WHERE id=? AND IFNULL(TRIM(ref_doc_no),'')=''",
+                    (obill, int(r["doc_id"])),
+                )
+                backfilled += 1
+            order_ids = [
+                int(x["id"])
+                for x in con.execute(
+                    "SELECT id FROM documents WHERE doc_type IN ('so','po') AND status!='void' ORDER BY id DESC LIMIT ?",
+                    (limit,),
+                ).fetchall()
+            ]
+        for oid in order_ids:
+            self.refresh_order_exec_state(oid)
+            refreshed += 1
+        return {"ok": True, "ref_backfilled": backfilled, "orders_refreshed": refreshed}
+
+    def convert_order_to_bill(
+        self,
+        doc_id: int,
+        *,
+        user: str = "",
+        convert_qtys: dict[str, float] | None = None,
+    ) -> dict[str, Any]:
+        """销售订单→销售单 / 进货订单→进货单。
+
+        convert_qtys: {货号或品名: 本次数量}；缺省则转出全部剩余。
+        转出后订单：仍有剩余→部分调用；全部转完→已完成。
+        """
         src = self.get_document(doc_id)
         mapping = {"so": "outbound", "po": "inbound"}
         target = mapping.get(src["doc_type"])
@@ -1581,6 +1766,8 @@ class ErpStore:
             raise ValueError("仅销售订单/进货订单可转换")
         if src.get("status") == "void":
             raise ValueError("已作废订单不能转换")
+        if src.get("status") != "confirmed":
+            raise ValueError("请先过账订单（草稿不能直接转进货单/销售单，须核对后再转）")
         if not src.get("lines"):
             raise ValueError("无明细，无法转换（请先同步管家婆详情或手工录入明细）")
         if str(src.get("gjp_state") or "") in {"已完成", "全部调用"}:
@@ -1588,6 +1775,7 @@ class ErpStore:
 
         order_no = str(src.get("doc_no") or "")
         already = self.order_converted_qty(order_no, target_type=target)
+        qty_map = {str(k).strip(): float(v) for k, v in (convert_qtys or {}).items() if str(k).strip()}
         lines = []
         for ln in src["lines"]:
             disc = ln.get("discount")
@@ -1603,13 +1791,27 @@ class ErpStore:
             remain = qty - float(already.get(key) or 0)
             if remain <= 1e-9:
                 continue
-            amt = remain * dprice
+            if qty_map:
+                # 允许用 sku 或品名指定本次数量
+                want = qty_map.get(key)
+                if want is None and ln.get("sku"):
+                    want = qty_map.get(str(ln.get("sku")).strip())
+                if want is None and ln.get("product_name"):
+                    want = qty_map.get(str(ln.get("product_name")).strip())
+                if want is None:
+                    continue
+                take = min(remain, max(0.0, float(want)))
+            else:
+                take = remain
+            if take <= 1e-9:
+                continue
+            amt = take * dprice
             lines.append(
                 {
                     "sku": ln.get("sku"),
                     "product_name": ln.get("product_name"),
                     "unit": ln.get("unit") or "PCS",
-                    "qty": remain,
+                    "qty": take,
                     "price": dprice,
                     "amount": amt,
                     "note": ln.get("note") or "",
@@ -1618,7 +1820,7 @@ class ErpStore:
                 }
             )
         if not lines:
-            raise ValueError("订单已全部转出，没有剩余可转数量")
+            raise ValueError("没有可转数量（请检查本次数量是否大于0，且未超出剩余）")
 
         if src["doc_type"] == "po":
             link_remark = f"关联进货订单：{order_no}"
@@ -1627,7 +1829,8 @@ class ErpStore:
             link_remark = f"关联销售订单：{order_no}"
             btn_label = "销售订单转销售单"
         old_remark = str(src.get("remark") or "").strip()
-        remark = f"{link_remark}" + (f"；{old_remark}" if old_remark else "")
+        # 去掉历史「已转」尾注，避免无限叠加
+        remark = f"{link_remark}" + (f"；{old_remark}" if old_remark and "关联" not in old_remark[:20] else "")
 
         new_doc = self.create_document(
             target,
@@ -1642,32 +1845,109 @@ class ErpStore:
         try:
             confirmed = self.confirm_document(int(new_doc["id"]), user=user or "转换")
         except Exception:
-            # 过账失败：作废孤儿草稿，避免堆积
             try:
                 self.void_document(int(new_doc["id"]), user=user or "转换失败回滚")
             except Exception:  # noqa: BLE001
                 pass
             raise
 
-        # 更新订单执行状态
-        already2 = self.order_converted_qty(order_no, target_type=target)
-        all_done = True
-        for ln in src["lines"]:
-            key = str(ln.get("sku") or ln.get("product_name") or "").strip()
-            if float(ln.get("qty") or 0) - float(already2.get(key) or 0) > 1e-9:
-                all_done = False
-                break
-        state = "已完成" if all_done else "部分调用"
+        # 更新订单执行状态（部分调用 / 已完成）
+        refreshed = self.refresh_order_exec_state(doc_id)
+        with self._conn() as con:
+            con.execute(
+                "UPDATE documents SET remark=COALESCE(remark,'')||? WHERE id=?",
+                (f"\n[已转 {confirmed['doc_no']} @ {self._now()}]", doc_id),
+            )
+        confirmed["source_order_state"] = refreshed.get("gjp_state")
+        return confirmed
+
+    def force_complete_order(self, doc_id: int, *, user: str = "") -> dict[str, Any]:
+        """强制完成：订单标为已完成，不再允许转单（剩余数量作废意向）。"""
+        src = self.get_document(doc_id)
+        if src.get("doc_type") not in {"so", "po"}:
+            raise ValueError("仅销售订单/进货订单可强制完成")
+        if src.get("status") == "void":
+            raise ValueError("已作废订单不能强制完成")
+        if str(src.get("gjp_state") or "") in {"已完成", "全部调用"}:
+            return src
         with self._conn() as con:
             con.execute(
                 "UPDATE documents SET gjp_state=?, remark=COALESCE(remark,'')||? WHERE id=?",
                 (
-                    state,
-                    f"\n[已转 {confirmed['doc_no']} @ {self._now()}]",
+                    "已完成",
+                    f"\n[强制完成 @ {self._now()} by {user or ''}]",
                     doc_id,
                 ),
             )
-        return confirmed
+        return self.get_document(doc_id)
+
+    def copy_document(self, doc_id: int, *, user: str = "") -> dict[str, Any]:
+        """复制单据 → 新草稿（不带原单号关联，备注注明来源）。"""
+        src = self.get_document(doc_id)
+        lines = []
+        for ln in src.get("lines") or []:
+            lines.append(
+                {
+                    "sku": ln.get("sku"),
+                    "product_name": ln.get("product_name"),
+                    "unit": ln.get("unit") or "PCS",
+                    "qty": float(ln.get("qty") or 0),
+                    "price": float(ln.get("price") or 0),
+                    "amount": float(ln.get("amount") or 0),
+                    "note": ln.get("note") or "",
+                    "warehouse": ln.get("warehouse") or src.get("warehouse") or "默认仓",
+                    "book_qty": float(ln.get("book_qty") or 0),
+                }
+            )
+        old_remark = str(src.get("remark") or "").strip()
+        remark = f"复制自 {src.get('doc_no') or doc_id}"
+        if old_remark:
+            remark = f"{remark}；{old_remark}"
+        return self.create_document(
+            str(src["doc_type"]),
+            partner_name=str(src.get("partner_name") or ""),
+            doc_date=date.today().isoformat(),
+            warehouse=str(src.get("warehouse") or "默认仓"),
+            warehouse_to=str(src.get("warehouse_to") or ""),
+            remark=remark,
+            created_by=user or str(src.get("created_by") or ""),
+            lines=lines,
+        )
+
+    def recall_order(self, doc_id: int, *, user: str = "") -> dict[str, Any]:
+        """撤回：已过账订单且尚未转出任何数量 → 回草稿，便于改单再过账。"""
+        src = self.get_document(doc_id)
+        if src.get("doc_type") not in {"so", "po"}:
+            raise ValueError("仅销售订单/进货订单支持撤回过账")
+        if src.get("status") != "confirmed":
+            raise ValueError("仅已过账订单可撤回")
+        if str(src.get("gjp_state") or "") in {"已完成", "全部调用", "部分调用"}:
+            # 部分/全部调用说明已有转出
+            if str(src.get("gjp_state") or "") != "已过账":
+                raise ValueError("订单已有转出或已完成，不能撤回；请处理关联进货单/销售单")
+        target = "outbound" if src["doc_type"] == "so" else "inbound"
+        already = self.order_converted_qty(str(src.get("doc_no") or ""), target_type=target)
+        if any(float(v or 0) > 1e-9 for v in already.values()):
+            raise ValueError("已有转出单据，不能撤回；请先处理关联进货单/销售单")
+        with self._conn() as con:
+            con.execute(
+                """UPDATE documents SET status='draft', confirmed_by=NULL, confirmed_at=NULL,
+                   gjp_state=NULL, remark=COALESCE(remark,'')||?
+                 WHERE id=? AND status='confirmed'""",
+                (f"\n[撤回过账 @ {self._now()} by {user or ''}]", doc_id),
+            )
+        return self.get_document(doc_id)
+
+    def force_delete_document(self, doc_id: int, *, user: str = "") -> dict[str, Any]:
+        """强制删除：仅草稿或已作废（已过账须先作废）。"""
+        src = self.get_document(doc_id)
+        if src.get("status") not in {"draft", "void"}:
+            raise ValueError("仅草稿或已作废可强制删除；已过账单请先作废或撤回")
+        doc_no = src.get("doc_no")
+        with self._conn() as con:
+            con.execute("DELETE FROM document_lines WHERE document_id=?", (doc_id,))
+            con.execute("DELETE FROM documents WHERE id=?", (doc_id,))
+        return {"ok": True, "deleted_id": doc_id, "doc_no": doc_no, "by": user or ""}
 
     def _nudge_cashflow(self, doc_type: str, amount: float) -> None:
         try:
@@ -1685,8 +1965,10 @@ class ErpStore:
         except Exception:  # noqa: BLE001
             pass
 
-    def dashboard(self, period: str = "all") -> dict[str, Any]:
-        """经营概况。period: all|today|yesterday|week|month|quarter|year —— 对齐管家婆首页 KPI。"""
+    def dashboard(self, period: str = "all", *, lite: bool = False) -> dict[str, Any]:
+        """经营概况。period: all|today|yesterday|week|month|quarter|year —— 对齐管家婆首页 KPI。
+        lite=True：只算 KPI/待办计数，跳过趋势/爆款/环比（司令台用）。
+        """
         d0, d1 = self.period_date_range(period)
 
         with self._conn() as con:
@@ -1748,7 +2030,8 @@ class ErpStore:
             payment_amt = _sum("payment")
             profit_amt = sales_amt - sales_cost - expense_amt
 
-        mom = self._kpi_mom(period)
+        low_stock = 0 if lite else self._low_stock_count()
+        mom = {} if lite else self._kpi_mom(period)
 
         return {
             "counts": counts,
@@ -1768,20 +2051,20 @@ class ErpStore:
             "cost_basis": cost_basis,
             "kpi_basis": "confirmed_only",
             "mom": mom,
-            "product_count": self._product_count(),
-            "trend": self._sales_trend_months(8),
-            "hot_products": self._hot_products(8),
+            "product_count": 0 if lite else self._product_count(),
+            "trend": [] if lite else self._sales_trend_months(8),
+            "hot_products": [] if lite else self._hot_products(8),
             "todos": {
                 "draft": draft,
                 "draft_today": draft_today,
                 "pending_receipt": int(counts.get("so") or 0),
                 "pending_payment": int(counts.get("po") or 0),
-                "low_stock": self._low_stock_count(),
+                "low_stock": low_stock,
                 # 审核中心：只亮「今日草稿」，避免历史镜像草稿上万条吓人
                 "pending_review": draft_today,
                 "my_submitted": draft_today,
                 "my_rejected": int(void_count or 0),
-                "notify_me": self._low_stock_count(),
+                "notify_me": low_stock,
             },
         }
 
@@ -2279,28 +2562,33 @@ class ErpStore:
         return (s[:8] or "XX").upper()
 
     def list_salespeople(self, q: str = "") -> list[dict[str, Any]]:
-        """业务员档案（对齐管家婆：编号/名称/助记符/电话…）。"""
-        from .roles import APPOINTMENTS
+        """业务员档案（对齐管家婆：编号/名称/助记符/电话…）。
+
+        空库时用管家婆 SSOT 种入；含试用污染（TRIAL- / [ZEZONG_TRIAL]）时自动换成管家婆名单。
+        """
+        from .gjp_salespeople_ssot import gjp_salespeople_rows
 
         rows = self.get_setting("salespeople", None)
-        if not isinstance(rows, list) or not rows:
-            rows = []
-            for i, name in enumerate(sorted(APPOINTMENTS.keys()), start=1):
-                rows.append(
-                    {
-                        "id": f"sp{i:03d}",
-                        "code": f"E{i:03d}",
-                        "name": name,
-                        "mnemonic": self._mnemonic(name),
-                        "join_date": "",
-                        "phone": "",
-                        "email": "",
-                        "note": "",
-                        "status": "启用",
-                        "id_card": "",
-                        "sort": i,
-                    }
-                )
+        need_seed = not isinstance(rows, list) or not rows
+        if isinstance(rows, list) and rows:
+            # 试用/乱种数据：编号 TRIAL- 或备注带 ZEZONG_TRIAL，或明显不是管家婆源
+            polluted = any(
+                str(r.get("code") or "").startswith("TRIAL")
+                or "[ZEZONG_TRIAL]" in str(r.get("note") or "")
+                or str(r.get("source") or "") == "trial"
+                for r in rows
+                if isinstance(r, dict)
+            )
+            # 旧版从操作员花名册种的 E001/刘毅 等，且没有任何 guanjiapo 标记
+            from_ops = any(
+                str(r.get("id") or "").startswith("sp0") and not r.get("source")
+                for r in rows
+                if isinstance(r, dict)
+            ) and not any(str(r.get("source") or "") == "guanjiapo" for r in rows if isinstance(r, dict))
+            if polluted or from_ops:
+                need_seed = True
+        if need_seed:
+            rows = gjp_salespeople_rows()
             self.set_setting("salespeople", rows)
         qq = (q or "").strip().lower()
         out = [dict(r) for r in rows if isinstance(r, dict)]
@@ -2315,6 +2603,14 @@ class ErpStore:
                 or qq in str(r.get("phone") or "").lower()
             ]
         return out
+
+    def replace_salespeople_from_gjp(self) -> dict[str, Any]:
+        """强制用管家婆业务员 SSOT 整表覆盖（清试用污染）。"""
+        from .gjp_salespeople_ssot import gjp_salespeople_rows
+
+        rows = gjp_salespeople_rows()
+        self.set_setting("salespeople", rows)
+        return {"ok": True, "count": len(rows), "source": "guanjiapo"}
 
     def upsert_salesperson(self, body: dict[str, Any]) -> dict[str, Any]:
         rows = self.list_salespeople()
@@ -2398,6 +2694,8 @@ class ErpStore:
 
         客户应收 ≈ 销售单 − 销售退货 − 收款
         供应商应付 ≈ 进货单 − 进货退货 − 付款
+
+        GROUP BY 一次聚合，避免按往来 N+1（数百户时从数秒降到毫秒级）。
         """
         kind = "supplier" if kind == "supplier" else "customer"
         if kind == "customer":
@@ -2410,42 +2708,47 @@ class ErpStore:
             partner_filter = "supplier"
 
         with self._conn() as con:
-            partners = con.execute(
-                "SELECT id, name, contact, phone, note FROM partners WHERE kind IN (?, 'both') ORDER BY name",
-                (partner_filter,),
-            ).fetchall()
+            partners = {
+                str(r["name"]): r
+                for r in con.execute(
+                    "SELECT id, name, contact, phone, note FROM partners WHERE kind IN (?, 'both') ORDER BY name",
+                    (partner_filter,),
+                ).fetchall()
+                if r["name"]
+            }
+
+            def _agg(types: tuple[str, ...]) -> dict[str, float]:
+                if not types:
+                    return {}
+                ph = ",".join("?" * len(types))
+                out: dict[str, float] = {}
+                for row in con.execute(
+                    f"SELECT partner_name AS n, COALESCE(SUM(total_amt),0) AS s FROM documents "
+                    f"WHERE doc_type IN ({ph}) AND status='confirmed' "
+                    f"AND partner_name IS NOT NULL AND TRIM(partner_name) != '' "
+                    f"GROUP BY partner_name",
+                    types,
+                ).fetchall():
+                    out[str(row["n"])] = float(row["s"] or 0)
+                return out
+
+            debit_map = _agg(plus_types)
+            credit_map = _agg(minus_types)
+            names = set(partners) | set(debit_map) | set(credit_map)
             rows_out: list[dict[str, Any]] = []
-            for p in partners:
-                name = p["name"]
-                debits = 0.0
-                for dt in plus_types:
-                    debits += float(
-                        con.execute(
-                            "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
-                            "WHERE partner_name=? AND doc_type=? AND status='confirmed'",
-                            (name, dt),
-                        ).fetchone()["s"]
-                        or 0
-                    )
-                credits = 0.0
-                for dt in minus_types:
-                    credits += float(
-                        con.execute(
-                            "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
-                            "WHERE partner_name=? AND doc_type=? AND status='confirmed'",
-                            (name, dt),
-                        ).fetchone()["s"]
-                        or 0
-                    )
+            for name in names:
+                debits = float(debit_map.get(name) or 0)
+                credits = float(credit_map.get(name) or 0)
                 bal = debits - credits
                 if abs(bal) < 0.005 and debits < 0.005:
                     continue
+                p = partners.get(name)
                 rows_out.append(
                     {
-                        "partner_id": p["id"],
+                        "partner_id": (p["id"] if p else None),
                         "name": name,
-                        "contact": p["contact"] or "",
-                        "phone": p["phone"] or "",
+                        "contact": (p["contact"] if p else "") or "",
+                        "phone": (p["phone"] if p else "") or "",
                         "debit": round(debits, 2),
                         "credit": round(credits, 2),
                         "balance": round(bal, 2),
@@ -2458,7 +2761,10 @@ class ErpStore:
             return rows_out
 
     def partner_aging(self, kind: str = "customer", *, overdue_days: int = 30) -> list[dict[str, Any]]:
-        """超期应收/应付：按往来余额 + 最近一笔正式单日期估账龄。"""
+        """超期应收/应付：按往来余额 + 最近一笔已过账单日期估账龄。
+
+        账龄基准与对账一致：只认 confirmed，不把草稿算最近业务日。
+        """
         from datetime import date as _date
 
         balances = self.partner_balances(kind)
@@ -2466,31 +2772,33 @@ class ErpStore:
         bill_type = "outbound" if kind != "supplier" else "inbound"
         out: list[dict[str, Any]] = []
         with self._conn() as con:
+            last_map: dict[str, str] = {}
+            for row in con.execute(
+                "SELECT partner_name AS n, MAX(doc_date) AS d FROM documents "
+                "WHERE doc_type=? AND status='confirmed' "
+                "AND partner_name IS NOT NULL AND TRIM(partner_name) != '' "
+                "GROUP BY partner_name",
+                (bill_type,),
+            ).fetchall():
+                if row["n"] and row["d"]:
+                    last_map[str(row["n"])] = str(row["d"])[:10]
             for b in balances:
                 name = b["name"]
-                row = con.execute(
-                    """
-                    SELECT doc_date FROM documents
-                    WHERE partner_name=? AND doc_type=? AND status!='void'
-                    ORDER BY doc_date DESC LIMIT 1
-                    """,
-                    (name, bill_type),
-                ).fetchone()
-                last = str(row["doc_date"] or "")[:10] if row else ""
+                last = last_map.get(name) or ""
                 age = 0
                 if last:
                     try:
                         y, m, d = [int(x) for x in last.split("-")]
-                        age = (today - _date(y, m, d)).days
+                        age = max(0, (today - _date(y, m, d)).days)
                     except Exception:  # noqa: BLE001
                         age = 0
                 bucket = "当期"
                 if age >= overdue_days * 3:
-                    bucket = f"{overdue_days*3}+天"
+                    bucket = f"{overdue_days * 3}+天"
                 elif age >= overdue_days * 2:
-                    bucket = f"{overdue_days*2}-{overdue_days*3}天"
+                    bucket = f"{overdue_days * 2}-{overdue_days * 3}天"
                 elif age >= overdue_days:
-                    bucket = f"{overdue_days}-{overdue_days*2}天"
+                    bucket = f"{overdue_days}-{overdue_days * 2}天"
                 elif age > 0:
                     bucket = f"0-{overdue_days}天"
                 item = dict(b)
@@ -2500,6 +2808,7 @@ class ErpStore:
                         "age_days": age,
                         "bucket": bucket,
                         "overdue": age >= overdue_days and abs(float(b.get("balance") or 0)) >= 0.01,
+                        "age_basis": "confirmed_only",
                     }
                 )
                 out.append(item)

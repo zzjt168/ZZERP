@@ -53,8 +53,10 @@ def _load_sales_rows(cfg: dict[str, Any], period: str) -> list[dict[str, Any]]:
 
 
 def _load_wage_rows(hub: Path, period: str | None) -> list[dict[str, Any]]:
-    from .dashboard import latest_company_xlsx, load_dashboard_rows
-
+    try:
+        from .dashboard import latest_company_xlsx, load_dashboard_rows
+    except Exception:  # noqa: BLE001 — 网页服务无 PyQt6 时跳过桌面仪表盘依赖
+        return []
     path = latest_company_xlsx(hub, period)
     if not path:
         return []

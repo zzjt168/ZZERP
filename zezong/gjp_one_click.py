@@ -1,6 +1,7 @@
-"""一键吸收管家婆：导出 + 落盘包 + 网页增量 + 空明细补齐。
+"""一键吸收管家婆：导出 + 落盘包 + 网页全量/增量 + 空明细补齐 + 订单状态重算。
 
 给顶栏按钮 / API / 定时任务共用，返回老板可读摘要。
+顶栏「吸收管家婆」默认 full_cover：把管家婆单据抬头与状态尽量完整覆盖进泽众。
 """
 from __future__ import annotations
 
@@ -56,12 +57,24 @@ def boss_summary(result: dict[str, Any]) -> str:
     erp = (snap.get("erp_import") or {}) if isinstance(snap, dict) else {}
     if erp:
         parts.append(f"导出商品 {erp.get('products', 0)}、往来 {erp.get('partners', 0)}")
-    live_n = _sum_synced(result.get("live") if isinstance(result.get("live"), dict) else None)
-    pending_n = _sum_synced(result.get("pending") if isinstance(result.get("pending"), dict) else None)
+    live = result.get("live") if isinstance(result.get("live"), dict) else None
+    live_n = _sum_synced(live)
     if live_n:
-        parts.append(f"网页新单约 {live_n} 条")
+        label = "全量单据" if result.get("full_cover") else "网页新单约"
+        parts.append(f"{label} {live_n} 条")
+    elif live and live.get("ok") and result.get("full_cover"):
+        packs = live.get("results") or []
+        hdr = sum(int(r.get("headers") or 0) for r in packs if isinstance(r, dict))
+        if hdr:
+            parts.append(f"全量覆盖抬头 {hdr} 条")
+    pending_n = _sum_synced(result.get("pending") if isinstance(result.get("pending"), dict) else None)
     if pending_n:
         parts.append(f"补明细 {pending_n} 条")
+    refresh = result.get("refresh") if isinstance(result.get("refresh"), dict) else None
+    if refresh and refresh.get("ok"):
+        parts.append(
+            f"订单状态重算 {refresh.get('orders_refreshed') or refresh.get('refreshed') or 0}"
+        )
     if result.get("session_ok") is False:
         parts.append("网页登录已过期，下次请再登一下管家婆")
     elif not parts:
@@ -131,19 +144,39 @@ def one_click_absorb(
     do_pull: bool = True,
     do_live: bool = True,
     do_pending: bool = True,
+    do_refresh_states: bool = True,
+    full_cover: bool = False,
     live_kinds: list[str] | None = None,
     pending_kinds: list[str] | None = None,
     pagesize: int = 40,
     detail_limit: int = 15,
     pending_limit: int = 120,
     workers: int = 6,
+    date_from: str | None = None,
+    date_to: str | None = None,
 ) -> dict[str, Any]:
-    """导出吸收 + 落盘包 + 网页列表增量 + 空明细补齐。"""
+    """导出吸收 + 落盘包 + 网页列表 + 空明细补齐 + 订单状态重算。
+
+    full_cover=True（顶栏按钮）：翻页拉全量列表覆盖单据状态，再大力补明细。
+    """
     cfg = cfg or load_config()
+    if full_cover:
+        pagesize = max(int(pagesize or 40), 100)
+        # 0 = live 阶段尽量多拉详情；其余靠 pending 扫空明细
+        if detail_limit is None or int(detail_limit) < 40:
+            detail_limit = 80
+        pending_limit = max(int(pending_limit or 120), 800)
+        date_from = date_from or "2020-01-01"
+        date_to = date_to or "2035-01-01"
+    else:
+        date_from = date_from or "2026-01-01"
+        date_to = date_to or "2035-01-01"
+
     out: dict[str, Any] = {
         "ok": True,
         "at": datetime.now().isoformat(timespec="seconds"),
         "session_ok": False,
+        "full_cover": bool(full_cover),
     }
 
     from .gjp_web_client import load_session, sync_from_pull, sync_live, sync_pending_details
@@ -174,6 +207,9 @@ def one_click_absorb(
                 kinds=list(live_kinds or DEFAULT_LIVE_KINDS),
                 pagesize=pagesize,
                 detail_limit=detail_limit,
+                date_from=date_from,
+                date_to=date_to,
+                full_cover=bool(full_cover),
             )
         except Exception as e:  # noqa: BLE001
             out["live"] = {"ok": False, "error": str(e)[:200]}
@@ -192,6 +228,14 @@ def one_click_absorb(
             out["pending"] = {"ok": False, "error": str(e)[:200]}
     elif do_pending:
         out["pending"] = {"ok": False, "skipped": True, "error": "无网页会话"}
+
+    if do_refresh_states:
+        try:
+            from .erp_store import ErpStore
+
+            out["refresh"] = ErpStore(cfg).refresh_all_order_exec_states(limit=50000)
+        except Exception as e:  # noqa: BLE001
+            out["refresh"] = {"ok": False, "error": str(e)[:200]}
 
     out["coverage"] = coverage_rows(cfg)
     out["summary"] = boss_summary(out)
@@ -234,6 +278,8 @@ def incremental_sync(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
         do_pull=True,
         do_live=True,
         do_pending=True,
+        do_refresh_states=True,
+        full_cover=False,
         pagesize=30,
         detail_limit=12,
         pending_limit=80,

@@ -136,6 +136,41 @@ def fetch_bill_list(
     return [r for r in rows if isinstance(r, dict)]
 
 
+def fetch_bill_list_all(
+    kind: str,
+    session: dict[str, str],
+    *,
+    pagesize: int = 100,
+    date_from: str = "2020-01-01",
+    date_to: str = "2035-01-01",
+    max_pages: int = 400,
+) -> list[dict[str, Any]]:
+    """翻页拉全量列表行（覆盖管家婆全部单据抬头与状态）。"""
+    all_rows: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for page in range(1, max(1, int(max_pages)) + 1):
+        rows = fetch_bill_list(
+            kind,
+            session,
+            pageindex=page,
+            pagesize=pagesize,
+            date_from=date_from,
+            date_to=date_to,
+        )
+        if not rows:
+            break
+        for r in rows:
+            key = str(r.get("billid") or r.get("BillID") or r.get("billno") or r.get("BillNO") or "")
+            if key and key in seen:
+                continue
+            if key:
+                seen.add(key)
+            all_rows.append(r)
+        if len(rows) < pagesize:
+            break
+    return all_rows
+
+
 def fetch_bill_detail(kind: str, bill_id: Any, session: dict[str, str]) -> dict[str, Any]:
     meta = BILL_KINDS[kind]
     base = session["api_base"].rstrip("/")
@@ -299,6 +334,7 @@ def sync_live(
     detail_limit: int = 8,
     date_from: str = "2026-06-01",
     date_to: str = "2035-01-01",
+    full_cover: bool = False,
 ) -> dict[str, Any]:
     apply_return_api_overrides(cfg)
     session = load_session(cfg)
@@ -313,9 +349,21 @@ def sync_live(
     for kind in kinds:
         if kind not in BILL_KINDS:
             continue
-        rows = fetch_bill_list(kind, session, pagesize=pagesize, date_from=date_from, date_to=date_to)
+        if full_cover:
+            rows = fetch_bill_list_all(
+                kind,
+                session,
+                pagesize=max(pagesize, 80),
+                date_from=date_from,
+                date_to=date_to,
+            )
+            # 全量覆盖：列表状态全进；明细优先本页，其余交给 pending
+            take_details = len(rows) if detail_limit <= 0 else min(len(rows), detail_limit)
+        else:
+            rows = fetch_bill_list(kind, session, pagesize=pagesize, date_from=date_from, date_to=date_to)
+            take_details = min(len(rows), detail_limit)
         details = []
-        for row in rows[:detail_limit]:
+        for row in rows[:take_details]:
             bid = row.get("billid") or row.get("BillID")
             if bid is None:
                 continue
@@ -325,7 +373,14 @@ def sync_live(
                 details.append({"_error": str(e), "billid": bid})
         details_ok = [d for d in details if isinstance(d, dict) and not d.get("_error")]
         results.append(ingest_pack(store, BILL_KINDS[kind]["doc_type"], rows, details_ok))
-        packs_out.append({"kind": kind, "list_count": len(rows), "details": len(details_ok)})
+        packs_out.append(
+            {
+                "kind": kind,
+                "list_count": len(rows),
+                "details": len(details_ok),
+                "full_cover": bool(full_cover),
+            }
+        )
     pull_dir(cfg).joinpath("last_live_sync.json").write_text(
         json.dumps(
             {"at": datetime.now().isoformat(timespec="seconds"), "packs": packs_out, "results": results},
@@ -334,7 +389,7 @@ def sync_live(
         ),
         encoding="utf-8",
     )
-    return {"ok": True, "results": results, "dashboard": store.dashboard().get("counts")}
+    return {"ok": True, "results": results, "dashboard": store.dashboard().get("counts"), "full_cover": bool(full_cover)}
 
 
 

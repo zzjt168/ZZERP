@@ -248,6 +248,55 @@ def _seed_address() -> list[dict[str, Any]]:
     ]
 
 
+def _heal_str_dict(val: Any) -> Any:
+    """修复误把整行 dict 写成 name/mnemonic 字符串的脏数据。"""
+    if not isinstance(val, str):
+        return val
+    s = val.strip()
+    if not (s.startswith("{") and ("'name'" in s or '"name"' in s)):
+        return val
+    try:
+        import ast
+
+        obj = ast.literal_eval(s)
+        if isinstance(obj, dict):
+            return obj
+    except Exception:  # noqa: BLE001
+        pass
+    return val
+
+
+def _heal_archive_row(row: dict[str, Any]) -> bool:
+    """若 name/mnemonic 被写成整行字典字符串，拆回字段。返回是否改动。"""
+    changed = False
+    raw_name = row.get("name")
+    healed = _heal_str_dict(raw_name)
+    if isinstance(healed, dict):
+        # 优先用内嵌真名
+        for k, v in healed.items():
+            if k == "name":
+                row["name"] = v
+                changed = True
+            elif k not in row or row.get(k) in (None, "", raw_name) or (
+                isinstance(row.get(k), str) and str(row.get(k)).strip().startswith("{")
+            ):
+                row[k] = v
+                changed = True
+        if not isinstance(row.get("name"), str) or str(row.get("name")).startswith("{"):
+            row["name"] = str(healed.get("name") or row.get("code") or "未命名")
+            changed = True
+    for fld in ("mnemonic", "code", "contact", "address", "note", "platform"):
+        hv = _heal_str_dict(row.get(fld))
+        if isinstance(hv, dict):
+            # 脏字段直接丢掉嵌套，改用字典内对应键或清空
+            row[fld] = hv.get(fld) or hv.get("name") or ""
+            changed = True
+        elif isinstance(row.get(fld), str) and str(row.get(fld)).strip().startswith("{"):
+            row[fld] = ""
+            changed = True
+    return changed
+
+
 class ArchiveStore:
     def __init__(self, store: ErpStore) -> None:
         self.store = store
@@ -277,6 +326,8 @@ class ArchiveStore:
         """补字段；结算账户旧精简档合并管家婆种子。返回 (rows, changed)。"""
         changed = False
         for i, r in enumerate(dicts, start=1):
+            if _heal_archive_row(r):
+                changed = True
             before = len(r)
             r.setdefault("id", _nid(kind[:2]))
             r.setdefault("sort", i)
@@ -289,7 +340,11 @@ class ArchiveStore:
                     r["balance"] = 0.0
                     changed = True
                 r.setdefault("pinned", False)
-                r.setdefault("mnemonic", ErpStore._mnemonic(r.get("name") or ""))
+                if not r.get("mnemonic") or str(r.get("mnemonic") or "").startswith("{"):
+                    r["mnemonic"] = ErpStore._mnemonic(str(r.get("name") or ""))
+                    changed = True
+                else:
+                    r.setdefault("mnemonic", ErpStore._mnemonic(r.get("name") or ""))
             elif kind == "logistics":
                 if "platform" not in r:
                     r["platform"] = "快递鸟"
@@ -297,7 +352,11 @@ class ArchiveStore:
                 r.setdefault("code", str(r.get("code") or f"{i:02d}"))
             elif kind in {"expense", "income", "acct"}:
                 r.setdefault("direction", "借方" if kind == "expense" else "贷方")
-                r.setdefault("mnemonic", ErpStore._mnemonic(r.get("name") or ""))
+                if not r.get("mnemonic") or str(r.get("mnemonic") or "").startswith("{"):
+                    r["mnemonic"] = ErpStore._mnemonic(str(r.get("name") or ""))
+                    changed = True
+                else:
+                    r.setdefault("mnemonic", ErpStore._mnemonic(r.get("name") or ""))
             elif kind == "warehouse":
                 r.setdefault("mnemonic", ErpStore._mnemonic(r.get("name") or ""))
                 r.setdefault("address", "")

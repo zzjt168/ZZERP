@@ -66,54 +66,125 @@ def assert_operator(user: str) -> None:
             raise RuntimeError(f"{user} 不能开 {dtype}")
 
 
+def _pollution_name_prefixes() -> tuple[str, ...]:
+    """当前前缀 + 历史 SIM/TRIAL，避免试用周残留分类扫不干净。"""
+    prefs = {PARTNER_PREFIX, SKU_PREFIX, "SIM-", "TRIAL-"}
+    return tuple(p for p in prefs if p)
+
+
+def _pollution_tags() -> tuple[str, ...]:
+    tags = {TAG, "[ZEZONG_SIM]", "[ZEZONG_TRIAL]"}
+    return tuple(t for t in tags if t)
+
+
+def list_pollution_categories(store: ErpStore) -> list[dict[str, Any]]:
+    """商品分类里的 SIM-/TRIAL- 污染行。"""
+    from .goods_store import GoodsStore
+
+    goods = GoodsStore(store.cfg if getattr(store, "cfg", None) else None)
+    prefs = _pollution_name_prefixes()
+    tags = _pollution_tags()
+    out: list[dict[str, Any]] = []
+    for c in goods.list_categories():
+        name = str(c.get("name") or "")
+        if any(name.startswith(p) for p in prefs) or any(t in name for t in tags):
+            out.append({"id": c.get("id"), "name": name, "parent_id": c.get("parent_id")})
+    return out
+
+
+def purge_pollution_categories(store: ErpStore) -> dict[str, int]:
+    """硬删污染商品分类，并清空商品上指向这些分类的字段。"""
+    from .goods_store import GoodsStore
+
+    goods = GoodsStore(store.cfg if getattr(store, "cfg", None) else None)
+    prefs = _pollution_name_prefixes()
+    tags = _pollution_tags()
+    deleted = 0
+    cleared_products = 0
+    with goods._conn() as con:  # noqa: SLF001
+        for p in prefs:
+            deleted += con.execute(
+                "DELETE FROM product_categories WHERE name LIKE ?", (f"{p}%",)
+            ).rowcount
+            cleared_products += con.execute(
+                "UPDATE products SET category='', category_id=NULL WHERE category LIKE ?",
+                (f"{p}%",),
+            ).rowcount
+        for t in tags:
+            deleted += con.execute(
+                "DELETE FROM product_categories WHERE name LIKE ?", (f"%{t}%",)
+            ).rowcount
+            cleared_products += con.execute(
+                "UPDATE products SET category='', category_id=NULL WHERE IFNULL(category,'') LIKE ?",
+                (f"%{t}%",),
+            ).rowcount
+    return {"categories": int(deleted), "product_category_cleared": int(cleared_products)}
+
+
 def list_pollution(store: ErpStore) -> dict[str, Any]:
+    prefs = _pollution_name_prefixes()
+    tags = _pollution_tags()
+    # 单据/商品/往来：当前标 + 历史标都扫，避免试用周残留
+    doc_like_remark = " OR ".join(["remark LIKE ?"] * len(tags))
+    doc_like_partner = " OR ".join(["partner_name LIKE ?"] * len(prefs))
+    doc_like_by = " OR ".join(["IFNULL(created_by,'') LIKE ?"] * len(tags))
+    prod_like_sku = " OR ".join(["sku LIKE ?"] * len(prefs))
+    prod_like_note = " OR ".join(["IFNULL(note,'') LIKE ?"] * len(tags))
+    part_like_name = " OR ".join(["name LIKE ?"] * len(prefs))
+    part_like_note = " OR ".join(["IFNULL(note,'') LIKE ?"] * len(tags))
+
     with store._conn() as con:  # noqa: SLF001
         docs = [
             dict(r)
             for r in con.execute(
-                """
+                f"""
                 SELECT id, doc_no, doc_type, status, partner_name, total_amt, remark, created_by, created_at
                 FROM documents
-                WHERE remark LIKE ?
-                   OR partner_name LIKE ?
-                   OR IFNULL(created_by,'') LIKE ?
+                WHERE ({doc_like_remark})
+                   OR ({doc_like_partner})
+                   OR ({doc_like_by})
                 ORDER BY id DESC
                 """,
-                (f"%{TAG}%", f"{PARTNER_PREFIX}%", f"%{TAG}%"),
+                tuple(f"%{t}%" for t in tags)
+                + tuple(f"{p}%" for p in prefs)
+                + tuple(f"%{t}%" for t in tags),
             ).fetchall()
         ]
         products = [
             dict(r)
             for r in con.execute(
-                """
+                f"""
                 SELECT id, sku, name, note FROM products
-                WHERE sku LIKE ? OR IFNULL(note,'') LIKE ?
+                WHERE ({prod_like_sku}) OR ({prod_like_note})
                 ORDER BY id DESC
                 """,
-                (f"{SKU_PREFIX}%", f"%{TAG}%"),
+                tuple(f"{p}%" for p in prefs) + tuple(f"%{t}%" for t in tags),
             ).fetchall()
         ]
         partners = [
             dict(r)
             for r in con.execute(
-                """
+                f"""
                 SELECT id, kind, name, note FROM partners
-                WHERE name LIKE ? OR IFNULL(note,'') LIKE ?
+                WHERE ({part_like_name}) OR ({part_like_note})
                 ORDER BY id DESC
                 """,
-                (f"{PARTNER_PREFIX}%", f"%{TAG}%"),
+                tuple(f"{p}%" for p in prefs) + tuple(f"%{t}%" for t in tags),
             ).fetchall()
         ]
+    categories = list_pollution_categories(store)
     return {
         "ok": True,
         "tag": TAG,
         "docs": docs,
         "products": products,
         "partners": partners,
+        "categories": categories,
         "counts": {
             "docs": len(docs),
             "products": len(products),
             "partners": len(partners),
+            "categories": len(categories),
         },
     }
 
@@ -158,8 +229,18 @@ def purge_pollution(store: ErpStore, *, user: str = DEFAULT_USER, hard: bool = T
         except Exception as e:  # noqa: BLE001
             void_err.append(f"{d.get('doc_no')}: {e}"[:160])
 
-    deleted = {"documents": 0, "lines": 0, "moves": 0, "products": 0, "partners": 0, "inventory": 0}
-    if hard and (doc_ids or snap["products"] or snap["partners"]):
+    deleted = {
+        "documents": 0,
+        "lines": 0,
+        "moves": 0,
+        "products": 0,
+        "partners": 0,
+        "inventory": 0,
+        "categories": 0,
+        "product_category_cleared": 0,
+    }
+    prefs = _pollution_name_prefixes()
+    if hard and (doc_ids or snap["products"] or snap["partners"] or snap.get("categories")):
         with store._conn() as con:  # noqa: SLF001
             if doc_ids:
                 ph = ",".join("?" for _ in doc_ids)
@@ -190,14 +271,14 @@ def purge_pollution(store: ErpStore, *, user: str = DEFAULT_USER, hard: bool = T
                     con.execute("DELETE FROM partners WHERE id=?", (pid,))
                     deleted["partners"] += 1
 
-        # 仓库档案里的 SIM- 名（settings JSON）一并摘掉
+        # 仓库档案里的 SIM-/TRIAL- 名（settings JSON）一并摘掉
         try:
             configured = store.get_setting("warehouses", []) or []
             kept: list[Any] = []
             removed_wh = 0
             for w in configured:
                 name = w.get("name") if isinstance(w, dict) else str(w)
-                if str(name or "").startswith(PARTNER_PREFIX) or str(name or "").startswith(SKU_PREFIX):
+                if any(str(name or "").startswith(p) for p in prefs):
                     removed_wh += 1
                     continue
                 kept.append(w)
@@ -207,9 +288,20 @@ def purge_pollution(store: ErpStore, *, user: str = DEFAULT_USER, hard: bool = T
         except Exception:  # noqa: BLE001
             pass
 
+    # 商品分类：试用周 deep(clean=False) 会留下 TRIAL-分类-*，必须在任何 purge 路径清掉
+    if hard:
+        cat_del = purge_pollution_categories(store)
+        deleted["categories"] = cat_del.get("categories", 0)
+        deleted["product_category_cleared"] = cat_del.get("product_category_cleared", 0)
+
     left = list_pollution(store)
+    clean_ok = (
+        left["counts"]["docs"] == 0
+        and left["counts"]["products"] == 0
+        and left["counts"].get("categories", 0) == 0
+    )
     return {
-        "ok": left["counts"]["docs"] == 0 and left["counts"]["products"] == 0,
+        "ok": clean_ok,
         "tag": TAG,
         "voided": voided,
         "void_errors": void_err,
@@ -219,7 +311,7 @@ def purge_pollution(store: ErpStore, *, user: str = DEFAULT_USER, hard: bool = T
         "at": datetime.now().isoformat(timespec="seconds"),
         "boss_line": (
             "模拟污染已清干净，账套可放心当正式 ERP 用"
-            if left["counts"]["docs"] == 0 and left["counts"]["products"] == 0
+            if clean_ok
             else "还有残留污染，请再跑 purge 或人工核对 remaining"
         ),
     }
@@ -304,6 +396,7 @@ def run_sandbox(
     )
     if po:
         docs["po"] = str(po.get("doc_no") or "")
+        try_step("进货订单过账", lambda: store.confirm_document(int(po["id"]), user=user))
         inbound = try_step("进货订单转进货入库", lambda: store.convert_order_to_bill(int(po["id"]), user=user))
         if inbound:
             docs["inbound"] = str(inbound.get("doc_no") or "")

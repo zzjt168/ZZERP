@@ -51,7 +51,26 @@ from .goods_store import GoodsStore
 
 
 def _store(cfg: dict[str, Any]) -> ErpStore:
-    return ErpStore(cfg)
+    """进程内按库路径单例，避免每个请求都跑 _migrate（并发会踩 inventory_mw 竞态断连）。"""
+    import threading
+
+    from .erp_store import erp_db_path
+
+    key = str(erp_db_path(cfg))
+    cache: dict[str, ErpStore] | None = getattr(_store, "_cache", None)
+    lock: threading.Lock | None = getattr(_store, "_lock", None)
+    if cache is None or lock is None:
+        cache = {}
+        lock = threading.Lock()
+        setattr(_store, "_cache", cache)
+        setattr(_store, "_lock", lock)
+    with lock:
+        hit = cache.get(key)
+        if hit is not None:
+            return hit
+        store = ErpStore(cfg)
+        cache[key] = store
+        return store
 
 
 def _goods(cfg: dict[str, Any]) -> GoodsStore:
@@ -129,38 +148,57 @@ def handle_erp_get(
         recent_period = _q1(query, "recent_period", period) or period
         if recent_period not in _PERIODS:
             recent_period = period
-        d = store.dashboard(period=period)
-        d0, d1 = store.period_date_range(recent_period)
-        recent = store.list_documents(limit=50, d0=d0, d1=d1)
+        lite = (_q1(query, "lite", "") or "").strip() in ("1", "true", "yes")
+        d = store.dashboard(period=period, lite=lite)
         revenue = float(d.get("sales_amt") or 0)
         sales_cost = float(d.get("sales_cost") or 0)
         expense_amt = float(d.get("expense_amt") or 0)
         profit_amt = float(d.get("profit_amt") or 0)
+        kpi = {
+            "draft": d.get("draft"),
+            "stock_skus": d.get("stock_skus"),
+            "stock_qty": d.get("stock_qty"),
+            "doc_counts": d.get("counts"),
+            "product_count": d.get("product_count"),
+            # 管家婆首页四卡：收入 / 销售成本 / 费用 / 利润
+            "sales_amt": revenue,
+            "receipt_amt": float(d.get("receipt_amt") or 0),
+            "expense_amt": expense_amt,
+            "profit_amt": profit_amt,
+            "revenue": revenue,
+            "sales_cost": sales_cost,
+            "expense": expense_amt,
+            "profit": profit_amt,
+            "mom": d.get("mom") or {},
+            "cost_missing": bool(d.get("cost_missing")),
+            "cost_basis": d.get("cost_basis") or "",
+            "kpi_basis": d.get("kpi_basis") or "confirmed_only",
+        }
+        if lite:
+            # 司令台等只需要 KPI/待办，跳过 recent/widgets 重查询
+            return {
+                "ok": True,
+                "lite": True,
+                "company": company_name(cfg),
+                "period": period,
+                "recent_period": recent_period,
+                "kpi": kpi,
+                "recent": [],
+                "trend": [],
+                "hot_products": [],
+                "todos": d.get("todos") or {},
+                "widgets": {},
+                "hide_data": False,
+                "user": user,
+            }
+        d0, d1 = store.period_date_range(recent_period)
+        recent = store.list_documents(limit=50, d0=d0, d1=d1)
         return {
             "ok": True,
             "company": company_name(cfg),
             "period": period,
             "recent_period": recent_period,
-            "kpi": {
-                "draft": d.get("draft"),
-                "stock_skus": d.get("stock_skus"),
-                "stock_qty": d.get("stock_qty"),
-                "doc_counts": d.get("counts"),
-                "product_count": d.get("product_count"),
-                # 管家婆首页四卡：收入 / 销售成本 / 费用 / 利润
-                "sales_amt": revenue,
-                "receipt_amt": float(d.get("receipt_amt") or 0),
-                "expense_amt": expense_amt,
-                "profit_amt": profit_amt,
-                "revenue": revenue,
-                "sales_cost": sales_cost,
-                "expense": expense_amt,
-                "profit": profit_amt,
-                "mom": d.get("mom") or {},
-                "cost_missing": bool(d.get("cost_missing")),
-                "cost_basis": d.get("cost_basis") or "",
-                "kpi_basis": d.get("kpi_basis") or "confirmed_only",
-            },
+            "kpi": kpi,
             "doc_prefix": "见 erp_docno",
             "doc_no_rule": "{前缀}{YYMMDD}{流水4位} 例 XSDD2607230012",
             "recent": recent,
@@ -784,8 +822,117 @@ def handle_erp_post(
             denied = require_doc_write(user, target)
             if denied:
                 return denied
-            doc = store.convert_order_to_bill(doc_id, user=user)
+            # 部分转单：lines=[{sku|product_name, qty}] 或 convert_qtys={sku: qty}
+            convert_qtys = None
+            if isinstance(body.get("convert_qtys"), dict):
+                convert_qtys = {str(k): float(v or 0) for k, v in body["convert_qtys"].items()}
+            elif isinstance(body.get("lines"), list):
+                convert_qtys = {}
+                for ln in body["lines"]:
+                    if not isinstance(ln, dict):
+                        continue
+                    key = str(ln.get("sku") or ln.get("product_name") or ln.get("name") or "").strip()
+                    if not key:
+                        continue
+                    convert_qtys[key] = float(ln.get("qty") or 0)
+            doc = store.convert_order_to_bill(doc_id, user=user, convert_qtys=convert_qtys)
+            return {"ok": True, "doc": doc, "source_order_state": doc.get("source_order_state")}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/docs/refresh-order-states":
+        denied = require_perm(user, "erp.gjp.sync")
+        if denied:
+            return denied
+        try:
+            result = store.refresh_all_order_exec_states(limit=int(body.get("limit") or 50000))
+            return result
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/docs/purge-and-reabsorb":
+        # 危险：清空本地单据后重拉管家婆（保留商品/往来/库存账面需谨慎）
+        from .erp_rbac import require_boss_absorb
+
+        denied = require_boss_absorb(user)
+        if denied:
+            return denied
+        if not body.get("confirm"):
+            return {"ok": False, "error": "须传 confirm:true 确认清空单据并重拉"}
+        try:
+            with store._conn() as con:  # noqa: SLF001
+                n_docs = con.execute("SELECT COUNT(*) c FROM documents").fetchone()["c"]
+                con.execute("DELETE FROM stock_moves")
+                con.execute("DELETE FROM document_lines")
+                con.execute("DELETE FROM documents")
+                # 库存归零，避免旧过账残留（重拉后由正式单重建）
+                if body.get("reset_stock"):
+                    con.execute("UPDATE inventory SET qty=0")
+            from .gjp_one_click import one_click_absorb
+
+            absorb = one_click_absorb(
+                cfg,
+                do_export=bool(body.get("do_export", True)),
+                full_cover=True,
+                pagesize=int(body.get("pagesize") or 100),
+                detail_limit=int(body.get("detail_limit") or 80),
+                pending_limit=int(body.get("pending_limit") or 800),
+            )
+            refresh = store.refresh_all_order_exec_states()
+            return {
+                "ok": True,
+                "purged_docs": n_docs,
+                "absorb": absorb.get("summary") or absorb,
+                "refresh": refresh,
+            }
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/docs/force-complete":
+        try:
+            doc_id = int(body.get("id") or 0)
+            existing = store.get_document(doc_id)
+            denied = require_doc_write(user, str(existing.get("doc_type") or ""))
+            if denied:
+                return denied
+            doc = store.force_complete_order(doc_id, user=user)
             return {"ok": True, "doc": doc}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/docs/copy":
+        try:
+            doc_id = int(body.get("id") or 0)
+            existing = store.get_document(doc_id)
+            denied = require_doc_write(user, str(existing.get("doc_type") or ""))
+            if denied:
+                return denied
+            doc = store.copy_document(doc_id, user=user)
+            return {"ok": True, "doc": doc}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/docs/recall":
+        try:
+            doc_id = int(body.get("id") or 0)
+            existing = store.get_document(doc_id)
+            denied = require_doc_write(user, str(existing.get("doc_type") or ""))
+            if denied:
+                return denied
+            doc = store.recall_order(doc_id, user=user)
+            return {"ok": True, "doc": doc}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/docs/force-delete":
+        try:
+            doc_id = int(body.get("id") or 0)
+            existing = store.get_document(doc_id)
+            denied = require_doc_write(user, str(existing.get("doc_type") or ""))
+            if denied:
+                return denied
+            result = store.force_delete_document(doc_id, user=user)
+            return {"ok": True, **result}
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": str(e)}
 
@@ -892,23 +1039,31 @@ def handle_erp_post(
         return data
 
     if path == "/api/erp/absorb":
-        """一键吸收：导出 + 落盘包 + 网页增量 + 空明细补齐。"""
-        denied = require_perm(user, "erp.gjp.sync")
+        """一键吸收：导出 + 落盘包 + 全量单据状态覆盖 + 空明细补齐 + 订单状态重算。仅老板。"""
+        from .erp_rbac import require_boss_absorb
+
+        denied = require_boss_absorb(user)
         if denied:
             return denied
         from .gjp_one_click import one_click_absorb
 
         body = body if isinstance(body, dict) else {}
+        # 顶栏默认 full_cover；定时增量可传 full_cover:false
+        full_cover = body.get("full_cover", True) is not False
         result = one_click_absorb(
             cfg,
             do_export=body.get("export", True) is not False,
             do_pull=body.get("pull", True) is not False,
             do_live=body.get("live", True) is not False,
             do_pending=body.get("pending", True) is not False,
-            pagesize=int(body.get("pagesize") or 40),
-            detail_limit=int(body.get("detail_limit") or 15),
-            pending_limit=int(body.get("limit") or 120),
+            do_refresh_states=body.get("refresh_states", True) is not False,
+            full_cover=full_cover,
+            pagesize=int(body.get("pagesize") or (100 if full_cover else 40)),
+            detail_limit=int(body.get("detail_limit") or (80 if full_cover else 15)),
+            pending_limit=int(body.get("limit") or (800 if full_cover else 120)),
             workers=int(body.get("workers") or 6),
+            date_from=str(body.get("date_from") or "") or None,
+            date_to=str(body.get("date_to") or "") or None,
         )
         return {**result, "user": user, "snap": result.get("export")}
 
@@ -1255,6 +1410,16 @@ def handle_erp_post(
             return {"ok": True, "rows": rows, "user": user}
         except KeyError as e:
             return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/salespeople/sync_gjp":
+        from .erp_rbac import require_perm
+
+        denied = require_perm(user, "erp.operators")
+        if denied:
+            return denied
+        data = store.replace_salespeople_from_gjp()
+        data["user"] = user
+        return data
 
     if path.startswith("/api/erp/archives/"):
         from .archive_store import KIND_KEYS, ArchiveStore
