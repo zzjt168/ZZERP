@@ -317,8 +317,17 @@ def handle_erp_get(
     if path == "/api/erp/analysis":
         kind = _q1(query, "kind", "sales") or "sales"
         period = _q1(query, "period", "month") or "month"
-        data = _store(cfg).analysis_summary(kind, period=period)
+        dim = _q1(query, "dim", "overview") or "overview"
+        data = _store(cfg).analysis_summary(kind, period=period, dim=dim)
         return {"ok": True, **data, "user": user}
+
+    if path == "/api/erp/sales-report":
+        kind = _q1(query, "kind", "daily") or "daily"
+        period = _q1(query, "period", "month") or "month"
+        limit = int(_q1(query, "limit", "500") or 500)
+        data = _store(cfg).sales_report(kind, period=period, limit=limit)
+        data["user"] = user
+        return data
 
     if path == "/api/erp/docs":
         dtype = _q1(query, "type", "")

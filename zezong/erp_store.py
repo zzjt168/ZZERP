@@ -461,8 +461,11 @@ class ErpStore:
                 # 空库尚未建 product_units（由 goods_store 创建）
                 return qty_in, unit_in, (amt / qty_in if abs(qty_in) > 1e-12 else 0.0), ""
             if not urow:
-                # 宽松匹配：去掉括号说明，如 PCS（个）
+                # 宽松匹配：PCS（个）/ 包=袋=D / 箱=X
                 try:
+                    from .pack_unit_parse import canonical_unit_name
+
+                    want = canonical_unit_name(unit_in)
                     rows = con.execute(
                         "SELECT unit_name, rate, is_base FROM product_units WHERE product_id=?",
                         (pid,),
@@ -471,7 +474,12 @@ class ErpStore:
                     return qty_in, unit_in, (amt / qty_in if abs(qty_in) > 1e-12 else 0.0), ""
                 for r in rows:
                     un = str(r["unit_name"] or "")
-                    if un == unit_in or un.startswith(unit_in) or unit_in in un:
+                    if (
+                        un == unit_in
+                        or un.startswith(unit_in)
+                        or unit_in in un
+                        or canonical_unit_name(un) == want
+                    ):
                         urow = r
                         break
             if not urow:
@@ -1261,12 +1269,25 @@ class ErpStore:
             return d0, today.isoformat()
         if period == "month":
             return today.replace(day=1).isoformat(), today.isoformat()
+        if period == "last_month":
+            first_this = today.replace(day=1)
+            last_prev = first_this - timedelta(days=1)
+            first_prev = last_prev.replace(day=1)
+            return first_prev.isoformat(), last_prev.isoformat()
+        if period == "last_week":
+            this_monday = today - timedelta(days=today.weekday())
+            last_sunday = this_monday - timedelta(days=1)
+            last_monday = last_sunday - timedelta(days=6)
+            return last_monday.isoformat(), last_sunday.isoformat()
         if period == "quarter":
             qm = ((today.month - 1) // 3) * 3 + 1
             d0 = today.replace(month=qm, day=1).isoformat()
             return d0, today.isoformat()
         if period == "year":
             return today.replace(month=1, day=1).isoformat(), today.isoformat()
+        if period == "last_year":
+            y = today.year - 1
+            return date(y, 1, 1).isoformat(), date(y, 12, 31).isoformat()
         return None, None
 
     def list_documents(
@@ -3666,10 +3687,25 @@ class ErpStore:
                 )
             return out
 
-    def analysis_summary(self, kind: str = "sales", *, period: str = "month") -> dict[str, Any]:
-        """进货/销售分析摘要（基于 dashboard + 单据汇总）。"""
+    def analysis_summary(
+        self, kind: str = "sales", *, period: str = "month", dim: str = "overview"
+    ) -> dict[str, Any]:
+        """进货/销售分析摘要。
+
+        dim:
+          - overview：KPI + 热销（旧行为）
+          - salesperson / partner / product：对齐管家婆销售分析维度明细（含销售毛利）
+        """
         dash = self.dashboard(period=period)
         counts = dash.get("counts") or {}
+        dim = (dim or "overview").strip().lower()
+        if dim in {"salesman", "emp", "员工", "业务员"}:
+            dim = "salesperson"
+        if dim in {"customer", "客户"}:
+            dim = "partner"
+        if dim in {"goods", "sku", "商品"}:
+            dim = "product"
+
         if kind == "purchase":
             inbound_amt = 0.0
             with self._conn() as con:
@@ -3694,6 +3730,7 @@ class ErpStore:
             return {
                 "kind": "purchase",
                 "period": period,
+                "dim": dim,
                 "kpis": {
                     "inbound_amt": inbound_amt,
                     "payment_amt": dash.get("payment_amt"),
@@ -3705,15 +3742,20 @@ class ErpStore:
                 },
                 "trend": dash.get("trend") or [],
             }
-        return {
+
+        out: dict[str, Any] = {
             "kind": "sales",
             "period": period,
+            "dim": dim,
             "kpis": {
                 "sales_amt": dash.get("sales_amt"),
                 "sales_cost": dash.get("sales_cost"),
                 "receipt_amt": dash.get("receipt_amt"),
                 "expense_amt": dash.get("expense_amt"),
                 "profit": dash.get("profit_amt"),
+                "gross_profit": float(dash.get("sales_amt") or 0)
+                - float(dash.get("sales_cost") or 0),
+                "cost_missing": bool(dash.get("cost_missing")),
                 "counts": {
                     "so": counts.get("so"),
                     "outbound": counts.get("outbound"),
@@ -3722,14 +3764,291 @@ class ErpStore:
             },
             "hot_products": dash.get("hot_products") or [],
             "trend": dash.get("trend") or [],
+            "date_from": None,
+            "date_to": None,
+        }
+        d0, d1 = self.period_date_range(period)
+        out["date_from"], out["date_to"] = d0, d1
+        if dim in {"salesperson", "partner", "product"}:
+            out["rows"] = self._sales_analysis_dim_rows(dim, period)
+            out["totals"] = {
+                "sales_count": sum(int(r.get("sales_count") or 0) for r in out["rows"]),
+                "qty": sum(float(r.get("qty") or 0) for r in out["rows"]),
+                "sales_amt": sum(float(r.get("sales_amt") or 0) for r in out["rows"]),
+                "sales_cost": sum(float(r.get("sales_cost") or 0) for r in out["rows"]),
+                "gross_profit": sum(float(r.get("gross_profit") or 0) for r in out["rows"]),
+            }
+        return out
+
+    def _sales_analysis_dim_rows(self, dim: str, period: str) -> list[dict[str, Any]]:
+        """销售分析维度明细：实际销售额 / 销售成本 / 销售毛利。"""
+        d0, d1 = self.period_date_range(period)
+        where = "d.doc_type='outbound' AND d.status='confirmed'"
+        args: list[Any] = []
+        if d0 and d1:
+            where += " AND d.doc_date>=? AND d.doc_date<=?"
+            args.extend([d0, d1])
+
+        if dim == "salesperson":
+            key_sql = (
+                "COALESCE(NULLIF(TRIM(d.salesperson),''), NULLIF(TRIM(d.created_by),''), '(未填)')"
+            )
+            label = "salesperson"
+        elif dim == "partner":
+            key_sql = "COALESCE(NULLIF(TRIM(d.partner_name),''), '(未填往来)')"
+            label = "partner_name"
+        else:
+            # product：按明细行汇总
+            with self._conn() as con:
+                sql = f"""
+                SELECT COALESCE(NULLIF(TRIM(l.sku),''), '(无货号)') AS sku,
+                       COALESCE(NULLIF(TRIM(l.product_name),''), l.sku, '(未填)') AS product_name,
+                       COUNT(DISTINCT d.id) AS sales_count,
+                       COALESCE(SUM(l.qty),0) AS qty,
+                       COALESCE(SUM(l.amount),0) AS sales_amt,
+                       COALESCE(SUM(l.cost_total),0) AS sales_cost
+                FROM document_lines l
+                JOIN documents d ON d.id=l.document_id
+                WHERE {where}
+                GROUP BY 1, 2
+                ORDER BY sales_amt DESC
+                LIMIT 200
+                """
+                rows = con.execute(sql, args).fetchall()
+            out = []
+            for r in rows:
+                amt = float(r["sales_amt"] or 0)
+                cost = float(r["sales_cost"] or 0)
+                out.append(
+                    {
+                        "sku": r["sku"],
+                        "product_name": r["product_name"],
+                        "name": r["product_name"],
+                        "sales_count": int(r["sales_count"] or 0),
+                        "qty": float(r["qty"] or 0),
+                        "sales_amt": amt,
+                        "sales_cost": cost,
+                        "gross_profit": amt - cost,
+                    }
+                )
+            return out
+
+        with self._conn() as con:
+            sql = f"""
+            SELECT {key_sql} AS dim_key,
+                   COUNT(*) AS sales_count,
+                   COALESCE(SUM(d.total_qty),0) AS qty,
+                   COALESCE(SUM(d.total_amt),0) AS sales_amt,
+                   COALESCE(SUM(d.cost_total),0) AS sales_cost
+            FROM documents d
+            WHERE {where}
+            GROUP BY 1
+            ORDER BY sales_amt DESC
+            LIMIT 200
+            """
+            rows = con.execute(sql, args).fetchall()
+        out = []
+        for r in rows:
+            amt = float(r["sales_amt"] or 0)
+            cost = float(r["sales_cost"] or 0)
+            out.append(
+                {
+                    label: r["dim_key"],
+                    "name": r["dim_key"],
+                    "sales_count": int(r["sales_count"] or 0),
+                    "qty": float(r["qty"] or 0),
+                    "sales_amt": amt,
+                    "sales_cost": cost,
+                    "gross_profit": amt - cost,
+                }
+            )
+        return out
+
+    def sales_report(
+        self, kind: str = "daily", *, period: str = "month", limit: int = 500
+    ) -> dict[str, Any]:
+        """销售类报表（对齐管家婆：日报 / 排行 / 明细，不再互相借用同一薄页）。"""
+        kind = (kind or "daily").strip().lower()
+        if kind in {"r_sales_daily", "day", "日报"}:
+            kind = "daily"
+        if kind in {"r_sales_rank", "ranking", "排行"}:
+            kind = "rank"
+        if kind in {"r_sales_detail", "明细", "lines"}:
+            kind = "detail"
+        limit = max(1, min(int(limit or 500), 2000))
+        d0, d1 = self.period_date_range(period)
+        basis = "仅已过账销售单/销退；草稿不计"
+
+        if kind == "daily":
+            with self._conn() as con:
+                where = "d.status='confirmed' AND d.doc_type IN ('outbound','sales_return')"
+                args: list[Any] = []
+                if d0 and d1:
+                    where += " AND d.doc_date>=? AND d.doc_date<=?"
+                    args.extend([d0, d1])
+                rows = con.execute(
+                    f"""
+                    SELECT d.doc_date AS day,
+                           SUM(CASE WHEN d.doc_type='outbound' THEN 1 ELSE 0 END) AS out_cnt,
+                           SUM(CASE WHEN d.doc_type='sales_return' THEN 1 ELSE 0 END) AS ret_cnt,
+                           ROUND(SUM(CASE WHEN d.doc_type='outbound' THEN d.total_qty ELSE 0 END), 4) AS out_qty,
+                           ROUND(SUM(CASE WHEN d.doc_type='sales_return' THEN d.total_qty ELSE 0 END), 4) AS ret_qty,
+                           ROUND(SUM(CASE WHEN d.doc_type='outbound' THEN d.total_amt ELSE 0 END), 2) AS out_amt,
+                           ROUND(SUM(CASE WHEN d.doc_type='sales_return' THEN d.total_amt ELSE 0 END), 2) AS ret_amt,
+                           ROUND(SUM(CASE WHEN d.doc_type='outbound' THEN d.cost_total ELSE 0 END), 2) AS out_cost
+                    FROM documents d
+                    WHERE {where}
+                    GROUP BY d.doc_date
+                    ORDER BY d.doc_date DESC
+                    LIMIT ?
+                    """,
+                    (*args, limit),
+                ).fetchall()
+            out_rows = []
+            tot = {"out_amt": 0.0, "ret_amt": 0.0, "sales_amt": 0.0, "cost": 0.0, "gross": 0.0}
+            for r in rows:
+                out_amt = float(r["out_amt"] or 0)
+                ret_amt = float(r["ret_amt"] or 0)
+                sales = out_amt - ret_amt
+                cost = float(r["out_cost"] or 0)
+                gross = sales - cost
+                tot["out_amt"] += out_amt
+                tot["ret_amt"] += ret_amt
+                tot["sales_amt"] += sales
+                tot["cost"] += cost
+                tot["gross"] += gross
+                out_rows.append(
+                    {
+                        "day": r["day"],
+                        "out_cnt": int(r["out_cnt"] or 0),
+                        "ret_cnt": int(r["ret_cnt"] or 0),
+                        "out_qty": float(r["out_qty"] or 0),
+                        "ret_qty": float(r["ret_qty"] or 0),
+                        "out_amt": out_amt,
+                        "ret_amt": ret_amt,
+                        "sales_amt": round(sales, 2),
+                        "cost": round(cost, 2),
+                        "gross_profit": round(gross, 2),
+                    }
+                )
+            return {
+                "ok": True,
+                "kind": "daily",
+                "title": "销售日报",
+                "period": period,
+                "date_from": d0,
+                "date_to": d1,
+                "note": f"{basis}。每日：出库−销退=实际销售；毛利=实际销售−出库成本。",
+                "columns": [
+                    "日期", "出库单", "销退单", "出库数量", "销退数量",
+                    "出库金额", "销退金额", "实际销售", "销售成本", "销售毛利",
+                ],
+                "rows": out_rows,
+                "totals": {k: round(v, 2) for k, v in tot.items()},
+                "basis": "confirmed_only",
+            }
+
+        if kind == "rank":
+            rows = self._sales_analysis_dim_rows("product", period)
+            # 加名次与占比
+            total_amt = sum(float(r.get("sales_amt") or 0) for r in rows) or 1.0
+            ranked = []
+            for i, r in enumerate(rows[:limit], start=1):
+                amt = float(r.get("sales_amt") or 0)
+                ranked.append(
+                    {
+                        **r,
+                        "rank": i,
+                        "share_pct": round(100.0 * amt / total_amt, 2),
+                    }
+                )
+            return {
+                "ok": True,
+                "kind": "rank",
+                "title": "销售排行报表（按商品）",
+                "period": period,
+                "date_from": d0,
+                "date_to": d1,
+                "note": f"{basis}。按商品实际销售金额排序；可切销售分析看业务员/客户维度。",
+                "columns": [
+                    "名次", "货号", "商品", "笔数", "数量", "销售额", "成本", "毛利", "占比%",
+                ],
+                "rows": ranked,
+                "totals": {
+                    "sales_amt": round(sum(float(r.get("sales_amt") or 0) for r in ranked), 2),
+                    "sales_cost": round(sum(float(r.get("sales_cost") or 0) for r in ranked), 2),
+                    "gross_profit": round(sum(float(r.get("gross_profit") or 0) for r in ranked), 2),
+                },
+                "basis": "confirmed_only",
+            }
+
+        # detail
+        with self._conn() as con:
+            where = "d.doc_type='outbound' AND d.status='confirmed'"
+            args2: list[Any] = []
+            if d0 and d1:
+                where += " AND d.doc_date>=? AND d.doc_date<=?"
+                args2.extend([d0, d1])
+            rows = con.execute(
+                f"""
+                SELECT d.doc_date, d.doc_no, d.partner_name,
+                       COALESCE(NULLIF(TRIM(d.salesperson),''), NULLIF(TRIM(d.created_by),''), '') AS salesperson,
+                       l.sku, l.product_name, l.unit, l.qty, l.price, l.amount,
+                       COALESCE(l.cost_price,0) AS cost_price,
+                       COALESCE(l.cost_total,0) AS cost_total,
+                       d.warehouse
+                FROM document_lines l
+                JOIN documents d ON d.id=l.document_id
+                WHERE {where}
+                ORDER BY d.doc_date DESC, d.id DESC, l.id
+                LIMIT ?
+                """,
+                (*args2, limit),
+            ).fetchall()
+        out_rows = []
+        for r in rows:
+            amt = float(r["amount"] or 0)
+            cost = float(r["cost_total"] or 0)
+            out_rows.append(
+                {
+                    "doc_date": r["doc_date"],
+                    "doc_no": r["doc_no"],
+                    "partner_name": r["partner_name"] or "",
+                    "salesperson": r["salesperson"] or "",
+                    "sku": r["sku"] or "",
+                    "product_name": r["product_name"] or "",
+                    "unit": r["unit"] or "",
+                    "qty": float(r["qty"] or 0),
+                    "price": float(r["price"] or 0),
+                    "amount": amt,
+                    "cost_price": float(r["cost_price"] or 0),
+                    "cost_total": cost,
+                    "gross_profit": round(amt - cost, 2),
+                    "warehouse": r["warehouse"] or "",
+                }
+            )
+        return {
+            "ok": True,
+            "kind": "detail",
+            "title": "销售明细表",
+            "period": period,
+            "date_from": d0,
+            "date_to": d1,
+            "note": f"{basis}。行级出库明细（含成本/毛利）；最多 {limit} 行。",
+            "columns": [
+                "日期", "单号", "客户", "业务员", "货号", "商品", "单位",
+                "数量", "单价", "金额", "成本价", "成本额", "毛利", "仓库",
+            ],
+            "rows": out_rows,
+            "basis": "confirmed_only",
         }
 
     def finance_statements(self, kind: str = "pl", *, period: str = "month") -> dict[str, Any]:
         """三大报表（进销存口径硬刷版，非完整会计准则，但数字来自真实单据）。
 
-        - pl 利润表：收入 − 成本 − 费用
+        - pl 利润表：收入 − 成本 − 费用（含其他收入、上期对比）
         - balance 资产负债表：存货+应收+现金 vs 应付+权益（轧差）
-        - cf 现金流量表：收款 − 付款 − 费用
+        - cf 现金流量表：收款 − 付款 − 费用 + 其他收入
         """
         kind = (kind or "pl").strip().lower()
         if kind in {"r_pl", "profit", "income_statement"}:
@@ -3740,6 +4059,8 @@ class ErpStore:
             kind = "cf"
 
         dash = self.dashboard(period=period)
+        prev_period = self._prev_period_key(period)
+        prev_dash = self.dashboard(period=prev_period) if prev_period else {}
         ar = sum(float(r.get("balance") or 0) for r in self.partner_balances("customer") if float(r.get("balance") or 0) > 0)
         ap = sum(float(r.get("balance") or 0) for r in self.partner_balances("supplier") if float(r.get("balance") or 0) > 0)
         inv_amt = 0.0
@@ -3760,86 +4081,193 @@ class ErpStore:
             cash = float(m.get("bank_balance") or 0) + float(m.get("cash_on_hand") or 0)
         except Exception:  # noqa: BLE001
             cash = 0.0
+        # 结算账户期初/余额作补充口径
+        settle_cash = 0.0
+        try:
+            settle = self.get_setting("archive_settle") or {}
+            rows_s = settle.get("rows") if isinstance(settle, dict) else settle
+            for r in rows_s or []:
+                settle_cash += float(r.get("balance") or r.get("opening") or 0)
+        except Exception:  # noqa: BLE001
+            settle_cash = 0.0
+        if abs(cash) < 0.01 and abs(settle_cash) > 0.01:
+            cash = settle_cash
 
         sales = float(dash.get("sales_amt") or 0)
         cost = float(dash.get("sales_cost") or 0)
         expense = float(dash.get("expense_amt") or 0)
         receipt = float(dash.get("receipt_amt") or 0)
         payment = float(dash.get("payment_amt") or 0)
-        profit = float(dash.get("profit_amt") or (sales - cost - expense))
+        d0, d1 = self.period_date_range(period)
+        with self._conn() as con:
+            if d0 and d1:
+                oi = con.execute(
+                    "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
+                    "WHERE doc_type='other_income' AND status='confirmed' AND doc_date>=? AND doc_date<=?",
+                    (d0, d1),
+                ).fetchone()
+                og = con.execute(
+                    "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
+                    "WHERE doc_type='outbound' AND status='confirmed' AND doc_date>=? AND doc_date<=?",
+                    (d0, d1),
+                ).fetchone()
+                sr = con.execute(
+                    "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
+                    "WHERE doc_type='sales_return' AND status='confirmed' AND doc_date>=? AND doc_date<=?",
+                    (d0, d1),
+                ).fetchone()
+            else:
+                oi = con.execute(
+                    "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
+                    "WHERE doc_type='other_income' AND status='confirmed'"
+                ).fetchone()
+                og = con.execute(
+                    "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
+                    "WHERE doc_type='outbound' AND status='confirmed'"
+                ).fetchone()
+                sr = con.execute(
+                    "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
+                    "WHERE doc_type='sales_return' AND status='confirmed'"
+                ).fetchone()
+            other_income = float(oi["s"] or 0)
+            sales_gross = float(og["s"] or 0)
+            sales_return = float(sr["s"] or 0)
+
+        gross = sales - cost
+        profit = sales - cost - expense + other_income
         cost_missing = bool(dash.get("cost_missing"))
         basis = "仅已过账单据（confirmed）；草稿不计入"
 
         if kind == "pl":
+            p_sales = float(prev_dash.get("sales_amt") or 0) if prev_dash else None
+            p_cost = float(prev_dash.get("sales_cost") or 0) if prev_dash else None
+            p_exp = float(prev_dash.get("expense_amt") or 0) if prev_dash else None
+            p_profit = float(prev_dash.get("profit_amt") or 0) if prev_dash else None
             rows = [
-                {"item": "一、营业收入（销售出库−销退）", "amount": round(sales, 2)},
-                {"item": "减：营业成本（销售单 cost_total）", "amount": round(cost, 2)},
-                {"item": "减：期间费用（其他费用单）", "amount": round(expense, 2)},
-                {"item": "二、营业利润", "amount": round(profit, 2)},
+                {"item": "一、营业收入", "amount": round(sales, 2), "prev": p_sales, "level": 0},
+                {"item": "　　其中：销售出库", "amount": round(sales_gross, 2), "level": 1},
+                {"item": "　　减：销售退货", "amount": round(sales_return, 2), "level": 1},
+                {"item": "减：营业成本", "amount": round(cost, 2), "prev": p_cost, "level": 0},
+                {"item": "二、销售毛利", "amount": round(gross, 2), "level": 0, "bold": True},
+                {"item": "加：其他收入", "amount": round(other_income, 2), "level": 0},
+                {"item": "减：期间费用（其他费用单）", "amount": round(expense, 2), "prev": p_exp, "level": 0},
+                {"item": "三、营业利润", "amount": round(profit, 2), "prev": p_profit, "level": 0, "bold": True},
             ]
             note = (
-                f"{basis}。公式：利润=收入−销货成本−费用。"
+                f"{basis}。公式：毛利=（出库−销退）−成本；利润=毛利+其他收入−费用。"
+                + (f" 对比期间：{prev_period}。" if prev_period else "")
                 + (" ⚠销售成本尚未同步，利润偏高，勿当正式决算。" if cost_missing else "")
-                + " 非完整会计准则总账利润表。"
+                + " 进销存口径，非完整会计准则总账利润表。"
             )
             return {
                 "ok": True,
                 "kind": "pl",
                 "title": "利润表（进销存口径）",
                 "period": period,
+                "prev_period": prev_period,
+                "date_from": d0,
+                "date_to": d1,
                 "note": note,
-                "formula": "profit = (outbound − sales_return) − outbound.cost_total − other_expense",
+                "formula": "gross = (outbound − sales_return) − cost; profit = gross + other_income − expense",
                 "cost_missing": cost_missing,
                 "basis": "confirmed_only",
                 "rows": rows,
-                "kpis": {"sales": sales, "cost": cost, "expense": expense, "profit": profit},
+                "kpis": {
+                    "sales": sales,
+                    "sales_gross": sales_gross,
+                    "sales_return": sales_return,
+                    "cost": cost,
+                    "gross": gross,
+                    "other_income": other_income,
+                    "expense": expense,
+                    "profit": profit,
+                    "prev_profit": p_profit,
+                },
             }
 
         if kind == "cf":
-            net = receipt - payment - expense
+            net = receipt + other_income - payment - expense
             rows = [
-                {"item": "经营活动：销售收款", "amount": round(receipt, 2)},
-                {"item": "经营活动：采购付款", "amount": round(-payment, 2)},
-                {"item": "经营活动：费用支出", "amount": round(-expense, 2)},
-                {"item": "现金净增加额（单据口径）", "amount": round(net, 2)},
-                {"item": "期末货币资金（资金台账）", "amount": round(cash, 2)},
+                {"item": "一、经营活动现金流入", "amount": round(receipt + other_income, 2), "bold": True},
+                {"item": "　　销售收款", "amount": round(receipt, 2)},
+                {"item": "　　其他收入", "amount": round(other_income, 2)},
+                {"item": "二、经营活动现金流出", "amount": round(-(payment + expense), 2), "bold": True},
+                {"item": "　　采购付款", "amount": round(-payment, 2)},
+                {"item": "　　费用支出", "amount": round(-expense, 2)},
+                {"item": "三、现金净增加额", "amount": round(net, 2), "bold": True},
+                {"item": "四、期末货币资金", "amount": round(cash, 2), "bold": True},
             ]
             return {
                 "ok": True,
                 "kind": "cf",
                 "title": "现金流量表（进销存口径）",
                 "period": period,
-                "note": f"{basis}。净增加=收款−付款−费用；期末现金取资金台账（可与净增加不一致，因台账可手工改）。",
-                "formula": "net = receipt − payment − expense; ending_cash = cashflow.bank + cash_on_hand",
+                "prev_period": prev_period,
+                "date_from": d0,
+                "date_to": d1,
+                "note": f"{basis}。净增加=收款+其他收入−付款−费用；期末现金优先资金台账，否则结算账户余额合计。",
+                "formula": "net = receipt + other_income − payment − expense",
                 "basis": "confirmed_only",
                 "rows": rows,
-                "kpis": {"receipt": receipt, "payment": payment, "expense": expense, "net": net, "cash": cash},
+                "kpis": {
+                    "receipt": receipt,
+                    "other_income": other_income,
+                    "payment": payment,
+                    "expense": expense,
+                    "net": net,
+                    "cash": cash,
+                    "settle_cash": settle_cash,
+                },
             }
 
-        # balance
+        # balance — 左右对照结构
         assets = inv_amt + ar + cash
         liab = ap
         equity = assets - liab
         rows = [
-            {"item": "流动资产：货币资金", "amount": round(cash, 2), "side": "资产"},
-            {"item": "流动资产：应收账款", "amount": round(ar, 2), "side": "资产"},
-            {"item": "流动资产：存货（qty×商品成本）", "amount": round(inv_amt, 2), "side": "资产"},
-            {"item": "资产合计", "amount": round(assets, 2), "side": "资产"},
-            {"item": "流动负债：应付账款", "amount": round(liab, 2), "side": "负债"},
-            {"item": "所有者权益（轧差，非法定资本）", "amount": round(equity, 2), "side": "权益"},
-            {"item": "负债和权益合计", "amount": round(liab + equity, 2), "side": "负债权益"},
+            {"item": "流动资产", "amount": None, "side": "资产", "section": True},
+            {"item": "　货币资金", "amount": round(cash, 2), "side": "资产"},
+            {"item": "　应收账款", "amount": round(ar, 2), "side": "资产"},
+            {"item": "　存货", "amount": round(inv_amt, 2), "side": "资产"},
+            {"item": "资产合计", "amount": round(assets, 2), "side": "资产", "bold": True},
+            {"item": "流动负债", "amount": None, "side": "负债", "section": True},
+            {"item": "　应付账款", "amount": round(liab, 2), "side": "负债"},
+            {"item": "负债合计", "amount": round(liab, 2), "side": "负债", "bold": True},
+            {"item": "所有者权益（轧差）", "amount": round(equity, 2), "side": "权益", "bold": True},
+            {"item": "负债和权益合计", "amount": round(liab + equity, 2), "side": "负债权益", "bold": True},
         ]
         return {
             "ok": True,
             "kind": "balance",
             "title": "资产负债表（进销存口径）",
             "period": period,
-            "note": f"{basis}。资产=存货+应收+资金台账现金；应收/应付见对账公式；权益=资产−负债（轧差试算，非完整所有者权益）。",
-            "formula": "assets = inv(qty×cost) + AR + cash; equity = assets − AP",
+            "prev_period": prev_period,
+            "note": f"{basis}。资产=存货+应收+现金；权益=资产−负债（轧差试算，非法定资本）。",
+            "formula": "assets = inv + AR + cash; equity = assets − AP",
             "basis": "confirmed_only",
             "rows": rows,
-            "kpis": {"assets": assets, "liabilities": liab, "equity": equity, "inventory": inv_amt, "ar": ar, "ap": ap, "cash": cash},
+            "kpis": {
+                "assets": assets,
+                "liabilities": liab,
+                "equity": equity,
+                "inventory": inv_amt,
+                "ar": ar,
+                "ap": ap,
+                "cash": cash,
+            },
         }
+
+    @staticmethod
+    def _prev_period_key(period: str) -> str | None:
+        """粗略上期：month→上月用 last_month；today→yesterday；其余返回 None。"""
+        p = (period or "month").strip().lower()
+        mapping = {
+            "today": "yesterday",
+            "month": "last_month",
+            "week": "last_week",
+            "year": "last_year",
+        }
+        return mapping.get(p)
 
     def voucher_ledger(self, *, limit: int = 200) -> dict[str, Any]:
         """凭证簿：手工凭证单 + 由进销存单据自动生成的分录预览。"""

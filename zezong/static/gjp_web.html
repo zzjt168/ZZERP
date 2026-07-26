@@ -508,6 +508,31 @@
         </div>
       </section>
 
+      <!-- 客户/供应商分类（对齐管家婆树形分类） -->
+      <section class="panel" id="panelPartnerClass" data-key="partner_class">
+        <div class="toolbar" style="flex-wrap:wrap;gap:8px">
+          <button type="button" class="btn-red" id="btnPcAddRoot">＋ 新增一级分类</button>
+          <button type="button" class="btn-ghost" id="btnPcClear">清空分类</button>
+          <button type="button" class="btn-ghost" id="btnPcSyncGjp" title="用管家婆名单重置">吸收管家婆分类</button>
+          <span style="flex:1"></span>
+          <input type="search" id="pcQ" placeholder="输入分类名称关键字查询" style="min-width:220px;max-width:320px"/>
+          <button type="button" class="btn-ghost" id="btnPcRefresh">刷新</button>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden;margin-top:10px">
+          <div class="table-wrap">
+            <table class="gjp" id="pcTable">
+              <thead>
+                <tr>
+                  <th>分类名称 <span class="muted" style="font-weight:400">（如何拖动调整分类顺序？按住行拖动）</span></th>
+                  <th style="width:220px">操作</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <!-- 岗位权限弹窗 -->
       <div class="modal-mask" id="postPermMask" style="display:none" aria-hidden="true">
         <div class="modal-card post-perm-modal">
@@ -674,7 +699,14 @@
           <strong id="reportTitle">报表</strong>
           <button type="button" class="btn-ghost" id="btnReportRefresh">刷新</button>
         </div>
+        <div id="reportSaTabs" class="sa-tabs" style="display:none">
+          <button type="button" data-sa-dim="overview" class="on">概况</button>
+          <button type="button" data-sa-dim="partner">客户</button>
+          <button type="button" data-sa-dim="salesperson">业务员</button>
+          <button type="button" data-sa-dim="product">商品</button>
+        </div>
         <div class="card" id="reportKpis" style="margin-bottom:12px;display:none"></div>
+        <div class="card" id="reportRank" style="display:none;margin-bottom:12px"></div>
         <div class="card" style="overflow:auto">
           <table class="data" id="reportTable">
             <thead id="reportHead"></thead>
@@ -754,6 +786,9 @@
   let ovCache = null;
   let docsPeriod = 'all';
   let partnerKind = 'customer';
+  let partnerClassKind = 'customer';
+  let partnerClassCanManage = true;
+  let _pcDragId = '';
   let docsType = '';
   let docsStatus = '';
   let docsLabel = '全部单据';
@@ -777,6 +812,7 @@
   let goodsTotal = 0;
   let goodsCatsCache = [];
   let reportMode = ''; // customer_recon | supplier_recon | sales_analysis | purchase_analysis | so_exec | po_exec
+  let reportSaDim = 'salesperson'; // 销售分析默认业务员（对齐管家婆高频用法）
   let reportBorrowed = false;
   let _reportLoadSeq = 0;
   let _soonLoadSeq = 0;
@@ -1743,8 +1779,7 @@
       return;
     }
     if (id === 'customer_category' || id === 'supplier_category') {
-      const mode = id === 'supplier_category' ? 'partner_cat_supplier' : 'partner_cat_customer';
-      openReportTab(id, it.title || id, mode, false);
+      openPartnerClass(id === 'supplier_category' ? 'supplier' : 'customer', it.title || id);
       return;
     }
     if (id === 'doc_stats') {
@@ -1841,7 +1876,9 @@
       if (id === 'r_po_exec' || id === 'r_po_track') { mode = 'po_exec'; borrowed = id !== 'po_exec'; }
       if (id === 'r_overdue' || id === 'overdue_arap') { mode = 'overdue_arap'; borrowed = false; }
       if (id === 'r_purchase_trend' || id === 'r_purchase_detail') { mode = 'purchase_analysis'; borrowed = true; }
-      if (id === 'r_sales_daily' || id === 'r_sales_rank' || id === 'r_sales_detail') { mode = 'sales_analysis'; borrowed = true; }
+      if (id === 'r_sales_daily') { mode = 'r_sales_daily'; }
+      if (id === 'r_sales_rank') { mode = 'r_sales_rank'; }
+      if (id === 'r_sales_detail') { mode = 'r_sales_detail'; }
       openReportTab(id, it.title || id, mode, borrowed);
       return;
     }
@@ -2357,6 +2394,9 @@
       r_balance: '资产负债表',
       r_pl: '利润表',
       r_cf: '现金流量表',
+      r_sales_daily: '销售日报',
+      r_sales_rank: '销售排行报表',
+      r_sales_detail: '销售明细表',
       turnover: '库存周转率报表',
       warehouse_summary: '库存分布表',
       doc_stats: '单据综合统计',
@@ -2376,7 +2416,11 @@
     kpis.innerHTML = '';
     head.innerHTML = '';
     tb.innerHTML = '<tr><td class="empty">加载中…</td></tr>';
-    const beginPaint = () => {
+    if ($('reportSaTabs') && reportMode !== 'sales_analysis') $('reportSaTabs').style.display = 'none';
+    if ($('reportRank') && reportMode !== 'sales_analysis') {
+      $('reportRank').style.display = 'none';
+      $('reportRank').innerHTML = '';
+    }    const beginPaint = () => {
       if (!stillMine()) return false;
       tb.innerHTML = '';
       return true;
@@ -2539,15 +2583,112 @@
         if (!j.ok) { tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`; return; }
         $('reportTitle').textContent = j.title || titleMap[reportMode];
         kpis.style.display = '';
-        kpis.innerHTML = `<div style="color:#64748b;font-size:13px">${j.note || ''} · 期间 ${j.period || period}${j.formula ? '<br/><code style="font-size:12px">' + j.formula + '</code>' : ''}${j.cost_missing ? '<br/><span style="color:#b91c1c">成本未同步，利润勿作决算依据</span>' : ''}</div>`;
-        head.innerHTML = '<tr><th>项目</th><th style="text-align:right">金额</th></tr>';
+        const k = j.kpis || {};
+        const range = (j.date_from && j.date_to) ? (`${j.date_from} ~ ${j.date_to}`) : (j.period || period);
+        let kpiBits = '';
+        if (kind === 'pl') {
+          kpiBits = `<div>营业收入 <strong>${money(k.sales)}</strong></div>
+            <div>毛利 <strong>${money(k.gross)}</strong></div>
+            <div style="color:#0f766e">营业利润 <strong>${money(k.profit)}</strong></div>
+            ${k.prev_profit != null ? `<div style="color:#64748b">上期利润 ${money(k.prev_profit)}</div>` : ''}`;
+        } else if (kind === 'cf') {
+          kpiBits = `<div>收款 <strong>${money(k.receipt)}</strong></div>
+            <div>付款 <strong>${money(k.payment)}</strong></div>
+            <div>净增加 <strong>${money(k.net)}</strong></div>
+            <div>期末现金 <strong>${money(k.cash)}</strong></div>`;
+        } else {
+          kpiBits = `<div>资产 <strong>${money(k.assets)}</strong></div>
+            <div>负债 <strong>${money(k.liabilities)}</strong></div>
+            <div>权益 <strong>${money(k.equity)}</strong></div>
+            <div>存货 <strong>${money(k.inventory)}</strong></div>`;
+        }
+        kpis.innerHTML = `<div style="display:flex;gap:22px;flex-wrap:wrap;margin-bottom:8px">${kpiBits}</div>
+          <div style="color:#64748b;font-size:13px">${j.note || ''} · ${range}${j.cost_missing ? '<br/><span style="color:#b91c1c">成本未同步，利润勿作决算依据</span>' : ''}</div>`;
+        const hasPrev = (j.rows || []).some((r) => r.prev != null);
+        head.innerHTML = hasPrev
+          ? '<tr><th>项目</th><th style="text-align:right">本期</th><th style="text-align:right">上期</th><th style="text-align:right">增减</th></tr>'
+          : '<tr><th>项目</th><th style="text-align:right">金额</th></tr>';
         (j.rows || []).forEach((r) => {
           const tr = document.createElement('tr');
-          const bold = String(r.item || '').includes('合计') || String(r.item || '').startsWith('二、') || String(r.item || '').includes('净增加');
-          tr.innerHTML = `<td${bold ? ' style="font-weight:600"' : ''}>${r.item || ''}</td><td style="text-align:right${bold ? ';font-weight:600' : ''}">${money(r.amount)}</td>`;
+          const bold = r.bold || String(r.item || '').includes('合计') || /^[一二三四五]、/.test(String(r.item || ''));
+          const section = r.section || r.amount == null;
+          const st = bold ? 'font-weight:600' : '';
+          if (section) {
+            tr.innerHTML = hasPrev
+              ? `<td colspan="4" style="background:#f8fafc;font-weight:600">${r.item || ''}</td>`
+              : `<td colspan="2" style="background:#f8fafc;font-weight:600">${r.item || ''}</td>`;
+          } else if (hasPrev) {
+            const prev = r.prev;
+            const delta = prev != null ? (Number(r.amount || 0) - Number(prev)) : null;
+            tr.innerHTML = `<td style="${st}">${r.item || ''}</td>
+              <td style="text-align:right;${st}">${money(r.amount)}</td>
+              <td style="text-align:right;color:#64748b">${prev != null ? money(prev) : '—'}</td>
+              <td style="text-align:right;color:${delta != null && delta < 0 ? '#b91c1c' : '#0f766e'}">${delta != null ? money(delta) : '—'}</td>`;
+          } else {
+            tr.innerHTML = `<td style="${st}">${r.item || ''}</td><td style="text-align:right;${st}">${money(r.amount)}</td>`;
+          }
           tb.appendChild(tr);
         });
-        if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="2" class="empty">暂无数据</td></tr>';
+        if (!(j.rows || []).length) tb.innerHTML = `<tr><td colspan="${hasPrev ? 4 : 2}" class="empty">暂无数据</td></tr>`;
+        return;
+      }
+      if (reportMode === 'r_sales_daily' || reportMode === 'r_sales_rank' || reportMode === 'r_sales_detail') {
+        const kindMap = { r_sales_daily: 'daily', r_sales_rank: 'rank', r_sales_detail: 'detail' };
+        const sk = kindMap[reportMode] || 'daily';
+        const j = await api('/api/erp/sales-report?kind=' + sk + '&period=' + encodeURIComponent(period || 'month') + '&limit=500');
+        if (!beginPaint()) return;
+        if (!j.ok) { tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`; return; }
+        $('reportTitle').textContent = j.title || titleMap[reportMode];
+        kpis.style.display = '';
+        const tot = j.totals || {};
+        const range = (j.date_from && j.date_to) ? (`${j.date_from} ~ ${j.date_to}`) : '';
+        if (sk === 'daily') {
+          kpis.innerHTML = `<div style="display:flex;gap:22px;flex-wrap:wrap">
+            <div>实际销售 <strong>${money(tot.sales_amt)}</strong></div>
+            <div>成本 <strong>${money(tot.cost)}</strong></div>
+            <div style="color:#0f766e">毛利 <strong>${money(tot.gross)}</strong></div>
+            <div style="color:#94a3b8;font-size:12px">${range}</div>
+          </div><div style="color:#64748b;font-size:13px;margin-top:6px">${j.note || ''}</div>`;
+          head.innerHTML = '<tr><th>日期</th><th>出库单</th><th>销退</th><th>出库数量</th><th>销退数量</th><th>出库金额</th><th>销退金额</th><th>实际销售</th><th>成本</th><th>毛利</th></tr>';
+          (j.rows || []).forEach((r) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${r.day || ''}</td><td>${r.out_cnt || 0}</td><td>${r.ret_cnt || 0}</td>
+              <td>${Number(r.out_qty || 0).toLocaleString('zh-CN')}</td><td>${Number(r.ret_qty || 0).toLocaleString('zh-CN')}</td>
+              <td>${money(r.out_amt)}</td><td>${money(r.ret_amt)}</td><td><strong>${money(r.sales_amt)}</strong></td>
+              <td>${money(r.cost)}</td><td style="color:#0f766e">${money(r.gross_profit)}</td>`;
+            tb.appendChild(tr);
+          });
+          if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="10" class="empty">本期暂无出库/销退</td></tr>';
+        } else if (sk === 'rank') {
+          kpis.innerHTML = `<div style="display:flex;gap:22px;flex-wrap:wrap">
+            <div>销售额合计 <strong>${money(tot.sales_amt)}</strong></div>
+            <div>成本 <strong>${money(tot.sales_cost)}</strong></div>
+            <div style="color:#0f766e">毛利 <strong>${money(tot.gross_profit)}</strong></div>
+            <div style="color:#94a3b8;font-size:12px">${range}</div>
+          </div><div style="color:#64748b;font-size:13px;margin-top:6px">${j.note || ''}</div>`;
+          head.innerHTML = '<tr><th>名次</th><th>货号</th><th>商品</th><th>笔数</th><th>数量</th><th>销售额</th><th>成本</th><th>毛利</th><th>占比%</th></tr>';
+          (j.rows || []).forEach((r) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${r.rank || ''}</td><td>${r.sku || ''}</td><td>${r.product_name || r.name || ''}</td>
+              <td>${r.sales_count || 0}</td><td>${Number(r.qty || 0).toLocaleString('zh-CN')}</td>
+              <td>${money(r.sales_amt)}</td><td>${money(r.sales_cost)}</td><td><strong>${money(r.gross_profit)}</strong></td>
+              <td>${r.share_pct != null ? r.share_pct + '%' : '—'}</td>`;
+            tb.appendChild(tr);
+          });
+          if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="9" class="empty">暂无排行数据</td></tr>';
+        } else {
+          kpis.innerHTML = `<div style="color:#64748b;font-size:13px">${j.note || ''} · ${range} · 共 ${(j.rows || []).length} 行</div>`;
+          head.innerHTML = '<tr><th>日期</th><th>单号</th><th>客户</th><th>业务员</th><th>货号</th><th>商品</th><th>数量</th><th>单价</th><th>金额</th><th>成本</th><th>毛利</th><th>仓库</th></tr>';
+          (j.rows || []).forEach((r) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${r.doc_date || ''}</td><td>${r.doc_no || ''}</td><td>${r.partner_name || ''}</td>
+              <td>${r.salesperson || ''}</td><td>${r.sku || ''}</td><td>${r.product_name || ''}</td>
+              <td>${Number(r.qty || 0).toLocaleString('zh-CN')}</td><td>${money(r.price)}</td><td>${money(r.amount)}</td>
+              <td>${money(r.cost_total)}</td><td style="color:#0f766e">${money(r.gross_profit)}</td><td>${r.warehouse || ''}</td>`;
+            tb.appendChild(tr);
+          });
+          if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="12" class="empty">暂无销售明细</td></tr>';
+        }
         return;
       }
       const bizKinds = ['brand','price_level','stock_history','r_stock_hist','r_sales_perf','r_repurchase','r_op_daily','r_tier','r_income','operators','turnover'];
@@ -2671,43 +2812,132 @@
       }
       if (reportMode === 'sales_analysis' || reportMode === 'purchase_analysis') {
         const kind = reportMode === 'purchase_analysis' ? 'purchase' : 'sales';
-        const j = await api('/api/erp/analysis?kind=' + kind + '&period=' + encodeURIComponent(period || 'month'));
+        const saTabs = $('reportSaTabs');
+        const rank = $('reportRank');
+        if (kind === 'sales') {
+          if (saTabs) {
+            saTabs.style.display = '';
+            saTabs.querySelectorAll('button').forEach((b) => {
+              b.classList.toggle('on', b.dataset.saDim === reportSaDim);
+            });
+          }
+        } else if (saTabs) {
+          saTabs.style.display = 'none';
+        }
+        const dimQ = kind === 'sales' ? ('&dim=' + encodeURIComponent(reportSaDim || 'salesperson')) : '';
+        const j = await api('/api/erp/analysis?kind=' + kind + '&period=' + encodeURIComponent(period || 'month') + dimQ);
         if (!beginPaint()) return;
         const k = j.kpis || {};
         kpis.style.display = '';
         if (kind === 'purchase') {
+          if (rank) { rank.style.display = 'none'; rank.innerHTML = ''; }
           kpis.innerHTML = `<div style="display:flex;gap:24px;flex-wrap:wrap">
             <div>进货金额 <strong>${money(k.inbound_amt)}</strong></div>
             <div>付款 <strong>${money(k.payment_amt)}</strong></div>
             <div>进货订单 ${(k.counts || {}).po || 0} · 进货单 ${(k.counts || {}).inbound || 0}</div>
           </div>`;
-        } else {
-          kpis.innerHTML = `<div style="display:flex;gap:24px;flex-wrap:wrap">
-            <div>销售收入 <strong>${money(k.sales_amt)}</strong></div>
-            <div>销售成本 <strong>${money(k.sales_cost)}</strong></div>
-            <div>收款 <strong>${money(k.receipt_amt)}</strong></div>
-            <div>利润 <strong>${money(k.profit)}</strong></div>
-          </div>`;
-        }
-        head.innerHTML = '<tr><th>#</th><th>月份</th><th>销售额</th><th>备注</th></tr>';
-        const trend = j.trend || [];
-        trend.forEach((r, i) => {
-          const tr = document.createElement('tr');
-          tr.innerHTML = `<td>${i + 1}</td><td>${r.ym || r.month || r.label || ''}</td><td>${money(r.amt != null ? r.amt : r.sales_amt)}</td><td></td>`;
-          tb.appendChild(tr);
-        });
-        const hot = j.hot_products || [];
-        if (hot.length) {
-          head.innerHTML = '<tr><th>#</th><th>热销品</th><th>数量</th><th>金额</th></tr>';
+          head.innerHTML = '<tr><th>#</th><th>月份</th><th>销售额</th><th>备注</th></tr>';
           tb.innerHTML = '';
-          hot.forEach((r, i) => {
+          (j.trend || []).forEach((r, i) => {
             const tr = document.createElement('tr');
-            tr.innerHTML = `<td>${i + 1}</td><td>${r.name || r.sku || ''}</td><td>${Number(r.qty || 0).toFixed(2)}</td><td>${money(r.amt)}</td>`;
+            tr.innerHTML = `<td>${i + 1}</td><td>${r.ym || r.month || r.label || ''}</td><td>${money(r.amt != null ? r.amt : r.sales_amt)}</td><td></td>`;
             tb.appendChild(tr);
           });
-        } else if (!trend.length) {
-          tb.innerHTML = '<tr><td colspan="4" class="empty">暂无分析数据</td></tr>';
+          if (!(j.trend || []).length) tb.innerHTML = '<tr><td colspan="4" class="empty">暂无分析数据</td></tr>';
+          return;
         }
+        // —— 销售分析（对齐管家婆：KPI + 维度明细含销售毛利）——
+        const tot = j.totals || {};
+        const range = (j.date_from && j.date_to) ? (`${j.date_from} ~ ${j.date_to}`) : '';
+        kpis.innerHTML = `<div style="display:flex;gap:22px;flex-wrap:wrap;align-items:flex-end">
+          <div>实际销售金额 <strong>${money(tot.sales_amt != null ? tot.sales_amt : k.sales_amt)}</strong></div>
+          <div>销售成本 <strong>${money(tot.sales_cost != null ? tot.sales_cost : k.sales_cost)}</strong></div>
+          <div style="color:#0f766e">销售毛利 <strong>${money(tot.gross_profit != null ? tot.gross_profit : k.gross_profit)}</strong></div>
+          <div>销售笔数 <strong>${tot.sales_count != null ? tot.sales_count : ((k.counts || {}).outbound || 0)}</strong></div>
+          <div style="color:#94a3b8;font-size:12px">${range}${k.cost_missing ? ' · ⚠部分单据成本为0' : ''}</div>
+        </div>`;
+        const rows = j.rows || [];
+        const dim = j.dim || reportSaDim;
+        // 排行榜（取前5）
+        if (rank && rows.length && dim !== 'overview') {
+          rank.style.display = '';
+          const maxAmt = Math.max(...rows.slice(0, 5).map((r) => Number(r.sales_amt || 0)), 1);
+          const titleMap = { salesperson: '业务员排行榜', partner: '客户销量排行榜', product: '商品销量排行榜' };
+          rank.className = 'card sa-rank';
+          rank.innerHTML = `<h4>${titleMap[dim] || '排行榜'} · 实际销售金额</h4>` + rows.slice(0, 5).map((r) => {
+            const name = r.name || r.salesperson || r.partner_name || r.product_name || '—';
+            const pct = Math.max(4, Math.round(Number(r.sales_amt || 0) / maxAmt * 100));
+            return `<div class="sa-bar-row"><div>${name}</div><div class="sa-bar-track"><div class="sa-bar-fill" style="width:${pct}%"></div></div><div class="sa-bar-amt">${money(r.sales_amt)}</div></div>`;
+          }).join('');
+        } else if (rank) {
+          rank.style.display = 'none';
+          rank.innerHTML = '';
+        }
+        if (dim === 'overview' || !rows.length) {
+          // 概况：月趋势 + 热销（不再空壳）
+          const trend = j.trend || [];
+          const hot = j.hot_products || [];
+          head.innerHTML = '<tr><th>#</th><th>月份</th><th>销售金额</th><th>热销品（旁注）</th></tr>';
+          tb.innerHTML = '';
+          if (trend.length) {
+            trend.forEach((r, i) => {
+              const tr = document.createElement('tr');
+              const hotName = hot[i] ? (hot[i].name || hot[i].sku || '') : '';
+              tr.innerHTML = `<td>${i + 1}</td><td>${r.ym || r.month || r.label || ''}</td>
+                <td>${money(r.amt != null ? r.amt : r.sales_amt)}</td><td style="color:#64748b">${hotName}</td>`;
+              tb.appendChild(tr);
+            });
+          } else if (hot.length) {
+            head.innerHTML = '<tr><th>#</th><th>热销品</th><th>数量</th><th>金额</th></tr>';
+            hot.forEach((r, i) => {
+              const tr = document.createElement('tr');
+              tr.innerHTML = `<td>${i + 1}</td><td>${r.name || r.sku || ''}</td><td>${Number(r.qty || 0).toFixed(2)}</td><td>${money(r.amt)}</td>`;
+              tb.appendChild(tr);
+            });
+          } else {
+            tb.innerHTML = '<tr><td colspan="4" class="empty">暂无分析数据 · 可切「业务员/客户/商品」看毛利明细，或菜单「销售日报/排行/明细」</td></tr>';
+          }
+          kpis.innerHTML += `<div style="margin-top:8px;color:#64748b;font-size:12px">更细：侧栏「销售日报」「销售排行」「销售明细」已独立接通（不再共用本页薄壳）。</div>`;
+          return;
+        }
+        if (dim === 'salesperson') {
+          head.innerHTML = '<tr><th>#</th><th>业务员</th><th>销售笔数</th><th>实际销售数量</th><th>实际销售金额(元)</th><th>销售成本(元)</th><th>销售毛利(元)</th></tr>';
+        } else if (dim === 'partner') {
+          head.innerHTML = '<tr><th>#</th><th>客户</th><th>销售笔数</th><th>实际销售数量</th><th>实际销售金额(元)</th><th>销售成本(元)</th><th>销售毛利(元)</th></tr>';
+        } else {
+          head.innerHTML = '<tr><th>#</th><th>货号</th><th>商品</th><th>销售笔数</th><th>实际销售数量</th><th>实际销售金额(元)</th><th>销售成本(元)</th><th>销售毛利(元)</th></tr>';
+        }
+        tb.innerHTML = '';
+        rows.forEach((r, i) => {
+          const tr = document.createElement('tr');
+          if (dim === 'product') {
+            tr.innerHTML = `<td>${i + 1}</td><td>${r.sku || ''}</td><td>${r.product_name || r.name || ''}</td>
+              <td>${r.sales_count || 0}</td><td>${Number(r.qty || 0).toLocaleString('zh-CN')}</td>
+              <td>${money(r.sales_amt)}</td><td>${money(r.sales_cost)}</td><td><strong>${money(r.gross_profit)}</strong></td>`;
+          } else {
+            tr.innerHTML = `<td>${i + 1}</td><td>${r.name || r.salesperson || r.partner_name || ''}</td>
+              <td>${r.sales_count || 0}</td><td>${Number(r.qty || 0).toLocaleString('zh-CN')}</td>
+              <td>${money(r.sales_amt)}</td><td>${money(r.sales_cost)}</td><td><strong>${money(r.gross_profit)}</strong></td>`;
+          }
+          tb.appendChild(tr);
+        });
+        // 合计行
+        if (tot && rows.length) {
+          const tr = document.createElement('tr');
+          tr.style.fontWeight = '700';
+          tr.style.background = '#f8fafc';
+          if (dim === 'product') {
+            tr.innerHTML = `<td></td><td colspan="2">合计</td><td>${tot.sales_count || 0}</td>
+              <td>${Number(tot.qty || 0).toLocaleString('zh-CN')}</td>
+              <td>${money(tot.sales_amt)}</td><td>${money(tot.sales_cost)}</td><td>${money(tot.gross_profit)}</td>`;
+          } else {
+            tr.innerHTML = `<td></td><td>合计</td><td>${tot.sales_count || 0}</td>
+              <td>${Number(tot.qty || 0).toLocaleString('zh-CN')}</td>
+              <td>${money(tot.sales_amt)}</td><td>${money(tot.sales_cost)}</td><td>${money(tot.gross_profit)}</td>`;
+          }
+          tb.appendChild(tr);
+        }
+        return;
       }
     } catch (e) {
       tb.innerHTML = '<tr><td colspan="8" class="empty">' + (e.message || '加载失败') + '</td></tr>';
@@ -2723,6 +2953,7 @@
     if (k.startsWith('report:')) return 'report';
     if (k.startsWith('soon:') || k.startsWith('settings:') || k.startsWith('tool:')) return 'soon';
     if (k.startsWith('partners:')) return 'partners';
+    if (k.startsWith('pc_') || k === 'partner_class') return 'partner_class';
     if (k.startsWith('arch_')) return 'archives';
     if (k.startsWith('docNew:')) return 'docNew';
     if (k.startsWith('docDetail:')) return 'docDetail';
@@ -2885,6 +3116,10 @@
     } else if (panel === 'partners' && ctx) {
       partnerKind = ctx.kind || 'customer';
       loadPartners();
+    } else if (panel === 'partner_class') {
+      const kind = (ctx && ctx.kind) || (key === 'pc_supplier' ? 'supplier' : 'customer');
+      partnerClassKind = kind;
+      loadPartnerClass();
     } else if (panel === 'archives') {
       const kind = key.startsWith('arch_') ? key.slice(5) : (ctx && ctx.kind) || archiveKind;
       if (kind && kind !== archiveKind) {
@@ -3541,6 +3776,7 @@
       category: '', supplier: '', brand: '', spec: '', model: '', note: '',
       cost: 0, price: 0, trade_price: 0, is_stop: 0, use_multi_unit: 0,
       goods_type: '普通商品',
+      bill_unit: '开单时选择', buy_unit: '开单时选择', sale_unit: '开单时选择', stock_unit: '开单时选择',
       units: [{ unit_name: 'PCS（个）', rate: 1, is_base: 1 }],
       prices: [],
       bounds: [{ warehouse: '所有仓库', warehouse_id: 0, lower_qty: 0, upper_qty: 0 }],
@@ -3558,25 +3794,130 @@
     (p.prices || []).forEach((x) => {
       map[x.unit_name + '|' + x.price_id] = Number(x.price_value || 0);
     });
-    // 若无价格行，用表头 cost/price 填基本单位
     const base = units.find((u) => Number(u.is_base)) || units[0];
     if (!(base.unit_name + '|1' in map)) map[base.unit_name + '|1'] = Number(p.cost || 0);
     if (!(base.unit_name + '|2' in map)) map[base.unit_name + '|2'] = Number(p.price || 0);
     if (!(base.unit_name + '|3' in map)) map[base.unit_name + '|3'] = Number(p.trade_price || p.price || 0);
-    return { units, types, map };
+    // 包装单位空价：按「个价 × rate」自动带出（对齐管家婆定价矩阵）
+    units.forEach((u) => {
+      if (Number(u.is_base)) return;
+      const rate = Number(u.rate || 1);
+      if (!(rate > 1.0001)) return;
+      types.forEach((t) => {
+        const key = u.unit_name + '|' + t.id;
+        const baseKey = base.unit_name + '|' + t.id;
+        if (!(key in map) || !(Number(map[key]) > 0)) {
+          const bv = Number(map[baseKey] || 0);
+          if (bv > 0) map[key] = Math.round(bv * rate * 1e6) / 1e6;
+        }
+      });
+    });
+    return { units, types, map, base };
+  }
+
+  function unitRatioHint(p) {
+    const aux = (p.units || []).filter((u) => !Number(u.is_base) && Number(u.rate) > 1.0001);
+    if (!aux.length) return '';
+    const box = aux.find((u) => /箱|X/i.test(u.unit_name || ''));
+    const mid = aux.find((u) => /盘|包|袋|R|D/i.test(u.unit_name || ''));
+    if (box && mid) {
+      const packs = Number(box.rate) / Number(mid.rate);
+      const midName = /盘/.test(mid.unit_name) ? '盘' : '包';
+      return `比例提示：箱/${midName}/个 = <b>1 / ${Number.isInteger(packs) ? packs : packs.toFixed(2)} / ${Number(box.rate)}</b>（库存与成本一律按「个」）`;
+    }
+    if (box) return `比例提示：箱/个 = <b>1 / ${Number(box.rate)}</b>`;
+    if (mid) {
+      const midName = /盘/.test(mid.unit_name) ? '盘' : '包';
+      return `比例提示：${midName}/个 = <b>1 / ${Number(mid.rate)}</b>`;
+    }
+    return '';
+  }
+
+  function shortBaseUnit(unit) {
+    const u = String(unit || 'PCS（个）').trim();
+    if (/pcs/i.test(u) || u === '个') return 'PCS（个）';
+    return u || 'PCS（个）';
+  }
+
+  function normalizeGoodsDraftUnits(p) {
+    if (!p) return p;
+    const baseLab = shortBaseUnit(p.unit);
+    const oldBase = (p.units || []).find((u) => Number(u.is_base));
+    const oldName = oldBase ? String(oldBase.unit_name || '') : String(p.unit || '');
+    p.unit = baseLab;
+    if (!p.units || !p.units.length) {
+      p.units = [{ unit_name: baseLab, rate: 1, is_base: 1 }];
+    } else {
+      p.units = p.units.map((u) => (
+        Number(u.is_base) ? { ...u, unit_name: baseLab, rate: 1 } : { ...u, is_base: 0 }
+      ));
+    }
+    if (oldName && oldName !== baseLab && Array.isArray(p.prices)) {
+      p.prices.forEach((pr) => {
+        if (pr && pr.unit_name === oldName) pr.unit_name = baseLab;
+      });
+    }
+    const pick = (v) => (v && String(v).trim()) || '开单时选择';
+    p.bill_unit = pick(p.bill_unit);
+    p.buy_unit = pick(p.buy_unit);
+    p.sale_unit = pick(p.sale_unit);
+    p.stock_unit = pick(p.stock_unit);
+    return p;
+  }
+
+  function unitNameSelectHtml(i, cur) {
+    const presets = ['包', '盘', '箱', '盒'];
+    const curN = String(cur || '包').trim() || '包';
+    const opts = [];
+    if (curN && !presets.includes(curN)) {
+      opts.push(`<option value="${curN.replace(/"/g, '&quot;')}" selected>${curN}</option>`);
+    }
+    presets.forEach((o) => {
+      opts.push(`<option value="${o}" ${o === curN ? 'selected' : ''}>${o}</option>`);
+    });
+    return `<select data-u-name="${i}" class="ge-uc-name" title="辅助单位">${opts.join('')}</select>`;
+  }
+
+  function unitDefaultOptionsHtml(names, selected) {
+    const cur = String(selected || '开单时选择');
+    return names.map((n) => {
+      const safe = String(n).replace(/"/g, '&quot;');
+      return `<option value="${safe}" ${n === cur ? 'selected' : ''}>${safe}</option>`;
+    }).join('');
+  }
+
+  function guessNextAuxName(p, auxCount) {
+    const blob = `${p.category || ''} ${p.name || ''} ${p.sku || ''}`;
+    if (auxCount === 0) {
+      if (/\/\s*R\b|端子/.test(blob)) return '盘';
+      if (/\/\s*D\b|胶壳|包/.test(blob)) return '包';
+      return '包';
+    }
+    if (auxCount === 1) return '箱';
+    return '辅助';
   }
 
   function renderGoodsEdit() {
-    const p = goodsEditDraft || emptyGoodsDraft();
+    const p = normalizeGoodsDraftUnits(goodsEditDraft || emptyGoodsDraft());
+    goodsEditDraft = p;
     const pm = priceMatrix(p);
     const aux = (p.units || []).filter((u) => !Number(u.is_base));
-    const unitRows = aux.map((u, i) => `
-      <tr>
-        <td>辅助单位${i + 1}</td>
-        <td>1 <input data-u-name="${i}" value="${u.unit_name || ''}"/> =
-           <input data-u-rate="${i}" type="number" step="any" value="${u.rate || 1}"/>
-           ${p.unit || 'PCS'}</td>
-      </tr>`).join('') || `<tr><td colspan="2" style="color:#94a3b8">尚未添加辅助单位</td></tr>`;
+    const baseLab = shortBaseUnit(p.unit).replace(/"/g, '&quot;');
+    const unitCards = aux.map((u, i) => `
+      <div class="ge-unit-row-gjp">
+        <span class="ge-uc-lab">辅助单位${i + 1}：</span>
+        <span class="ge-uc-formula">
+          <span class="ge-uc-one">1</span>
+          ${unitNameSelectHtml(i, u.unit_name)}
+          <span class="ge-uc-eq-sign">=</span>
+          <input data-u-rate="${i}" type="number" inputmode="decimal" step="any" min="0" value="${u.rate || 1}"/>
+          <span class="ge-uc-base">${baseLab}</span>
+        </span>
+        <button type="button" class="ge-uc-del" data-udel="${i}" title="删除">×</button>
+      </div>`).join('') || `<div class="ge-unit-empty">尚未添加辅助单位 · 点下方「＋ 添加辅助单位」（端子常用盘/箱，胶壳常用包/箱）</div>`;
+    const ratioHtml = unitRatioHint(p);
+    const unitNames = ['开单时选择', baseLab, ...aux.map((u) => u.unit_name).filter(Boolean)]
+      .filter((v, idx, arr) => arr.indexOf(v) === idx);
     const priceHead = pm.types.map((t) => `<th>${t.name}</th>`).join('');
     const priceBody = pm.units.map((u) => {
       const cells = pm.types.map((t) => {
@@ -3611,7 +3952,7 @@
           <label>默认供应商</label>
           <input id="geSup" value="${(p.supplier || '').replace(/"/g, '&quot;')}"/>
           <label><span class="req">*</span>基本单位</label>
-          <input id="geUnit" value="${(p.unit || 'PCS（个）').replace(/"/g, '&quot;')}"/>
+          <input id="geUnit" value="${baseLab}"/>
           <label>品牌</label>
           <input id="geBrand" value="${(p.brand || '').replace(/"/g, '&quot;')}"/>
           <label>规格</label>
@@ -3631,19 +3972,20 @@
         <div class="ge-toggle-row">
           <div class="ge-toggle">多单位 <span class="sw ${Number(p.use_multi_unit) ? 'on' : ''}" id="geMultiSw"></span>
             ${Number(p.use_multi_unit) ? '已启用' : '已关闭'}</div>
-          <div class="ge-toggle-desc">适用于零售小商品等行业，如牛奶1箱=12盒</div>
+          <div class="ge-toggle-desc">端子盘/箱、胶壳包/箱：如 1包=100个、1箱=1200个；成本按「个」</div>
         </div>
-        <div class="ge-hint">如需启用/关闭行业特性，可在此页直接切换多单位</div>
       </div>
       <div class="ge-sec" id="geMultiSec" style="${Number(p.use_multi_unit) ? '' : 'display:none'}">
         <h3>多单位设置</h3>
-        <p style="margin:0 0 8px;font-size:0.86rem">基本单位：<strong id="geBaseUnitLab">${p.unit || 'PCS（个）'}</strong></p>
-        <table class="ge-unit-row"><tbody id="geUnitBody">${unitRows}</tbody></table>
-        <button type="button" class="ge-add-link" id="geAddUnit">＋ 添加一行</button>
-        <div class="ge-grid" style="margin-top:14px">
-          <label>采购单位</label><select><option>开单时选择</option></select>
-          <label>销售单位</label><select><option>开单时选择</option></select>
-          <label>库存单位</label><select><option>开单时选择</option></select>
+        <div class="ge-unit-head">基本单位：<strong id="geBaseUnitLab">${baseLab}</strong></div>
+        <div class="ge-unit-list" id="geUnitBody">${unitCards}</div>
+        <button type="button" class="ge-add-link" id="geAddUnit">＋ 添加辅助单位</button>
+        ${ratioHtml ? `<div class="ge-unit-ratio">${ratioHtml}</div>` : ''}
+        <div class="ge-unit-defaults">
+          <div class="ge-ud-item"><label>开单默认单位</label><select id="geBillUnit">${unitDefaultOptionsHtml(unitNames, p.bill_unit)}</select></div>
+          <div class="ge-ud-item"><label>采购单位</label><select id="geBuyUnit">${unitDefaultOptionsHtml(unitNames, p.buy_unit)}</select></div>
+          <div class="ge-ud-item"><label>销售单位</label><select id="geSaleUnit">${unitDefaultOptionsHtml(unitNames, p.sale_unit)}</select></div>
+          <div class="ge-ud-item"><label>库存单位</label><select id="geStockUnit">${unitDefaultOptionsHtml(unitNames, p.stock_unit)}</select></div>
         </div>
       </div>
       <div class="ge-sec">
@@ -3652,7 +3994,7 @@
           <thead><tr><th>商品单位</th>${priceHead}</tr></thead>
           <tbody>${priceBody}</tbody>
         </table>
-        <div class="ge-hint">辅助单位价格 = 基本单位价格 × 换算率（保存时按您填写为准）</div>
+        <div class="ge-hint">进价/售价以<strong>基本单位（个）</strong>为准；包/盘/箱价 = 个价 × 换算率（空位已自动带出，可改）</div>
       </div>
       <div class="ge-sec">
         <h3>库存信息</h3>
@@ -3675,13 +4017,30 @@
       collectGoodsEditFields();
       renderGoodsEdit();
     };
-    $('geAddUnit').onclick = () => {
+    if ($('geAddUnit')) $('geAddUnit').onclick = () => {
       collectGoodsEditFields();
       if (!goodsEditDraft.units) goodsEditDraft.units = [{ unit_name: goodsEditDraft.unit, rate: 1, is_base: 1 }];
-      goodsEditDraft.units.push({ unit_name: '箱', rate: 1, is_base: 0 });
+      const n = (goodsEditDraft.units.filter((u) => !Number(u.is_base)).length);
+      goodsEditDraft.units.push({ unit_name: guessNextAuxName(goodsEditDraft, n), rate: 1, is_base: 0 });
       goodsEditDraft.use_multi_unit = 1;
       renderGoodsEdit();
     };
+    document.querySelectorAll('[data-udel]').forEach((btn) => {
+      btn.onclick = () => {
+        collectGoodsEditFields();
+        const auxAll = (goodsEditDraft.units || []).filter((u) => !Number(u.is_base));
+        auxAll.splice(Number(btn.dataset.udel), 1);
+        const base = (goodsEditDraft.units || []).find((u) => Number(u.is_base)) || {
+          unit_name: goodsEditDraft.unit || 'PCS（个）', rate: 1, is_base: 1,
+        };
+        goodsEditDraft.units = [base, ...auxAll];
+        renderGoodsEdit();
+      };
+    });
+    // 改单位名/换算率后刷新价格矩阵带出
+    document.querySelectorAll('[data-u-rate], [data-u-name]').forEach((inp) => {
+      inp.onchange = () => { collectGoodsEditFields(); renderGoodsEdit(); };
+    });
     $('geAddBound').onclick = () => {
       collectGoodsEditFields();
       goodsEditDraft.bounds = goodsEditDraft.bounds || [];
@@ -3720,6 +4079,11 @@
       aux[i] = { unit_name: inp.value.trim() || '辅助单位', rate: Number(rateEl && rateEl.value) || 1, is_base: 0 };
     });
     p.units = [base, ...aux.filter(Boolean)];
+    const pickUnit = (id) => (($(id) && $(id).value) || '开单时选择').trim() || '开单时选择';
+    if ($('geBillUnit')) p.bill_unit = pickUnit('geBillUnit');
+    if ($('geBuyUnit')) p.buy_unit = pickUnit('geBuyUnit');
+    if ($('geSaleUnit')) p.sale_unit = pickUnit('geSaleUnit');
+    if ($('geStockUnit')) p.stock_unit = pickUnit('geStockUnit');
     // prices
     const prices = [];
     document.querySelectorAll('[data-price]').forEach((inp) => {
@@ -4299,6 +4663,149 @@
       if (!j.ok) { alert(j.error || '失败'); return; }
       toast('已' + next);
       loadSalespeople();
+    }
+  }
+
+  function openPartnerClass(kind, title) {
+    partnerClassKind = kind === 'supplier' ? 'supplier' : 'customer';
+    const key = partnerClassKind === 'supplier' ? 'pc_supplier' : 'pc_customer';
+    const tit = title || (partnerClassKind === 'supplier' ? '供应商分类' : '客户分类');
+    tabCtx[key] = { kind: partnerClassKind, title: tit };
+    if ($('pcQ')) $('pcQ').value = '';
+    ensureTab(key, tit);
+    showTab(key);
+  }
+
+  async function loadPartnerClass() {
+    const kind = partnerClassKind === 'supplier' ? 'supplier' : 'customer';
+    const q = (($('pcQ') && $('pcQ').value) || '').trim();
+    let url = '/api/erp/partner-categories?kind=' + encodeURIComponent(kind);
+    if (q) url += '&q=' + encodeURIComponent(q);
+    const tb = $('pcTable') && $('pcTable').querySelector('tbody');
+    if (!tb) return;
+    tb.innerHTML = '<tr><td class="empty" colspan="2">加载中…</td></tr>';
+    const j = await api(url).catch((e) => ({ ok: false, error: e.message || '加载失败' }));
+    if (!j.ok) {
+      tb.innerHTML = `<tr><td class="empty" colspan="2">${j.error || '加载失败'}</td></tr>`;
+      return;
+    }
+    partnerClassCanManage = j.can_manage !== false;
+    if ($('btnPcAddRoot')) $('btnPcAddRoot').style.display = partnerClassCanManage ? '' : 'none';
+    if ($('btnPcClear')) $('btnPcClear').style.display = partnerClassCanManage ? '' : 'none';
+    if ($('btnPcSyncGjp')) $('btnPcSyncGjp').style.display = partnerClassCanManage ? '' : 'none';
+    const rows = j.rows || [];
+    tb.innerHTML = '';
+    if (!rows.length) {
+      tb.innerHTML = '<tr><td class="empty" colspan="2">暂无分类</td></tr>';
+      return;
+    }
+    rows.forEach((r) => {
+      const tr = document.createElement('tr');
+      tr.draggable = partnerClassCanManage && !r.system;
+      tr.dataset.id = r.id;
+      tr.dataset.parent = r.parent_id || '';
+      const depth = Number(r.depth || 0);
+      const pad = depth ? `padding-left:${12 + depth * 18}px` : '';
+      const sys = !!r.system || r.name === '未分类';
+      const ops = partnerClassCanManage
+        ? `<span class="pc-acts">
+            ${sys ? '' : '<button type="button" class="link" data-act="child">新增下级</button>'}
+            <button type="button" class="link" data-act="more">更多</button>
+          </span>`
+        : '—';
+      tr.innerHTML = `<td style="${pad}"><span class="pc-name">${r.name || ''}</span></td><td>${ops}</td>`;
+      tr.querySelectorAll('[data-act]').forEach((b) => {
+        b.onclick = (ev) => { ev.stopPropagation(); pcAction(r, b.dataset.act); };
+      });
+      if (tr.draggable) {
+        tr.ondragstart = (ev) => {
+          _pcDragId = r.id;
+          tr.classList.add('pc-dragging');
+          try { ev.dataTransfer.setData('text/plain', r.id); } catch (_) {}
+        };
+        tr.ondragend = () => { tr.classList.remove('pc-dragging'); _pcDragId = ''; };
+        tr.ondragover = (ev) => { ev.preventDefault(); tr.classList.add('pc-dragover'); };
+        tr.ondragleave = () => tr.classList.remove('pc-dragover');
+        tr.ondrop = async (ev) => {
+          ev.preventDefault();
+          tr.classList.remove('pc-dragover');
+          const fromId = _pcDragId || (ev.dataTransfer && ev.dataTransfer.getData('text/plain'));
+          if (!fromId || fromId === r.id) return;
+          if ((r.parent_id || '') !== (rows.find((x) => x.id === fromId) || {}).parent_id) {
+            toast('只能在同一级内拖动排序');
+            return;
+          }
+          const sibs = rows.filter((x) => (x.parent_id || '') === (r.parent_id || ''));
+          const ids = sibs.map((x) => x.id);
+          const from = ids.indexOf(fromId);
+          const to = ids.indexOf(r.id);
+          if (from < 0 || to < 0) return;
+          ids.splice(from, 1);
+          ids.splice(to, 0, fromId);
+          const j2 = await api('/api/erp/partner-categories/reorder', {
+            method: 'POST',
+            body: JSON.stringify({ kind, ids }),
+          });
+          if (!j2.ok) { alert(j2.error || '排序失败'); return; }
+          loadPartnerClass();
+        };
+      }
+      tb.appendChild(tr);
+    });
+  }
+
+  async function pcAction(row, act) {
+    const kind = partnerClassKind === 'supplier' ? 'supplier' : 'customer';
+    if (act === 'child') {
+      const name = prompt('下级分类名称', '新分类');
+      if (!name || !name.trim()) return;
+      const j = await api('/api/erp/partner-categories/child', {
+        method: 'POST',
+        body: JSON.stringify({ kind, parent_id: row.id, name: name.trim() }),
+      });
+      if (!j.ok) { alert(j.error || '失败'); return; }
+      toast('已增加下级');
+      loadPartnerClass();
+      return;
+    }
+    if (act === 'more') {
+      if (row.system || row.name === '未分类') {
+        toast('「未分类」为系统项，不可改名或删除');
+        return;
+      }
+      const name = prompt('分类名称（清空并确定=打开排序/删除）', row.name || '');
+      if (name == null) return;
+      if (name.trim() && name.trim() !== row.name) {
+        const j = await api('/api/erp/partner-categories', {
+          method: 'POST',
+          body: JSON.stringify({ kind, id: row.id, name: name.trim(), parent_id: row.parent_id || '' }),
+        });
+        if (!j.ok) { alert(j.error || '失败'); return; }
+        toast('已改名');
+        loadPartnerClass();
+        return;
+      }
+      const op = prompt('输入：上移 / 下移 / 删除', '上移');
+      if (!op) return;
+      if (op.includes('删')) {
+        if (!confirm('删除「' + row.name + '」及其下级？')) return;
+        const j = await api('/api/erp/partner-categories/delete', {
+          method: 'POST', body: JSON.stringify({ kind, id: row.id }),
+        });
+        if (!j.ok) { alert(j.error || '删除失败'); return; }
+        toast('已删除');
+      } else if (op.includes('下')) {
+        const j = await api('/api/erp/partner-categories/move', {
+          method: 'POST', body: JSON.stringify({ kind, id: row.id, direction: 'down' }),
+        });
+        if (!j.ok) { alert(j.error || '失败'); return; }
+      } else {
+        const j = await api('/api/erp/partner-categories/move', {
+          method: 'POST', body: JSON.stringify({ kind, id: row.id, direction: 'up' }),
+        });
+        if (!j.ok) { alert(j.error || '失败'); return; }
+      }
+      loadPartnerClass();
     }
   }
 
@@ -6705,6 +7212,40 @@
   if ($('btnSpRefresh')) $('btnSpRefresh').onclick = () => loadSalespeople();
   if ($('btnSpAdd')) $('btnSpAdd').onclick = () => spAction(null, 'add');
   if ($('spQ')) $('spQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadSalespeople(); });
+
+  if ($('btnPcRefresh')) $('btnPcRefresh').onclick = () => loadPartnerClass();
+  if ($('btnPcAddRoot')) $('btnPcAddRoot').onclick = async () => {
+    const name = prompt('一级分类名称', '');
+    if (!name || !name.trim()) return;
+    const kind = partnerClassKind === 'supplier' ? 'supplier' : 'customer';
+    const j = await api('/api/erp/partner-categories', {
+      method: 'POST', body: JSON.stringify({ kind, name: name.trim(), parent_id: '' }),
+    });
+    if (!j.ok) { alert(j.error || '失败'); return; }
+    toast('已新增一级分类');
+    loadPartnerClass();
+  };
+  if ($('btnPcClear')) $('btnPcClear').onclick = async () => {
+    if (!confirm('清空分类后只保留「未分类」，确定？')) return;
+    const kind = partnerClassKind === 'supplier' ? 'supplier' : 'customer';
+    const j = await api('/api/erp/partner-categories/clear', {
+      method: 'POST', body: JSON.stringify({ kind }),
+    });
+    if (!j.ok) { alert(j.error || '失败'); return; }
+    toast('已清空');
+    loadPartnerClass();
+  };
+  if ($('btnPcSyncGjp')) $('btnPcSyncGjp').onclick = async () => {
+    if (!confirm('用管家婆分类名单整表覆盖当前分类？')) return;
+    const kind = partnerClassKind === 'supplier' ? 'supplier' : 'customer';
+    const j = await api('/api/erp/partner-categories/sync_gjp', {
+      method: 'POST', body: JSON.stringify({ kind }),
+    });
+    if (!j.ok) { alert(j.error || '失败'); return; }
+    toast('已吸收管家婆分类 · ' + (j.count || 0) + ' 条');
+    loadPartnerClass();
+  };
+  if ($('pcQ')) $('pcQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadPartnerClass(); });
   if ($('btnSpEditClose')) $('btnSpEditClose').onclick = () => closeSpEdit();
   if ($('btnSpEditCancel')) $('btnSpEditCancel').onclick = () => closeSpEdit();
   if ($('btnSpEditSave')) $('btnSpEditSave').onclick = () => saveSpEdit().catch((e) => alert(e.message || '保存失败'));
@@ -6745,7 +7286,14 @@
   }
   $('btnDocBack').onclick = () => showTab(docsType ? 'docs' : 'home');
   if ($('btnReportRefresh')) $('btnReportRefresh').onclick = () => loadReport().catch((e) => alert(e.message));
-  $('btnSaveReturnRate').onclick = async () => {
+  if ($('reportSaTabs')) {
+    $('reportSaTabs').onclick = (e) => {
+      const b = e.target.closest('button[data-sa-dim]');
+      if (!b) return;
+      reportSaDim = b.dataset.saDim || 'salesperson';
+      loadReport().catch((err) => alert(err.message));
+    };
+  }  $('btnSaveReturnRate').onclick = async () => {
     const body = {
       default_rate: Number($('rrDefault').value || 0),
       warn_rate: Number($('rrWarn').value || 0),

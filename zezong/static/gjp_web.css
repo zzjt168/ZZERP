@@ -797,6 +797,86 @@ table.gjp .gjp-row-acts .link-red:last-child { margin-right: 0; }
 }
 .ge-toggle .sw.on::after { left: 20px; }
 .ge-toggle-desc { color: #64748b; font-size: 0.82rem; flex: 1; }
+/* 多单位：对齐管家婆「辅助单位1：1 盘 = 4500 PCS（个）」横排公式（无卡片、无数字箭头） */
+.ge-unit-head {
+  display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px;
+  font-size: 0.86rem; color: #64748b;
+}
+.ge-unit-head strong { color: #0f172a; font-size: 0.92rem; font-weight: 700; }
+.ge-unit-list { display: flex; flex-direction: column; gap: 0; }
+.ge-unit-row-gjp {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 8px 0; border-bottom: 1px solid #f1f5f9; background: transparent;
+}
+.ge-unit-row-gjp:last-child { border-bottom: none; }
+.ge-unit-row-gjp .ge-uc-lab {
+  flex: 0 0 88px; font-size: 0.84rem; color: #64748b; font-weight: 500;
+}
+.ge-unit-row-gjp .ge-uc-formula {
+  display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.ge-unit-row-gjp .ge-uc-one {
+  font-size: 0.92rem; font-weight: 600; color: #0f172a; min-width: 12px;
+}
+.ge-unit-row-gjp select.ge-uc-name {
+  width: 76px; height: 30px; box-sizing: border-box;
+  border: 1px solid #d0d7de; border-radius: 3px;
+  padding: 0 6px; font-size: 0.88rem; font-weight: 600;
+  color: #0f172a; background: #fff; text-align: center;
+  appearance: auto; -webkit-appearance: menulist;
+}
+.ge-unit-row-gjp .ge-uc-eq-sign {
+  color: #64748b; font-weight: 500; font-size: 0.92rem;
+}
+.ge-unit-row-gjp input[data-u-rate] {
+  width: 120px; height: 30px; box-sizing: border-box;
+  border: 1px solid #d0d7de; border-radius: 3px;
+  padding: 0 10px; font-size: 0.9rem; font-weight: 600;
+  text-align: right; color: #0f172a; background: #fff;
+  /* 去掉数字步进箭头（截图里盘/箱旁的小瑕疵） */
+  appearance: textfield; -moz-appearance: textfield;
+}
+.ge-unit-row-gjp input[data-u-rate]::-webkit-outer-spin-button,
+.ge-unit-row-gjp input[data-u-rate]::-webkit-inner-spin-button {
+  -webkit-appearance: none; margin: 0;
+}
+.ge-unit-row-gjp .ge-uc-base {
+  font-size: 0.86rem; color: #334155; white-space: nowrap;
+}
+.ge-unit-row-gjp .ge-uc-del {
+  margin-left: 6px;
+  width: 26px; height: 26px; border: none; border-radius: 3px;
+  background: transparent; color: #94a3b8; cursor: pointer;
+  font-size: 1.05rem; line-height: 1; padding: 0;
+}
+.ge-unit-row-gjp .ge-uc-del:hover { color: #e11d48; background: #fef2f2; }
+.ge-unit-empty {
+  color: #94a3b8; font-size: 0.86rem; padding: 6px 0 2px;
+}
+.ge-unit-ratio {
+  margin-top: 8px; font-size: 0.8rem; color: #64748b;
+  background: #f8fafc; border: 1px solid #eef2f7;
+  border-radius: 4px; padding: 7px 12px;
+}
+.ge-unit-ratio b { color: #0f172a; font-weight: 700; }
+.ge-unit-defaults {
+  display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center;
+  margin-top: 14px; padding-top: 12px; border-top: 1px solid #f1f5f9;
+}
+.ge-unit-defaults .ge-ud-item {
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.ge-unit-defaults label {
+  color: #64748b; font-size: 0.84rem; white-space: nowrap;
+}
+.ge-unit-defaults select {
+  min-width: 120px; height: 30px; border: 1px solid #d0d7de; border-radius: 3px;
+  padding: 0 8px; font-size: 0.84rem; background: #fff; color: #0f172a;
+}
+@media (max-width: 900px) {
+  .ge-unit-defaults { gap: 10px 12px; }
+  .ge-unit-defaults select { min-width: 110px; }
+}
 .ge-unit-row, .ge-price-table, .ge-bound-table {
   width: 100%; border-collapse: collapse; font-size: 0.84rem; margin-top: 8px;
 }
@@ -810,6 +890,33 @@ table.gjp .gjp-row-acts .link-red:last-child { margin-right: 0; }
   padding: 4px; text-align: right; font-size: 0.84rem;
 }
 .ge-unit-row input[type="text"], .ge-unit-row select { text-align: left; }
+/* 销售分析：维度页签 */
+.sa-tabs {
+  display: flex; gap: 0; border-bottom: 1px solid var(--gjp-line); margin: 0 0 12px;
+}
+.sa-tabs button {
+  border: none; background: none; padding: 8px 16px; cursor: pointer;
+  font-size: 0.88rem; color: #64748b; border-bottom: 2px solid transparent;
+}
+.sa-tabs button.on {
+  color: var(--gjp-accent); font-weight: 700; border-bottom-color: var(--gjp-accent);
+}
+.sa-rank {
+  background: #fff; border: 1px solid var(--gjp-line); border-radius: 8px;
+  padding: 12px 14px; margin-bottom: 12px;
+}
+.sa-rank h4 { margin: 0 0 10px; font-size: 0.9rem; }
+.sa-bar-row {
+  display: grid; grid-template-columns: 88px 1fr 110px; gap: 8px;
+  align-items: center; margin: 6px 0; font-size: 0.82rem;
+}
+.sa-bar-track {
+  height: 10px; background: #f1f5f9; border-radius: 5px; overflow: hidden;
+}
+.sa-bar-fill {
+  height: 100%; background: linear-gradient(90deg, #38bdf8, #0284c7); border-radius: 5px;
+}
+.sa-bar-amt { text-align: right; color: #0f172a; font-variant-numeric: tabular-nums; }
 .ge-wh-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
 .ge-wh-pills button {
   border: 1px solid var(--gjp-line); background: #fff; border-radius: 4px;
@@ -1191,6 +1298,15 @@ table.gjp .gjp-row-acts .link-red:last-child { margin-right: 0; }
 }
 .sp-idcard-bind:hover { color: #1d4ed8; }
 .sp-idcard-bound { font-size: 12px; }
+.pc-acts { display: inline-flex; gap: 10px; }
+.pc-acts .link {
+  border: 0; background: transparent; color: #2563eb; cursor: pointer;
+  padding: 0; font-size: 13px;
+}
+.pc-acts .link:hover { text-decoration: underline; }
+.pc-dragging { opacity: 0.45; }
+.pc-dragover { outline: 2px dashed #93c5fd; background: #eff6ff; }
+.pc-name { font-weight: 500; }
 
 .arch-layout { display: flex; gap: 12px; margin-top: 10px; align-items: stretch; }
 .arch-cats {

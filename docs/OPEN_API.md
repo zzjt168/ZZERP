@@ -34,7 +34,9 @@ Base（本机）：`http://<服务器>:8765`
 产品策略：`docs/ISHOP_SAAS_STRATEGY.md`（移动优先、演进不重写）。
 
 | GET | `/api/erp/order-exec?type=po\|so` | 订单执行表 |
-| GET | `/api/erp/analysis?kind=sales\|purchase&period=` | 进销分析摘要 |
+| GET | `/api/erp/analysis?kind=sales\|purchase&period=&dim=` | 进销分析；`dim=overview\|salesperson\|partner\|product`（销售毛利） |
+| GET | `/api/erp/sales-report?kind=daily\|rank\|detail&period=&limit=` | 销售日报 / 商品排行 / 行级明细（已过账口径） |
+| GET | `/api/erp/finance-statements?kind=pl\|cf\|balance&period=` | 利润表 / 现金流量表 / 资产负债表（进销存口径，含上期对比） |
 | GET | `/api/erp/inventory?q=` | 库存 |
 | GET | `/api/erp/gjp/coverage` | 各单别明细覆盖率（取代进度） |
 | GET | `/api/erp/gjp/pending_details?kind=&limit=` | 待补明细单据列表 |
