@@ -1177,6 +1177,29 @@ def handle_erp_post(
         except (ValueError, KeyError) as e:
             return {"ok": False, "error": str(e)}
 
+    if path.startswith("/api/erp/posts/") and path.endswith("/permissions"):
+        from .erp_rbac import post_permission_matrix, require_perm, save_post_held_perms
+
+        denied = require_perm(user, "erp.operators")
+        if denied:
+            return denied
+        parts = path.strip("/").split("/")
+        code = parts[3] if len(parts) >= 5 else ""
+        held = body.get("held")
+        if not isinstance(held, list):
+            # 也可传 chips: [{perm, on}]
+            chips = body.get("chips")
+            held = []
+            if isinstance(chips, list):
+                for c in chips:
+                    if isinstance(c, dict) and c.get("on") and c.get("perm"):
+                        held.append(str(c["perm"]))
+        try:
+            saved = save_post_held_perms(code, held, actor=user)
+            return {"ok": True, **saved, **post_permission_matrix(code), "user": user}
+        except ValueError as e:
+            return {"ok": False, "error": str(e)}
+
     if path == "/api/erp/operators/enable":
         from .erp_rbac import require_perm
         from .operators_store import OperatorsStore

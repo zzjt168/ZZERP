@@ -521,8 +521,9 @@
               <tbody></tbody>
             </table>
           </div>
-          <div class="toolbar" style="justify-content:flex-end;margin-top:12px">
-            <button type="button" class="btn-ghost" id="btnPostPermOk">关闭</button>
+          <div class="toolbar" style="justify-content:flex-end;margin-top:12px;gap:8px">
+            <button type="button" class="btn-ghost" id="btnPostPermOk">取消</button>
+            <button type="button" class="btn-red" id="btnPostPermSave">保存</button>
           </div>
         </div>
       </div>
@@ -3710,14 +3711,20 @@
     toast('操作员已保存：' + account);
   }
 
+  let _ppPost = '';
+  let _ppCanManage = false;
+
   async function openPostPerm(post) {
     const mask = $('postPermMask');
     if (!mask) return;
     const j = await api('/api/erp/posts/' + encodeURIComponent(post) + '/permissions');
     if (!j.ok) { alert(j.error || '打不开岗位权限'); return; }
+    _ppPost = j.post || post;
+    _ppCanManage = !!j.can_manage;
     $('ppName').value = j.label || post;
     $('ppBlurb').value = j.blurb || '';
-    $('ppNote').textContent = j.note || '';
+    $('ppNote').textContent = (j.note || '') + (j.overridden ? ' · 已有自定义覆盖' : ' · 当前为岗位默认模板');
+    if ($('btnPostPermSave')) $('btnPostPermSave').style.display = _ppCanManage ? '' : 'none';
     const tb = $('ppTable').querySelector('tbody');
     tb.innerHTML = '';
     (j.groups || []).forEach((g) => {
@@ -3728,12 +3735,36 @@
       (g.rows || []).forEach((row) => {
         const tr = document.createElement('tr');
         const chips = (row.funcs || []).map((f) =>
-          `<span class="pp-chip${f.on ? ' on' : ''}">${f.label}</span>`
+          `<button type="button" class="pp-chip${f.on ? ' on' : ''}" data-perm="${f.perm || ''}" data-on="${f.on ? '1' : '0'}">${f.label}</button>`
         ).join('');
         tr.innerHTML = `
           <td>${row.name || ''}</td>
-          <td><span class="pp-toggle${row.module_on ? ' on' : ''}">${row.module_on ? '开' : '关'}</span></td>
+          <td><button type="button" class="pp-toggle${row.module_on ? ' on' : ''}" data-mod="1">${row.module_on ? '开' : '关'}</button></td>
           <td class="pp-funcs">${chips || '—'}</td>`;
+        const modBtn = tr.querySelector('.pp-toggle');
+        if (modBtn && _ppCanManage) {
+          modBtn.onclick = () => {
+            const turnOn = !modBtn.classList.contains('on');
+            modBtn.classList.toggle('on', turnOn);
+            modBtn.textContent = turnOn ? '开' : '关';
+            tr.querySelectorAll('.pp-chip').forEach((c) => {
+              c.classList.toggle('on', turnOn);
+              c.dataset.on = turnOn ? '1' : '0';
+            });
+          };
+        }
+        tr.querySelectorAll('.pp-chip').forEach((c) => {
+          if (!_ppCanManage) return;
+          c.onclick = () => {
+            const on = c.classList.toggle('on');
+            c.dataset.on = on ? '1' : '0';
+            const any = [...tr.querySelectorAll('.pp-chip')].some((x) => x.classList.contains('on'));
+            if (modBtn) {
+              modBtn.classList.toggle('on', any);
+              modBtn.textContent = any ? '开' : '关';
+            }
+          };
+        });
         tb.appendChild(tr);
       });
     });
@@ -3741,11 +3772,32 @@
     mask.setAttribute('aria-hidden', 'false');
   }
 
+  async function savePostPerm() {
+    if (!_ppPost) return;
+    if (!_ppCanManage) { alert('仅老板可改岗位权限'); return; }
+    const held = [];
+    document.querySelectorAll('#ppTable .pp-chip.on').forEach((c) => {
+      const p = c.dataset.perm;
+      if (p && !held.includes(p)) held.push(p);
+    });
+    const r = await api('/api/erp/posts/' + encodeURIComponent(_ppPost) + '/permissions', {
+      method: 'POST',
+      body: JSON.stringify({ held }),
+    }).catch((e) => ({ ok: false, error: e.message }));
+    if (!r || r.ok === false) {
+      alert((r && r.error) || '保存失败');
+      return;
+    }
+    toast('岗位权限已保存 · ' + (r.label || _ppPost));
+    closePostPerm();
+  }
+
   function closePostPerm() {
     const mask = $('postPermMask');
     if (!mask) return;
     mask.style.display = 'none';
     mask.setAttribute('aria-hidden', 'true');
+    _ppPost = '';
   }
 
   async function loadSalespeople() {
@@ -5821,6 +5873,7 @@
   if ($('archQ')) $('archQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadArchive(); });
   if ($('btnPostPermClose')) $('btnPostPermClose').onclick = () => closePostPerm();
   if ($('btnPostPermOk')) $('btnPostPermOk').onclick = () => closePostPerm();
+  if ($('btnPostPermSave')) $('btnPostPermSave').onclick = () => savePostPerm().catch((e) => alert(e.message || '保存失败'));
   if ($('postPermMask')) $('postPermMask').addEventListener('click', (e) => {
     if (e.target === $('postPermMask')) closePostPerm();
   });

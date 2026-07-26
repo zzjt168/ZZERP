@@ -254,234 +254,70 @@ POST_BLURB: dict[str, str] = {
     "security": "保安室 · 仅工作台",
 }
 
-# 岗位权限弹窗：模块行（对齐管家婆 查看/新增/修改/删除/审核/打印/过账…）
-PERM_FUNC_DEFS: tuple[tuple[str, str], ...] = (
-    ("view", "查看"),
-    ("add", "新增"),
-    ("edit", "修改"),
-    ("delete", "删除"),
-    ("audit", "审核"),
-    ("print", "打印"),
-    ("post", "过账"),
-    ("share", "分享"),
-    ("force_del", "强制删除"),
-    ("attach", "附件修改"),
-    ("biz_date", "业务日期修改"),
-)
+# 岗位权限弹窗目录（管家婆分类）见 post_perm_catalog
+from .post_perm_catalog import PERM_FUNC_DEFS, PERM_MATRIX  # noqa: E402
 
-# 每行：模块名 → 各功能对应的 erp.* 权限（无则不可开）
-PERM_MATRIX: list[dict[str, Any]] = [
-    {
-        "group": "进货业务",
-        "rows": [
-            {
-                "name": "进货订单",
-                "funcs": {
-                    "view": "erp.purchase.view",
-                    "add": "erp.purchase.write",
-                    "edit": "erp.purchase.write",
-                    "delete": "erp.purchase.write",
-                    "audit": "erp.purchase.write",
-                    "print": "erp.purchase.view",
-                    "post": "erp.purchase.write",
-                    "share": "erp.purchase.view",
-                    "attach": "erp.purchase.write",
-                    "biz_date": "erp.purchase.write",
-                },
-            },
-            {
-                "name": "进货单",
-                "funcs": {
-                    "view": "erp.purchase.view",
-                    "add": "erp.purchase.receive",
-                    "edit": "erp.purchase.receive",
-                    "delete": "erp.purchase.receive",
-                    "audit": "erp.purchase.receive",
-                    "print": "erp.purchase.view",
-                    "post": "erp.purchase.receive",
-                    "share": "erp.purchase.view",
-                    "attach": "erp.purchase.receive",
-                    "biz_date": "erp.purchase.receive",
-                },
-            },
-            {
-                "name": "进货退货单",
-                "funcs": {
-                    "view": "erp.purchase.view",
-                    "add": "erp.purchase.receive",
-                    "edit": "erp.purchase.receive",
-                    "delete": "erp.purchase.receive",
-                    "audit": "erp.purchase.receive",
-                    "print": "erp.purchase.view",
-                    "post": "erp.purchase.receive",
-                },
-            },
-            {
-                "name": "进货订单查询",
-                "funcs": {"view": "erp.purchase.view", "print": "erp.purchase.view"},
-            },
-            {
-                "name": "进货单查询",
-                "funcs": {"view": "erp.purchase.view", "print": "erp.purchase.view"},
-            },
-        ],
-    },
-    {
-        "group": "销售业务",
-        "rows": [
-            {
-                "name": "销售订单",
-                "funcs": {
-                    "view": "erp.sales.view",
-                    "add": "erp.sales.write",
-                    "edit": "erp.sales.write",
-                    "delete": "erp.sales.write",
-                    "audit": "erp.sales.write",
-                    "print": "erp.sales.view",
-                    "post": "erp.sales.write",
-                    "share": "erp.sales.view",
-                    "attach": "erp.sales.write",
-                    "biz_date": "erp.sales.write",
-                },
-            },
-            {
-                "name": "销售单",
-                "funcs": {
-                    "view": "erp.sales.view",
-                    "add": "erp.sales.ship",
-                    "edit": "erp.sales.ship",
-                    "delete": "erp.sales.ship",
-                    "audit": "erp.sales.ship",
-                    "print": "erp.sales.view",
-                    "post": "erp.sales.ship",
-                    "share": "erp.sales.view",
-                    "attach": "erp.sales.ship",
-                    "biz_date": "erp.sales.ship",
-                },
-            },
-            {
-                "name": "销售退货单",
-                "funcs": {
-                    "view": "erp.sales.view",
-                    "add": "erp.sales.return",
-                    "edit": "erp.sales.return",
-                    "delete": "erp.sales.return",
-                    "audit": "erp.sales.return",
-                    "print": "erp.sales.view",
-                    "post": "erp.sales.return",
-                },
-            },
-            {
-                "name": "销售订单查询",
-                "funcs": {"view": "erp.sales.view", "print": "erp.sales.view", "share": "erp.sales.view"},
-            },
-            {
-                "name": "销售单查询",
-                "funcs": {"view": "erp.sales.view", "print": "erp.sales.view", "share": "erp.sales.view"},
-            },
-            {
-                "name": "销售单统计",
-                "funcs": {"view": "erp.reports.view", "print": "erp.reports.view", "share": "erp.reports.view"},
-            },
-            {
-                "name": "退换货率设置",
-                "funcs": {"view": "erp.finance.view", "edit": "erp.finance.write", "print": "erp.finance.view"},
-            },
-        ],
-    },
-    {
-        "group": "库存业务",
-        "rows": [
-            {
-                "name": "其他入库/出库",
-                "funcs": {
-                    "view": "erp.inventory.view",
-                    "add": "erp.inventory.write",
-                    "edit": "erp.inventory.write",
-                    "post": "erp.inventory.write",
-                    "print": "erp.inventory.view",
-                },
-            },
-            {
-                "name": "移仓单",
-                "funcs": {
-                    "view": "erp.stock_moves.view",
-                    "add": "erp.stock_moves.write",
-                    "post": "erp.stock_moves.write",
-                    "print": "erp.stock_moves.view",
-                },
-            },
-            {
-                "name": "盘点单",
-                "funcs": {
-                    "view": "erp.stocktake.view",
-                    "add": "erp.stocktake.write",
-                    "post": "erp.stocktake.write",
-                    "print": "erp.stocktake.view",
-                },
-            },
-            {
-                "name": "库存查询",
-                "funcs": {"view": "erp.inventory.view", "print": "erp.inventory.view"},
-            },
-        ],
-    },
-    {
-        "group": "财务业务",
-        "rows": [
-            {
-                "name": "收款单/付款单",
-                "funcs": {
-                    "view": "erp.finance.view",
-                    "add": "erp.finance.write",
-                    "edit": "erp.finance.write",
-                    "post": "erp.finance.write",
-                    "print": "erp.finance.view",
-                },
-            },
-            {
-                "name": "费用/凭证/转账",
-                "funcs": {
-                    "view": "erp.finance.view",
-                    "add": "erp.finance.write",
-                    "post": "erp.finance.write",
-                    "print": "erp.finance.view",
-                },
-            },
-            {
-                "name": "财务报表",
-                "funcs": {"view": "erp.reports.view", "print": "erp.reports.view"},
-            },
-        ],
-    },
-    {
-        "group": "档案与员工",
-        "rows": [
-            {
-                "name": "商品/往来档案",
-                "funcs": {
-                    "view": "erp.archives.view",
-                    "add": "erp.archives.write",
-                    "edit": "erp.archives.write",
-                },
-            },
-            {
-                "name": "操作员分权",
-                "funcs": {"view": "erp.operators", "edit": "erp.operators"},
-            },
-            {
-                "name": "吸收管家婆同步",
-                "funcs": {"view": "erp.gjp.sync", "edit": "erp.gjp.sync"},
-            },
-        ],
-    },
-]
+POST_PERM_HELD_KEY = "post_permissions_held"
+
+
+def _load_post_overrides() -> dict[str, list[str]]:
+    try:
+        from .config import load_config
+        from .erp_store import ErpStore
+
+        raw = ErpStore(load_config()).get_setting(POST_PERM_HELD_KEY, {})
+        if not isinstance(raw, dict):
+            return {}
+        out: dict[str, list[str]] = {}
+        for k, v in raw.items():
+            if isinstance(v, list):
+                out[str(k)] = [str(x) for x in v if x]
+        return out
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def held_perms_for_post(post_code: str) -> set[str]:
+    """岗位当前生效权限（有覆盖用覆盖，否则用模板默认）。"""
+    code = str(post_code or "").strip()
+    ov = _load_post_overrides().get(code)
+    if ov is not None:
+        return set(ov)
+    return set(POST_PERMISSIONS.get(code, SECURITY))
+
+
+def save_post_held_perms(post_code: str, held: list[str] | set[str], *, actor: str = "") -> dict[str, Any]:
+    """保存岗位权限覆盖；立即影响该岗所有人。"""
+    from .config import load_config
+    from .erp_store import ErpStore
+
+    code = str(post_code or "").strip()
+    if code not in POST_PERMISSIONS and code not in POST_LABEL_ZH:
+        raise ValueError(f"未知岗位: {code}")
+    clean = sorted({str(x).strip() for x in held if str(x).strip()})
+    # 必须保留工作台，避免把自己锁死
+    if "erp.workbench" not in clean and code != "security":
+        clean.append("erp.workbench")
+        clean.sort()
+    store = ErpStore(load_config())
+    cur = store.get_setting(POST_PERM_HELD_KEY, {})
+    if not isinstance(cur, dict):
+        cur = {}
+    cur = dict(cur)
+    cur[code] = clean
+    meta = cur.get("_meta") if isinstance(cur.get("_meta"), dict) else {}
+    meta = dict(meta)
+    meta[code] = {"updated_by": actor, "count": len(clean)}
+    cur["_meta"] = meta
+    # _meta 不是岗位码；held 读取时已跳过非 list
+    store.set_setting(POST_PERM_HELD_KEY, cur)
+    return {"post": code, "held": clean, "perm_count": len(clean)}
 
 
 def post_permission_matrix(post_code: str) -> dict[str, Any]:
-    """某岗位的管家婆式权限矩阵（只读展示，权限以 POST_PERMISSIONS 为准）。"""
+    """某岗位的管家婆式权限矩阵（可编辑；红=已授权）。"""
     code = str(post_code or "").strip()
-    held = set(POST_PERMISSIONS.get(code, SECURITY))
+    held = held_perms_for_post(code)
     groups_out: list[dict[str, Any]] = []
     for g in PERM_MATRIX:
         rows_out = []
@@ -505,15 +341,17 @@ def post_permission_matrix(post_code: str) -> dict[str, Any]:
                 }
             )
         groups_out.append({"group": g["group"], "rows": rows_out})
+    overridden = code in _load_post_overrides()
     return {
         "post": code,
         "label": POST_LABEL_ZH.get(code, code),
         "blurb": POST_BLURB.get(code, ""),
         "perm_count": len(held),
+        "held": sorted(held),
         "groups": groups_out,
-        "readonly": True,
-        # 对齐管家婆：岗位权限页只展示勾选结果，改权在岗位模板侧
-        "note": "模块权限 / 功能权限（红框=已授权）。改岗后刷新即生效。",
+        "readonly": False,
+        "overridden": overridden,
+        "note": "红框=已放权，黑灰=未放权。点芯片切换，点模块开关整行亮灭，保存后该岗位全体立即生效。",
     }
 
 
@@ -730,10 +568,10 @@ def posts_of(person_name: str | None) -> list[str]:
 
 
 def permissions_of(person_name: str | None) -> set[str]:
-    """多岗权限并集。"""
+    """多岗权限并集（含岗位权限页保存的覆盖）。"""
     perms: set[str] = set()
     for p in posts_of(person_name):
-        perms |= set(POST_PERMISSIONS.get(p, SECURITY))
+        perms |= held_perms_for_post(p)
     return perms
 
 
