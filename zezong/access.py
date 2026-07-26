@@ -16,6 +16,53 @@ from typing import Any
 
 from .roles import APPOINTMENTS
 
+# 登录别名 → 真名（兼容旧入口；权威源见 operators_store）
+LOGIN_ALIASES: dict[str, str] = {
+    "zzgfdsa": "张永昊",
+    "18071566168": "张正博",
+}
+
+
+def resolve_login_user(raw: str) -> str:
+    """账号或真名 → 会话真名（优先操作员名册）。"""
+    u = str(raw or "").strip()
+    if not u:
+        return ""
+    try:
+        from .config import load_config
+        from .operators_store import OperatorsStore
+
+        op = OperatorsStore(cfg=load_config()).resolve_login(u)
+        if op and op.get("name"):
+            return str(op["name"])
+    except Exception:  # noqa: BLE001
+        pass
+    if u in APPOINTMENTS:
+        return u
+    return LOGIN_ALIASES.get(u) or LOGIN_ALIASES.get(u.lower()) or u
+
+
+def login_choices() -> list[dict[str, str]]:
+    """登录下拉：优先操作员账号名册。"""
+    try:
+        from .config import load_config
+        from .operators_store import OperatorsStore
+
+        return OperatorsStore(cfg=load_config()).login_choices()
+    except Exception:  # noqa: BLE001
+        pass
+    out: list[dict[str, str]] = []
+    alias_of = {v: k for k, v in LOGIN_ALIASES.items()}
+    for name in sorted(APPOINTMENTS.keys()):
+        row = {"name": name, "label": name, "value": name, "account": alias_of.get(name, name)}
+        if name in alias_of:
+            row["account"] = alias_of[name]
+            row["value"] = alias_of[name]
+            row["label"] = f"{name}（{alias_of[name]}）"
+        out.append(row)
+    return out
+
+
 # —— 组织 SSOT ——
 MAIN_DEPARTMENTS: tuple[str, ...] = (
     "委外审计部",

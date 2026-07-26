@@ -21,6 +21,7 @@
 | 扩展模块（网店/短信/会员等） | `zezong/addon_store.py` · `GET/POST /api/erp/addon` |
 | 沙箱 / 细测 | `zezong/sim_pollution.py` · `zezong/feature_deep_test.py` |
 | 单据与库存口径 | `zezong/erp_store.py` · `docs/ERP_CALC_口径.md` |
+| 操作员账号 / 登录配权 | `zezong/operators_store.py` · `docs/OPERATORS_SSOT.md` |
 
 ## 日常命令
 

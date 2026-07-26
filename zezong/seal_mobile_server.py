@@ -171,13 +171,15 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             )
             return
         if u.path == "/api/users":
-            from .access import known_users
+            from .access import login_choices
 
+            choices = login_choices()
             self._json(
                 200,
                 {
                     "ok": True,
-                    "users": known_users(),
+                    "users": [c.get("name") for c in choices],
+                    "choices": choices,
                     "require_password": passwords_enabled(_cfg()),
                 },
             )
@@ -395,8 +397,9 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             user = str(body.get("user") or "").strip()
             password = str(body.get("password") or "")
             cfg = _cfg()
-            from .access import known_users
+            from .access import known_users, resolve_login_user
 
+            user = resolve_login_user(user)
             if user not in known_users():
                 self._json(403, {"ok": False, "error": "账号不存在"})
                 return

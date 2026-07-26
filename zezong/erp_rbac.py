@@ -518,50 +518,70 @@ def post_permission_matrix(post_code: str) -> dict[str, Any]:
 
 
 def operators_board() -> dict[str, Any]:
-    """操作员页：按岗位卡片分组（对齐管家婆布局）。"""
-    from .roles import APPOINTMENT_NOTES, APPOINTMENTS, role_allowance_detail
+    """操作员页：按岗位卡片分组（对齐管家婆布局；账号列=唯一登录键）。"""
+    from .config import load_config
+    from .operators_store import OperatorsStore
+    from .roles import APPOINTMENT_NOTES
 
-    # 岗位顺序：对齐管家婆常见展示
+    ops = OperatorsStore(cfg=load_config()).list_operators(include_disabled=True)
     order = [
         "owner", "ceo", "sales_lead", "finance", "warehouse",
         "purchase_mgr", "purchase_wh", "admin_ops", "audit", "packaging", "security",
     ]
     by_post: dict[str, list[dict[str, Any]]] = {p: [] for p in order}
     flat: list[dict[str, Any]] = []
-    for name in sorted(APPOINTMENTS.keys()):
-        detail = role_allowance_detail(name)
-        posts = posts_of(name)
+    for op in ops:
+        posts = list(op.get("erp_posts") or []) or ([op.get("role_post")] if op.get("role_post") else [])
         row = {
-            "name": name,
-            # 管家婆列：账号 / 姓名 —— 泽众登录账号=真名（无手机号号段时同名）
-            "account": name,
-            "titles": detail.get("roles") or [],
-            "note": APPOINTMENT_NOTES.get(name, ""),
+            "account": op.get("account"),
+            "name": op.get("name"),
+            "mobile": op.get("mobile") or op.get("phone") or "",
+            "phone": op.get("phone") or "",
+            "titles": op.get("titles") or [],
+            "note": op.get("remark") or APPOINTMENT_NOTES.get(str(op.get("name") or ""), ""),
             "erp_posts": posts,
-            "erp_post_labels": [POST_LABEL_ZH.get(p, p) for p in posts],
-            "can_operators": has_perm(name, "erp.operators"),
-            "perm_count": len(permissions_of(name)),
-            "enabled": True,
+            "erp_post_labels": op.get("erp_post_labels") or [],
+            "role_post": op.get("role_post"),
+            "role_label": op.get("role_label"),
+            "default_warehouse": op.get("default_warehouse"),
+            "bind_salesperson": op.get("bind_salesperson"),
+            "join_date": op.get("join_date"),
+            "can_operators": op.get("can_operators"),
+            "perm_count": op.get("perm_count"),
+            "enabled": op.get("enabled", True),
+            "perms": op.get("perms") or {},
         }
         flat.append(row)
+        primary = str(op.get("role_post") or (posts[0] if posts else ""))
+        if primary:
+            by_post.setdefault(primary, []).append(row)
         for p in posts:
-            by_post.setdefault(p, []).append(row)
+            if p != primary:
+                by_post.setdefault(p, []).append(row)
 
     cards = []
     for p in order:
         members = by_post.get(p) or []
-        if not members and p not in {"owner", "ceo", "sales_lead", "finance", "warehouse", "purchase_mgr"}:
+        # 去重同账号
+        seen: set[str] = set()
+        uniq = []
+        for m in members:
+            a = str(m.get("account") or "")
+            if a in seen:
+                continue
+            seen.add(a)
+            uniq.append(m)
+        if not uniq and p not in {"owner", "ceo", "sales_lead", "finance", "warehouse", "purchase_mgr"}:
             continue
         cards.append(
             {
                 "post": p,
                 "label": POST_LABEL_ZH.get(p, p),
                 "blurb": POST_BLURB.get(p, ""),
-                "members": members,
-                "member_count": len(members),
+                "members": uniq,
+                "member_count": len(uniq),
             }
         )
-    # 其它未列岗位
     for p, members in by_post.items():
         if p in order or not members:
             continue
@@ -581,6 +601,19 @@ def operators_board() -> dict[str, Any]:
         "user_count": len(flat),
         "enabled_count": enabled,
         "banner": f"用户数：{len(flat)}，启用：{enabled}（同一账号可在电脑端、手机端、Pad、POS 端登录）",
+        "role_options": [
+            {"post": "owner", "label": POST_LABEL_ZH["owner"]},
+            {"post": "ceo", "label": POST_LABEL_ZH["ceo"]},
+            {"post": "sales_lead", "label": POST_LABEL_ZH["sales_lead"]},
+            {"post": "purchase_mgr", "label": POST_LABEL_ZH["purchase_mgr"]},
+            {"post": "finance", "label": POST_LABEL_ZH["finance"]},
+            {"post": "warehouse", "label": POST_LABEL_ZH["warehouse"]},
+            {"post": "purchase_wh", "label": POST_LABEL_ZH["purchase_wh"]},
+            {"post": "admin_ops", "label": POST_LABEL_ZH["admin_ops"]},
+            {"post": "packaging", "label": POST_LABEL_ZH["packaging"]},
+            {"post": "security", "label": POST_LABEL_ZH["security"]},
+            {"post": "audit", "label": POST_LABEL_ZH["audit"]},
+        ],
     }
 
 # 单据类型 → 开单/过账所需权限
@@ -751,13 +784,29 @@ def can_view_item(person_name: str | None, item_id: str, *, doc_type: str | None
 def session_rbac(person_name: str | None) -> dict[str, Any]:
     posts = posts_of(person_name)
     perms = sorted(permissions_of(person_name))
+    account = ""
+    account_perms: dict[str, Any] = {}
+    try:
+        from .config import load_config
+        from .operators_store import OperatorsStore, default_account_perms
+
+        op = OperatorsStore(cfg=load_config()).get_by_name(str(person_name or "").strip())
+        if op:
+            account = str(op.get("account") or "")
+            raw = op.get("perms")
+            account_perms = raw if isinstance(raw, dict) else default_account_perms()
+    except Exception:  # noqa: BLE001
+        pass
     return {
         "erp_posts": posts,
         "erp_post_labels": [POST_LABEL_ZH.get(p, p) for p in posts],
         "erp_permissions": perms,
+        "operator_account": account,
+        "account_perms": account_perms,
         "iron_rules": [
             "库存变动只能仓库开（出库/入库/移仓/盘点）",
             "销售开单不出库；采购开单不收货",
             "操作员分权仅实际老板张正博",
+            "登录键=操作员账号（英文/数字）；单据制单人=姓名",
         ],
     }

@@ -27,6 +27,7 @@ DEFAULT_PLAIN: dict[str, str] = {
     "唐冲": "tc2026",
     "饶小川": "rxc2026",
     "李荣": "lr2026",
+    "张永昊": "zzgfdsa2026",
 }
 
 FALLBACK_PLAIN = "zezong2026"

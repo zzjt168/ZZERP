@@ -527,6 +527,54 @@
         </div>
       </div>
 
+      <!-- 操作员信息（对齐管家婆：账号唯一英文/数字） -->
+      <div class="modal-mask" id="opEditMask" style="display:none" aria-hidden="true">
+        <div class="modal-card" style="max-width:560px;width:92vw;max-height:90vh;overflow:auto">
+          <div class="modal-hd">
+            <strong id="opEditTitle">操作员信息</strong>
+            <button type="button" class="icon-btn" id="btnOpEditClose">✕</button>
+          </div>
+          <div class="post-perm-meta" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <label>* 操作员账号 <input id="opAccount" placeholder="英文或数字，如 18071566168" maxlength="64"/></label>
+            <label>* 操作员姓名 <input id="opName" placeholder="如 张正博" maxlength="64"/></label>
+            <label>* 操作员手机号 <input id="opMobile" placeholder="可与账号相同" maxlength="32"/></label>
+            <label>* 所属角色
+              <select id="opRole"></select>
+            </label>
+            <label>联系电话 <input id="opPhone" maxlength="32"/></label>
+            <label>默认仓库 <input id="opWh" value="默认仓" maxlength="64"/></label>
+            <label>* 绑定业务员 <input id="opBindSp" maxlength="64"/></label>
+            <label>入职日期 <input id="opJoin" type="date"/></label>
+            <label>访问端口
+              <select id="opPorts"><option value="all">全端</option></select>
+            </label>
+            <label>状态
+              <select id="opEnabled"><option value="1">已启用</option><option value="0">停用</option></select>
+            </label>
+          </div>
+          <label style="display:block;margin-top:10px">备注
+            <input id="opRemark" maxlength="100" style="width:100%"/>
+          </label>
+          <details style="margin-top:12px">
+            <summary style="cursor:pointer;color:#334155">账号权限（成本/价格/仓库/应收应付）</summary>
+            <div style="font-size:13px;color:#64748b;margin:8px 0">细项已落库；岗位模块权仍看「岗位权限设置」。此处管字段级可见可改。</div>
+            <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="opCostView"/> 成本查看权限</label>
+            <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="opSalesPriceView"/> 销售类单据价格查看</label>
+            <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="opCreditEdit"/> 客户应收额度可修改</label>
+            <label>其他制单人单据
+              <select id="opOtherDocs"><option value="none">不能查看</option><option value="view">只能查看</option><option value="edit">可查看修改</option></select>
+            </label>
+            <label>仓库权限
+              <select id="opWhScope"><option value="all">全部仓库</option><option value="specified">指定仓库</option><option value="none">无授权仓库</option></select>
+            </label>
+          </details>
+          <div class="toolbar" style="justify-content:flex-end;margin-top:14px;gap:8px">
+            <button type="button" class="btn-ghost" id="btnOpEditCancel">取消</button>
+            <button type="button" class="btn-red" id="btnOpEditSave">保存</button>
+          </div>
+        </div>
+      </div>
+
       <!-- 单据列表 -->
       <section class="panel" id="panelDocs" data-key="docs">
         <div class="toolbar">
@@ -968,12 +1016,26 @@
     const j = await api('/api/users');
     const sel = $('user');
     sel.innerHTML = '';
-    (j.users || []).forEach((u) => {
-      const o = document.createElement('option');
-      o.value = u; o.textContent = u;
-      sel.appendChild(o);
-    });
-    if (user) sel.value = user;
+    const choices = j.choices || [];
+    if (choices.length) {
+      choices.forEach((c) => {
+        const o = document.createElement('option');
+        o.value = c.value || c.account || c.name;
+        o.textContent = c.label || c.name || c.account;
+        sel.appendChild(o);
+      });
+    } else {
+      (j.users || []).forEach((u) => {
+        const o = document.createElement('option');
+        o.value = u; o.textContent = u;
+        sel.appendChild(o);
+      });
+    }
+    if (user) {
+      // 会话存真名时，尽量选中对应账号项
+      const hit = [...sel.options].find((o) => o.textContent.includes(user) || o.value === user);
+      if (hit) sel.value = hit.value;
+    }
     const pwdBox = $('pwdBox');
     if (pwdBox) pwdBox.style.display = j.require_password ? '' : 'none';
   }
@@ -3427,10 +3489,13 @@
     loadWarehouses();
   }
 
+  let _opRoleOptions = [];
+  let _opEditingAccount = '';
+
   async function loadOperators() {
     const j = await api('/api/erp/operators');
+    _opRoleOptions = j.role_options || [];
     if ($('opsBanner')) {
-      // 严格管家婆黄条文案：用户数：N，启用：M（同一账号可在电脑端、手机端、Pad、POS 端登录）
       $('opsBanner').textContent = j.banner
         || (`用户数：${j.user_count || 0}，启用：${j.enabled_count || 0}（同一账号可在电脑端、手机端、Pad、POS 端登录）`);
     }
@@ -3448,13 +3513,14 @@
       </div>`;
       const rows = members.map((m, i) => {
         const titles = (m.titles || []).join('、');
+        const acc = m.account || '';
         return `<div class="ops-member">
           <span class="ops-idx">${i + 1}</span>
-          <span class="ops-acc" title="账号">${m.account || m.name || ''}</span>
-          <span class="ops-name" title="${titles}">${m.name || ''}</span>
+          <span class="ops-acc" title="登录账号">${acc}</span>
+          <span class="ops-name" title="${titles}">${m.name || ''}${m.enabled === false ? '（停用）' : ''}</span>
           <span class="ops-acts">
             <button type="button" class="link-muted" disabled title="试用期未开启独立密码">重置密码</button>
-            <button type="button" class="link-muted btn-op-view" data-name="${m.name || ''}">查看</button>
+            <button type="button" class="link-muted btn-op-view" data-account="${acc}">查看</button>
           </span>
         </div>`;
       }).join('') || '<div class="ops-empty">暂无操作员</div>';
@@ -3470,29 +3536,20 @@
         </div>
         <div class="ops-members">${head}${rows}</div>
         <div class="ops-card-ft">
-          <button type="button" class="btn-ghost btn-add-op" ${canManage ? '' : 'disabled'}>＋ 添加操作员</button>
+          <button type="button" class="btn-ghost btn-add-op" data-post="${card.post || ''}" ${canManage ? '' : 'disabled'}>＋ 添加操作员</button>
         </div>`;
       el.querySelectorAll('.btn-post-perm').forEach((b) => {
         b.onclick = () => openPostPerm(b.dataset.post);
       });
       el.querySelectorAll('.btn-add-op').forEach((b) => {
-        b.onclick = () => {
-          alert('添加操作员：对齐管家婆——先维护任职岗位，再出现在对应岗位卡片。当前从公司任职名册同步。');
-        };
+        b.onclick = () => openOperatorEdit({ role_post: b.dataset.post || card.post || 'sales_lead' });
       });
       el.querySelectorAll('.btn-op-view').forEach((b) => {
         b.onclick = () => {
-          const name = b.dataset.name || '';
-          const m = members.find((x) => x.name === name);
+          const acc = b.dataset.account || '';
+          const m = members.find((x) => String(x.account || '') === acc);
           if (!m) return;
-          // 查看弹层内容对齐管家婆「操作员详情」字段
-          alert(
-            '账号：' + (m.account || m.name) +
-            '\n姓名：' + m.name +
-            '\n岗位：' + (m.erp_post_labels || []).join('、') +
-            '\n任职：' + ((m.titles || []).join('、') || '—') +
-            '\n备注：' + (m.note || '—')
-          );
+          openOperatorEdit(m);
         };
       });
       box.appendChild(el);
@@ -3500,6 +3557,92 @@
     if (!(j.cards || []).length) {
       box.innerHTML = '<div class="empty">暂无岗位卡片</div>';
     }
+  }
+
+  function closeOperatorEdit() {
+    const mask = $('opEditMask');
+    if (!mask) return;
+    mask.style.display = 'none';
+    mask.setAttribute('aria-hidden', 'true');
+    _opEditingAccount = '';
+  }
+
+  function openOperatorEdit(m) {
+    const mask = $('opEditMask');
+    if (!mask) return;
+    m = m || {};
+    _opEditingAccount = m.account || '';
+    const isNew = !_opEditingAccount;
+    if ($('opEditTitle')) $('opEditTitle').textContent = isNew ? '添加操作员' : '操作员信息';
+    const sel = $('opRole');
+    if (sel) {
+      sel.innerHTML = (_opRoleOptions.length ? _opRoleOptions : [
+        { post: 'owner', label: '老板/CEO' },
+        { post: 'sales_lead', label: '销售主管' },
+      ]).map((r) => `<option value="${r.post}">${r.label}</option>`).join('');
+      sel.value = m.role_post || m.erp_posts?.[0] || 'sales_lead';
+    }
+    if ($('opAccount')) {
+      $('opAccount').value = m.account || '';
+      $('opAccount').readOnly = !isNew;
+    }
+    if ($('opName')) $('opName').value = m.name || '';
+    if ($('opMobile')) $('opMobile').value = m.mobile || m.phone || '';
+    if ($('opPhone')) $('opPhone').value = m.phone || m.mobile || '';
+    if ($('opWh')) $('opWh').value = m.default_warehouse || '默认仓';
+    if ($('opBindSp')) $('opBindSp').value = m.bind_salesperson || m.name || '';
+    if ($('opJoin')) $('opJoin').value = (m.join_date || '').slice(0, 10);
+    if ($('opEnabled')) $('opEnabled').value = m.enabled === false ? '0' : '1';
+    if ($('opRemark')) $('opRemark').value = m.note || m.remark || '';
+    const p = m.perms || {};
+    if ($('opCostView')) $('opCostView').checked = p.cost_view !== false;
+    if ($('opSalesPriceView')) $('opSalesPriceView').checked = p.sales_price_view !== false;
+    if ($('opCreditEdit')) $('opCreditEdit').checked = !!p.customer_credit_edit;
+    if ($('opOtherDocs')) $('opOtherDocs').value = p.other_creator_docs || 'view';
+    if ($('opWhScope')) $('opWhScope').value = p.warehouse_scope || 'all';
+    mask.style.display = 'flex';
+    mask.setAttribute('aria-hidden', 'false');
+  }
+
+  async function saveOperatorEdit() {
+    const account = (($('opAccount') && $('opAccount').value) || '').trim();
+    const name = (($('opName') && $('opName').value) || '').trim();
+    const role_post = ($('opRole') && $('opRole').value) || '';
+    if (!account || !name || !role_post) {
+      alert('请填写账号、姓名、所属角色');
+      return;
+    }
+    const perms = {
+      cost_view: !!($('opCostView') && $('opCostView').checked),
+      sales_price_view: !!($('opSalesPriceView') && $('opSalesPriceView').checked),
+      customer_credit_edit: !!($('opCreditEdit') && $('opCreditEdit').checked),
+      other_creator_docs: ($('opOtherDocs') && $('opOtherDocs').value) || 'view',
+      warehouse_scope: ($('opWhScope') && $('opWhScope').value) || 'all',
+      access_ports: 'all',
+    };
+    const body = {
+      account,
+      name,
+      mobile: (($('opMobile') && $('opMobile').value) || '').trim(),
+      phone: (($('opPhone') && $('opPhone').value) || '').trim(),
+      role_post,
+      default_warehouse: (($('opWh') && $('opWh').value) || '默认仓').trim(),
+      bind_salesperson: (($('opBindSp') && $('opBindSp').value) || name).trim(),
+      join_date: ($('opJoin') && $('opJoin').value) || '',
+      enabled: ($('opEnabled') && $('opEnabled').value) !== '0',
+      remark: (($('opRemark') && $('opRemark').value) || '').trim(),
+      perms,
+    };
+    const r = await api('/api/erp/operators', { method: 'POST', body: JSON.stringify(body) })
+      .catch((e) => ({ ok: false, error: e.message }));
+    if (!r || r.ok === false) {
+      alert((r && r.error) || '保存失败');
+      return;
+    }
+    closeOperatorEdit();
+    await loadOperators();
+    try { await loadUsers(); } catch (_) {}
+    toast('操作员已保存：' + account);
   }
 
   async function openPostPerm(post) {
@@ -4131,7 +4274,7 @@
       </div>
       <div class="smart-seal-grid">
         <div class="card">
-          <h4>内置公司章（5）</h4>
+          <h4>内置公司章</h4>
           <p class="smart-hint">点章放到合同上；可「预放全部」后拖到签名处。</p>
           <div class="smart-seal-strip" id="webSealStrip"><div class="empty">加载章库…</div></div>
           <div class="smart-actions" style="margin-top:10px;flex-wrap:wrap">
@@ -5295,6 +5438,12 @@
   if ($('btnPostPermOk')) $('btnPostPermOk').onclick = () => closePostPerm();
   if ($('postPermMask')) $('postPermMask').addEventListener('click', (e) => {
     if (e.target === $('postPermMask')) closePostPerm();
+  });
+  if ($('btnOpEditClose')) $('btnOpEditClose').onclick = () => closeOperatorEdit();
+  if ($('btnOpEditCancel')) $('btnOpEditCancel').onclick = () => closeOperatorEdit();
+  if ($('btnOpEditSave')) $('btnOpEditSave').onclick = () => saveOperatorEdit().catch((e) => alert(e.message || '保存失败'));
+  if ($('opEditMask')) $('opEditMask').addEventListener('click', (e) => {
+    if (e.target === $('opEditMask')) closeOperatorEdit();
   });
   if ($('btnAddPost')) $('btnAddPost').onclick = () => {
     alert('添加新岗位：对齐管家婆——在岗位列表新增角色模板后，再给操作员挂岗。当前岗位模板已按管家婆名册固化（老板/CEO、销售主管、仓库主管…）。');

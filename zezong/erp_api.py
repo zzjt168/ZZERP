@@ -350,10 +350,22 @@ def handle_erp_get(
             "ok": True,
             **board,
             "can_manage": has_perm(user, "erp.operators"),
-            "iron": "操作员分权仅实际老板张正博可管",
+            "iron": "操作员账号唯一（英文/数字）；分权仅老板岗可管",
             "user": user,
             **session_rbac(user),
         }
+
+    if path.startswith("/api/erp/operators/") and not path.endswith("/permissions"):
+        from .erp_rbac import has_perm
+        from .operators_store import OperatorsStore
+
+        acc = path[len("/api/erp/operators/") :].strip("/")
+        if acc:
+            store_op = OperatorsStore(cfg=cfg)
+            op = store_op.get_by_account(acc) or store_op.get_by_name(acc)
+            if not op:
+                return {"ok": False, "error": f"操作员不存在: {acc}"}
+            return {"ok": True, "operator": op, "can_manage": has_perm(user, "erp.operators"), "user": user}
 
     if path.startswith("/api/erp/posts/") and path.endswith("/permissions"):
         from .erp_rbac import has_perm, post_permission_matrix
@@ -1106,6 +1118,39 @@ def handle_erp_post(
             rows = store.add_warehouse(str(body.get("name") or body.get("warehouse") or ""))
             return {"ok": True, "rows": rows, "user": user}
         except ValueError as e:
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/operators":
+        from .erp_rbac import require_perm
+        from .operators_store import OperatorsStore
+
+        denied = require_perm(user, "erp.operators")
+        if denied:
+            return denied
+        try:
+            row = OperatorsStore(store).upsert(body if isinstance(body, dict) else {}, actor=user)
+            from .auth_passwords import ensure_password_store
+
+            ensure_password_store(cfg)
+            return {"ok": True, "operator": row, "user": user}
+        except (ValueError, KeyError) as e:
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/operators/enable":
+        from .erp_rbac import require_perm
+        from .operators_store import OperatorsStore
+
+        denied = require_perm(user, "erp.operators")
+        if denied:
+            return denied
+        try:
+            row = OperatorsStore(store).set_enabled(
+                str(body.get("account") or ""),
+                bool(body.get("enabled", True)),
+                actor=user,
+            )
+            return {"ok": True, "operator": row, "user": user}
+        except (ValueError, KeyError) as e:
             return {"ok": False, "error": str(e)}
 
     if path == "/api/erp/salespeople":
