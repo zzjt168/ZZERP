@@ -1,0 +1,3808 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="theme-color" content="#e11d48"/>
+<title>泽众智管 · 进销存</title>
+<link rel="stylesheet" href="/static/gjp_web.css"/>
+<link rel="manifest" href="/static/manifest.webmanifest"/>
+</head>
+<body>
+
+<!-- 登录 -->
+<div id="loginPage" class="login-page">
+  <div class="login-card">
+    <div class="brand">
+      <div class="logo">泽</div>
+      <div>
+        <h1>泽众智管</h1>
+        <p class="sub">移动优先 · 对标管家婆 iShop</p>
+      </div>
+    </div>
+    <label for="user">我是谁</label>
+    <select id="user"></select>
+    <div id="pwdBox">
+      <label for="password">密码</label>
+      <input id="password" type="password" autocomplete="current-password"/>
+    </div>
+    <button type="button" class="btn-primary" id="btnLogin">进入公司应用</button>
+    <div class="err" id="loginErr"></div>
+  </div>
+</div>
+
+<!-- 主应用 -->
+<div id="app" class="app">
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="btnMenu" title="菜单（仅手机）">☰</button>
+    <div class="company" id="companyName">—</div>
+    <div class="search"><input id="globalQ" type="search" placeholder="搜单号 / 品名 / 客户 · 回车" autocomplete="off"/></div>
+    <div id="globalHits" class="global-hits" style="display:none"></div>
+    <div class="spacer"></div>
+    <button type="button" class="btn-absorb" id="btnAbsorb" title="一键：导出吸收 + 网页增量 + 补明细">吸收管家婆</button>
+    <span class="user" id="who">—</span>
+    <button type="button" class="icon-btn" id="btnLogout" title="切换账号">⎋</button>
+  </header>
+
+  <div class="app-body" id="appBody">
+    <aside class="side" id="side">
+      <div class="side-brand">泽众智管 · 进销存</div>
+      <nav class="side-nav" id="sideNav"></nav>
+      <div class="side-foot" id="sideFoot"></div>
+    </aside>
+    <button type="button" class="edge-handle" id="edgeHandle" title="展开菜单" aria-label="展开菜单"></button>
+    <div class="flyout" id="flyout" aria-hidden="true">
+      <div class="flyout-hd">
+        <button type="button" id="btnFlyoutClose">‹</button>
+        <div id="flyoutTitle">业务</div>
+      </div>
+      <div class="flyout-cols" id="flyoutBody"></div>
+    </div>
+    <main class="content" id="content">
+      <div class="tabs" id="pageTabs"></div>
+
+      <!-- 首页 / 工作台 -->
+      <section class="panel on" id="panelHome" data-key="home">
+        <div class="wb-page-title">我的工作台</div>
+
+        <div class="home-top-row">
+          <div class="card home-quick">
+            <h3>常用功能菜单</h3>
+            <div class="quick-grid" id="quickGrid"></div>
+          </div>
+          <div class="card audit-center">
+            <h3>审核中心</h3>
+            <div class="audit-grid">
+              <button type="button" class="audit-item" id="auditPending">
+                <span class="lab">今日待过账</span>
+                <span class="val" id="auditPendingVal">0</span>
+              </button>
+              <button type="button" class="audit-item" id="auditSubmitted">
+                <span class="lab">今日草稿</span>
+                <span class="val" id="auditSubmittedVal">0</span>
+              </button>
+              <button type="button" class="audit-item" id="auditRejected">
+                <span class="lab">已作废单据</span>
+                <span class="val" id="auditRejectedVal">0</span>
+              </button>
+              <button type="button" class="audit-item" id="auditNotify">
+                <span class="lab">库存预警</span>
+                <span class="val" id="auditNotifyVal">0</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="kpi-bar">
+            <h3 style="margin:0">实时概况</h3>
+            <div class="seg" id="periodSeg">
+              <button type="button" data-p="all">全部</button>
+              <button type="button" data-p="yesterday">昨日</button>
+              <button type="button" data-p="today">今日</button>
+              <button type="button" data-p="week">本周</button>
+              <button type="button" data-p="month" class="on">本月</button>
+              <button type="button" data-p="quarter">本季</button>
+              <button type="button" data-p="year">本年</button>
+            </div>
+          </div>
+          <div class="kpi-row" id="kpiRow">
+            <div class="kpi blue"><div class="lab">收入</div><div class="val" id="kpiRevenue">—</div><div class="sub">月环比 — · 年同比 —</div></div>
+            <div class="kpi green"><div class="lab">销售成本</div><div class="val" id="kpiCost">—</div><div class="sub">月环比 — · 年同比 —</div></div>
+            <div class="kpi orange"><div class="lab">费用</div><div class="val" id="kpiExpense">—</div><div class="sub">月环比 — · 年同比 —</div></div>
+            <div class="kpi red"><div class="lab">利润</div><div class="val" id="kpiProfit">—</div><div class="sub">月环比 — · 年同比 —</div></div>
+          </div>
+        <p id="parityHint" style="margin:10px 0 0;font-size:12px;color:#64748b">能力真相：加载中…</p>
+        <div id="lowStockBanner" class="low-stock-banner" style="display:none"></div>
+        </div>
+
+        <!-- iShop 风格：快速销售开单（购物车） -->
+        <div class="card" id="quickSaleCard">
+          <div class="kpi-bar">
+            <h3 style="margin:0">快速开单 · 像点外卖</h3>
+            <button type="button" class="btn-red" id="btnQuickSaleFocus">开单（F1）</button>
+          </div>
+          <div class="qs-row">
+            <input id="qsPartner" list="qsPartnerList" placeholder="客户（可模糊）" style="flex:1"/>
+            <datalist id="qsPartnerList"></datalist>
+            <input id="qsProduct" list="qsProductList" placeholder="搜货号/品名，回车加入" style="flex:1.4"/>
+            <datalist id="qsProductList"></datalist>
+            <input id="qsQty" type="number" step="0.01" value="1" style="width:72px" title="数量"/>
+            <button type="button" class="btn-ghost" id="btnQsAdd">加入</button>
+          </div>
+          <div class="table-wrap" style="margin-top:10px">
+            <table class="gjp" id="qsCart">
+              <thead><tr><th>货号</th><th>品名</th><th>数量</th><th>单价</th><th>小计</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="qs-foot">
+            <strong>合计 <span id="qsTotal">0.00</span></strong>
+            <div>
+              <button type="button" class="btn-ghost" id="btnQsDraft">存草稿</button>
+              <button type="button" class="btn-red" id="btnQsConfirm">过账销售单</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="kpi-bar">
+            <h3 style="margin:0">我的单据</h3>
+            <div class="seg" id="docsPeriodSeg">
+              <button type="button" data-p="all" class="on">全部</button>
+              <button type="button" data-p="yesterday">昨日</button>
+              <button type="button" data-p="today">今日</button>
+              <button type="button" data-p="week">本周</button>
+              <button type="button" data-p="month">本月</button>
+              <button type="button" data-p="quarter">本季</button>
+              <button type="button" data-p="year">本年</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="gjp" id="recentTable">
+              <thead>
+                <tr>
+                  <th>#</th><th>单号</th><th>类型</th><th>日期</th><th>往来单位</th>
+                  <th>仓库</th><th>数量</th><th>金额</th><th>状态</th><th>操作</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 商品信息（对齐管家婆） -->
+      <section class="panel" id="panelGoods" data-key="goods">
+        <div class="toolbar goods-toolbar">
+          <button type="button" class="btn-red" id="btnNewGoods">＋ 新增商品</button>
+          <button type="button" class="btn-ghost" id="btnQuickGoods">快速新增</button>
+          <button type="button" class="btn-ghost" id="btnImportGoods">商品导入 ▾</button>
+          <button type="button" class="btn-ghost" id="btnPriceGoods">修改价格</button>
+          <select id="goodsEnabled" class="goods-select">
+            <option value="1">仅显示启用商品</option>
+            <option value="0">显示全部商品</option>
+            <option value="stop">仅显示停用商品</option>
+          </select>
+          <input type="search" id="goodsQ" class="goods-search" placeholder="输入商品编号、名称、助记码、条形码、默认供应商、品牌…"/>
+          <button type="button" class="link-red" id="btnAdvGoods">高级查询</button>
+        </div>
+        <div class="toolbar goods-subbar">
+          <button type="button" class="btn-ghost" id="btnBulkGoods">批量操作</button>
+          <button type="button" class="btn-ghost" id="btnPrintGoods">打印列表</button>
+          <button type="button" class="btn-ghost" id="btnLabelGoods">打印商品标签</button>
+          <button type="button" class="btn-ghost" id="btnExportGoods">导出列表</button>
+          <button type="button" class="btn-ghost" id="btnGoodsRefresh">刷新</button>
+        </div>
+        <div class="goods-layout">
+          <aside class="cat-side" id="goodsCat">
+            <div class="cat-hd">
+              <span>商品分类</span>
+              <button type="button" class="link-muted" id="btnCatCollapse">收起</button>
+            </div>
+            <input type="search" id="catQ" placeholder="搜分类" class="cat-search"/>
+            <div class="cat-tree" id="catTree">
+              <button type="button" class="on" data-cat="all">全部分类</button>
+            </div>
+          </aside>
+          <div class="goods-main card" style="margin:0;padding:0;overflow:hidden">
+            <div class="table-wrap">
+              <table class="gjp" id="goodsTable">
+                <thead>
+                  <tr>
+                    <th style="width:40px">#</th>
+                    <th style="width:36px"><input type="checkbox" id="goodsCheckAll"/></th>
+                    <th>编号</th>
+                    <th style="width:64px">图片</th>
+                    <th>名称</th>
+                    <th>库存</th>
+                    <th>状态</th>
+                    <th style="width:110px">操作</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+                <tfoot>
+                  <tr class="goods-total-row">
+                    <td colspan="5">合计</td>
+                    <td id="goodsStockSum">0</td>
+                    <td colspan="2"></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div class="pager" id="goodsPager">
+              <span id="goodsTotalLab">共 0 条</span>
+              <select id="goodsPageSize">
+                <option value="50">50条/页</option>
+                <option value="100">100条/页</option>
+                <option value="20">20条/页</option>
+              </select>
+              <div class="pager-btns" id="goodsPagerBtns"></div>
+              <label class="pager-goto">前往 <input id="goodsGoto" type="number" min="1"/> 页</label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 编辑商品（对齐管家婆编辑页各区块） -->
+      <section class="panel" id="panelGoodsEdit" data-key="goods_edit">
+        <div class="ge-scroll" id="goodsEditBody">
+          <div class="empty">加载中…</div>
+        </div>
+        <div class="ge-footer">
+          <button type="button" class="btn-ghost" id="btnGoodsCancel">取消</button>
+          <button type="button" class="btn-red" id="btnGoodsSave">保存</button>
+        </div>
+      </section>
+
+      <!-- 库存 -->
+      <section class="panel" id="panelStock" data-key="stock">
+        <div class="toolbar">
+          <input type="search" id="stockQ" placeholder="搜货号 / 品名"/>
+          <button type="button" class="btn-ghost" id="btnStockRefresh">刷新</button>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden">
+          <div class="table-wrap">
+            <table class="gjp" id="stockTable">
+              <thead>
+                <tr><th>#</th><th>货号</th><th>品名</th><th>仓库</th><th>实际库存</th><th>订单占用</th><th>可用库存</th><th>成本</th><th>金额</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 往来 -->
+      <section class="panel" id="panelPartners" data-key="partners">
+        <div class="toolbar">
+          <div class="seg" id="partnerKind">
+            <button type="button" data-k="customer" class="on">客户</button>
+            <button type="button" data-k="supplier">供应商</button>
+          </div>
+          <input type="search" id="partnerQ" placeholder="搜名称"/>
+          <button type="button" class="btn-ghost" id="btnPartnerRefresh">刷新</button>
+          <button type="button" class="btn-red" id="btnNewPartner">＋ 新建</button>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden">
+          <div class="table-wrap">
+            <table class="gjp" id="partnerTable">
+              <thead>
+                <tr><th>#</th><th>名称</th><th>联系人</th><th>电话</th><th>备注</th><th></th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 仓库档案 -->
+      <section class="panel" id="panelWarehouses" data-key="warehouses">
+        <div class="toolbar">
+          <strong>仓库档案</strong>
+          <input id="whNewName" placeholder="新仓库名称" style="max-width:180px"/>
+          <button type="button" class="btn-red" id="btnNewWh">＋ 建仓</button>
+          <button type="button" class="btn-ghost" id="btnWhRefresh">刷新</button>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden">
+          <div class="table-wrap">
+            <table class="gjp" id="whTable">
+              <thead>
+                <tr><th>#</th><th>仓库</th><th>SKU数</th><th>库存</th><th>可用</th><th>金额</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 操作员（严格对齐管家婆：黄条用户数 + 岗位卡片 + 岗位权限） -->
+      <section class="panel" id="panelOperators" data-key="operators">
+        <div class="ops-banner" id="opsBanner">用户数：—</div>
+        <div class="toolbar">
+          <strong>操作员</strong>
+          <button type="button" class="btn-blue" id="btnAddPost">＋ 添加新岗位</button>
+          <button type="button" class="btn-ghost" id="btnOpsRefresh">刷新</button>
+        </div>
+        <div class="ops-cards" id="opsCards"></div>
+      </section>
+
+      <!-- 业务员（严格对齐管家婆档案表） -->
+      <section class="panel" id="panelSalespeople" data-key="salespeople">
+        <div class="toolbar" style="flex-wrap:wrap;gap:8px">
+          <strong>业务员</strong>
+          <input type="search" id="spQ" placeholder="请输入编号或名称过滤" style="flex:1;min-width:180px"/>
+          <button type="button" class="btn-ghost" id="btnSpRefresh">刷新</button>
+          <button type="button" class="btn-blue" id="btnSpAdd">＋ 添加</button>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden;margin-top:10px">
+          <div class="table-wrap">
+            <table class="gjp" id="spTable">
+              <thead>
+                <tr>
+                  <th>行号</th><th>操作</th><th>编号</th><th>名称</th><th>助记符</th>
+                  <th>入职时间</th><th>联系电话</th><th>电子邮箱</th><th>备注</th><th>状态</th><th>ID卡</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 业务员编辑弹窗（管家婆字段） -->
+      <div class="modal-mask" id="spEditMask" style="display:none" aria-hidden="true">
+        <div class="modal-card" style="width:min(520px,100%)">
+          <div class="modal-hd">
+            <strong id="spEditTitle">业务员</strong>
+            <button type="button" class="icon-btn" id="btnSpEditClose">✕</button>
+          </div>
+          <div class="sp-edit-grid">
+            <label>编号 <input id="spCode" maxlength="32" placeholder="如 001"/></label>
+            <label>名称 <input id="spName" maxlength="64" placeholder="必填"/></label>
+            <label>助记符 <input id="spMnemonic" maxlength="32"/></label>
+            <label>入职时间 <input id="spJoin" type="date"/></label>
+            <label>联系电话 <input id="spPhone" maxlength="32"/></label>
+            <label>电子邮箱 <input id="spEmail" maxlength="80"/></label>
+            <label class="sp-edit-full">备注 <input id="spNote" maxlength="200"/></label>
+            <label>状态
+              <select id="spStatus"><option value="启用">启用</option><option value="停用">停用</option></select>
+            </label>
+            <label>ID卡 <input id="spIdCard" maxlength="64" placeholder="未绑定可留空"/></label>
+          </div>
+          <input type="hidden" id="spEditId"/>
+          <div class="toolbar" style="justify-content:flex-end;margin-top:14px;gap:8px">
+            <button type="button" class="btn-ghost" id="btnSpEditCancel">取消</button>
+            <button type="button" class="btn-blue" id="btnSpEditSave">保存</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 档案（结算账户 / 科目 / 仓库 / 物流 / 地址） -->
+      <section class="panel" id="panelArchives" data-key="archives">
+        <div class="toolbar" style="flex-wrap:wrap;gap:8px">
+          <button type="button" class="btn-red" id="btnArchAdd">＋ 新增</button>
+          <span id="archHint" class="muted" style="align-self:center"></span>
+          <span style="flex:1"></span>
+          <input type="search" id="archQ" placeholder="输入编号/名称/助记符关键字" style="min-width:220px;max-width:320px"/>
+          <button type="button" class="btn-ghost" id="btnArchRefresh">刷新</button>
+        </div>
+        <div class="arch-layout">
+          <aside class="arch-cats" id="archCats" style="display:none"></aside>
+          <div class="card arch-main" style="padding:0;overflow:hidden;flex:1">
+            <div class="table-wrap">
+              <table class="gjp" id="archTable">
+                <thead id="archHead"></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="arch-foot" id="archFoot"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 岗位权限弹窗 -->
+      <div class="modal-mask" id="postPermMask" style="display:none" aria-hidden="true">
+        <div class="modal-card post-perm-modal">
+          <div class="modal-hd">
+            <strong>岗位权限</strong>
+            <button type="button" class="icon-btn" id="btnPostPermClose">✕</button>
+          </div>
+          <div class="post-perm-meta">
+            <label>岗位名称 <input id="ppName" readonly/></label>
+            <label>备注 <input id="ppBlurb" readonly/></label>
+          </div>
+          <p id="ppNote" style="font-size:12px;color:#64748b;margin:8px 0"></p>
+          <div class="table-wrap post-perm-table-wrap">
+            <table class="gjp post-perm-table" id="ppTable">
+              <thead>
+                <tr><th>模块名</th><th>模块权限</th><th>功能权限</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="toolbar" style="justify-content:flex-end;margin-top:12px">
+            <button type="button" class="btn-ghost" id="btnPostPermOk">关闭</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 单据列表 -->
+      <section class="panel" id="panelDocs" data-key="docs">
+        <div class="toolbar">
+          <strong id="docsTitle">单据</strong>
+          <button type="button" class="btn-red" id="btnNewDoc" style="display:none">＋ 新增</button>
+          <div class="status-chips" id="docsStatusChips" aria-label="状态筛选">
+            <button type="button" class="chip on" data-st="">全部</button>
+            <button type="button" class="chip" data-st="draft">草稿</button>
+            <button type="button" class="chip" data-st="confirmed">已过账</button>
+            <button type="button" class="chip" data-st="void">已作废</button>
+          </div>
+          <input type="search" id="docsQ" placeholder="搜单号 / 往来"/>
+          <button type="button" class="btn-ghost" id="btnDocsRefresh">刷新</button>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden">
+          <div class="table-wrap">
+            <table class="gjp" id="docsTable">
+              <thead>
+                <tr>
+                  <th>#</th><th>单号</th><th>类型</th><th>日期</th><th>往来</th>
+                  <th>仓库</th><th>数量</th><th>金额</th><th>状态</th><th>操作</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 开单（泽众自建，对齐管家婆主路径） -->
+      <section class="panel" id="panelDocNew" data-key="docNew">
+        <div class="toolbar">
+          <button type="button" class="btn-ghost" id="btnDocNewBack">‹ 返回</button>
+          <strong id="docNewTitle">开单</strong>
+        </div>
+        <div class="card" style="max-width:720px">
+          <div class="ge-grid" style="grid-template-columns:120px 1fr">
+            <label>单据类型</label>
+            <input id="dnTypeLab" readonly/>
+            <label>往来单位</label>
+            <div>
+              <input id="dnPartner" list="dnPartnerList" placeholder="点选或输入往来单位" style="width:100%" autocomplete="off"/>
+              <datalist id="dnPartnerList"></datalist>
+              <div id="dnBalanceHint" style="display:none;margin-top:6px;font-size:12px;color:#0f766e"></div>
+            </div>
+            <label>仓库</label>
+            <div>
+              <select id="dnWh" style="width:100%;min-height:36px"></select>
+              <div style="font-size:11px;color:#94a3b8;margin-top:4px">从列表选择仓库</div>
+            </div>
+            <label id="dnWhToLab" style="display:none">入仓</label>
+            <div id="dnWhToWrap" style="display:none">
+              <select id="dnWhTo" style="width:100%;min-height:36px"></select>
+            </div>
+            <label>备注</label>
+            <input id="dnNote" placeholder="可选"/>
+          </div>
+          <datalist id="dnSkuList"></datalist>
+          <datalist id="dnNameList"></datalist>
+          <h4 style="margin:16px 0 8px">明细</h4>
+          <div class="table-wrap">
+            <table class="gjp" id="dnLines">
+              <thead><tr><th>货号</th><th>品名</th><th>数量</th><th>单价</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="toolbar" style="margin-top:10px">
+            <button type="button" class="btn-ghost" id="btnDnAddLine">＋ 加一行</button>
+            <button type="button" class="btn-red" id="btnDnSave">保存草稿</button>
+            <button type="button" class="btn-red" id="btnDnSaveConfirm">保存并过账</button>
+          </div>
+          <p style="color:#64748b;font-size:12px;margin-top:10px">抬头仓是默认仓；每行可另选仓库（按行分仓发货）。草稿可点详情「改单」。订单过账不改库存；销售单/进货单过账才动库存。</p>
+        </div>
+      </section>
+
+      <!-- 单据详情 -->
+      <section class="panel" id="panelDocDetail" data-key="docDetail">
+        <div class="toolbar">
+          <button type="button" class="btn-ghost" id="btnDocBack">‹ 返回</button>
+          <strong id="docDetailTitle">单据详情</strong>
+        </div>
+        <div class="card" id="docDetailBody"></div>
+      </section>
+
+      <!-- 报表：对账 / 分析 / 订单执行 -->
+      <section class="panel" id="panelReport" data-key="report">
+        <div class="toolbar">
+          <strong id="reportTitle">报表</strong>
+          <button type="button" class="btn-ghost" id="btnReportRefresh">刷新</button>
+        </div>
+        <div class="card" id="reportKpis" style="margin-bottom:12px;display:none"></div>
+        <div class="card" style="overflow:auto">
+          <table class="data" id="reportTable">
+            <thead id="reportHead"></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 退换货率设置 -->
+      <section class="panel" id="panelReturnRate" data-key="return_rate">
+        <div class="card" style="max-width:560px">
+          <h3 style="margin:0 0 12px">退换货率设置</h3>
+          <p style="color:#64748b;font-size:0.86rem;margin:0 0 14px">对齐管家婆：用于销售侧退换货预警阈值（百分比）。</p>
+          <div class="ge-grid" style="grid-template-columns:140px 1fr">
+            <label>默认退换货率 %</label>
+            <input id="rrDefault" type="number" step="0.01" min="0" max="100"/>
+            <label>预警阈值 %</label>
+            <input id="rrWarn" type="number" step="0.01" min="0" max="100"/>
+            <label>备注</label>
+            <textarea id="rrNote" rows="3"></textarea>
+          </div>
+          <div style="margin-top:16px">
+            <button type="button" class="btn-red" id="btnSaveReturnRate">保存</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 占位 -->
+      <section class="panel" id="panelSoon" data-key="soon">
+        <div class="card empty" id="soonBody">此功能骨架已挂，内容后续接通。</div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+(function () {
+  const TOKEN_KEY = 'zezong_token';
+  const USER_KEY = 'zezong_user';
+  let token = localStorage.getItem(TOKEN_KEY) || '';
+  let user = localStorage.getItem(USER_KEY) || '';
+  let menu = [];
+  let rbac = { erp_permissions: [], erp_post_labels: [], erp_posts: [] };
+
+  function hasErpPerm(p) {
+    const list = (rbac && rbac.erp_permissions) || [];
+    return list.indexOf(p) >= 0;
+  }
+
+  const DOC_WRITE_PERM = {
+    so: 'erp.sales.write', outbound: 'erp.sales.ship', sales_return: 'erp.sales.return',
+    po: 'erp.purchase.write', inbound: 'erp.purchase.receive', purchase_return: 'erp.purchase.receive',
+    receipt: 'erp.finance.write', payment: 'erp.finance.write', other_expense: 'erp.finance.write',
+    other_income: 'erp.finance.write', voucher: 'erp.finance.write', transfer: 'erp.finance.write', acct_adjust: 'erp.finance.write',
+    other_in: 'erp.inventory.write', other_out: 'erp.inventory.write',
+    stock_transfer: 'erp.stock_moves.write', stock_adjust: 'erp.inventory.write', stock_check: 'erp.stocktake.write',
+  };
+
+  function canWriteDocType(dtype) {
+    const need = DOC_WRITE_PERM[dtype];
+    if (!need) return false;
+    return hasErpPerm(need);
+  }
+  let sideOpen = true;
+  let period = 'month';  // 对齐管家婆首页默认「本月」
+  let docsPeriod = 'all';
+  let partnerKind = 'customer';
+  let docsType = '';
+  let docsStatus = '';
+  let docsLabel = '全部单据';
+  let docsTag = ''; // 业务标签：[调价]/[拆装]/[成本调整]/[分量盘点]
+  let docsBizLabel = ''; // 开单标题覆盖（调价单/拆装单等）
+  let openTabs = [{ key: 'home', title: '我的工作台' }];
+  let activeTab = 'home';
+  /** 多页签状态：docs:so / report:r_pl / partners:customer … 避免互相冲掉 */
+  let tabCtx = {};
+  let reportBorrowed = false;
+  let goodsCat = 'all';
+  let goodsPage = 1;
+  let goodsPageSize = 50;
+  let goodsTotal = 0;
+  let goodsCatsCache = [];
+  let reportMode = ''; // customer_recon | supplier_recon | sales_analysis | purchase_analysis | so_exec | po_exec
+  let goodsEditDraft = null;
+  let archiveKind = 'settle';
+  let archiveCategory = 'all';
+  let archiveCanManage = false;
+  const ARCH_MENU = {
+    a_settle: 'settle', a_expense: 'expense', a_income: 'income', a_acct: 'acct',
+    a_wh: 'warehouse', a_logistics: 'logistics', a_addr: 'address',
+  };
+  const ARCH_TITLES = {
+    settle: '结算账户', expense: '费用科目', income: '收入科目', acct: '会计科目',
+    warehouse: '仓库档案', logistics: '物流商档案', address: '地址管理',
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const momText = (v) => {
+    if (v == null || Number.isNaN(Number(v))) return '月环比 —';
+    const n = Number(v);
+    const sign = n > 0 ? '+' : '';
+    return '月环比 ' + sign + n.toFixed(2) + '%';
+  };
+
+  let qsCart = [];
+  let qsProductCache = [];
+
+  function toast(msg, kind) {
+    let el = document.getElementById('toastHost');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'toastHost';
+      el.className = 'toast-host';
+      document.body.appendChild(el);
+    }
+    const t = document.createElement('div');
+    t.className = 'toast ' + (kind || 'ok');
+    t.textContent = msg;
+    el.appendChild(t);
+    setTimeout(() => t.remove(), 2800);
+  }
+
+  function renderQsCart() {
+    const tb = $('qsCart').querySelector('tbody');
+    tb.innerHTML = '';
+    let total = 0;
+    qsCart.forEach((ln, i) => {
+      const amt = Number(ln.qty) * Number(ln.price);
+      total += amt;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${ln.sku}</td><td>${ln.product_name}</td>
+        <td><input type="number" step="0.01" value="${ln.qty}" data-i="${i}" class="qs-qty" style="width:70px"/></td>
+        <td>${money(ln.price)}</td><td>${money(amt)}</td>
+        <td><button type="button" class="link-muted" data-del="${i}">删</button></td>`;
+      tr.querySelector('[data-del]').onclick = () => { qsCart.splice(i, 1); renderQsCart(); };
+      tr.querySelector('.qs-qty').onchange = (ev) => {
+        qsCart[i].qty = Number(ev.target.value || 0);
+        renderQsCart();
+      };
+      tb.appendChild(tr);
+    });
+    $('qsTotal').textContent = money(total);
+  }
+
+  async function qsAddFromInput() {
+    const q = ($('qsProduct').value || '').trim();
+    const qty = Number($('qsQty').value || 1);
+    if (!q || qty <= 0) { toast('请输入商品和数量', 'err'); return; }
+    let hit = qsProductCache.find((p) => p.sku === q || p.name === q);
+    if (!hit) {
+      const j = await api('/api/erp/search?q=' + encodeURIComponent(q));
+      const rows = j.products || [];
+      hit = rows.find((p) => p.sku === q || p.name === q) || rows[0];
+      qsProductCache = rows;
+      const dl = $('qsProductList');
+      dl.innerHTML = '';
+      rows.forEach((p) => {
+        const o = document.createElement('option');
+        o.value = p.sku || p.name;
+        o.label = (p.sku || '') + ' ' + (p.name || '');
+        dl.appendChild(o);
+      });
+    }
+    if (!hit) { toast('没找到商品', 'err'); return; }
+    const sku = hit.sku || hit.name;
+    let warehouse = hit.warehouse || '';
+    if (!warehouse) {
+      try {
+        const inv = await api('/api/erp/inventory?q=' + encodeURIComponent(sku));
+        const rows = (inv.rows || []).filter((r) => (r.sku || '') === sku || (r.name || '') === (hit.name || ''));
+        rows.sort((a, b) => Number(b.stock_qty || b.qty || 0) - Number(a.stock_qty || a.qty || 0));
+        if (rows[0]) warehouse = rows[0].warehouse || '默认仓';
+      } catch (_) { /* ignore */ }
+    }
+    warehouse = warehouse || '默认仓';
+    const exist = qsCart.find((x) => x.sku === sku && x.warehouse === warehouse);
+    if (exist) exist.qty = Number(exist.qty) + qty;
+    else qsCart.push({
+      sku,
+      product_name: hit.name || hit.product_name || sku,
+      qty,
+      price: Number(hit.price || 0),
+      warehouse,
+    });
+    $('qsProduct').value = '';
+    $('qsQty').value = '1';
+    renderQsCart();
+    toast('已加入 · ' + warehouse);
+  }
+
+  async function qsSubmit(doConfirm) {
+    const partner = ($('qsPartner').value || '').trim() || '未命名客户';
+    if (!qsCart.length) { toast('购物车是空的', 'err'); return; }
+    const canShip = canWriteDocType('outbound');
+    const canOrder = canWriteDocType('so');
+    if (doConfirm && !canShip && canOrder) {
+      toast('你的岗位只能下销售订单，不能直接出库过账——已改为存销订', 'err');
+      doConfirm = false;
+    }
+    if (!canShip && !canOrder) {
+      toast('无销售开单权限，请换仓库/销售账号', 'err');
+      return;
+    }
+    const dtype = canShip ? 'outbound' : 'so';
+    const whSet = [...new Set(qsCart.map((l) => l.warehouse || '默认仓'))];
+    const warehouse = whSet[0] || '默认仓';
+    const body = {
+      type: dtype,
+      partner,
+      warehouse,
+      note: whSet.length > 1 ? ('快速开单·按行分仓:' + whSet.join('/')) : '快速开单',
+      lines: qsCart.map((l) => ({
+        sku: l.sku,
+        product_name: l.product_name,
+        qty: Number(l.qty),
+        price: Number(l.price),
+        warehouse: l.warehouse || warehouse,
+      })),
+    };
+    const j = await api('/api/erp/docs', { method: 'POST', body: JSON.stringify(body) });
+    if (!j.ok) { toast(j.error || '开单失败', 'err'); return; }
+    let doc = j.doc;
+    if (doConfirm) {
+      const c = await api('/api/erp/docs/confirm', { method: 'POST', body: JSON.stringify({ id: doc.id }) });
+      if (!c.ok) { toast('草稿已存，过账失败：' + (c.error || ''), 'err'); openDocDetail(doc.id); return; }
+      doc = c.doc;
+      toast('已过账 ' + doc.doc_no);
+    } else {
+      toast('草稿已存 ' + doc.doc_no + (dtype === 'so' ? '（销售订单）' : ''));
+    }
+    qsCart = [];
+    renderQsCart();
+    openDocDetail(doc.id);
+    refreshHome();
+  }
+
+  async function runGlobalSearch() {
+    const q = ($('globalQ').value || '').trim();
+    const box = $('globalHits');
+    if (!q) { box.style.display = 'none'; return; }
+    const j = await api('/api/erp/search?q=' + encodeURIComponent(q));
+    const bits = [];
+    (j.docs || []).slice(0, 6).forEach((d) => {
+      bits.push(`<button type="button" class="gh-item" data-kind="doc" data-id="${d.id}">单 ${d.doc_no} · ${d.partner_name || ''}</button>`);
+    });
+    (j.products || []).slice(0, 6).forEach((p) => {
+      bits.push(`<button type="button" class="gh-item" data-kind="goods" data-id="${p.id}">货 ${p.sku || ''} ${p.name || ''}</button>`);
+    });
+    (j.partners || []).slice(0, 6).forEach((p) => {
+      bits.push(`<button type="button" class="gh-item" data-kind="partner" data-name="${(p.name || '').replace(/"/g, '')}">客 ${p.name || ''}</button>`);
+    });
+    if (!bits.length) {
+      box.innerHTML = '<div class="gh-empty">无结果</div>';
+    } else {
+      box.innerHTML = bits.join('');
+      box.querySelectorAll('.gh-item').forEach((b) => {
+        b.onclick = () => {
+          box.style.display = 'none';
+          if (b.dataset.kind === 'doc') openDocDetail(Number(b.dataset.id));
+          else if (b.dataset.kind === 'goods') {
+            ensureTab('goods', '商品信息'); showTab('goods');
+            $('goodsQ').value = q; loadGoods();
+          } else {
+            partnerKind = 'customer';
+            ensureTab('partners', '客户'); showTab('partners');
+            $('partnerQ').value = b.dataset.name || q; loadPartners();
+          }
+        };
+      });
+    }
+    box.style.display = '';
+  }
+
+  async function loadLowStockBanner() {
+    const el = $('lowStockBanner');
+    if (!el) return;
+    try {
+      const j = await api('/api/erp/low-stock?limit=8');
+      const n = j.count || (j.rows || []).length;
+      if (!n) { el.style.display = 'none'; return; }
+      const names = (j.rows || []).slice(0, 5).map((r) => `${r.name || r.sku}(${Number(r.stock_qty).toFixed(0)})`).join('、');
+      el.style.display = '';
+      el.innerHTML = `<strong>库存预警 ${n} 条</strong>：${names}${(j.rows || []).length > 5 ? '…' : ''}
+        <button type="button" class="link" id="btnLowStockGo">去库存</button>`;
+      const b = $('btnLowStockGo');
+      if (b) b.onclick = () => { ensureTab('stock', '库存'); showTab('stock'); loadStock(); };
+    } catch (_) { el.style.display = 'none'; }
+  }
+
+  const money = (n) => Number(n || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const statusCls = (s) => {
+    if (s === 'confirmed' || s === 'posted' || s === 'done' || s === 'completed') return 'status-ok';
+    if (s === 'partial' || s === '部分调用' || s === '已过账') return 'status-posted';
+    if (s === 'void' || s === '已作废') return 'status-void';
+    return 'status-draft';
+  };
+  const statusText = (s) => {
+    const map = {
+      draft: '草稿', confirmed: '已过账', posted: '已过账',
+      partial: '部分调用', done: '已完成', completed: '已完成', void: '已作废',
+    };
+    return map[s] || s || '草稿';
+  };
+
+  function setCompanyLabel(name) {
+    const n = name || '公司应用';
+    $('companyName').textContent = n.startsWith('公司名称：') ? n : ('公司名称：' + n);
+  }
+
+  async function api(path, opt = {}) {
+    const headers = Object.assign({ 'Content-Type': 'application/json' }, opt.headers || {});
+    if (token) headers['X-Zezong-Token'] = token;
+    const res = await fetch(path, Object.assign({}, opt, { headers }));
+    const j = await res.json().catch(() => ({ ok: false, error: '网络异常' }));
+    if (res.status === 401) {
+      logout(true);
+      throw new Error('请重新登录');
+    }
+    return j;
+  }
+
+  function logout(soft) {
+    token = ''; user = '';
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    $('app').classList.remove('on');
+    $('loginPage').style.display = '';
+    if (!soft) $('loginErr').textContent = '';
+  }
+
+  async function loadUsers() {
+    const j = await api('/api/users');
+    const sel = $('user');
+    sel.innerHTML = '';
+    (j.users || []).forEach((u) => {
+      const o = document.createElement('option');
+      o.value = u; o.textContent = u;
+      sel.appendChild(o);
+    });
+    if (user) sel.value = user;
+    const pwdBox = $('pwdBox');
+    if (pwdBox) pwdBox.style.display = j.require_password ? '' : 'none';
+  }
+
+  async function doLogin() {
+    $('loginErr').textContent = '';
+    const u = $('user').value;
+    const password = $('password').value;
+    const j = await api('/api/login', { method: 'POST', body: JSON.stringify({ user: u, password }) });
+    if (!j.ok) { $('loginErr').textContent = j.error || '登录失败'; return; }
+    token = j.token; user = j.user;
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(USER_KEY, user);
+    await enterApp();
+  }
+
+  async function enterApp() {
+    $('loginPage').style.display = 'none';
+    $('app').classList.add('on');
+    try {
+      const me = await api('/api/me');
+      if (me && me.ok) {
+        rbac = {
+          erp_permissions: me.erp_permissions || [],
+          erp_post_labels: me.erp_post_labels || [],
+          erp_posts: me.erp_posts || [],
+        };
+      }
+    } catch (e) { /* ignore */ }
+    const labels = (rbac.erp_post_labels || []).join('·') || '';
+    $('who').textContent = labels ? (user + ' · ' + labels) : user;
+    // 销售岗只能下销订：按钮文案别写「过账销售单」误导
+    if ($('btnQsConfirm')) {
+      $('btnQsConfirm').textContent = canWriteDocType('outbound') ? '过账销售单' : '存销售订单';
+    }
+    if ($('btnAbsorb')) $('btnAbsorb').style.display = hasErpPerm('erp.gjp.sync') ? '' : 'none';
+    if ($('btnNewGoods')) $('btnNewGoods').style.display = (hasErpPerm('erp.products.write') || hasErpPerm('erp.archives.write')) ? '' : 'none';
+    await loadMenu();
+    openSide(true);
+    showTab('home');
+    await refreshHome();
+    // 登录后再预填快速开单客户（避免未登录 401）
+    try {
+      const pj = await api('/api/erp/partners?kind=customer');
+      const dl = $('qsPartnerList');
+      if (dl) {
+        dl.innerHTML = '';
+        (pj.rows || []).slice(0, 100).forEach((p) => {
+          const o = document.createElement('option');
+          o.value = p.name || '';
+          dl.appendChild(o);
+        });
+      }
+    } catch (_) { /* ignore */ }
+  }
+
+  async function loadMenu() {
+    const j = await api('/api/erp/menu');
+    menu = j.navs || j.menu || [];
+    if (j.rbac) {
+      rbac = {
+        erp_permissions: j.rbac.erp_permissions || rbac.erp_permissions || [],
+        erp_post_labels: j.rbac.erp_post_labels || rbac.erp_post_labels || [],
+        erp_posts: j.rbac.erp_posts || rbac.erp_posts || [],
+      };
+      const labels = (rbac.erp_post_labels || []).join('·') || '';
+      if (labels) $('who').textContent = user + ' · ' + labels;
+    }
+    setCompanyLabel(j.company || '公司应用');
+    const nav = $('sideNav');
+    const foot = $('sideFoot');
+    nav.innerHTML = '';
+    if (foot) foot.innerHTML = '';
+    menu.forEach((n) => {
+      if (n.kind === 'smart_divider') {
+        const hr = document.createElement('div');
+        hr.style.cssText = 'height:1px;background:#4b5563;margin:8px 12px';
+        nav.appendChild(hr);
+        return;
+      }
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'nav-item' + (n.id === 'overview' ? ' on' : '');
+      b.dataset.id = n.id;
+      b.innerHTML = `<span class="ico">${n.icon || '•'}</span><span>${n.title}</span>`;
+      b.onclick = () => onNav(n);
+      // 菜单设置钉底（对齐管家婆）
+      if (n.kind === 'footer' || n.id === 'menu_settings') {
+        if (foot) foot.appendChild(b);
+        else nav.appendChild(b);
+        return;
+      }
+      nav.appendChild(b);
+    });
+    // 常用功能菜单（对齐管家婆工作台）
+    const quick = [
+      { id: 'history', title: '经营历程', c: 'c1', live: true },
+      { id: 'r_pl', title: '利润表', c: 'c2', live: true },
+      { id: 'stock_query', title: '库存查询', c: 'c5', live: true },
+      { id: 'overdue_arap', title: '超期应收应付查询', c: 'c3', live: true },
+      { id: 'quick_sale', title: '快速开单', c: 'c4', live: true, need: 'erp.sales.write' },
+      { id: 'r_op_daily', title: '操作员日报', c: 'c4', live: true },
+      { id: 'goods_list', title: '商品信息', sub: '+新增', c: 'c6', live: true },
+      { id: 'stock_dist', title: '库存分布', c: 'c1', live: true },
+      { id: 'doc_stats', title: '单据综合统计', c: 'c2', live: true },
+    ];
+    const qg = $('quickGrid');
+    qg.innerHTML = '';
+    quick.forEach((q) => {
+      if (!q.live) return;
+      if (q.need && !hasErpPerm(q.need)) return;
+      const b = document.createElement('button');
+      b.type = 'button';
+      const sub = q.sub ? `<span class="qi-sub">${q.sub}</span>` : '';
+      b.innerHTML = `<span class="qi ${q.c}">▣</span><span class="qi-label">${q.title}${sub}</span>`;
+      b.onclick = () => {
+        if (q.live) {
+          openItem({ id: q.id, title: q.title, status: 'live', doc_type: null });
+        } else {
+          openItem({ id: q.id, title: q.title, status: 'soon' });
+        }
+      };
+      qg.appendChild(b);
+    });
+  }
+
+  function setNavActive(id) {
+    document.querySelectorAll('.nav-item').forEach((el) => {
+      el.classList.toggle('on', el.dataset.id === id);
+    });
+  }
+
+  function onNav(nav) {
+    setNavActive(nav.id);
+    if (nav.id === 'favorites') {
+      closeFlyout();
+      ensureTab('home', '常用');
+      showTab('home');
+      refreshHome();
+      const qg = $('quickGrid');
+      if (qg) qg.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
+    if (nav.id === 'overview') {
+      closeFlyout();
+      ensureTab('overview', '概况');
+      showTab('overview');
+      refreshHome();
+      const kpi = document.querySelector('#panelHome .kpi-row, #panelHome .home-kpis, #panelHome .kpi');
+      if (kpi) kpi.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
+    if (nav.id === 'menu_settings') {
+      closeFlyout();
+      openStubTab('menu_settings', '菜单设置', '');
+      api('/api/erp/menu').then((j) => {
+        const items = [];
+        (j.nav || j.menus || []).forEach((n) => {
+          (n.columns || []).forEach((c) => (c.items || []).forEach((it) => items.push(it)));
+        });
+        // flatten from menu API shape
+        let flat = [];
+        const walk = (o) => {
+          if (!o) return;
+          if (Array.isArray(o)) { o.forEach(walk); return; }
+          if (typeof o === 'object') {
+            if (o.id && o.title && (o.status === 'live' || o.status === 'soon')) flat.push(o);
+            Object.values(o).forEach(walk);
+          }
+        };
+        walk(j);
+        const live = flat.filter((x) => x.status === 'live').length;
+        const soon = flat.filter((x) => x.status === 'soon').length;
+        $('soonBody').innerHTML = `<div class="card"><h3>菜单设置</h3>
+          <p>左侧按管家婆骨架排列。当前飞出项约 <strong>${live}</strong> 项已接通、<strong>${soon}</strong> 项占位（短信/网店/会员等租用项不计停租分）。</p>
+          <p style="color:#64748b">完整闭环审计见 docs/MENU_CLOSURE_AUDIT.md。菜单顺序由服务器 SSOT 控制，网页端不改序。</p>
+          <p><button type="button" class="btn-ghost" id="btnMenuAuditRefresh">刷新菜单</button></p></div>`;
+        const b = $('btnMenuAuditRefresh');
+        if (b) b.onclick = () => loadShell();
+      }).catch(() => {
+        $('soonBody').textContent = '菜单设置加载失败';
+      });
+      return;
+    }
+    // 商品/客户/库存：对齐管家婆，先出业务流程图飞出层（勿直跳列表页）
+    // 列表入口在飞出项里（商品信息 / 客户 / 库存查询）
+    if (nav.kind === 'smart' && nav.module) {
+      closeFlyout();
+      openSmartModule(nav);
+      return;
+    }
+    if (nav.kind === 'smart_divider') {
+      return;
+    }
+    const cols = nav.columns || [];
+    const nItems = cols.reduce((a, c) => a + (c.items || []).length, 0);
+    if (nItems === 0) {
+      closeFlyout();
+      ensureTab('soon', nav.title);
+      $('soonBody').textContent = (nav.blurb || nav.title) + ' · 骨架已挂，后续接通';
+      showTab('soon');
+      return;
+    }
+    openFlyout(nav);
+  }
+
+  function openFlyout(nav) {
+    // 管家婆精髓：业务流程图 = 左「单据名」+ 右红「+ 新增」；报表/数据处理无新增
+    $('flyoutTitle').textContent = nav.flyout_title || nav.title || '业务';
+    const body = $('flyoutBody');
+    body.innerHTML = '';
+    const cols = nav.columns || [];
+    const fly = $('flyout');
+    fly.classList.toggle('flyout-wide', cols.length >= 5);
+    fly.classList.toggle('flyout-flow', /流程图/.test(String(nav.flyout_title || nav.title || '')) && cols.length === 3);
+    fly.classList.toggle('flyout-flow2', /流程图/.test(String(nav.flyout_title || nav.title || '')) && cols.length === 2);
+    cols.forEach((col) => {
+      const div = document.createElement('div');
+      div.className = 'flyout-col';
+      const h = document.createElement('h4');
+      h.textContent = col.title || '';
+      div.appendChild(h);
+      (col.items || []).forEach((it) => {
+        if (it.hidden) return;
+        const row = document.createElement('div');
+        row.className = 'fly-row' + (it.status === 'soon' ? ' soon' : '');
+        const nameBtn = document.createElement('button');
+        nameBtn.type = 'button';
+        nameBtn.className = 'fly-name';
+        nameBtn.textContent = it.title + (it.status === 'soon' ? ' · 即将' : '');
+        nameBtn.onclick = () => { closeFlyout(); openItem(it); };
+        row.appendChild(nameBtn);
+        if (it.status === 'live' && it.can_new) {
+          const addBtn = document.createElement('button');
+          addBtn.type = 'button';
+          addBtn.className = 'fly-add';
+          addBtn.textContent = '+ 新增';
+          addBtn.title = '新增' + (it.title || '');
+          addBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            closeFlyout();
+            if (it.is_doc) {
+              const dtype = it.doc_type || it.id;
+              docsType = dtype;
+              docsStatus = '';
+              docsLabel = it.title || dtype;
+              openNewDoc(dtype).catch((e) => alert(e.message || '开单失败'));
+              return;
+            }
+            if (it.id === 'goods_list') {
+              openGoodsEdit(0).catch((e) => alert(e.message || '新增商品失败'));
+              return;
+            }
+            if (it.id === 'customer_list' || it.id === 'supplier_list') {
+              partnerKind = it.id === 'supplier_list' ? 'supplier' : 'customer';
+              ensureTab('partners', it.title || partnerKind);
+              showTab('partners');
+              loadPartners().then(() => {
+                if ($('btnNewPartner')) $('btnNewPartner').click();
+              }).catch((e) => alert(e.message || '新建失败'));
+              return;
+            }
+            openItem(it);
+          };
+          row.appendChild(addBtn);
+        } else if (it.is_doc && it.status === 'live' && !it.can_new) {
+          const tip = document.createElement('span');
+          tip.className = 'fly-ro';
+          tip.textContent = '仅查看';
+          row.appendChild(tip);
+        }
+        div.appendChild(row);
+      });
+      body.appendChild(div);
+    });
+    fly.classList.add('on');
+    fly.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeFlyout() {
+    $('flyout').classList.remove('on');
+    $('flyout').classList.remove('flyout-wide', 'flyout-flow', 'flyout-flow2');
+    $('flyout').setAttribute('aria-hidden', 'true');
+  }
+
+  async function openStockDataTool(id, title) {
+    ensureTab('soon', title || id);
+    showTab('soon');
+    const body = $('soonBody');
+    if (id === 'cost_recalc') {
+      body.innerHTML = `<div class="card"><h3>成本重算</h3>
+        <p style="color:#64748b;font-size:13px">对齐管家婆「数据处理」：按近一年已过账进货，加权平均回写商品成本。</p>
+        <div class="toolbar" style="margin:12px 0;gap:8px">
+          <button type="button" class="btn-ghost" id="btnCostPreview">先预览</button>
+          <button type="button" class="btn-red" id="btnCostRun">确认重算</button>
+        </div>
+        <div id="costToolMsg" style="color:#64748b;font-size:13px;margin-bottom:8px"></div>
+        <div class="table-wrap"><table class="gjp"><thead id="costToolHead"></thead><tbody id="costToolBody"></tbody></table></div>
+      </div>`;
+      const render = (j) => {
+        $('costToolMsg').textContent = (j.note || '') + (j.dry_run ? ` · 预览 ${j.count || 0} 个SKU` : ` · 已更新 ${j.updated || 0} 个SKU`);
+        $('costToolHead').innerHTML = '<tr><th>货号</th><th>品名</th><th>原成本</th><th>新成本</th><th>进货量</th></tr>';
+        const tb = $('costToolBody');
+        tb.innerHTML = '';
+        (j.rows || []).forEach((r) => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${r.sku || ''}</td><td>${r.name || ''}</td><td>${money(r.old_cost)}</td><td><strong>${money(r.new_cost)}</strong></td><td>${r.in_qty}</td>`;
+          tb.appendChild(tr);
+        });
+        if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="5" class="empty">近一年无可用进货成本</td></tr>';
+      };
+      $('btnCostPreview').onclick = async () => {
+        const j = await api('/api/erp/stock/cost-recalc?dry=1');
+        if (!j.ok) { alert(j.error || '失败'); return; }
+        render(j);
+      };
+      $('btnCostRun').onclick = async () => {
+        if (!confirm('确认按进货加权平均重算成本？')) return;
+        const j = await api('/api/erp/stock/cost-recalc', { method: 'POST', body: JSON.stringify({ dry_run: false }) });
+        if (!j.ok) { alert(j.error || '失败'); return; }
+        toast('成本已重算');
+        render(j);
+      };
+      $('btnCostPreview').click();
+      return;
+    }
+    body.innerHTML = `<div class="card"><h3>结存</h3>
+      <p style="color:#64748b;font-size:13px">对齐管家婆「数据处理」：保存当前各仓库存账面快照，便于盘点前后对照。</p>
+      <div class="toolbar" style="margin:12px 0">
+        <button type="button" class="btn-red" id="btnClosingRun">生成结存快照</button>
+      </div>
+      <div id="closingMsg" style="color:#64748b;font-size:13px"></div>
+      <div class="table-wrap" style="margin-top:10px"><table class="gjp"><thead><tr><th>时间</th><th>行数</th><th>存货金额</th></tr></thead><tbody id="closingBody"></tbody></table></div>
+    </div>`;
+    $('btnClosingRun').onclick = async () => {
+      if (!confirm('生成当前结存快照？')) return;
+      const j = await api('/api/erp/stock/closing', { method: 'POST', body: '{}' });
+      if (!j.ok) { alert(j.error || '失败'); return; }
+      toast('结存已保存');
+      $('closingMsg').textContent = `${j.at || ''} · ${j.lines || 0} 行 · 金额 ${money(j.stock_amt)}`;
+      const tb = $('closingBody');
+      tb.innerHTML = '';
+      (j.history || []).forEach((h) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${h.at || ''}</td><td>${h.sku_lines || 0}</td><td>${money(h.amt)}</td>`;
+        tb.appendChild(tr);
+      });
+    };
+  }
+
+  function openItem(it) {
+    if (!it || it.status === 'soon') {
+      ensureTab('soon', (it && it.title) || '功能');
+      $('soonBody').textContent = ((it && it.title) || '此功能') + ' 骨架已挂，内容后续接通。';
+      showTab('soon');
+      return;
+    }
+    const id = it.id;
+    if (id === 'goods_list') {
+      ensureTab('goods', '商品信息'); showTab('goods'); loadGoodsCategories(); loadGoods(); return;
+    }
+    if (id === 'drafts') {
+      docsType = '';
+      docsStatus = 'draft';
+      docsLabel = '业务草稿';
+      ensureTab('docs', '业务草稿');
+      showTab('docs');
+      loadDocs();
+      return;
+    }
+    if (id === 'history') {
+      docsType = '';
+      docsStatus = '';
+      docsLabel = '经营历程';
+      ensureTab('docs', '经营历程');
+      showTab('docs');
+      loadDocs();
+      return;
+    }
+    if (id === 'stock_query' || id === 'r_stock') {
+      ensureTab('stock', '库存'); showTab('stock'); loadStock(); return;
+    }
+    if (ARCH_MENU[id]) {
+      openArchivePage(ARCH_MENU[id], it.title || ARCH_TITLES[ARCH_MENU[id]]);
+      return;
+    }
+    if (id === 'stock_dist' || id === 'r_dist') {
+      reportMode = 'warehouse_summary';
+      ensureTab('report', it.title || '仓库'); showTab('report'); loadReport(); return;
+    }
+    if (id === 'turnover' || id === 'r_turn') {
+      reportMode = 'turnover';
+      ensureTab('report', '库存周转'); showTab('report'); loadReport(); return;
+    }
+    if (id === 'r_transfer') {
+      docsType = 'stock_transfer'; docsStatus = ''; docsLabel = '移仓单统计';
+      ensureTab('docs', docsLabel); showTab('docs'); loadDocs(); return;
+    }
+    if (id === 'r_other_io') {
+      docsType = 'other_io'; docsStatus = ''; docsLabel = '其他出入库统计';
+      ensureTab('docs', docsLabel); showTab('docs'); loadDocs(); return;
+    }
+    if (id === 'goods_category') {
+      reportMode = 'goods_category';
+      ensureTab('report', '商品分类'); showTab('report'); loadReport(); return;
+    }
+    if (id === 'quick_sale') {
+      ensureTab('home', '我的工作台'); showTab('home');
+      if ($('qsProduct')) $('qsProduct').focus();
+      return;
+    }
+    if (id === 'customer_list') {
+      partnerKind = 'customer'; ensureTab('partners', '客户'); showTab('partners'); loadPartners(); return;
+    }
+    if (id === 'supplier_list') {
+      partnerKind = 'supplier'; ensureTab('partners', '供应商'); showTab('partners'); loadPartners(); return;
+    }
+    if (id === 'customer_category' || id === 'supplier_category') {
+      reportMode = id === 'supplier_category' ? 'partner_cat_supplier' : 'partner_cat_customer';
+      ensureTab('report', it.title || id); showTab('report'); loadReport(); return;
+    }
+    if (id === 'doc_stats') {
+      reportMode = 'doc_stats';
+      ensureTab('report', '单据综合统计'); showTab('report'); loadReport(); return;
+    }
+    if (id === 'r_expense') {
+      docsType = 'other_expense'; docsStatus = ''; docsLabel = '费用报表'; docsTag = ''; docsBizLabel = '';
+      ensureTab('docs', docsLabel); showTab('docs'); loadDocs(); return;
+    }
+    if (id === 'operator') {
+      ensureTab('operators', '操作员');
+      showTab('operators');
+      loadOperators();
+      return;
+    }
+    if (id === 'salesperson') {
+      ensureTab('salespeople', '业务员');
+      showTab('salespeople');
+      loadSalespeople();
+      return;
+    }
+    if (id === 'brand' || id === 'price_level' || id === 'stock_history' || id === 'r_stock_hist'
+        || id === 'r_sales_perf' || id === 'r_repurchase' || id === 'r_op_daily' || id === 'r_tier' || id === 'r_income'
+        || id === 'r_partner_stats' || id === 'r_profit_analysis' || id === 'r_acct_io_old'
+        || id === 'r_psi' || id === 'r_price_track' || id === 'r_customer_analysis' || id === 'r_dist_analysis') {
+      reportMode = id;
+      if (id === 'r_price_track') reportMode = 'price_level';
+      if (id === 'r_customer_analysis') reportMode = 'r_tier';
+      if (id === 'r_dist_analysis') reportMode = 'warehouse_summary';
+      if (id === 'r_profit_analysis') reportMode = 'r_pl';
+      if (id === 'r_psi') reportMode = 'doc_stats';
+      ensureTab('report', it.title || id);
+      showTab('report');
+      loadReport();
+      return;
+    }
+    if (id === 'r_inbound_stats') {
+      docsType = 'inbound'; docsStatus = ''; docsLabel = '进货单统计'; docsTag = ''; docsBizLabel = '';
+      ensureTab('docs', docsLabel); showTab('docs'); loadDocs(); return;
+    }
+    if (id === 'r_other_in_stats') {
+      docsType = 'other_in'; docsStatus = ''; docsLabel = '其他入库单统计'; docsTag = ''; docsBizLabel = '';
+      ensureTab('docs', docsLabel); showTab('docs'); loadDocs(); return;
+    }
+    if (id === 'r_other_out_stats') {
+      docsType = 'other_out'; docsStatus = ''; docsLabel = '其他出库单统计'; docsTag = ''; docsBizLabel = '';
+      ensureTab('docs', docsLabel); showTab('docs'); loadDocs(); return;
+    }
+    if (id === 'cost_recalc' || id === 'closing') {
+      openStockDataTool(id, it.title || id);
+      return;
+    }
+    // 调价/拆装/成本调整/分量盘点：走库存调整或盘点，备注打业务标签，列表可筛
+    if (id === 'price_adjust' || id === 'asm_stats' || id === 'asm_doc' || id === 'cost_adjust' || id === 'batch_check') {
+      const map = {
+        price_adjust: { type: 'stock_adjust', tag: '[调价]', label: '调价单' },
+        asm_stats: { type: 'stock_adjust', tag: '[拆装]', label: '拆装单统计' },
+        asm_doc: { type: 'stock_adjust', tag: '[拆装]', label: '拆装单' },
+        cost_adjust: { type: 'stock_adjust', tag: '[成本调整]', label: '成本调整单' },
+        batch_check: { type: 'stock_check', tag: '[分量盘点]', label: '分量盘点单' },
+      }[id];
+      docsType = map.type;
+      docsStatus = '';
+      docsTag = map.tag;
+      docsBizLabel = map.label;
+      docsLabel = map.label + '（' + map.tag + '）';
+      ensureTab('docs', docsLabel); showTab('docs'); loadDocs(); return;
+    }
+    if (id === 's_basic' || id === 's_doc') {
+      openSettingsHub(id, it.title || id);
+      return;
+    }
+    if (id === 's_backup' || id === 'svc_guide' || id === 's_init'
+        || id === 's_device' || id === 's_migrate' || id === 's_fields') {
+      ensureTab('soon', it.title || id); showTab('soon');
+      openArchiveOrGuide(id, it.title || id);
+      return;
+    }
+    if (it.doc_type || ['so','outbound','po','inbound','receipt','payment','sales_return','purchase_return','other_expense','other_income','voucher','transfer','acct_adjust','other_in','other_out','stock_transfer','stock_check','stock_adjust'].includes(id)) {
+      docsType = it.doc_type || id;
+      docsStatus = '';
+      docsTag = '';
+      docsBizLabel = it.title || '';
+      docsLabel = it.title || docsType;
+      ensureTab('docs', docsLabel);
+      showTab('docs');
+      loadDocs();
+      return;
+    }
+    if (id === 'customer_recon' || id === 'supplier_recon' || id === 'sales_analysis' || id === 'purchase_analysis' || id === 'so_exec' || id === 'po_exec' || id === 'r_so_exec' || id === 'r_po_exec' || id === 'r_overdue' || id === 'overdue_arap'
+        || id === 'r_purchase_trend' || id === 'r_purchase_detail' || id === 'r_po_track'
+        || id === 'r_sales_daily' || id === 'r_sales_rank' || id === 'r_sales_detail'
+        || id === 'r_balance' || id === 'r_pl' || id === 'r_cf' || id === 'r_so_track'
+        || id === 'r_other_io') {
+      reportMode = id;
+      if (id === 'r_so_exec' || id === 'r_so_track') reportMode = 'so_exec';
+      if (id === 'r_po_exec' || id === 'r_po_track') reportMode = 'po_exec';
+      if (id === 'r_overdue' || id === 'overdue_arap') reportMode = 'overdue_arap';
+      if (id === 'r_purchase_trend' || id === 'r_purchase_detail') reportMode = 'purchase_analysis';
+      if (id === 'r_sales_daily' || id === 'r_sales_rank' || id === 'r_sales_detail') reportMode = 'sales_analysis';
+      if (id === 'r_other_io') {
+        docsType = 'other_io'; docsStatus = ''; docsLabel = '其他出入库统计';
+        ensureTab('docs', docsLabel); showTab('docs'); loadDocs(); return;
+      }
+      ensureTab('report', it.title || id);
+      showTab('report');
+      loadReport();
+      return;
+    }
+    if (id === 'return_rate') {
+      ensureTab('return_rate', '退换货率设置');
+      showTab('return_rate');
+      loadReturnRate();
+      return;
+    }
+    ensureTab('soon', it.title || id);
+    $('soonBody').textContent = (it.title || id) + ' 已挂菜单，业务页后续接通。';
+    showTab('soon');
+  }
+
+  async function openSettingsHub(id, title) {
+    ensureTab('soon', title || (id === 's_doc' ? '单据设置' : '基础资料设置'));
+    showTab('soon');
+    const body = $('soonBody');
+    const j = await api('/api/erp/overview?period=month').catch(() => ({}));
+    const rr = await api('/api/erp/settings/return_rate').catch(() => ({}));
+    const rate = (rr && rr.settings) || {};
+    const isDoc = id === 's_doc';
+    body.innerHTML = `<div class="card">
+      <h3>${isDoc ? '单据设置' : '基础资料设置'}</h3>
+      <p style="color:#64748b;font-size:13px;margin:0 0 12px">对齐管家婆：基础项走档案与业务参数；单据项控制开单习惯与预警。</p>
+      <table class="data" style="margin-bottom:14px">
+        <tbody>
+          <tr><td>账套库</td><td><code>${j.db || 'zezong_erp.db'}</code></td></tr>
+          <tr><td>商品数</td><td>${j.product_count != null ? j.product_count : '—'}</td></tr>
+          <tr><td>草稿 / 待办</td><td>${((j.todos || {}).draft) || 0} / ${((j.todos || {}).pending) || 0}</td></tr>
+          <tr><td>默认退换货率</td><td>${rate.default_rate != null ? rate.default_rate : 0}%</td></tr>
+          <tr><td>预警阈值</td><td>${rate.warn_rate != null ? rate.warn_rate : 5}%</td></tr>
+        </tbody>
+      </table>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button type="button" class="btn-red" id="btnSetRR">退换货率设置</button>
+        <button type="button" class="btn-ghost" id="btnSetGoods">商品档案</button>
+        <button type="button" class="btn-ghost" id="btnSetCust">客户档案</button>
+        <button type="button" class="btn-ghost" id="btnSetWh">仓库档案</button>
+        <button type="button" class="btn-ghost" id="btnSetMenu">菜单设置总览</button>
+      </div>
+      <p style="color:#64748b;font-size:12px;margin:14px 0 0">${isDoc
+        ? '单据编号前缀、过账权限由岗位分权控制；开单后草稿可改、过账后作废。'
+        : '基础资料请从各档案维护；吸收管家婆可批量同步商品/往来。'}</p>
+    </div>`;
+    const go = (item) => () => openItem(item);
+    if ($('btnSetRR')) $('btnSetRR').onclick = go({ id: 'return_rate', title: '退换货率设置', status: 'live' });
+    if ($('btnSetGoods')) $('btnSetGoods').onclick = go({ id: 'goods_list', title: '商品信息', status: 'live' });
+    if ($('btnSetCust')) $('btnSetCust').onclick = go({ id: 'customer_list', title: '客户', status: 'live' });
+    if ($('btnSetWh')) $('btnSetWh').onclick = go({ id: 'a_wh', title: '仓库档案', status: 'live' });
+    if ($('btnSetMenu')) $('btnSetMenu').onclick = () => {
+      // 与左侧「菜单设置」同一页：汇总 live/soon 数量
+      ensureTab('soon', '菜单设置');
+      showTab('soon');
+      api('/api/erp/menu').then((j) => {
+        let flat = [];
+        const walk = (o) => {
+          if (!o) return;
+          if (Array.isArray(o)) { o.forEach(walk); return; }
+          if (typeof o === 'object') {
+            if (o.id && o.title && (o.status === 'live' || o.status === 'soon')) flat.push(o);
+            Object.values(o).forEach(walk);
+          }
+        };
+        walk(j);
+        const live = flat.filter((x) => x.status === 'live').length;
+        const soon = flat.filter((x) => x.status === 'soon').length;
+        $('soonBody').innerHTML = `<div class="card"><h3>菜单设置</h3>
+          <p>左侧按管家婆骨架排列。当前飞出项约 <strong>${live}</strong> 项已接通、<strong>${soon}</strong> 项占位。</p>
+          <p style="color:#64748b">完整闭环审计见 docs/MENU_CLOSURE_AUDIT.md。</p>
+          <p><button type="button" class="btn-ghost" id="btnBackSettings">返回设置</button></p></div>`;
+        const b = $('btnBackSettings');
+        if (b) b.onclick = () => openSettingsHub(id, title);
+      }).catch(() => { $('soonBody').textContent = '菜单设置加载失败'; });
+    };
+  }
+
+  async function openArchiveOrGuide(id, title) {
+    const body = $('soonBody');
+    if (id === 'svc_guide') {
+      body.innerHTML = `<div class="card"><h3>新手入门</h3>
+        <ol style="line-height:1.8">
+          <li>销售下<strong>销售订单</strong>（或工作台快速开单）</li>
+          <li>仓库把销订<strong>转销售单过账</strong>、做进货/移仓</li>
+          <li>财务开<strong>收款/付款</strong></li>
+          <li>试用清单见服务器 docs/TRIAL_WEEK_CHECKLIST.md</li>
+        </ol>
+        <p style="color:#64748b">分权：销售不能直接出库/收款，这是故意的（对齐管家婆）。</p></div>`;
+      return;
+    }
+    if (id === 's_backup') {
+      const j = await api('/api/erp/overview?period=month').catch(() => ({}));
+      const ds = await api('/api/erp/doc-stats').catch(() => ({}));
+      const confN = (ds.rows || []).reduce((s, r) => s + Number(r.conf_n || 0), 0);
+      body.innerHTML = `<div class="card"><h3>数据备份</h3>
+        <table class="data" style="margin-bottom:12px"><tbody>
+          <tr><td>库文件</td><td><code>${(j.db || 'zezong_erp.db')}</code></td></tr>
+          <tr><td>商品数</td><td>${j.product_count != null ? j.product_count : '—'}</td></tr>
+          <tr><td>草稿</td><td>${((j.todos || {}).draft) || 0}</td></tr>
+          <tr><td>已过账单据（汇总）</td><td>${confN}</td></tr>
+        </tbody></table>
+        <p style="color:#0f766e;font-weight:600">备份状态：账套在线可读</p>
+        <p style="color:#64748b;font-size:13px">生产由本机定时任务复制资料库目录；网页端只做健康查看，不提供一键下载密钥。</p>
+        <p><button type="button" class="btn-ghost" id="btnBackupRefresh">刷新状态</button></p></div>`;
+      if ($('btnBackupRefresh')) $('btnBackupRefresh').onclick = () => openArchiveOrGuide('s_backup', '数据备份');
+      return;
+    }
+    if (id === 's_init') {
+      const j = await api('/api/erp/overview?period=month').catch(() => ({}));
+      const todos = j.todos || {};
+      const hasBiz = (Number(j.product_count || 0) + Number(todos.draft || 0) + Number(todos.pending || 0)) > 0;
+      body.innerHTML = `<div class="card"><h3>系统初始化</h3>
+        <table class="data" style="margin-bottom:12px"><tbody>
+          <tr><td>库</td><td><code>${j.db || 'zezong_erp.db'}</code></td></tr>
+          <tr><td>商品</td><td>${j.product_count != null ? j.product_count : '—'}</td></tr>
+          <tr><td>草稿 / 待办</td><td>${todos.draft || 0} / ${todos.pending || 0}</td></tr>
+          <tr><td>账套状态</td><td>${hasBiz ? '已有业务数据' : '空账套（可吸收管家婆）'}</td></tr>
+        </tbody></table>
+        <p style="color:#b91c1c;font-weight:600">已有业务数据时禁止一键清空。</p>
+        <p style="color:#64748b;font-size:13px">重建账套：先备份资料库目录，再找运维。日常用「吸收管家婆」同步商品/库存/往来。</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button type="button" class="btn-ghost" id="btnInitGoods">打开商品</button>
+          <button type="button" class="btn-ghost" id="btnInitBackup">查看备份状态</button>
+        </div>
+      </div>`;
+      if ($('btnInitGoods')) $('btnInitGoods').onclick = () => openItem({ id: 'goods_list', title: '商品信息', status: 'live' });
+      if ($('btnInitBackup')) $('btnInitBackup').onclick = () => openArchiveOrGuide('s_backup', '数据备份');
+      return;
+    }
+    const labels = {
+      s_device: '设备管理：手机壳/打印设备本机配置（菜单已标「后续」）',
+      s_migrate: '跨账套迁移/打印模板：用「吸收管家婆」同步（菜单已标「后续」）',
+      s_fields: '自定义字段：规格/型号/备注已在商品与往来档案（菜单已标「后续」）',
+    };
+    body.innerHTML = `<div class="card"><h3>${title}</h3><p>${labels[id] || '设置页已接通。'}</p>
+      <p><button type="button" class="btn-ghost" id="btnArchPartners">打开往来档案</button></p></div>`;
+    const b = $('btnArchPartners');
+    if (b) b.onclick = () => openItem({ id: 'customer_list', title: '客户', status: 'live' });
+  }
+
+  function openArchivePage(kind, title) {
+    archiveKind = kind;
+    archiveCategory = 'all';
+    if ($('archQ')) $('archQ').value = '';
+    ensureTab('archives', title || ARCH_TITLES[kind] || '档案');
+    showTab('archives');
+    loadArchive().catch((e) => toast(e.message || '档案加载失败', 'err'));
+  }
+
+  function archMoney(v) {
+    const n = Number(v || 0);
+    return n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+  }
+
+  function archCols(kind) {
+    if (kind === 'settle') {
+      return [
+        { k: '#', t: '#' }, { k: 'code', t: '科目编号' }, { k: 'name', t: '科目名称' },
+        { k: 'mnemonic', t: '助记符' }, { k: 'opening', t: '期初余额(元)' }, { k: 'balance', t: '当前余额(元)' },
+        { k: 'ops', t: '操作' },
+      ];
+    }
+    if (kind === 'expense' || kind === 'income' || kind === 'acct') {
+      return [
+        { k: '#', t: '序号' }, { k: 'code', t: '科目编号' }, { k: 'name', t: '科目名称' },
+        { k: 'mnemonic', t: '助记符' }, { k: 'direction', t: '借贷方向' }, { k: 'ops', t: '操作' },
+      ];
+    }
+    if (kind === 'warehouse') {
+      return [
+        { k: '#', t: '行号' }, { k: 'code', t: '仓库编号' }, { k: 'name', t: '仓库名称' },
+        { k: 'mnemonic', t: '助记符' }, { k: 'address', t: '地址' }, { k: 'contact', t: '联系人' },
+        { k: 'phone', t: '电话' }, { k: 'note', t: '备注' }, { k: 'status', t: '状态' }, { k: 'ops', t: '操作' },
+      ];
+    }
+    if (kind === 'logistics') {
+      return [
+        { k: '#', t: '#' }, { k: 'name', t: '物流公司' }, { k: 'code', t: '物流公司编码' },
+        { k: 'platform', t: '来源平台' }, { k: 'ops', t: '操作' },
+      ];
+    }
+    return [
+      { k: '#', t: '#' }, { k: 'contact', t: '联系人' }, { k: 'phone', t: '联系电话' },
+      { k: 'address', t: '详细地址' }, { k: 'default_ship', t: '默认发货' },
+      { k: 'default_recv', t: '默认收货' }, { k: 'created_at', t: '创建时间' },
+      { k: 'updated_at', t: '最近更新' }, { k: 'ops', t: '操作' },
+    ];
+  }
+
+  async function loadArchive() {
+    const panel = $('panelArchives');
+    if (!panel) return;
+    const kind = archiveKind;
+    const q = (($('archQ') && $('archQ').value) || '').trim();
+    let url = '/api/erp/archives/' + encodeURIComponent(kind);
+    const qs = [];
+    if (q) qs.push('q=' + encodeURIComponent(q));
+    if (archiveCategory && archiveCategory !== 'all') qs.push('category=' + encodeURIComponent(archiveCategory));
+    if (qs.length) url += '?' + qs.join('&');
+    const j = await api(url);
+    const head = $('archHead');
+    const tb = $('archTable') && $('archTable').querySelector('tbody');
+    const foot = $('archFoot');
+    const cats = $('archCats');
+    if (!tb || !head) return;
+    if (!j.ok) {
+      head.innerHTML = '';
+      tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`;
+      if (foot) foot.textContent = '';
+      return;
+    }
+    archiveCanManage = !!j.can_manage;
+    if ($('btnArchAdd')) {
+      $('btnArchAdd').style.display = archiveCanManage ? '' : 'none';
+      const addLabel = {
+        settle: '＋ 新增科目', expense: '＋ 新增科目', income: '＋ 新增科目', acct: '＋ 新增科目',
+        warehouse: '＋ 新增仓库', logistics: '＋ 物流商', address: '＋ 新增地址',
+      };
+      $('btnArchAdd').textContent = addLabel[kind] || '＋ 新增';
+    }
+    if ($('archHint')) {
+      $('archHint').textContent = kind === 'settle' ? '（点击科目类别新增对应科目）' : '';
+    }
+    if ($('archQ')) {
+      const ph = {
+        settle: '输入科目编号/名称/助记符关键字',
+        expense: '输入科目编号/名称/助记符关键字',
+        income: '输入科目编号/名称/助记符关键字',
+        acct: '输入科目编号/名称/助记符关键字',
+        warehouse: '输入名称/编号/联系人/电话/助记码',
+        logistics: '输入物流公司名称/编码查询',
+        address: '输入联系人/电话/地址',
+      };
+      $('archQ').placeholder = ph[kind] || '搜索';
+    }
+    const colDefs = archCols(kind);
+    head.innerHTML = '<tr>' + colDefs.map((c) => `<th>${c.t}</th>`).join('') + '</tr>';
+    if (cats) {
+      const list = j.categories || [];
+      if (list.length) {
+        cats.style.display = '';
+        cats.innerHTML = '<div class="arch-cat-title">会计科目类别</div>' + list.map((c) =>
+          `<button type="button" class="arch-cat${(archiveCategory === c.id || (archiveCategory === 'all' && c.id === 'all')) ? ' on' : ''}" data-c="${c.id}">${c.label}</button>`
+        ).join('');
+        cats.querySelectorAll('.arch-cat').forEach((b) => {
+          b.onclick = () => {
+            archiveCategory = b.dataset.c || 'all';
+            loadArchive();
+          };
+        });
+      } else {
+        cats.style.display = 'none';
+        cats.innerHTML = '';
+      }
+    }
+    tb.innerHTML = '';
+    const rows = j.rows || [];
+    if (!rows.length) {
+      tb.innerHTML = `<tr><td colspan="${colDefs.length}" class="empty">${kind === 'logistics' ? '没有更多数据了' : '暂无档案 · 点「新增」'}</td></tr>`;
+    } else {
+      rows.forEach((r, i) => {
+        const tr = document.createElement('tr');
+        if (r.status === '停用') tr.className = 'arch-row-off';
+        const depth = Number(r.depth || 0);
+        const pad = depth ? ` style="padding-left:${12 + depth * 16}px"` : '';
+        const ops = archiveCanManage
+          ? `<span class="arch-acts">
+              <button type="button" data-act="edit">编辑</button>
+              ${(kind === 'expense' || kind === 'income' || kind === 'acct') ? '<button type="button" data-act="child">增加子科目</button>' : ''}
+              ${(kind === 'warehouse' || kind === 'settle' || kind === 'logistics') ? '<button type="button" data-act="up">上移</button><button type="button" data-act="down">下移</button><button type="button" data-act="top">置顶</button>' : ''}
+              <button type="button" data-act="del">删除</button>
+            </span>`
+          : '—';
+        const cells = colDefs.map((c) => {
+          if (c.k === '#') return `<td>${i + 1}</td>`;
+          if (c.k === 'ops') return `<td>${ops}</td>`;
+          if (c.k === 'name') return `<td${pad}><strong>${r.name || ''}</strong></td>`;
+          if (c.k === 'opening' || c.k === 'balance') return `<td>${archMoney(r[c.k])}</td>`;
+          if (c.k === 'status') {
+            const on = r.status !== '停用';
+            return `<td class="${on ? 'arch-status-on' : 'arch-status-off'}">${r.status || '启用'}</td>`;
+          }
+          if (c.k === 'default_ship' || c.k === 'default_recv') return `<td>${r[c.k] ? '是' : '否'}</td>`;
+          return `<td>${r[c.k] != null ? r[c.k] : ''}</td>`;
+        }).join('');
+        tr.innerHTML = cells;
+        tr.querySelectorAll('[data-act]').forEach((b) => {
+          b.onclick = () => archAction(r, b.dataset.act);
+        });
+        tb.appendChild(tr);
+      });
+    }
+    if (foot) {
+      let extra = `共 ${j.count != null ? j.count : rows.length} 条`;
+      if (j.totals) {
+        extra += ` · 合计 期初 ${archMoney(j.totals.opening)} · 当前 ${archMoney(j.totals.balance)}`;
+      }
+      foot.textContent = extra;
+    }
+  }
+
+  async function archAction(row, act) {
+    const kind = archiveKind;
+    const base = '/api/erp/archives/' + encodeURIComponent(kind);
+    if (act === 'add' || act === 'edit') {
+      const isNew = act === 'add' || !row;
+      if (kind === 'address') {
+        const contact = prompt('联系人', (row && row.contact) || '');
+        if (contact == null) return;
+        const phone = prompt('联系电话', (row && row.phone) || '') || '';
+        const address = prompt('详细地址', (row && row.address) || '');
+        if (address == null) return;
+        const default_ship = confirm('设为默认发货信息？');
+        const default_recv = confirm('设为默认收货信息？');
+        const body = {
+          id: isNew ? undefined : row.id,
+          contact: (contact || '').trim(), phone, address: (address || '').trim(),
+          default_ship, default_recv,
+        };
+        const j = await api(base, { method: 'POST', body: JSON.stringify(body) });
+        if (!j.ok) { alert(j.error || '保存失败'); return; }
+        toast(isNew ? '已添加' : '已修改');
+        loadArchive();
+        return;
+      }
+      const name = prompt(kind === 'logistics' ? '物流公司名称' : '名称', (row && row.name) || '');
+      if (!name || !name.trim()) return;
+      const code = prompt('编号', (row && row.code) || '') || '';
+      const mnemonic = (kind === 'logistics') ? '' : (prompt('助记符', (row && row.mnemonic) || '') || '');
+      const body = {
+        id: isNew ? undefined : row.id,
+        name: name.trim(), code: code.trim(), mnemonic: mnemonic.trim(),
+        status: (row && row.status) || '启用',
+      };
+      if (kind === 'settle') {
+        body.opening = Number(prompt('期初余额', String((row && row.opening) != null ? row.opening : 0)) || 0);
+        body.balance = Number(prompt('当前余额', String((row && row.balance) != null ? row.balance : 0)) || 0);
+      }
+      if (kind === 'expense' || kind === 'income' || kind === 'acct') {
+        body.direction = prompt('借贷方向（借方/贷方）', (row && row.direction) || (kind === 'expense' ? '借方' : '贷方')) || '';
+        if (row && row.parent_code) body.parent_code = row.parent_code;
+        if (kind === 'acct') body.category = (row && row.category) || 'asset';
+      }
+      if (kind === 'warehouse') {
+        body.address = prompt('地址', (row && row.address) || '') || '';
+        body.contact = prompt('联系人', (row && row.contact) || '') || '';
+        body.phone = prompt('电话', (row && row.phone) || '') || '';
+        body.note = prompt('备注', (row && row.note) || '') || '';
+        body.status = confirm('启用该仓库？') ? '启用' : '停用';
+      }
+      if (kind === 'logistics') {
+        body.platform = prompt('来源平台', (row && row.platform) || '快递鸟') || '快递鸟';
+      }
+      const j = await api(base, { method: 'POST', body: JSON.stringify(body) });
+      if (!j.ok) { alert(j.error || '保存失败'); return; }
+      toast(isNew ? '已添加' : '已修改');
+      loadArchive();
+      return;
+    }
+    if (act === 'child') {
+      const name = prompt('子科目名称', '新子科目');
+      if (!name || !name.trim()) return;
+      const j = await api(base + '/child', {
+        method: 'POST',
+        body: JSON.stringify({ parent_id: row.id, name: name.trim() }),
+      });
+      if (!j.ok) { alert(j.error || '失败'); return; }
+      toast('已增加子科目');
+      loadArchive();
+      return;
+    }
+    if (act === 'del') {
+      const label = row.name || row.contact || row.code || '';
+      if (!confirm('删除「' + label + '」？')) return;
+      const j = await api(base + '/delete', { method: 'POST', body: JSON.stringify({ id: row.id }) });
+      if (!j.ok) { alert(j.error || '删除失败'); return; }
+      toast('已删除');
+      loadArchive();
+      return;
+    }
+    if (act === 'up' || act === 'down' || act === 'top') {
+      const j = await api(base + '/move', {
+        method: 'POST', body: JSON.stringify({ id: row.id, direction: act }),
+      });
+      if (!j.ok) { alert(j.error || '排序失败'); return; }
+      loadArchive();
+    }
+  }
+
+  async function loadReturnRate() {
+    const j = await api('/api/erp/settings/return_rate');
+    const s = (j.settings || {});
+    $('rrDefault').value = s.default_rate != null ? s.default_rate : 0;
+    $('rrWarn').value = s.warn_rate != null ? s.warn_rate : 5;
+    $('rrNote').value = s.note || '';
+  }
+
+  async function loadReport() {
+    const titleMap = {
+      customer_recon: '客户对账',
+      supplier_recon: '供应商对账',
+      sales_analysis: '销售分析',
+      purchase_analysis: '进货分析',
+      so_exec: '销售订单执行表',
+      po_exec: '进货订单执行表',
+      overdue_arap: '超期应收应付查询',
+      brand: '品牌管理',
+      price_level: '价格跟踪报表',
+      stock_history: '历史库存查询',
+      r_stock_hist: '历史库存查询',
+      r_sales_perf: '业务员业绩分析',
+      r_repurchase: '复购率统计',
+      r_op_daily: '操作员日报',
+      r_tier: '客户分层管理',
+      r_income: '收入报表',
+      r_partner_stats: '往来统计',
+      r_acct_io_old: '账户收支分析(旧)',
+      operators: '操作员/业务员',
+      r_balance: '资产负债表',
+      r_pl: '利润表',
+      r_cf: '现金流量表',
+      turnover: '库存周转率报表',
+      warehouse_summary: '库存分布表',
+      doc_stats: '单据综合统计',
+      partner_cat_customer: '客户分类',
+      partner_cat_supplier: '供应商分类',
+      address_book: '地址管理',
+      goods_category: '商品分类',
+    };
+    {
+      const tabTitle = ((openTabs.find((t) => t.key === 'report') || {}).title) || '';
+      $('reportTitle').textContent = tabTitle || titleMap[reportMode] || '报表';
+    }
+    const kpis = $('reportKpis');
+    const head = $('reportHead');
+    const tb = $('reportTable').querySelector('tbody');
+    kpis.style.display = 'none';
+    kpis.innerHTML = '';
+    head.innerHTML = '';
+    tb.innerHTML = '';
+    try {
+      if (reportMode === 'r_partner_stats') {
+        const [jc, js] = await Promise.all([
+          api('/api/erp/partner-balances?kind=customer'),
+          api('/api/erp/partner-balances?kind=supplier'),
+        ]);
+        $('reportTitle').textContent = '往来统计';
+        const rows = []
+          .concat((jc.rows || []).map((r) => ({ ...r, side: '客户' })))
+          .concat((js.rows || []).map((r) => ({ ...r, side: '供应商' })));
+        const ar = (jc.rows || []).reduce((s, r) => s + Number(r.balance || 0), 0);
+        const ap = (js.rows || []).reduce((s, r) => s + Number(r.balance || 0), 0);
+        kpis.style.display = '';
+        kpis.innerHTML = `<div style="display:flex;gap:24px;flex-wrap:wrap">
+          <div>客户应收合计 <strong>${money(ar)}</strong></div>
+          <div>供应商应付合计 <strong>${money(ap)}</strong></div>
+          <div>往来户数 <strong>${rows.length}</strong></div>
+        </div>`;
+        head.innerHTML = '<tr><th>#</th><th>类型</th><th>往来</th><th>联系人</th><th>电话</th><th>借方</th><th>贷方</th><th>余额</th></tr>';
+        rows.forEach((r, i) => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${i + 1}</td><td>${r.side}</td><td>${r.name || ''}</td><td>${r.contact || ''}</td><td>${r.phone || ''}</td>
+            <td>${money(r.debit)}</td><td>${money(r.credit)}</td><td><strong>${money(r.balance)}</strong></td>`;
+          tb.appendChild(tr);
+        });
+        if (!rows.length) tb.innerHTML = '<tr><td colspan="8" class="empty">暂无往来余额</td></tr>';
+        return;
+      }
+      if (reportMode === 'r_acct_io_old') {
+        const j = await api('/api/erp/archives/settle');
+        $('reportTitle').textContent = '账户收支分析(旧)';
+        kpis.style.display = '';
+        kpis.innerHTML = `<div style="color:#64748b;font-size:13px">对照结算账户期初/当前余额（对齐管家婆旧版账户收支）</div>`;
+        head.innerHTML = '<tr><th>#</th><th>科目编号</th><th>科目名称</th><th>助记符</th><th>期初余额</th><th>当前余额</th><th>状态</th></tr>';
+        (j.rows || []).forEach((r, i) => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${i + 1}</td><td>${r.code || ''}</td><td>${r.name || ''}</td><td>${r.mnemonic || ''}</td>
+            <td>${money(r.opening)}</td><td><strong>${money(r.balance)}</strong></td><td>${r.status || ''}</td>`;
+          tb.appendChild(tr);
+        });
+        if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="7" class="empty">暂无结算账户</td></tr>';
+        return;
+      }
+      if (reportMode === 'doc_stats') {
+        const j = await api('/api/erp/doc-stats');
+        if (!j.ok) { tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`; return; }
+        // 保留页签原标题（单据综合统计 / 进销存综合分析）
+        if (!$('reportTitle').textContent || $('reportTitle').textContent === '报表') {
+          $('reportTitle').textContent = j.title || '单据综合统计';
+        }
+        kpis.style.display = '';
+        kpis.innerHTML = `<div style="color:#64748b;font-size:13px">${j.note || ''}</div>`;
+        head.innerHTML = '<tr>' + (j.columns || []).map((c) => `<th>${c}</th>`).join('') + '</tr>';
+        (j.rows || []).forEach((r) => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${(r.label || r.doc_type || '').split('（')[0]}</td><td>${r.draft_n}</td><td>${r.conf_n}</td><td>${r.void_n}</td><td>${money(r.conf_amt)}</td>`;
+          tb.appendChild(tr);
+        });
+        if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="5" class="empty">暂无单据</td></tr>';
+        return;
+      }
+      if (reportMode === 'address_book') {
+        const j = await api('/api/erp/address-book');
+        if (!j.ok) { tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`; return; }
+        $('reportTitle').textContent = j.title || '地址管理';
+        kpis.style.display = '';
+        kpis.innerHTML = `<div style="color:#64748b;font-size:13px">${j.note || ''}</div>`;
+        head.innerHTML = '<tr>' + (j.columns || []).map((c) => `<th>${c}</th>`).join('') + '</tr>';
+        (j.rows || []).forEach((r) => {
+          const tr = document.createElement('tr');
+          const kindLab = r.kind === 'supplier' ? '供应商' : (r.kind === 'both' ? '往来' : '客户');
+          tr.innerHTML = `<td>${r.name || ''}</td><td>${kindLab}</td><td>${r.contact || ''}</td><td>${r.phone || ''}</td><td>${r.address || ''}</td>`;
+          tb.appendChild(tr);
+        });
+        if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="5" class="empty">暂无往来地址</td></tr>';
+        return;
+      }
+      if (reportMode === 'partner_cat_customer' || reportMode === 'partner_cat_supplier') {
+        const kind = reportMode === 'partner_cat_supplier' ? 'supplier' : 'customer';
+        const j = await api('/api/erp/partner-categories?kind=' + kind);
+        if (!j.ok) { tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`; return; }
+        $('reportTitle').textContent = j.title || titleMap[reportMode];
+        kpis.style.display = '';
+        kpis.innerHTML = `<div style="color:#64748b;font-size:13px">${j.note || ''}</div>`;
+        head.innerHTML = '<tr>' + (j.columns || []).map((c) => `<th>${c}</th>`).join('') + '</tr>';
+        (j.rows || []).forEach((r) => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${r.category || ''}</td><td>${r.count || 0}</td><td>${r.sample || ''}</td>`;
+          tb.appendChild(tr);
+        });
+        if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="3" class="empty">暂无往来</td></tr>';
+        return;
+      }
+      if (reportMode === 'goods_category') {
+        const j = await api('/api/erp/product-category-report');
+        if (!j.ok) { tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`; return; }
+        $('reportTitle').textContent = j.title || '商品分类';
+        const totalSku = (j.rows || []).reduce((s, r) => s + Number(r.product_count || 0), 0);
+        kpis.style.display = '';
+        kpis.innerHTML = `<div style="display:flex;gap:24px;flex-wrap:wrap">
+          <div>分类数 <strong>${(j.rows || []).length}</strong></div>
+          <div>商品合计（按行） <strong>${totalSku}</strong></div>
+          <div style="color:#64748b;font-size:13px">${j.note || ''}</div>
+        </div>`;
+        head.innerHTML = '<tr><th>#</th><th>分类</th><th>商品数</th><th>父级ID</th><th></th></tr>';
+        (j.rows || []).forEach((r, i) => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${i + 1}</td><td>${r.name || ''}</td><td>${r.product_count || 0}</td><td>${r.parent_id || 0}</td>
+            <td><button type="button" class="link" data-cat="${(r.name || '').replace(/"/g, '')}">看商品</button></td>`;
+          const btn = tr.querySelector('.link');
+          if (btn) btn.onclick = () => {
+            goodsCat = r.name || 'all';
+            ensureTab('goods', '商品信息'); showTab('goods');
+            loadGoodsCategories().then(() => loadGoods());
+          };
+          tb.appendChild(tr);
+        });
+        if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="5" class="empty">暂无分类（请先吸收管家婆或建商品）</td></tr>';
+        return;
+      }
+      if (reportMode === 'warehouse_summary') {
+        const j = await api('/api/erp/warehouse-summary');
+        if (!j.ok) { tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`; return; }
+        if (!$('reportTitle').textContent || $('reportTitle').textContent === '报表') {
+          $('reportTitle').textContent = j.title || '库存分布表';
+        }
+        kpis.style.display = '';
+        kpis.innerHTML = `<div style="color:#64748b;font-size:13px">${j.note || ''}</div>`;
+        head.innerHTML = '<tr>' + (j.columns || []).map((c) => `<th>${c}</th>`).join('') + '</tr>';
+        (j.rows || []).forEach((r) => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${r.warehouse || ''}</td><td>${r.sku_count || 0}</td><td>${r.stock_qty}</td>
+            <td>${r.reserved_qty}</td><td>${r.available_qty}</td><td>${money(r.stock_amt)}</td>`;
+          tb.appendChild(tr);
+        });
+        if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="6" class="empty">暂无仓库数据</td></tr>';
+        return;
+      }
+      if (reportMode === 'r_balance' || reportMode === 'r_pl' || reportMode === 'r_cf') {
+        const kind = reportMode === 'r_balance' ? 'balance' : (reportMode === 'r_cf' ? 'cf' : 'pl');
+        const j = await api('/api/erp/finance-statements?kind=' + kind + '&period=' + encodeURIComponent(period || 'month'));
+        if (!j.ok) { tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`; return; }
+        $('reportTitle').textContent = j.title || titleMap[reportMode];
+        kpis.style.display = '';
+        kpis.innerHTML = `<div style="color:#64748b;font-size:13px">${j.note || ''} · 期间 ${j.period || period}${j.formula ? '<br/><code style="font-size:12px">' + j.formula + '</code>' : ''}${j.cost_missing ? '<br/><span style="color:#b91c1c">成本未同步，利润勿作决算依据</span>' : ''}</div>`;
+        head.innerHTML = '<tr><th>项目</th><th style="text-align:right">金额</th></tr>';
+        (j.rows || []).forEach((r) => {
+          const tr = document.createElement('tr');
+          const bold = String(r.item || '').includes('合计') || String(r.item || '').startsWith('二、') || String(r.item || '').includes('净增加');
+          tr.innerHTML = `<td${bold ? ' style="font-weight:600"' : ''}>${r.item || ''}</td><td style="text-align:right${bold ? ';font-weight:600' : ''}">${money(r.amount)}</td>`;
+          tb.appendChild(tr);
+        });
+        if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="2" class="empty">暂无数据</td></tr>';
+        return;
+      }
+      const bizKinds = ['brand','price_level','stock_history','r_stock_hist','r_sales_perf','r_repurchase','r_op_daily','r_tier','r_income','operators','turnover'];
+      if (bizKinds.includes(reportMode)) {
+        const j = await api('/api/erp/biz-report?kind=' + encodeURIComponent(reportMode));
+        if (!j.ok) { tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`; return; }
+        $('reportTitle').textContent = j.title || titleMap[reportMode] || '报表';
+        if (j.note) {
+          kpis.style.display = '';
+          kpis.innerHTML = `<div style="color:#64748b;font-size:13px">${j.note}${j.formula ? ' · <code>' + j.formula + '</code>' : ''}</div>`;
+        }
+        const cols = j.columns || [];
+        head.innerHTML = '<tr>' + cols.map((c) => `<th>${c}</th>`).join('') + '</tr>';
+        (j.rows || []).forEach((r) => {
+          const tr = document.createElement('tr');
+          let cells = [];
+          if (reportMode === 'stock_history' || reportMode === 'r_stock_hist') {
+            cells = [r.created_at, r.doc_no, r.sku, r.product_name, r.warehouse, r.qty_delta];
+          } else if (reportMode === 'turnover') {
+            cells = [r.sku, r.name, r.stock_qty, r.out_90d, r.turns != null ? r.turns : '—'];
+          } else if (reportMode === 'r_sales_perf') {
+            cells = [r.person, r.bill_cnt, money(r.amt)];
+          } else if (reportMode === 'r_repurchase') {
+            cells = [r.name, r.bill_cnt, money(r.amt)];
+          } else if (reportMode === 'r_op_daily') {
+            cells = [r.person, r.doc_type, r.cnt, money(r.amt)];
+          } else if (reportMode === 'r_tier') {
+            cells = [r.tier || r.name, r.count != null ? r.count : money(r.balance)];
+          } else if (reportMode === 'brand') {
+            cells = [r.brand, r.cnt];
+          } else if (reportMode === 'price_level') {
+            cells = [r.sku, r.name, money(r.cost), money(r.price), money(r.trade_price)];
+          } else if (reportMode === 'r_income') {
+            cells = [r.ym, r.cnt, money(r.amt)];
+          } else if (reportMode === 'operators') {
+            cells = [r.name, r.dept, r.roles];
+          } else {
+            cells = Object.values(r);
+          }
+          tr.innerHTML = cells.map((c) => `<td>${c == null ? '' : c}</td>`).join('');
+          tb.appendChild(tr);
+        });
+        if (!(j.rows || []).length) tb.innerHTML = `<tr><td colspan="${cols.length || 4}" class="empty">暂无数据</td></tr>`;
+        return;
+      }
+      if (reportMode === 'overdue_arap') {
+        const jc = await api('/api/erp/partner-aging?kind=customer&days=30');
+        const js = await api('/api/erp/partner-aging?kind=supplier&days=30');
+        const rows = []
+          .concat((jc.rows || []).map((r) => ({ ...r, side: '应收' })))
+          .concat((js.rows || []).map((r) => ({ ...r, side: '应付' })));
+        kpis.style.display = '';
+        kpis.innerHTML = `<div style="display:flex;gap:24px;flex-wrap:wrap">
+          <div>逾期应收 <strong>${jc.overdue_count || 0}</strong> 户</div>
+          <div>逾期应付 <strong>${js.overdue_count || 0}</strong> 户</div>
+          <div>账龄门槛 30 天</div>
+        </div>`;
+        head.innerHTML = '<tr><th>#</th><th>类型</th><th>往来</th><th>余额</th><th>最近单据</th><th>账龄天</th><th>区间</th></tr>';
+        rows.forEach((r, i) => {
+          const tr = document.createElement('tr');
+          const overdue = r.overdue ? ' style="color:#b91c1c"' : '';
+          tr.innerHTML = `<td>${i + 1}</td><td>${r.side}</td><td>${r.name || ''}</td>
+            <td${overdue}><strong>${money(r.balance)}</strong></td>
+            <td>${r.last_bill_date || '—'}</td><td>${r.age_days || 0}</td><td>${r.bucket || ''}</td>`;
+          tb.appendChild(tr);
+        });
+        if (!rows.length) tb.innerHTML = '<tr><td colspan="7" class="empty">暂无超期往来</td></tr>';
+        return;
+      }
+      if (reportMode === 'customer_recon' || reportMode === 'supplier_recon') {
+        const kind = reportMode === 'supplier_recon' ? 'supplier' : 'customer';
+        const j = await api('/api/erp/partner-balances?kind=' + kind);
+        head.innerHTML = '<tr><th>#</th><th>往来</th><th>联系人</th><th>电话</th><th>借方</th><th>贷方</th><th>余额</th></tr>';
+        (j.rows || []).forEach((r, i) => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${i + 1}</td><td>${r.name || ''}</td><td>${r.contact || ''}</td><td>${r.phone || ''}</td>
+            <td>${money(r.debit)}</td><td>${money(r.credit)}</td><td><strong>${money(r.balance)}</strong> ${r.label || ''}</td>`;
+          tb.appendChild(tr);
+        });
+        if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="7" class="empty">暂无余额往来</td></tr>';
+        return;
+      }
+      if (reportMode === 'so_exec' || reportMode === 'po_exec') {
+        const t = reportMode === 'po_exec' ? 'po' : 'so';
+        const j = await api('/api/erp/order-exec?type=' + t);
+        head.innerHTML = '<tr><th>#</th><th>订单号</th><th>日期</th><th>往来</th><th>订量</th><th>已执行</th><th>执行%</th><th>状态</th></tr>';
+        (j.rows || []).forEach((r, i) => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${i + 1}</td><td>${r.doc_no || ''}</td><td>${r.doc_date || ''}</td><td>${r.partner_name || ''}</td>
+            <td>${Number(r.order_qty || 0).toFixed(2)}</td><td>${Number(r.fulfilled_qty || 0).toFixed(2)}</td>
+            <td>${r.exec_pct != null ? r.exec_pct + '%' : '—'}</td><td>${statusText(r.status)}</td>`;
+          tb.appendChild(tr);
+        });
+        if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="8" class="empty">暂无订单</td></tr>';
+        return;
+      }
+      if (reportMode === 'sales_analysis' || reportMode === 'purchase_analysis') {
+        const kind = reportMode === 'purchase_analysis' ? 'purchase' : 'sales';
+        const j = await api('/api/erp/analysis?kind=' + kind + '&period=' + encodeURIComponent(period || 'month'));
+        const k = j.kpis || {};
+        kpis.style.display = '';
+        if (kind === 'purchase') {
+          kpis.innerHTML = `<div style="display:flex;gap:24px;flex-wrap:wrap">
+            <div>进货金额 <strong>${money(k.inbound_amt)}</strong></div>
+            <div>付款 <strong>${money(k.payment_amt)}</strong></div>
+            <div>进货订单 ${(k.counts || {}).po || 0} · 进货单 ${(k.counts || {}).inbound || 0}</div>
+          </div>`;
+        } else {
+          kpis.innerHTML = `<div style="display:flex;gap:24px;flex-wrap:wrap">
+            <div>销售收入 <strong>${money(k.sales_amt)}</strong></div>
+            <div>销售成本 <strong>${money(k.sales_cost)}</strong></div>
+            <div>收款 <strong>${money(k.receipt_amt)}</strong></div>
+            <div>利润 <strong>${money(k.profit)}</strong></div>
+          </div>`;
+        }
+        head.innerHTML = '<tr><th>#</th><th>月份</th><th>销售额</th><th>备注</th></tr>';
+        const trend = j.trend || [];
+        trend.forEach((r, i) => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${i + 1}</td><td>${r.ym || r.month || r.label || ''}</td><td>${money(r.amt != null ? r.amt : r.sales_amt)}</td><td></td>`;
+          tb.appendChild(tr);
+        });
+        const hot = j.hot_products || [];
+        if (hot.length) {
+          head.innerHTML = '<tr><th>#</th><th>热销品</th><th>数量</th><th>金额</th></tr>';
+          tb.innerHTML = '';
+          hot.forEach((r, i) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${i + 1}</td><td>${r.name || r.sku || ''}</td><td>${Number(r.qty || 0).toFixed(2)}</td><td>${money(r.amt)}</td>`;
+            tb.appendChild(tr);
+          });
+        } else if (!trend.length) {
+          tb.innerHTML = '<tr><td colspan="4" class="empty">暂无分析数据</td></tr>';
+        }
+      }
+    } catch (e) {
+      tb.innerHTML = '<tr><td colspan="8" class="empty">' + (e.message || '加载失败') + '</td></tr>';
+    }
+  }
+
+  function ensureTab(key, title) {
+    if (!openTabs.find((t) => t.key === key)) openTabs.push({ key, title });
+    else openTabs = openTabs.map((t) => t.key === key ? { key, title } : t);
+    renderTabs();
+  }
+
+  function renderTabs() {
+    const el = $('pageTabs');
+    el.innerHTML = '';
+    openTabs.forEach((t) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tab' + (t.key === activeTab ? ' on' : '');
+      b.innerHTML = `${t.title}${t.key !== 'home' ? '<span class="x" data-x="1">×</span>' : ''}`;
+      b.onclick = (ev) => {
+        if (ev.target && ev.target.dataset && ev.target.dataset.x) {
+          closeTab(t.key);
+          return;
+        }
+        showTab(t.key);
+      };
+      el.appendChild(b);
+    });
+  }
+
+  function closeTab(key) {
+    if (key === 'home') return;
+    openTabs = openTabs.filter((t) => t.key !== key);
+    if (activeTab === key) showTab(openTabs[openTabs.length - 1].key);
+    else renderTabs();
+  }
+
+  function showTab(key) {
+    activeTab = key;
+    const isArch = String(key || '').startsWith('arch_');
+    document.querySelectorAll('.panel').forEach((p) => {
+      const on = p.dataset.key === key || (isArch && p.dataset.key === 'archives');
+      p.classList.toggle('on', on);
+    });
+    if (isArch) {
+      const kind = key.slice(5);
+      if (kind && kind !== archiveKind) {
+        archiveKind = kind;
+        archiveCategory = 'all';
+      }
+      loadArchive();
+    }
+    renderTabs();
+  }
+
+  function isPhoneShell() {
+    // 网页 / 宽屏 Mac：左侧栏固定；窄屏手机才自动藏
+    return window.matchMedia('(max-width: 900px)').matches;
+  }
+
+  function openSide(open) {
+    // 大屏强制展开并固定
+    if (!isPhoneShell()) open = true;
+    sideOpen = !!open;
+    $('side').classList.toggle('hidden', !sideOpen);
+    $('edgeHandle').classList.toggle('on', isPhoneShell() && !sideOpen);
+    $('appBody').classList.toggle('side-closed', !sideOpen);
+    if (!sideOpen) closeFlyout();
+  }
+
+  function fmtDocsRows(rows, tbody) {
+    tbody.innerHTML = '';
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="10"><div class="empty">暂无单据</div></td></tr>`;
+      return;
+    }
+    rows.forEach((r, i) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${i + 1}</td>
+        <td>${r.doc_no || ''}</td>
+        <td>${(r.type_label || r.doc_type || '').split('（')[0]}</td>
+        <td>${r.doc_date || ''}</td>
+        <td>${r.partner_name || ''}</td>
+        <td>${r.warehouse || ''}</td>
+        <td>${Number(r.total_qty || 0).toLocaleString('zh-CN')}</td>
+        <td>${money(r.total_amt)}</td>
+        <td class="${statusCls(r.status)}">${statusText(r.status)}</td>
+        <td><button type="button" class="link" data-id="${r.id}">查看</button></td>`;
+      tr.querySelector('.link').onclick = () => openDocDetail(r.id);
+      tbody.appendChild(tr);
+    });
+  }
+
+  async function refreshHome() {
+    const q = 'period=' + encodeURIComponent(period)
+      + '&recent_period=' + encodeURIComponent(docsPeriod);
+    const j = await api('/api/erp/overview?' + q);
+    if (!j.ok) return;
+    setCompanyLabel(j.company || '公司应用');
+    const k = j.kpi || {};
+    $('kpiRevenue').textContent = money(k.revenue != null ? k.revenue : k.sales_amt);
+    $('kpiCost').textContent = money(k.sales_cost);
+    $('kpiExpense').textContent = money(k.expense != null ? k.expense : k.expense_amt);
+    $('kpiProfit').textContent = money(k.profit != null ? k.profit : k.profit_amt);
+    const mom = k.mom || {};
+    document.querySelectorAll('.kpi').forEach((card) => {
+      const lab = (card.querySelector('.lab') || {}).textContent || '';
+      const sub = card.querySelector('.sub');
+      if (!sub) return;
+      let key = null;
+      if (lab.includes('收入')) key = 'revenue';
+      else if (lab.includes('销售成本')) key = 'sales_cost';
+      else if (lab.includes('费用')) key = 'expense';
+      else if (lab.includes('利润')) key = 'profit';
+      if (!key) return;
+      sub.textContent = momText(mom[key]) + ' · 仅过账单';
+    });
+    const ph = $('parityHint');
+    if (ph) {
+      if (k.cost_missing) {
+        ph.style.color = '#b91c1c';
+        ph.textContent = '销售成本未同步（成本为 0），利润会偏高——勿当正式决算。收入/费用只计已过账单据。';
+      } else {
+        ph.style.color = '#64748b';
+        ph.textContent = '首页四卡口径：仅已过账单据；利润=收入−销货成本−费用。库存：实际/订单占用/可用（草稿不占）。';
+      }
+    }
+    const t = j.todos || {};
+    $('auditPendingVal').textContent = t.pending_review != null ? t.pending_review : (t.draft || 0);
+    $('auditSubmittedVal').textContent = t.my_submitted != null ? t.my_submitted : (t.draft || 0);
+    $('auditRejectedVal').textContent = t.my_rejected != null ? t.my_rejected : 0;
+    $('auditNotifyVal').textContent = t.notify_me != null ? t.notify_me : (t.low_stock || 0);
+    fmtDocsRows(j.recent || [], $('recentTable').querySelector('tbody'));
+    try {
+      const cov = await api('/api/erp/gjp/coverage');
+      if (cov.ok && $('parityHint')) {
+        const want = ['outbound','sales_return','purchase_return','receipt','payment'];
+        const map = Object.fromEntries((cov.rows || []).map((r) => [r.kind, r]));
+        const bits = want.map((k) => {
+          const r = map[k] || {};
+          const name = ({outbound:'销售单',sales_return:'销退',purchase_return:'进退',receipt:'收款',payment:'付款'})[k] || k;
+          return name + (r.cover_pct != null ? r.cover_pct : '?') + '%';
+        });
+        $('parityHint').style.color = k.cost_missing ? '#b91c1c' : '#64748b';
+        $('parityHint').textContent =
+          (k.cost_missing
+            ? '⚠销售成本未同步，利润偏高勿作决算。'
+            : '四卡仅计已过账单据；库存：实际/订单占用/可用（草稿不占）。')
+          + ' 停租进度见能力体检（50=可试用）。'
+          + '（' + bits.join(' · ') + '）';
+      }
+    } catch (_) { /* ignore */ }
+    loadLowStockBanner().catch(() => {});
+  }
+
+  async function refreshRecentOnly() {
+    const j = await api('/api/erp/overview?period=' + encodeURIComponent(period)
+      + '&recent_period=' + encodeURIComponent(docsPeriod));
+    if (!j.ok) return;
+    fmtDocsRows(j.recent || [], $('recentTable').querySelector('tbody'));
+  }
+
+  async function loadGoodsCategories() {
+    const j = await api('/api/erp/product-categories');
+    goodsCatsCache = j.rows || [];
+    renderCatTree();
+  }
+
+  function renderCatTree() {
+    const tree = $('catTree');
+    const q = ($('catQ') && $('catQ').value || '').trim().toLowerCase();
+    tree.innerHTML = '';
+    const all = document.createElement('button');
+    all.type = 'button';
+    all.dataset.cat = 'all';
+    all.className = goodsCat === 'all' ? 'on' : '';
+    all.textContent = '全部分类';
+    all.onclick = () => { goodsCat = 'all'; goodsPage = 1; renderCatTree(); loadGoods(); };
+    tree.appendChild(all);
+
+    // 按 parent_id 建树显示（与管家婆一致）；勿按全局 sort_order 平铺，否则不同父类的子项会串到一起
+    const byParent = {};
+    (goodsCatsCache || []).forEach((c) => {
+      const pid = Number(c.parent_id || 0);
+      if (!byParent[pid]) byParent[pid] = [];
+      byParent[pid].push(c);
+    });
+    Object.keys(byParent).forEach((k) => {
+      byParent[k].sort((a, b) => (Number(a.sort_order || 0) - Number(b.sort_order || 0)) || (Number(a.id || 0) - Number(b.id || 0)));
+    });
+
+    const matchQ = (c) => {
+      if (!q) return true;
+      const name = (c.name || '').toLowerCase();
+      const path = (c.name_path || '').toLowerCase();
+      return name.includes(q) || path.includes(q);
+    };
+
+    const addNode = (c, depth) => {
+      const kids = byParent[Number(c.id || 0)] || [];
+      const selfHit = matchQ(c);
+      const kidHit = kids.some((k) => matchQ(k) || (byParent[Number(k.id || 0)] || []).some(matchQ));
+      if (q && !selfHit && !kidHit) return;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.cat = c.name || '';
+      b.className = (goodsCat === (c.name || '') ? 'on ' : '') + (depth > 0 ? 'lv2' : '');
+      const pad = depth > 0 ? ('　'.repeat(Math.min(depth, 3)) + '└ ') : '';
+      b.textContent = pad + (c.name || '');
+      b.title = c.name_path || c.name || '';
+      b.onclick = () => { goodsCat = c.name || 'all'; goodsPage = 1; renderCatTree(); loadGoods(); };
+      tree.appendChild(b);
+      kids.forEach((k) => addNode(k, depth + 1));
+    };
+
+    const roots = (byParent[0] || []).filter((c) => Number(c.id || 0) !== 0);
+    const uncat = (byParent[0] || []).filter((c) => Number(c.id || 0) === 0);
+    roots.forEach((c) => addNode(c, 0));
+    uncat.forEach((c) => addNode(c, 0));
+  }
+
+  function renderGoodsPager() {
+    const pages = Math.max(1, Math.ceil(goodsTotal / goodsPageSize));
+    if (goodsPage > pages) goodsPage = pages;
+    $('goodsTotalLab').textContent = '共 ' + goodsTotal + ' 条';
+    const box = $('goodsPagerBtns');
+    box.innerHTML = '';
+    const mk = (lab, page, disabled) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = lab;
+      if (page === goodsPage) b.className = 'on';
+      b.disabled = !!disabled;
+      b.onclick = () => { goodsPage = page; loadGoods(); };
+      box.appendChild(b);
+    };
+    mk('‹', Math.max(1, goodsPage - 1), goodsPage <= 1);
+    const start = Math.max(1, goodsPage - 2);
+    const end = Math.min(pages, start + 6);
+    for (let p = start; p <= end; p++) mk(String(p), p, false);
+    mk('›', Math.min(pages, goodsPage + 1), goodsPage >= pages);
+  }
+
+  async function loadGoods() {
+    const q = $('goodsQ').value.trim();
+    const en = $('goodsEnabled').value;
+    const only = en === '1' ? '1' : '0';
+    const offset = (goodsPage - 1) * goodsPageSize;
+    // 有搜索词时按全部分类搜（对齐管家婆：搜到就显示）
+    const cat = (!q && goodsCat && goodsCat !== 'all') ? goodsCat : '';
+    let url = '/api/erp/products?limit=' + goodsPageSize + '&offset=' + offset
+      + '&only_enabled=' + only
+      + (q ? '&q=' + encodeURIComponent(q) : '')
+      + (cat ? '&category=' + encodeURIComponent(cat) : '');
+    const j = await api(url);
+    let rows = j.rows || [];
+    if (en === 'stop') rows = rows.filter((r) => Number(r.is_stop || 0) === 1);
+    goodsTotal = Number(j.total || rows.length || 0);
+    const tb = $('goodsTable').querySelector('tbody');
+    tb.innerHTML = '';
+    $('goodsStockSum').textContent = Number(j.stock_sum || 0).toLocaleString('zh-CN');
+    if (!rows.length) {
+      tb.innerHTML = `<tr><td colspan="8"><div class="empty">暂无商品 · 可点顶栏「吸收管家婆」同步真实档案</div></td></tr>`;
+      renderGoodsPager();
+      return;
+    }
+    rows.forEach((r, i) => {
+      const tr = document.createElement('tr');
+      const stock = Number(r.stock_qty != null ? r.stock_qty : 0);
+      // 图片 CDN 路径各账套不同，有图先占位，后续接通本机缓存/正确域名
+      const thumb = r.image
+        ? `<span class="goods-thumb ph" title="${String(r.image).replace(/"/g, '')}">图</span>`
+        : `<span class="goods-thumb ph">图</span>`;
+      tr.innerHTML = `
+        <td>${offset + i + 1}</td>
+        <td><input type="checkbox" class="gchk" data-id="${r.id}"/></td>
+        <td>${r.sku || ''}</td>
+        <td>${thumb}</td>
+        <td><button type="button" class="goods-name-link" data-edit="${r.id}">${r.name || ''}</button></td>
+        <td>${stock.toLocaleString('zh-CN')}</td>
+        <td>${r.status_text || (Number(r.is_stop) ? '停用' : '启用')}</td>
+        <td class="goods-ops">
+          <button type="button" data-edit="${r.id}">编辑</button>
+          <button type="button" data-more="${r.id}">更多</button>
+        </td>`;
+      tb.appendChild(tr);
+    });
+    tb.querySelectorAll('[data-edit]').forEach((el) => {
+      el.onclick = () => openGoodsEdit(Number(el.dataset.edit));
+    });
+    renderGoodsPager();
+  }
+
+  function emptyGoodsDraft() {
+    return {
+      id: 0, sku: '', name: '', unit: 'PCS（个）', barcode: '', mem_code: '',
+      category: '', supplier: '', brand: '', spec: '', model: '', note: '',
+      cost: 0, price: 0, trade_price: 0, is_stop: 0, use_multi_unit: 0,
+      goods_type: '普通商品',
+      units: [{ unit_name: 'PCS（个）', rate: 1, is_base: 1 }],
+      prices: [],
+      bounds: [{ warehouse: '所有仓库', warehouse_id: 0, lower_qty: 0, upper_qty: 0 }],
+      stocks: [],
+    };
+  }
+
+  function priceMatrix(p) {
+    const units = (p.units && p.units.length) ? p.units : [{ unit_name: p.unit || 'PCS', rate: 1, is_base: 1 }];
+    const types = [
+      { id: 1, name: '进价' }, { id: 2, name: '零售价' }, { id: 3, name: '批发价' },
+      { id: 1118, name: '21+批发价' }, { id: 1119, name: '22+批发价' }, { id: 1120, name: '23+批发价' },
+    ];
+    const map = {};
+    (p.prices || []).forEach((x) => {
+      map[x.unit_name + '|' + x.price_id] = Number(x.price_value || 0);
+    });
+    // 若无价格行，用表头 cost/price 填基本单位
+    const base = units.find((u) => Number(u.is_base)) || units[0];
+    if (!(base.unit_name + '|1' in map)) map[base.unit_name + '|1'] = Number(p.cost || 0);
+    if (!(base.unit_name + '|2' in map)) map[base.unit_name + '|2'] = Number(p.price || 0);
+    if (!(base.unit_name + '|3' in map)) map[base.unit_name + '|3'] = Number(p.trade_price || p.price || 0);
+    return { units, types, map };
+  }
+
+  function renderGoodsEdit() {
+    const p = goodsEditDraft || emptyGoodsDraft();
+    const pm = priceMatrix(p);
+    const aux = (p.units || []).filter((u) => !Number(u.is_base));
+    const unitRows = aux.map((u, i) => `
+      <tr>
+        <td>辅助单位${i + 1}</td>
+        <td>1 <input data-u-name="${i}" value="${u.unit_name || ''}"/> =
+           <input data-u-rate="${i}" type="number" step="any" value="${u.rate || 1}"/>
+           ${p.unit || 'PCS'}</td>
+      </tr>`).join('') || `<tr><td colspan="2" style="color:#94a3b8">尚未添加辅助单位</td></tr>`;
+    const priceHead = pm.types.map((t) => `<th>${t.name}</th>`).join('');
+    const priceBody = pm.units.map((u) => {
+      const cells = pm.types.map((t) => {
+        const v = pm.map[u.unit_name + '|' + t.id];
+        const val = v != null ? v : '';
+        return `<td><input data-price="${u.unit_name}|${t.id}" type="number" step="any" value="${val}"/></td>`;
+      }).join('');
+      return `<tr><td>${u.unit_name}${Number(u.is_base) ? '（基本）' : ''}</td>${cells}</tr>`;
+    }).join('');
+    const bounds = (p.bounds && p.bounds.length) ? p.bounds : [{ warehouse: '所有仓库', warehouse_id: 0, lower_qty: 0, upper_qty: 0 }];
+    const boundRows = bounds.map((b, i) => `
+      <tr>
+        <td>${b.warehouse || '所有仓库'}</td>
+        <td><input data-bu="${i}" type="number" step="any" value="${b.upper_qty || 0}"/></td>
+        <td><input data-bl="${i}" type="number" step="any" value="${b.lower_qty || 0}"/></td>
+        <td><button type="button" class="ge-add-link" data-bdel="${i}">删除</button></td>
+      </tr>`).join('');
+    $('goodsEditBody').innerHTML = `
+      <div class="ge-sec">
+        <h3>基本信息 <span class="ge-sec-extra">带 * 为必填</span></h3>
+        <div class="ge-grid">
+          <label><span class="req">*</span>商品名称</label>
+          <input id="geName" value="${(p.name || '').replace(/"/g, '&quot;')}"/>
+          <label><span class="req">*</span>货号或编号</label>
+          <input id="geSku" value="${(p.sku || '').replace(/"/g, '&quot;')}"/>
+          <label><span class="req">*</span>商品类型</label>
+          <select id="geType"><option>普通商品</option></select>
+          <label>商品分类</label>
+          <input id="geCat" value="${(p.category || '').replace(/"/g, '&quot;')}"/>
+          <label>商品条码</label>
+          <input id="geBarcode" value="${(p.barcode || '').replace(/"/g, '&quot;')}"/>
+          <label>默认供应商</label>
+          <input id="geSup" value="${(p.supplier || '').replace(/"/g, '&quot;')}"/>
+          <label><span class="req">*</span>基本单位</label>
+          <input id="geUnit" value="${(p.unit || 'PCS（个）').replace(/"/g, '&quot;')}"/>
+          <label>品牌</label>
+          <input id="geBrand" value="${(p.brand || '').replace(/"/g, '&quot;')}"/>
+          <label>规格</label>
+          <input id="geSpec" value="${(p.spec || '').replace(/"/g, '&quot;')}"/>
+          <label>型号</label>
+          <input id="geModel" value="${(p.model || '').replace(/"/g, '&quot;')}"/>
+          <label>备注</label>
+          <textarea id="geNote">${(p.note || '').replace(/</g, '&lt;')}</textarea>
+        </div>
+      </div>
+      <div class="ge-sec">
+        <h3>行业特性</h3>
+        <div class="ge-toggle-row">
+          <div class="ge-toggle">规格管理 <span class="sw" id="geSpecOff"></span> 已关闭</div>
+          <div class="ge-toggle-desc">适用于服装等行业，用于对颜色、尺码管理</div>
+        </div>
+        <div class="ge-toggle-row">
+          <div class="ge-toggle">多单位 <span class="sw ${Number(p.use_multi_unit) ? 'on' : ''}" id="geMultiSw"></span>
+            ${Number(p.use_multi_unit) ? '已启用' : '已关闭'}</div>
+          <div class="ge-toggle-desc">适用于零售小商品等行业，如牛奶1箱=12盒</div>
+        </div>
+        <div class="ge-hint">如需启用/关闭行业特性，可在此页直接切换多单位</div>
+      </div>
+      <div class="ge-sec" id="geMultiSec" style="${Number(p.use_multi_unit) ? '' : 'display:none'}">
+        <h3>多单位设置</h3>
+        <p style="margin:0 0 8px;font-size:0.86rem">基本单位：<strong id="geBaseUnitLab">${p.unit || 'PCS（个）'}</strong></p>
+        <table class="ge-unit-row"><tbody id="geUnitBody">${unitRows}</tbody></table>
+        <button type="button" class="ge-add-link" id="geAddUnit">＋ 添加一行</button>
+        <div class="ge-grid" style="margin-top:14px">
+          <label>采购单位</label><select><option>开单时选择</option></select>
+          <label>销售单位</label><select><option>开单时选择</option></select>
+          <label>库存单位</label><select><option>开单时选择</option></select>
+        </div>
+      </div>
+      <div class="ge-sec">
+        <h3>价格</h3>
+        <table class="ge-price-table">
+          <thead><tr><th>商品单位</th>${priceHead}</tr></thead>
+          <tbody>${priceBody}</tbody>
+        </table>
+        <div class="ge-hint">辅助单位价格 = 基本单位价格 × 换算率（保存时按您填写为准）</div>
+      </div>
+      <div class="ge-sec">
+        <h3>库存信息</h3>
+        <p style="margin:0;font-size:0.84rem;color:#64748b">新增商品时可录入各仓库期初库存与成本；当前库存合计
+          <strong>${Number(p.stock_qty || 0).toLocaleString('zh-CN')}</strong>（${p.unit || 'PCS'}）</p>
+        <div class="ge-wh-pills" id="geWhPills">
+          <button type="button" class="on">默认仓</button>
+        </div>
+      </div>
+      <div class="ge-sec">
+        <h3>库存预警</h3>
+        <table class="ge-bound-table">
+          <thead><tr><th>仓库</th><th>上限</th><th>下限</th><th></th></tr></thead>
+          <tbody id="geBoundBody">${boundRows}</tbody>
+        </table>
+        <button type="button" class="ge-add-link" id="geAddBound">＋ 添加特殊预警</button>
+      </div>`;
+    $('geMultiSw').onclick = () => {
+      p.use_multi_unit = Number(p.use_multi_unit) ? 0 : 1;
+      collectGoodsEditFields();
+      renderGoodsEdit();
+    };
+    $('geAddUnit').onclick = () => {
+      collectGoodsEditFields();
+      if (!goodsEditDraft.units) goodsEditDraft.units = [{ unit_name: goodsEditDraft.unit, rate: 1, is_base: 1 }];
+      goodsEditDraft.units.push({ unit_name: '箱', rate: 1, is_base: 0 });
+      goodsEditDraft.use_multi_unit = 1;
+      renderGoodsEdit();
+    };
+    $('geAddBound').onclick = () => {
+      collectGoodsEditFields();
+      goodsEditDraft.bounds = goodsEditDraft.bounds || [];
+      goodsEditDraft.bounds.push({ warehouse: '特殊仓', warehouse_id: Date.now() % 100000, lower_qty: 0, upper_qty: 0 });
+      renderGoodsEdit();
+    };
+    $('geBoundBody').querySelectorAll('[data-bdel]').forEach((btn) => {
+      btn.onclick = () => {
+        collectGoodsEditFields();
+        goodsEditDraft.bounds.splice(Number(btn.dataset.bdel), 1);
+        renderGoodsEdit();
+      };
+    });
+  }
+
+  function collectGoodsEditFields() {
+    if (!goodsEditDraft) return;
+    const p = goodsEditDraft;
+    p.name = $('geName').value.trim();
+    p.sku = $('geSku').value.trim();
+    p.category = $('geCat').value.trim();
+    p.barcode = $('geBarcode').value.trim();
+    p.supplier = $('geSup').value.trim();
+    p.unit = $('geUnit').value.trim() || 'PCS（个）';
+    p.brand = $('geBrand').value.trim();
+    p.spec = $('geSpec').value.trim();
+    p.model = $('geModel').value.trim();
+    p.note = $('geNote').value;
+    p.goods_type = $('geType').value;
+    // units
+    const base = { unit_name: p.unit, rate: 1, is_base: 1 };
+    const aux = [];
+    document.querySelectorAll('[data-u-name]').forEach((inp) => {
+      const i = Number(inp.dataset.uName);
+      const rateEl = document.querySelector(`[data-u-rate="${i}"]`);
+      aux[i] = { unit_name: inp.value.trim() || '辅助单位', rate: Number(rateEl && rateEl.value) || 1, is_base: 0 };
+    });
+    p.units = [base, ...aux.filter(Boolean)];
+    // prices
+    const prices = [];
+    document.querySelectorAll('[data-price]').forEach((inp) => {
+      const [unit_name, price_id] = inp.dataset.price.split('|');
+      const names = { 1: '进价', 2: '零售价', 3: '批发价', 1118: '21+批发价', 1119: '22+批发价', 1120: '23+批发价' };
+      prices.push({
+        unit_name, price_id: Number(price_id), price_name: names[price_id] || ('价格' + price_id),
+        price_value: Number(inp.value || 0),
+      });
+      if (unit_name === p.unit || (p.units[0] && unit_name === p.units[0].unit_name)) {
+        if (Number(price_id) === 1) p.cost = Number(inp.value || 0);
+        if (Number(price_id) === 2) p.price = Number(inp.value || 0);
+        if (Number(price_id) === 3) p.trade_price = Number(inp.value || 0);
+      }
+    });
+    p.prices = prices;
+    const bounds = [];
+    document.querySelectorAll('[data-bu]').forEach((inp) => {
+      const i = Number(inp.dataset.bu);
+      const lo = document.querySelector(`[data-bl="${i}"]`);
+      const old = (p.bounds || [])[i] || {};
+      bounds[i] = {
+        warehouse: old.warehouse || '所有仓库',
+        warehouse_id: old.warehouse_id || 0,
+        upper_qty: Number(inp.value || 0),
+        lower_qty: Number(lo && lo.value || 0),
+      };
+    });
+    p.bounds = bounds.filter(Boolean);
+  }
+
+  async function openGoodsEdit(id) {
+    if (id) {
+      const j = await api('/api/erp/products/' + id);
+      if (!j.ok) { alert(j.error || '加载失败'); return; }
+      goodsEditDraft = j.product;
+    } else {
+      goodsEditDraft = emptyGoodsDraft();
+    }
+    ensureTab('goods_edit', id ? '编辑商品' : '新增商品');
+    showTab('goods_edit');
+    renderGoodsEdit();
+  }
+
+  async function saveGoodsEdit() {
+    collectGoodsEditFields();
+    const j = await api('/api/erp/products', { method: 'POST', body: JSON.stringify(goodsEditDraft) });
+    if (!j.ok) { alert(j.error || '保存失败'); return; }
+    alert('保存成功');
+    ensureTab('goods', '商品信息');
+    showTab('goods');
+    loadGoods();
+  }
+
+  async function loadStock() {
+    const q = $('stockQ').value.trim();
+    const j = await api('/api/erp/inventory' + (q ? '?q=' + encodeURIComponent(q) : ''));
+    const rows = j.rows || [];
+    const tb = $('stockTable').querySelector('tbody');
+    tb.innerHTML = '';
+    let distEl = $('stockDistSummary');
+    if (!distEl) {
+      distEl = document.createElement('div');
+      distEl.id = 'stockDistSummary';
+      distEl.style.cssText = 'padding:10px 14px;font-size:13px;color:#334155;border-bottom:1px solid #e2e8f0';
+      const wrap = $('stockTable') && $('stockTable').closest('.card');
+      if (wrap) wrap.insertBefore(distEl, wrap.firstChild);
+    }
+    if (!rows.length) {
+      if (distEl) distEl.textContent = '';
+      tb.innerHTML = `<tr><td colspan="9"><div class="empty">暂无库存</div></td></tr>`;
+      return;
+    }
+    const byWh = {};
+    let totalQty = 0;
+    let totalRes = 0;
+    let totalAvail = 0;
+    let totalAmt = 0;
+    rows.forEach((r) => {
+      const qty = Number(r.stock_qty != null ? r.stock_qty : r.qty || 0);
+      const res = Number(r.reserved_qty || 0);
+      const avail = r.available_qty != null ? Number(r.available_qty) : (qty - res);
+      const cost = Number(r.cost || r.avg_cost || 0);
+      const wh = r.warehouse || '默认仓';
+      byWh[wh] = (byWh[wh] || 0) + qty;
+      totalQty += qty;
+      totalRes += res;
+      totalAvail += avail;
+      totalAmt += qty * cost;
+    });
+    if (distEl) {
+      const parts = Object.keys(byWh).sort().map((w) => `${w} ${Number(byWh[w]).toLocaleString('zh-CN')}`);
+      distEl.innerHTML = `口径（管家婆）：实际=过账账面 · 占用=已过账销订未发 · <strong>草稿不占</strong> · 可用=实际−占用<br/>仓库分布：${parts.join(' · ')}　实际 <strong>${totalQty.toLocaleString('zh-CN')}</strong>　订单占 ${totalRes.toLocaleString('zh-CN')}　可用 <strong>${totalAvail.toLocaleString('zh-CN')}</strong>　金额 <strong>${money(totalAmt)}</strong>`;
+    }
+    rows.slice(0, 500).forEach((r, i) => {
+      const tr = document.createElement('tr');
+      const qty = Number(r.stock_qty != null ? r.stock_qty : r.qty || 0);
+      const res = Number(r.reserved_qty || 0);
+      const avail = r.available_qty != null ? Number(r.available_qty) : (qty - res);
+      const cost = Number(r.cost || r.avg_cost || 0);
+      const availStyle = avail < -0.0001 ? ' style="color:#b91c1c;font-weight:600"' : (res > 0 ? ' style="color:#b45309"' : '');
+      tr.innerHTML = `
+        <td>${i + 1}</td>
+        <td>${r.sku || ''}</td>
+        <td>${r.name || ''}</td>
+        <td>${r.warehouse || ''}</td>
+        <td>${qty.toLocaleString('zh-CN')}</td>
+        <td>${res ? res.toLocaleString('zh-CN') : '—'}</td>
+        <td${availStyle}>${avail.toLocaleString('zh-CN')}</td>
+        <td>${money(cost)}</td>
+        <td>${money(qty * cost)}</td>`;
+      tb.appendChild(tr);
+    });
+  }
+
+  async function loadPartners() {
+    document.querySelectorAll('#partnerKind button').forEach((b) => b.classList.toggle('on', b.dataset.k === partnerKind));
+    const canWrite = partnerKind === 'customer' ? hasErpPerm('erp.customers.write') : hasErpPerm('erp.suppliers.write');
+    const bn = $('btnNewPartner');
+    if (bn) bn.style.display = canWrite ? '' : 'none';
+    const q = $('partnerQ').value.trim();
+    let url = '/api/erp/partners?kind=' + encodeURIComponent(partnerKind);
+    if (q) url += '&q=' + encodeURIComponent(q);
+    const j = await api(url);
+    const rows = j.rows || [];
+    const tb = $('partnerTable').querySelector('tbody');
+    tb.innerHTML = '';
+    if (!rows.length) {
+      tb.innerHTML = `<tr><td colspan="6"><div class="empty">暂无往来 · 点「新建」直接建档（不必回管家婆）</div></td></tr>`;
+      return;
+    }
+    rows.forEach((r, i) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${i + 1}</td>
+        <td>${r.name || ''}</td>
+        <td>${r.contact || ''}</td>
+        <td>${r.phone || ''}</td>
+        <td>${r.note || r.remark || ''}</td>
+        <td>${canWrite ? '<button type="button" class="link-muted btn-edit-p">改</button>' : ''}</td>`;
+      const editBtn = tr.querySelector('.btn-edit-p');
+      if (editBtn) editBtn.onclick = () => savePartner(r);
+      tb.appendChild(tr);
+    });
+  }
+
+  async function savePartner(existing) {
+    const kind = partnerKind;
+    const name = prompt(kind === 'customer' ? '客户名称' : '供应商名称', (existing && existing.name) || '');
+    if (!name || !name.trim()) return;
+    const contact = prompt('联系人', (existing && existing.contact) || '') || '';
+    const phone = prompt('电话', (existing && existing.phone) || '') || '';
+    const note = prompt('备注', (existing && (existing.note || existing.remark)) || '') || '';
+    const j = await api('/api/erp/partners', {
+      method: 'POST',
+      body: JSON.stringify({
+        id: existing && existing.id ? existing.id : undefined,
+        name: name.trim(),
+        kind,
+        contact,
+        phone,
+        note,
+      }),
+    });
+    if (!j.ok) { alert(j.error || '保存失败'); return; }
+    toast((j.updated ? '已改档 ' : '已新建 ') + name.trim());
+    loadPartners();
+  }
+
+  async function loadWarehouses() {
+    const canWrite = hasErpPerm('erp.warehouses.write') || hasErpPerm('erp.inventory.write');
+    if ($('btnNewWh')) $('btnNewWh').style.display = canWrite ? '' : 'none';
+    if ($('whNewName')) $('whNewName').style.display = canWrite ? '' : 'none';
+    const j = await api('/api/erp/warehouses');
+    const tb = $('whTable').querySelector('tbody');
+    tb.innerHTML = '';
+    (j.rows || []).forEach((r, i) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${i + 1}</td><td>${r.name || ''}</td><td>${r.sku_count || 0}</td>
+        <td>${Number(r.stock_qty || 0).toLocaleString('zh-CN')}</td>
+        <td>${Number(r.available_qty || 0).toLocaleString('zh-CN')}</td>
+        <td>${money(r.stock_amt)}</td>`;
+      tb.appendChild(tr);
+    });
+    if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="6" class="empty">暂无仓库</td></tr>';
+  }
+
+  async function addWarehouse() {
+    const name = (($('whNewName') && $('whNewName').value) || '').trim();
+    if (!name) { alert('请填写仓库名称'); return; }
+    const j = await api('/api/erp/warehouses', { method: 'POST', body: JSON.stringify({ name }) });
+    if (!j.ok) { alert(j.error || '建仓失败'); return; }
+    $('whNewName').value = '';
+    toast('已建仓 ' + name);
+    loadWarehouses();
+  }
+
+  async function loadOperators() {
+    const j = await api('/api/erp/operators');
+    if ($('opsBanner')) {
+      // 严格管家婆黄条文案：用户数：N，启用：M（同一账号可在电脑端、手机端、Pad、POS 端登录）
+      $('opsBanner').textContent = j.banner
+        || (`用户数：${j.user_count || 0}，启用：${j.enabled_count || 0}（同一账号可在电脑端、手机端、Pad、POS 端登录）`);
+    }
+    const box = $('opsCards');
+    if (!box) return;
+    box.innerHTML = '';
+    const canManage = !!j.can_manage;
+    if ($('btnAddPost')) $('btnAddPost').style.display = canManage ? '' : 'none';
+    (j.cards || []).forEach((card) => {
+      const el = document.createElement('div');
+      el.className = 'ops-card';
+      const members = card.members || [];
+      const head = `<div class="ops-member ops-member-hd">
+        <span>序号</span><span>账号</span><span>姓名</span><span></span>
+      </div>`;
+      const rows = members.map((m, i) => {
+        const titles = (m.titles || []).join('、');
+        return `<div class="ops-member">
+          <span class="ops-idx">${i + 1}</span>
+          <span class="ops-acc" title="账号">${m.account || m.name || ''}</span>
+          <span class="ops-name" title="${titles}">${m.name || ''}</span>
+          <span class="ops-acts">
+            <button type="button" class="link-muted" disabled title="试用期未开启独立密码">重置密码</button>
+            <button type="button" class="link-muted btn-op-view" data-name="${m.name || ''}">查看</button>
+          </span>
+        </div>`;
+      }).join('') || '<div class="ops-empty">暂无操作员</div>';
+      el.innerHTML = `
+        <div class="ops-card-hd">
+          <div>
+            <div class="ops-post">岗位：${card.label || card.post || ''}</div>
+            <div class="ops-blurb">${card.blurb || ''}</div>
+          </div>
+          <div class="ops-card-acts">
+            <button type="button" class="btn-ghost btn-post-perm" data-post="${card.post || ''}">岗位权限设置</button>
+          </div>
+        </div>
+        <div class="ops-members">${head}${rows}</div>
+        <div class="ops-card-ft">
+          <button type="button" class="btn-ghost btn-add-op" ${canManage ? '' : 'disabled'}>＋ 添加操作员</button>
+        </div>`;
+      el.querySelectorAll('.btn-post-perm').forEach((b) => {
+        b.onclick = () => openPostPerm(b.dataset.post);
+      });
+      el.querySelectorAll('.btn-add-op').forEach((b) => {
+        b.onclick = () => {
+          alert('添加操作员：对齐管家婆——先维护任职岗位，再出现在对应岗位卡片。当前从公司任职名册同步。');
+        };
+      });
+      el.querySelectorAll('.btn-op-view').forEach((b) => {
+        b.onclick = () => {
+          const name = b.dataset.name || '';
+          const m = members.find((x) => x.name === name);
+          if (!m) return;
+          // 查看弹层内容对齐管家婆「操作员详情」字段
+          alert(
+            '账号：' + (m.account || m.name) +
+            '\n姓名：' + m.name +
+            '\n岗位：' + (m.erp_post_labels || []).join('、') +
+            '\n任职：' + ((m.titles || []).join('、') || '—') +
+            '\n备注：' + (m.note || '—')
+          );
+        };
+      });
+      box.appendChild(el);
+    });
+    if (!(j.cards || []).length) {
+      box.innerHTML = '<div class="empty">暂无岗位卡片</div>';
+    }
+  }
+
+  async function openPostPerm(post) {
+    const mask = $('postPermMask');
+    if (!mask) return;
+    const j = await api('/api/erp/posts/' + encodeURIComponent(post) + '/permissions');
+    if (!j.ok) { alert(j.error || '打不开岗位权限'); return; }
+    $('ppName').value = j.label || post;
+    $('ppBlurb').value = j.blurb || '';
+    $('ppNote').textContent = j.note || '';
+    const tb = $('ppTable').querySelector('tbody');
+    tb.innerHTML = '';
+    (j.groups || []).forEach((g) => {
+      const hr = document.createElement('tr');
+      hr.className = 'pp-group';
+      hr.innerHTML = `<td colspan="3"><strong>${g.group || ''}</strong></td>`;
+      tb.appendChild(hr);
+      (g.rows || []).forEach((row) => {
+        const tr = document.createElement('tr');
+        const chips = (row.funcs || []).map((f) =>
+          `<span class="pp-chip${f.on ? ' on' : ''}">${f.label}</span>`
+        ).join('');
+        tr.innerHTML = `
+          <td>${row.name || ''}</td>
+          <td><span class="pp-toggle${row.module_on ? ' on' : ''}">${row.module_on ? '开' : '关'}</span></td>
+          <td class="pp-funcs">${chips || '—'}</td>`;
+        tb.appendChild(tr);
+      });
+    });
+    mask.style.display = 'flex';
+    mask.setAttribute('aria-hidden', 'false');
+  }
+
+  function closePostPerm() {
+    const mask = $('postPermMask');
+    if (!mask) return;
+    mask.style.display = 'none';
+    mask.setAttribute('aria-hidden', 'true');
+  }
+
+  async function loadSalespeople() {
+    const q = (($('spQ') && $('spQ').value) || '').trim();
+    let url = '/api/erp/salespeople';
+    if (q) url += '?q=' + encodeURIComponent(q);
+    const j = await api(url);
+    if (!j.ok) {
+      const tb0 = $('spTable') && $('spTable').querySelector('tbody');
+      if (tb0) tb0.innerHTML = `<tr><td colspan="11" class="empty">${j.error || '无权限'}</td></tr>`;
+      return;
+    }
+    const can = !!j.can_manage;
+    if ($('btnSpAdd')) $('btnSpAdd').style.display = can ? '' : 'none';
+    const tb = $('spTable').querySelector('tbody');
+    tb.innerHTML = '';
+    const rows = j.rows || [];
+    if (!rows.length) {
+      tb.innerHTML = '<tr><td colspan="11" class="empty">暂无业务员 · 点「添加」新建</td></tr>';
+      return;
+    }
+    rows.forEach((r, i) => {
+      const tr = document.createElement('tr');
+      const acts = can
+        ? `<span class="sp-acts">
+            <button type="button" class="sp-ico" data-act="del" title="删除">🗑</button>
+            <button type="button" class="sp-ico" data-act="edit" title="修改">✎</button>
+            <button type="button" class="sp-ico" data-act="up" title="上移">↑</button>
+            <button type="button" class="sp-ico" data-act="down" title="下移">↓</button>
+            <button type="button" class="sp-ico" data-act="top" title="置顶">⤒</button>
+            <button type="button" class="sp-ico" data-act="toggle" title="启停">⊘</button>
+          </span>`
+        : '—';
+      tr.innerHTML = `
+        <td>${i + 1}</td>
+        <td>${acts}</td>
+        <td>${r.code || ''}</td>
+        <td><strong>${r.name || ''}</strong></td>
+        <td>${r.mnemonic || ''}</td>
+        <td>${r.join_date || ''}</td>
+        <td>${r.phone || ''}</td>
+        <td>${r.email || ''}</td>
+        <td>${r.note || ''}</td>
+        <td>${r.status || '启用'}</td>
+        <td>${r.id_card ? r.id_card : '<span class="muted">未绑定，点击绑定</span>'}</td>`;
+      tr.querySelectorAll('.sp-ico').forEach((b) => {
+        b.onclick = () => spAction(r, b.dataset.act);
+      });
+      tb.appendChild(tr);
+    });
+  }
+
+  function openSpEdit(row) {
+    const mask = $('spEditMask');
+    if (!mask) return;
+    const isNew = !row || !row.id;
+    if ($('spEditTitle')) $('spEditTitle').textContent = isNew ? '添加业务员' : '修改业务员';
+    if ($('spEditId')) $('spEditId').value = isNew ? '' : (row.id || '');
+    if ($('spCode')) $('spCode').value = (row && row.code) || '';
+    if ($('spName')) $('spName').value = (row && row.name) || '';
+    if ($('spMnemonic')) $('spMnemonic').value = (row && row.mnemonic) || '';
+    if ($('spJoin')) $('spJoin').value = (row && row.join_date) || '';
+    if ($('spPhone')) $('spPhone').value = (row && row.phone) || '';
+    if ($('spEmail')) $('spEmail').value = (row && row.email) || '';
+    if ($('spNote')) $('spNote').value = (row && row.note) || '';
+    if ($('spStatus')) $('spStatus').value = (row && row.status) || '启用';
+    if ($('spIdCard')) $('spIdCard').value = (row && row.id_card) || '';
+    mask.style.display = 'flex';
+    mask.setAttribute('aria-hidden', 'false');
+    if ($('spName')) $('spName').focus();
+  }
+
+  function closeSpEdit() {
+    const mask = $('spEditMask');
+    if (!mask) return;
+    mask.style.display = 'none';
+    mask.setAttribute('aria-hidden', 'true');
+  }
+
+  async function saveSpEdit() {
+    const name = (($('spName') && $('spName').value) || '').trim();
+    if (!name) { alert('请填写名称'); return; }
+    const sid = (($('spEditId') && $('spEditId').value) || '').trim();
+    const body = {
+      id: sid || undefined,
+      code: (($('spCode') && $('spCode').value) || '').trim(),
+      name,
+      mnemonic: (($('spMnemonic') && $('spMnemonic').value) || '').trim(),
+      join_date: (($('spJoin') && $('spJoin').value) || '').trim(),
+      phone: (($('spPhone') && $('spPhone').value) || '').trim(),
+      email: (($('spEmail') && $('spEmail').value) || '').trim(),
+      note: (($('spNote') && $('spNote').value) || '').trim(),
+      status: (($('spStatus') && $('spStatus').value) || '启用').trim(),
+      id_card: (($('spIdCard') && $('spIdCard').value) || '').trim(),
+    };
+    const j = await api('/api/erp/salespeople', { method: 'POST', body: JSON.stringify(body) });
+    if (!j.ok) { alert(j.error || '保存失败'); return; }
+    toast(sid ? '已修改' : '已添加');
+    closeSpEdit();
+    loadSalespeople();
+  }
+
+  async function spAction(row, act) {
+    if (act === 'edit' || act === 'add') {
+      openSpEdit(act === 'add' ? null : row);
+      return;
+    }
+    if (act === 'del') {
+      if (!confirm('删除业务员「' + (row.name || '') + '」？')) return;
+      const j = await api('/api/erp/salespeople/delete', { method: 'POST', body: JSON.stringify({ id: row.id }) });
+      if (!j.ok) { alert(j.error || '删除失败'); return; }
+      toast('已删除');
+      loadSalespeople();
+      return;
+    }
+    if (act === 'up' || act === 'down' || act === 'top') {
+      const j = await api('/api/erp/salespeople/move', {
+        method: 'POST', body: JSON.stringify({ id: row.id, direction: act }),
+      });
+      if (!j.ok) { alert(j.error || '排序失败'); return; }
+      loadSalespeople();
+      return;
+    }
+    if (act === 'toggle') {
+      const next = (row.status === '启用') ? '停用' : '启用';
+      const j = await api('/api/erp/salespeople', {
+        method: 'POST',
+        body: JSON.stringify({ ...row, status: next }),
+      });
+      if (!j.ok) { alert(j.error || '失败'); return; }
+      toast('已' + next);
+      loadSalespeople();
+    }
+  }
+
+  async function loadDocs() {
+    $('docsTitle').textContent = docsLabel;
+    const canNewType = ['po','inbound','so','outbound','sales_return','purchase_return','receipt','payment','other_expense','other_income','voucher','transfer','acct_adjust','other_in','other_out','stock_adjust','stock_transfer','stock_check'].includes(docsType);
+    const bn = $('btnNewDoc');
+    if (bn) bn.style.display = (canNewType && canWriteDocType(docsType)) ? '' : 'none';
+    const q = $('docsQ').value.trim();
+    let url = '/api/erp/docs?limit=200';
+    if (docsType) url += '&type=' + encodeURIComponent(docsType);
+    if (docsStatus) url += '&status=' + encodeURIComponent(docsStatus);
+    // 业务标签优先走服务端备注检索，再在客户端叠加用户关键字
+    if (docsTag) url += '&q=' + encodeURIComponent(docsTag);
+    else if (q) url += '&q=' + encodeURIComponent(q);
+    const j = await api(url);
+    let rows = j.rows || [];
+    if (docsTag && q) {
+      const ql = q.toLowerCase();
+      rows = rows.filter((r) =>
+        String(r.doc_no || '').toLowerCase().includes(ql)
+        || String(r.partner_name || '').toLowerCase().includes(ql)
+        || String(r.remark || '').toLowerCase().includes(ql)
+      );
+    }
+    fmtDocsRows(rows, $('docsTable').querySelector('tbody'));
+  }
+
+  const DOC_NEW_LABELS = {
+    po: '进货订单', inbound: '进货单', so: '销售订单', outbound: '销售单',
+    sales_return: '销售退货单', purchase_return: '进货退货单',
+    receipt: '收款单', payment: '付款单', other_expense: '其他费用单', other_income: '其他收入单',
+    voucher: '会计凭证', transfer: '账户转账单', acct_adjust: '账户调整单',
+    other_in: '其他入库单', other_out: '其他出库单',
+    stock_adjust: '库存调整单', stock_transfer: '移仓单', stock_check: '盘点单',
+  };
+
+  let dnProductCache = [];
+  let dnWhCache = [];
+
+  function fillSelect(el, names, preferred) {
+    if (!el) return;
+    const cur = preferred || el.value || '';
+    el.innerHTML = '';
+    const list = (names && names.length) ? names : ['默认仓'];
+    list.forEach((n) => {
+      const o = document.createElement('option');
+      o.value = n;
+      o.textContent = n;
+      el.appendChild(o);
+    });
+    if (cur && list.indexOf(cur) >= 0) el.value = cur;
+    else el.value = list[0];
+  }
+
+  async function loadDnWarehouses(preferred, preferredTo) {
+    try {
+      const j = await api('/api/erp/warehouses');
+      dnWhCache = (j.rows || []).map((r) => r.name || r).filter(Boolean);
+    } catch (_) {
+      dnWhCache = ['默认仓'];
+    }
+    if (!dnWhCache.length) dnWhCache = ['默认仓'];
+    fillSelect($('dnWh'), dnWhCache, preferred || '默认仓');
+    fillSelect($('dnWhTo'), dnWhCache, preferredTo || (dnWhCache[1] || dnWhCache[0]));
+  }
+
+  function fillDnProductLists(rows) {
+    dnProductCache = rows || [];
+    const skuDl = $('dnSkuList');
+    const nameDl = $('dnNameList');
+    if (skuDl) {
+      skuDl.innerHTML = '';
+      dnProductCache.forEach((p) => {
+        const o = document.createElement('option');
+        o.value = p.sku || '';
+        o.label = (p.name || '') + (p.stock_qty != null ? (' · 库存' + Number(p.stock_qty || 0)) : '');
+        if (o.value) skuDl.appendChild(o);
+      });
+    }
+    if (nameDl) {
+      nameDl.innerHTML = '';
+      dnProductCache.forEach((p) => {
+        const o = document.createElement('option');
+        o.value = p.name || '';
+        o.label = p.sku || '';
+        if (o.value) nameDl.appendChild(o);
+      });
+    }
+  }
+
+  async function loadDnProducts(q) {
+    const qq = (q || '').trim();
+    let url = '/api/erp/products?limit=120&only_enabled=1';
+    if (qq) url += '&q=' + encodeURIComponent(qq);
+    try {
+      const j = await api(url);
+      fillDnProductLists(j.rows || []);
+    } catch (_) {
+      fillDnProductLists([]);
+    }
+  }
+
+  function pickDnProduct(q) {
+    const s = (q || '').trim();
+    if (!s) return null;
+    return dnProductCache.find((p) => p.sku === s || p.name === s)
+      || dnProductCache.find((p) => (p.sku || '').includes(s) || (p.name || '').includes(s))
+      || null;
+  }
+
+  function wireDnLineInputs(tr) {
+    const skuEl = tr.querySelector('.dn-sku');
+    const nameEl = tr.querySelector('.dn-name');
+    const priceEl = tr.querySelector('.dn-price');
+    const dtype = ($('dnTypeLab') && $('dnTypeLab').dataset.type) || '';
+    const applyHit = (hit) => {
+      if (!hit) return;
+      if (skuEl && hit.sku) skuEl.value = hit.sku;
+      if (nameEl && (hit.name || hit.product_name)) nameEl.value = hit.name || hit.product_name;
+      if (priceEl) {
+        const purchase = ['po', 'inbound', 'purchase_return'].includes(dtype);
+        const p = purchase ? Number(hit.cost || hit.price || 0) : Number(hit.price || hit.trade_price || 0);
+        if (p > 0) priceEl.value = String(p);
+      }
+    };
+    let timer = null;
+    const searchFill = async (raw, preferSku) => {
+      const q = (raw || '').trim();
+      if (q.length >= 1) await loadDnProducts(q);
+      let hit = pickDnProduct(q);
+      if (!hit && q) {
+        try {
+          const j = await api('/api/erp/search?q=' + encodeURIComponent(q));
+          const rows = j.products || [];
+          if (rows.length) {
+            fillDnProductLists(rows.concat(dnProductCache));
+            hit = rows.find((p) => p.sku === q || p.name === q) || rows[0];
+          }
+        } catch (_) { /* ignore */ }
+      }
+      if (hit) applyHit(hit);
+      else if (preferSku && nameEl && !nameEl.value) nameEl.placeholder = '可下拉选品名或继续手输';
+    };
+    if (skuEl) {
+      skuEl.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => searchFill(skuEl.value, true), 220);
+      });
+      skuEl.addEventListener('change', () => searchFill(skuEl.value, true));
+      skuEl.addEventListener('blur', () => searchFill(skuEl.value, true));
+    }
+    if (nameEl) {
+      nameEl.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => searchFill(nameEl.value, false), 220);
+      });
+      nameEl.addEventListener('change', () => searchFill(nameEl.value, false));
+      nameEl.addEventListener('blur', () => searchFill(nameEl.value, false));
+    }
+  }
+
+  function dnAddLine(row) {
+    const tb = $('dnLines').querySelector('tbody');
+    const tr = document.createElement('tr');
+    const r = row || {};
+    const dtype = ($('dnTypeLab') && $('dnTypeLab').dataset.type) || '';
+    const bookCol = dtype === 'stock_check'
+      ? `<td><input class="dn-book" type="number" step="0.01" value="${r.book_qty != null ? r.book_qty : 0}" style="width:80px" title="账面"/></td>`
+      : '';
+    const cashish = ['receipt','payment','other_expense','other_income','voucher','transfer','acct_adjust'].includes(dtype);
+    const whOpts = (dnWhCache.length ? dnWhCache : ['默认仓']).map((w) => {
+      const sel = (r.warehouse || $('dnWh')?.value || '默认仓') === w ? ' selected' : '';
+      return `<option value="${w}"${sel}>${w}</option>`;
+    }).join('');
+    const whCol = cashish ? '' : `<td><select class="dn-wh" style="min-width:100px">${whOpts}</select></td>`;
+    tr.innerHTML = `
+      <td><input class="dn-sku" list="dnSkuList" value="${r.sku || ''}" placeholder="${cashish ? '科目/摘要' : '点选或输入货号'}" style="width:100%" autocomplete="off"/></td>
+      <td><input class="dn-name" list="dnNameList" value="${r.name || r.product_name || ''}" placeholder="${cashish ? '说明' : '点选或输入品名'}" style="width:100%" autocomplete="off"/></td>
+      ${whCol}
+      ${bookCol}
+      <td><input class="dn-qty" type="number" step="0.01" value="${r.qty != null ? r.qty : 1}" style="width:80px"/></td>
+      <td><input class="dn-price" type="number" step="0.01" value="${r.price != null ? r.price : 0}" style="width:90px"/></td>
+      <td><button type="button" class="link-muted dn-del">删</button></td>`;
+    tr.querySelector('.dn-del').onclick = () => tr.remove();
+    if (!cashish) wireDnLineInputs(tr);
+    tb.appendChild(tr);
+  }
+
+  async function openNewDoc(dtype) {
+    dtype = dtype || docsType;
+    if (!dtype) { alert('请先从菜单进入具体单据（如销售订单）'); return; }
+    if (!canWriteDocType(dtype)) {
+      const need = DOC_WRITE_PERM[dtype] || '';
+      const hint = {
+        'erp.sales.write': '需要销售开单权限',
+        'erp.sales.ship': '销售出库只能仓库过账',
+        'erp.sales.return': '需要销退权限',
+        'erp.purchase.write': '需要采购开单权限',
+        'erp.purchase.receive': '进货入库只能仓库过账',
+        'erp.finance.write': '收付款/凭证/转账仅财务可开',
+        'erp.inventory.write': '需要库存调整权限（仓库）',
+        'erp.stock_moves.write': '移仓只能仓库开',
+        'erp.stocktake.write': '盘点只能仓库开',
+      }[need] || ('需要权限 ' + need);
+      alert('您的岗位无权开此单：' + hint);
+      return;
+    }
+    ensureTab('docNew', '开单');
+    showTab('docNew');
+    const newLab = (docsBizLabel && docsType === dtype) ? docsBizLabel : (DOC_NEW_LABELS[dtype] || dtype);
+    $('docNewTitle').textContent = '开单 · ' + newLab;
+    $('dnTypeLab').value = newLab;
+    $('dnTypeLab').dataset.type = dtype;
+    $('dnPartner').value = '';
+    const balHint = $('dnBalanceHint');
+    if (balHint) { balHint.style.display = 'none'; balHint.textContent = ''; }
+    const showTo = dtype === 'stock_transfer';
+    $('dnWhToLab').style.display = showTo ? '' : 'none';
+    const whToWrap = $('dnWhToWrap');
+    if (whToWrap) whToWrap.style.display = showTo ? '' : 'none';
+    else if ($('dnWhTo')) $('dnWhTo').style.display = showTo ? '' : 'none';
+    await loadDnWarehouses(
+      dtype === 'stock_transfer' ? '深圳1仓' : '默认仓',
+      dtype === 'stock_transfer' ? '鄂州1仓' : ''
+    );
+    $('dnNote').value = (docsTag && docsType === dtype) ? docsTag : '';
+    $('dnTypeLab').dataset.editId = '';
+    const head = $('dnLines').querySelector('thead tr');
+    const cashishHdr = ['receipt','payment','other_expense','other_income','voucher','transfer','acct_adjust'].includes(dtype);
+    if (dtype === 'stock_check') {
+      head.innerHTML = '<th>货号</th><th>品名</th><th>仓库</th><th>账面</th><th>实盘</th><th>单价</th><th></th>';
+    } else if (cashishHdr) {
+      head.innerHTML = '<th>货号</th><th>品名</th><th>数量</th><th>单价</th><th></th>';
+    } else {
+      head.innerHTML = '<th>货号</th><th>品名</th><th>仓库</th><th>数量</th><th>单价</th><th></th>';
+    }
+    $('dnLines').querySelector('tbody').innerHTML = '';
+    const cashish = cashishHdr;
+    if (cashish) {
+      const cashName = {
+        other_expense: '费用', other_income: '其他收入', voucher: '凭证分录',
+        transfer: '账户互转', acct_adjust: '账户调整',
+      }[dtype] || '款项';
+      const cashSku = {
+        other_expense: 'FEE', other_income: 'INC', voucher: 'VCH',
+        transfer: 'XFER', acct_adjust: 'ADJ',
+      }[dtype] || 'CASH';
+      dnAddLine({ sku: cashSku, name: cashName, qty: 1, price: 0 });
+    } else {
+      await loadDnProducts('');
+      dnAddLine({ qty: 1, price: 0, book_qty: 0, warehouse: $('dnWh')?.value || '默认仓' });
+    }
+    if ($('btnDnSave')) $('btnDnSave').textContent = '保存草稿';
+    if ($('docNewTitle')) $('docNewTitle').textContent = '开单 · ' + newLab;
+    const kind = (dtype === 'po' || dtype === 'inbound' || dtype === 'purchase_return' || dtype === 'payment')
+      ? 'supplier' : 'customer';
+    $('dnPartner').dataset.kind = kind;
+    $('dnPartner').dataset.showBal = (dtype === 'receipt' || dtype === 'payment') ? '1' : '';
+    try {
+      const pj = await api('/api/erp/partners?kind=' + kind);
+      const dl = $('dnPartnerList');
+      dl.innerHTML = '';
+      (pj.rows || []).slice(0, 120).forEach((p) => {
+        const o = document.createElement('option');
+        o.value = p.name || '';
+        dl.appendChild(o);
+      });
+    } catch (_) { /* ignore */ }
+  }
+
+  async function refreshDnBalanceHint() {
+    const hint = $('dnBalanceHint');
+    const inp = $('dnPartner');
+    if (!hint || !inp || inp.dataset.showBal !== '1') {
+      if (hint) { hint.style.display = 'none'; hint.textContent = ''; }
+      return;
+    }
+    const name = (inp.value || '').trim();
+    if (!name) { hint.style.display = 'none'; hint.textContent = ''; return; }
+    try {
+      const kind = inp.dataset.kind || 'customer';
+      const j = await api('/api/erp/partner-balances?kind=' + kind);
+      const row = (j.rows || []).find((r) => (r.name || '') === name);
+      if (!row) {
+        hint.style.display = '';
+        hint.textContent = '未找到该往来余额（可能尚无过账单据）';
+        return;
+      }
+      hint.style.display = '';
+      hint.innerHTML = `当前余额 <strong>${money(row.balance)}</strong>${row.label ? '（' + row.label + '）' : ''} · 可按此金额收款/付款`;
+    } catch (e) {
+      hint.style.display = '';
+      hint.textContent = '余额查询失败';
+    }
+  }
+
+  async function submitNewDoc(doConfirm) {
+    const dtype = $('dnTypeLab').dataset.type;
+    const editId = Number($('dnTypeLab').dataset.editId || 0) || 0;
+    const partner = $('dnPartner').value.trim() || '未命名往来';
+    const warehouse = $('dnWh').value.trim() || '默认仓';
+    const warehouse_to = ($('dnWhTo').value || '').trim();
+    let note = $('dnNote').value.trim();
+    if (docsTag && docsType === dtype && !note.includes(docsTag)) {
+      note = (docsTag + (note ? (' ' + note) : '')).trim();
+    }
+    let body;
+    if (dtype === 'receipt' || dtype === 'payment' || dtype === 'other_expense'
+        || dtype === 'other_income' || dtype === 'voucher' || dtype === 'transfer' || dtype === 'acct_adjust') {
+      const price = Number(($('dnLines').querySelector('.dn-price') || {}).value || 0);
+      if (dtype === 'acct_adjust') {
+        if (!price) { alert('请填写调整金额（正数入账/负数出账，写在单价栏）'); return; }
+      } else if (price <= 0) {
+        alert('请填写金额（单价栏）'); return;
+      }
+      body = { type: dtype, partner, amount: price, note };
+    } else {
+      const lines = [];
+      $('dnLines').querySelectorAll('tbody tr').forEach((tr) => {
+        const sku = tr.querySelector('.dn-sku').value.trim();
+        const name = tr.querySelector('.dn-name').value.trim() || sku;
+        const qty = Number(tr.querySelector('.dn-qty').value || 0);
+        const price = Number(tr.querySelector('.dn-price').value || 0);
+        const bookEl = tr.querySelector('.dn-book');
+        const book_qty = bookEl ? Number(bookEl.value || 0) : 0;
+        const whEl = tr.querySelector('.dn-wh');
+        const lineWh = whEl ? (whEl.value || warehouse) : warehouse;
+        if (!name || qty <= 0) return;
+        lines.push({ sku: sku || name, product_name: name, qty, price, book_qty, warehouse: lineWh });
+      });
+      if (!lines.length) { alert('请至少一行有效明细'); return; }
+      body = { type: dtype, partner, warehouse, note, lines };
+      if (dtype === 'stock_transfer') body.warehouse_to = warehouse_to || '默认仓';
+    }
+    let j;
+    if (editId) {
+      body.id = editId;
+      j = await api('/api/erp/docs/update', { method: 'POST', body: JSON.stringify(body) });
+    } else {
+      j = await api('/api/erp/docs', { method: 'POST', body: JSON.stringify(body) });
+    }
+    if (!j.ok) { alert(j.error || '保存失败'); return; }
+    let doc = j.doc;
+    $('dnTypeLab').dataset.editId = '';
+    if (doConfirm && doc && doc.id) {
+      const c = await api('/api/erp/docs/confirm', { method: 'POST', body: JSON.stringify({ id: doc.id }) });
+      if (!c.ok) { alert('草稿已存 ' + doc.doc_no + '，但过账失败：' + (c.error || '')); openDocDetail(doc.id); return; }
+      doc = c.doc;
+      alert('已过账 ' + doc.doc_no);
+    } else {
+      alert((editId ? '已改单 ' : '草稿已存 ') + doc.doc_no);
+    }
+    openDocDetail(doc.id);
+    refreshHome();
+  }
+
+  async function openDocEdit(d) {
+    if (!d || d.status !== 'draft') { alert('只有草稿可以改单'); return; }
+    const dtype = d.doc_type || '';
+    if (!canWriteDocType(dtype)) { alert('您的岗位无权改此单'); return; }
+    await openNewDoc(dtype);
+    $('dnTypeLab').dataset.editId = String(d.id);
+    $('docNewTitle').textContent = '改单 · ' + (d.doc_no || '');
+    if ($('btnDnSave')) $('btnDnSave').textContent = '保存改单';
+    $('dnPartner').value = d.partner_name || '';
+    $('dnNote').value = (d.remark || '').replace(/\n\[改单 by[^\]]*\]/g, '').trim();
+    await loadDnWarehouses(d.warehouse || '默认仓', d.warehouse_to || '');
+    $('dnLines').querySelector('tbody').innerHTML = '';
+    const lines = d.lines || [];
+    if (!lines.length) {
+      dnAddLine({ qty: 1, price: 0, warehouse: d.warehouse || '默认仓' });
+    } else {
+      lines.forEach((ln) => dnAddLine({
+        sku: ln.sku,
+        name: ln.product_name || ln.name,
+        qty: ln.qty,
+        price: ln.price,
+        book_qty: ln.book_qty,
+        warehouse: ln.warehouse || d.warehouse || '默认仓',
+      }));
+    }
+    ensureTab('docNew', '改单');
+    showTab('docNew');
+  }
+
+  async function openSmartModule(nav) {
+    const mod = nav.module || '';
+    const title = nav.title || mod;
+    if (mod === 'seal') {
+      window.open('/seal', '_blank');
+      return;
+    }
+    ensureTab('soon', title);
+    showTab('soon');
+    const body = $('soonBody');
+    body.innerHTML = '<div class="card">加载中…</div>';
+    try {
+      if (mod === 'todo') {
+        const j = await api('/api/todo').catch(() => ({ ok: false }));
+        body.innerHTML = `<div class="card"><h3>${title}</h3><pre style="white-space:pre-wrap;font-size:12px">${JSON.stringify(j, null, 2)}</pre>
+          <p style="color:#64748b">完整待办也可在手机壳「待办」页操作。</p></div>`;
+        return;
+      }
+      if (mod === 'report') {
+        body.innerHTML = `<div class="card"><h3>${title}</h3>
+          <p>工作汇报入口已接通。手机端：打开 <a href="/m" target="_blank">/m</a> → 汇报。</p>
+          <p style="color:#64748b">${nav.blurb || ''}</p></div>`;
+        return;
+      }
+      if (['payroll', 'sales', 'cash', 'command', 'org'].includes(mod)) {
+        const path = (mod === 'command' || mod === 'org') ? '/api/erp/overview?period=month' : ('/api/module/' + mod);
+        const j = await api(path);
+        if (mod === 'command') {
+          const t = j.todos || {};
+          body.innerHTML = `<div class="card"><h3>${title}</h3><p>${nav.blurb || ''}</p>
+            <ul style="line-height:1.9">
+              <li>今日草稿待过账：<strong>${t.pending_review || t.draft_today || 0}</strong></li>
+              <li>库存预警：<strong>${t.low_stock || 0}</strong></li>
+              <li>本月收入：<strong>${money(j.sales_amt)}</strong> · 利润 <strong>${money(j.profit_amt)}</strong></li>
+            </ul>
+            <p style="color:#64748b">点工作台「审核中心」继续处理。</p></div>`;
+          return;
+        }
+        if (mod === 'org') {
+          const u = await api('/api/erp/biz-report?kind=operators');
+          const rows = (u.rows || []).map((r) => `<tr><td>${r.name||''}</td><td>${r.dept||''}</td><td>${r.roles||''}</td></tr>`).join('');
+          body.innerHTML = `<div class="card"><h3>${title}</h3><p>${nav.blurb || ''}</p>
+            <table class="gjp"><thead><tr><th>姓名</th><th>部门</th><th>岗位</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+          return;
+        }
+        const lines = Object.entries(j || {}).map(([k, v]) => `<tr><td>${k}</td><td>${typeof v === 'object' ? JSON.stringify(v) : v}</td></tr>`).join('');
+        body.innerHTML = `<div class="card"><h3>${title}</h3><p style="color:#64748b">${nav.blurb || ''}</p>
+          <table class="data"><tbody>${lines}</tbody></table></div>`;
+        return;
+      }
+      if (!mod && (title || '').includes('菜单')) {
+        body.innerHTML = `<div class="card"><h3>${title}</h3>
+          <p>左侧菜单已按管家婆骨架排列；短信/网店/会员为租用功能占位，不计入停租菜单完成度。</p>
+          <p style="color:#64748b">${nav.blurb || ''}</p></div>`;
+        return;
+      }
+      body.innerHTML = `<div class="card"><h3>${title}</h3><p>${nav.blurb || ''} · 已挂菜单，细化页后续充实。</p></div>`;
+    } catch (e) {
+      body.innerHTML = `<div class="card empty">${title}：${e.message || '加载失败'}</div>`;
+    }
+  }
+
+  async function openDocDetail(id) {
+    const j = await api('/api/erp/docs/' + id);
+    if (!j.ok) { alert(j.error || '打不开'); return; }
+    const d = j.doc || {};
+    ensureTab('docDetail', d.doc_no || '详情');
+    showTab('docDetail');
+    $('docDetailTitle').textContent = d.doc_no || '单据详情';
+    const lines = (d.lines || []).map((ln, i) => {
+      const disc = ln.discount != null ? Number(ln.discount) : 1;
+      const dprice = ln.discount_price != null ? Number(ln.discount_price) : Number(ln.price || 0) * disc;
+      const amt = ln.amount != null ? Number(ln.amount) : Number(ln.qty || 0) * dprice;
+      const wh = ln.warehouse || d.warehouse || '';
+      return `<tr><td>${i + 1}</td><td>${ln.sku || ''}</td><td>${ln.product_name || ln.name || ''}</td><td>${wh}</td><td>${ln.unit || ''}</td><td>${ln.qty}</td><td>${money(ln.price)}</td><td>${disc}</td><td>${money(dprice)}</td><td>${money(amt)}</td></tr>`;
+    }).join('');
+    const sumAmt = (d.lines || []).reduce((s, ln) => s + Number(ln.amount != null ? ln.amount : (ln.qty || 0) * (ln.price || 0)), 0);
+    const dtype = d.doc_type || '';
+    const stockHint = (dtype === 'so' || dtype === 'po')
+      ? '本单为订单意向，不影响库存；确认后需转为销售单/进货单才动库存。'
+      : (dtype === 'outbound' ? '销售单过账出库，按明细仓库扣减库存。'
+        : (dtype === 'inbound' ? '进货单过账入库，按明细仓库增加库存。'
+          : (dtype === 'sales_return' ? '销售退货过账入库，增加库存。'
+            : (dtype === 'purchase_return' ? '进货退货过账出库，扣减库存。' : ''))));
+    const convertBtn = (dtype === 'so' && canWriteDocType('outbound') && d.can_convert !== false && (d.convert_remaining_qty == null || Number(d.convert_remaining_qty) > 0))
+      ? `<button type="button" class="btn-red" id="btnSoToOut" style="margin-left:8px">销售订单转销售单${d.convert_remaining_qty != null ? '（剩'+d.convert_remaining_qty+'）' : ''}</button>`
+      : ((dtype === 'po' && canWriteDocType('inbound') && d.can_convert !== false && (d.convert_remaining_qty == null || Number(d.convert_remaining_qty) > 0))
+        ? `<button type="button" class="btn-red" id="btnPoToIn" style="margin-left:8px">进货订单转进货单${d.convert_remaining_qty != null ? '（剩'+d.convert_remaining_qty+'）' : ''}</button>` : '');
+    const editBtn = (d.status === 'draft' && canWriteDocType(dtype))
+      ? `<button type="button" class="btn-ghost" id="btnDocEdit" style="margin-left:8px">改单</button>`
+      : '';
+    const confirmBtn = (d.status === 'draft' && canWriteDocType(dtype))
+      ? `<button type="button" class="btn-red" id="btnDocConfirm" style="margin-left:8px">过账</button>`
+      : '';
+    const voidBtn = (d.status !== 'void' && canWriteDocType(dtype))
+      ? `<button type="button" class="btn-ghost" id="btnDocVoid" style="margin-left:8px">作废</button>`
+      : '';
+    const whLine = d.warehouse_to
+      ? `<div><b>出仓→入仓</b> ${d.warehouse || '—'} → ${d.warehouse_to}</div>`
+      : `<div><b>默认仓</b> ${d.warehouse || '—'} <span style="color:#94a3b8;font-size:12px">（明细可分仓）</span></div>`;
+    const priceHead = (dtype === 'po' || dtype === 'inbound' || dtype === 'purchase_return')
+      ? '进货单价' : '折前单价';
+    const emptyMsg = (d.lines || []).length
+      ? ''
+      : `<tr><td colspan="10"><div class="empty">暂无明细 · 点「改单」补录，或顶栏「吸收管家婆」</div></td></tr>`;
+    $('docDetailBody').innerHTML = `
+      <div class="toolbar" style="margin-bottom:10px">
+        <span class="${statusCls(d.status)}">${statusText(d.status)}</span>
+        ${editBtn}${convertBtn}${confirmBtn}${voidBtn}
+        <button type="button" class="btn-ghost" id="btnDocPrint" style="margin-left:8px">打印</button>
+        <button type="button" class="btn-ghost" id="btnDocReload" style="margin-left:8px">刷新明细</button>
+      </div>
+      <div class="doc-meta" id="docPrintArea">
+        <div><b>业务日期</b> ${d.doc_date || '—'}</div>
+        <div><b>业务员</b> ${d.salesman || d.salesperson || d.created_by || '—'}</div>
+        <div><b>类型</b> ${(d.type_label || '').split('（')[0]}</div>
+        <div><b>客户/供应商</b> ${d.partner_name || '—'}</div>
+        ${whLine}
+        <div><b>订货/单据金额</b> ${money(d.total_amt)}</div>
+        <div><b>明细合计</b> ${money(sumAmt || d.total_amt)}</div>
+        <div><b>备注</b> ${d.remark || '—'}</div>
+      </div>
+      <p style="color:#64748b;font-size:12px;margin:8px 0">金额 = 数量 × 折后单价；折扣为系数（如 0.95 = 95 折）</p>
+      ${stockHint ? `<p style="color:#b45309;font-size:13px">${stockHint}</p>` : ''}
+      <div class="table-wrap" style="margin-top:12px">
+        <table class="gjp"><thead><tr><th>#</th><th>商品编号</th><th>商品名称</th><th>仓库</th><th>单位</th><th>数量</th><th>${priceHead}</th><th>折扣</th><th>折后单价</th><th>金额(元)</th></tr></thead>
+        <tbody>${lines || emptyMsg}</tbody></table>
+      </div>`;
+    const reload = $('btnDocReload');
+    if (reload) reload.onclick = () => openDocDetail(id);
+    const btnPrint = $('btnDocPrint');
+    if (btnPrint) btnPrint.onclick = () => window.print();
+    const btnEdit = $('btnDocEdit');
+    if (btnEdit) btnEdit.onclick = () => openDocEdit(d);
+    const btnConfirm = $('btnDocConfirm');
+    if (btnConfirm) {
+      btnConfirm.onclick = async () => {
+        const dt = d.doc_type || '';
+        let msg = '确认过账？';
+        if (['outbound','inbound','sales_return','purchase_return','other_in','other_out','stock_adjust','stock_transfer','stock_check'].includes(dt)) {
+          msg = '确认过账？将按规则变动库存（实际库存）。';
+        } else if (['so','po'].includes(dt)) {
+          msg = '确认订单？只改订单状态，不会变动库存。';
+        } else if (['receipt','payment','other_expense','other_income','voucher','transfer','acct_adjust'].includes(dt)) {
+          msg = '确认过账？登记收付款/费用/凭证，不直接改库存。';
+        }
+        if (!confirm(msg)) return;
+        btnConfirm.disabled = true;
+        const oldLab = btnConfirm.textContent;
+        btnConfirm.textContent = '过账中…';
+        try {
+          const j = await api('/api/erp/docs/confirm', { method: 'POST', body: JSON.stringify({ id: d.id }) });
+          if (!j.ok) {
+            toast(j.error || '过账失败', 'err');
+            btnConfirm.disabled = false;
+            btnConfirm.textContent = oldLab;
+            return;
+          }
+          toast('已过账');
+          openDocDetail(d.id);
+          refreshHome();
+        } catch (e) {
+          toast(e.message || '过账失败', 'err');
+          btnConfirm.disabled = false;
+          btnConfirm.textContent = oldLab;
+        }
+      };
+    }
+    const btnVoid = $('btnDocVoid');
+    if (btnVoid) {
+      btnVoid.onclick = async () => {
+        if (!confirm('确认作废本单？')) return;
+        const j = await api('/api/erp/docs/void', { method: 'POST', body: JSON.stringify({ id: d.id }) });
+        if (!j.ok) { toast(j.error || '作废失败', 'err'); return; }
+        toast('已作废');
+        openDocDetail(d.id);
+        refreshHome();
+      };
+    }
+    const btn = $('btnSoToOut') || $('btnPoToIn');
+    if (btn) {
+      btn.onclick = async () => {
+        const tip = dtype === 'po'
+          ? '对齐管家婆：将按剩余未收数量新建进货单并过账。确认？'
+          : '对齐管家婆：将按剩余未发数量新建销售单并过账。确认？';
+        if (!confirm(tip)) return;
+        btn.disabled = true;
+        btn.textContent = '转换中…';
+        try {
+          const j = await api('/api/erp/docs/convert', { method: 'POST', body: JSON.stringify({ id: d.id }) });
+          if (!j.ok) { alert(j.error || '转换失败'); btn.disabled = false; return; }
+          alert('已生成 ' + (j.doc && j.doc.doc_no) + ' 并过账');
+          openDocDetail(j.doc.id);
+          refreshHome();
+        } catch (e) {
+          alert(e.message || '转换失败');
+          btn.disabled = false;
+        }
+      };
+    }
+  }
+
+  // —— 事件 ——
+  $('btnLogin').onclick = () => doLogin().catch((e) => { $('loginErr').textContent = e.message; });
+  $('password').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnLogin').click(); });
+  $('btnLogout').onclick = () => logout();
+  $('btnMenu').onclick = () => {
+    if (!isPhoneShell()) return; // 大屏侧栏固定，不收起
+    openSide(!sideOpen);
+  };
+  $('edgeHandle').onclick = () => openSide(true);
+  window.addEventListener('resize', () => {
+    if (!isPhoneShell()) openSide(true);
+  });
+  $('btnFlyoutClose').onclick = () => closeFlyout();
+  $('btnAbsorb').onclick = async () => {
+    const btn = $('btnAbsorb');
+    const old = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '吸收中…';
+    try {
+      const j = await api('/api/erp/absorb', {
+        method: 'POST',
+        body: JSON.stringify({ pagesize: 40, detail_limit: 15, limit: 120 }),
+      });
+      alert(j.ok ? ('吸收完成\n' + (j.summary || '搞定')) : (j.error || j.summary || '失败'));
+      refreshHome(); loadGoods();
+    } catch (e) { alert(e.message); }
+    finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  };
+  $('periodSeg').onclick = (e) => {
+    const b = e.target.closest('button[data-p]');
+    if (!b) return;
+    period = b.dataset.p;
+    document.querySelectorAll('#periodSeg button').forEach((x) => x.classList.toggle('on', x === b));
+    refreshHome();
+  };
+  $('docsPeriodSeg').onclick = (e) => {
+    const b = e.target.closest('button[data-p]');
+    if (!b) return;
+    docsPeriod = b.dataset.p;
+    document.querySelectorAll('#docsPeriodSeg button').forEach((x) => x.classList.toggle('on', x === b));
+    refreshRecentOnly();
+  };
+  $('auditPending').onclick = () => openItem({ id: 'outbound', title: '待审核单据', status: 'live', doc_type: 'outbound' });
+  $('auditSubmitted').onclick = () => openItem({ id: 'so', title: '我提交的审核', status: 'live', doc_type: 'so' });
+  $('auditRejected').onclick = () => openItem({ id: 'history', title: '经营历程', status: 'live' });
+  $('auditNotify').onclick = () => openItem({ id: 'stock_query', title: '库存查询', status: 'live' });
+  $('partnerKind').onclick = (e) => {
+    const b = e.target.closest('button[data-k]');
+    if (!b) return;
+    partnerKind = b.dataset.k;
+    loadPartners();
+  };
+  $('goodsQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') { goodsPage = 1; loadGoods(); } });
+  $('btnGoodsRefresh').onclick = () => loadGoods();
+  $('goodsEnabled').onchange = () => { goodsPage = 1; loadGoods(); };
+  $('goodsPageSize').onchange = () => { goodsPageSize = Number($('goodsPageSize').value) || 50; goodsPage = 1; loadGoods(); };
+  $('goodsGoto').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    goodsPage = Math.max(1, Number($('goodsGoto').value) || 1);
+    loadGoods();
+  });
+  $('catQ') && $('catQ').addEventListener('input', () => renderCatTree());
+  $('btnNewGoods').onclick = () => openGoodsEdit(0);
+  $('btnQuickGoods').onclick = () => openGoodsEdit(0);
+  $('btnGoodsCancel').onclick = () => { showTab('goods'); };
+  $('btnGoodsSave').onclick = () => saveGoodsEdit();
+  ['btnImportGoods','btnPriceGoods','btnAdvGoods','btnBulkGoods','btnPrintGoods','btnLabelGoods','btnExportGoods'].forEach((id) => {
+    const el = $(id);
+    if (el) el.onclick = () => alert('此操作按钮已按管家婆布局挂好，导出/打印/批量改价下一步接通。');
+  });
+  $('stockQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadStock(); });
+  $('btnStockRefresh').onclick = () => loadStock();
+  $('partnerQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadPartners(); });
+  $('btnPartnerRefresh').onclick = () => loadPartners();
+  if ($('btnNewPartner')) $('btnNewPartner').onclick = () => savePartner(null);
+  if ($('btnWhRefresh')) $('btnWhRefresh').onclick = () => loadWarehouses();
+  if ($('btnNewWh')) $('btnNewWh').onclick = () => addWarehouse();
+  if ($('btnOpsRefresh')) $('btnOpsRefresh').onclick = () => loadOperators();
+  if ($('btnSpRefresh')) $('btnSpRefresh').onclick = () => loadSalespeople();
+  if ($('btnSpAdd')) $('btnSpAdd').onclick = () => spAction(null, 'add');
+  if ($('spQ')) $('spQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadSalespeople(); });
+  if ($('btnSpEditClose')) $('btnSpEditClose').onclick = () => closeSpEdit();
+  if ($('btnSpEditCancel')) $('btnSpEditCancel').onclick = () => closeSpEdit();
+  if ($('btnSpEditSave')) $('btnSpEditSave').onclick = () => saveSpEdit().catch((e) => alert(e.message || '保存失败'));
+  if ($('spEditMask')) $('spEditMask').addEventListener('click', (e) => {
+    if (e.target === $('spEditMask')) closeSpEdit();
+  });
+  if ($('btnArchRefresh')) $('btnArchRefresh').onclick = () => loadArchive();
+  if ($('btnArchAdd')) $('btnArchAdd').onclick = () => archAction(null, 'add');
+  if ($('archQ')) $('archQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadArchive(); });
+  if ($('btnPostPermClose')) $('btnPostPermClose').onclick = () => closePostPerm();
+  if ($('btnPostPermOk')) $('btnPostPermOk').onclick = () => closePostPerm();
+  if ($('postPermMask')) $('postPermMask').addEventListener('click', (e) => {
+    if (e.target === $('postPermMask')) closePostPerm();
+  });
+  if ($('btnAddPost')) $('btnAddPost').onclick = () => {
+    alert('添加新岗位：对齐管家婆——在岗位列表新增角色模板后，再给操作员挂岗。当前岗位模板已按管家婆名册固化（老板/CEO、销售主管、仓库主管…）。');
+  };
+  if ($('whNewName')) $('whNewName').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); addWarehouse(); }
+  });
+  $('docsQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadDocs(); });
+  $('btnDocsRefresh').onclick = () => loadDocs();
+  if ($('btnNewDoc')) $('btnNewDoc').onclick = () => openNewDoc(docsType);
+  if ($('btnDocNewBack')) $('btnDocNewBack').onclick = () => { showTab('docs'); loadDocs(); };
+  if ($('btnDnAddLine')) $('btnDnAddLine').onclick = () => dnAddLine();
+  if ($('btnDnSave')) $('btnDnSave').onclick = () => submitNewDoc(false).catch((e) => alert(e.message));
+  if ($('btnDnSaveConfirm')) $('btnDnSaveConfirm').onclick = () => submitNewDoc(true).catch((e) => alert(e.message));
+  if ($('dnPartner')) {
+    $('dnPartner').addEventListener('change', () => refreshDnBalanceHint().catch(() => {}));
+    $('dnPartner').addEventListener('blur', () => refreshDnBalanceHint().catch(() => {}));
+  }
+  $('btnDocBack').onclick = () => showTab(docsType ? 'docs' : 'home');
+  if ($('btnReportRefresh')) $('btnReportRefresh').onclick = () => loadReport().catch((e) => alert(e.message));
+  $('btnSaveReturnRate').onclick = async () => {
+    const body = {
+      default_rate: Number($('rrDefault').value || 0),
+      warn_rate: Number($('rrWarn').value || 0),
+      note: $('rrNote').value || '',
+    };
+    const j = await api('/api/erp/settings/return_rate', { method: 'POST', body: JSON.stringify(body) });
+    if (j.ok) toast('已保存退换货率设置');
+    else toast(j.error || '保存失败', 'err');
+  };
+
+  if ($('btnQsAdd')) $('btnQsAdd').onclick = () => qsAddFromInput().catch((e) => toast(e.message, 'err'));
+  if ($('btnQsDraft')) $('btnQsDraft').onclick = () => qsSubmit(false).catch((e) => toast(e.message, 'err'));
+  if ($('btnQsConfirm')) $('btnQsConfirm').onclick = () => qsSubmit(true).catch((e) => toast(e.message, 'err'));
+  if ($('btnQuickSaleFocus')) $('btnQuickSaleFocus').onclick = () => {
+    ensureTab('home', '我的工作台'); showTab('home');
+    $('qsProduct').focus();
+  };
+  if ($('qsProduct')) {
+    $('qsProduct').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); qsAddFromInput().catch((err) => toast(err.message, 'err')); }
+    });
+  }
+  if ($('globalQ')) {
+    $('globalQ').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); runGlobalSearch().catch((err) => toast(err.message, 'err')); }
+    });
+    $('globalQ').addEventListener('blur', () => setTimeout(() => { if ($('globalHits')) $('globalHits').style.display = 'none'; }, 200));
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'F1') {
+      e.preventDefault();
+      ensureTab('home', '我的工作台'); showTab('home');
+      if ($('qsProduct')) $('qsProduct').focus();
+    }
+  });
+
+  // 仅手机窄屏：点内容区收起侧栏；网页 / Mac 大屏侧栏固定不藏
+  $('content').addEventListener('pointerdown', (e) => {
+    if (!isPhoneShell() || !sideOpen) return;
+    if (e.target.closest('#flyout')) return;
+    openSide(false);
+  }, { passive: true });
+
+  (async function boot() {
+    try { await loadUsers(); } catch (_) {}
+    if (token && user) {
+      // 先静默验票，避免坏 token 连环打 401 刷红控制台
+      try {
+        const headers = { 'Content-Type': 'application/json', 'X-Zezong-Token': token };
+        const res = await fetch('/api/me', { headers });
+        if (!res.ok) { logout(true); return; }
+        await enterApp();
+        return;
+      } catch (_) {
+        logout(true);
+      }
+    }
+  })();
+
+  // iShop 类实时：首页每 30 秒轻刷新（有登录态时）
+  setInterval(() => {
+    if (!token || !user) return;
+    if (activeTab !== 'home') return;
+    refreshHome().catch(() => {});
+  }, 30000);
+})();
+</script>
+</body>
+</html>

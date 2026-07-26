@@ -1,0 +1,37 @@
+[
+  {
+    "id": "xiangyang_zelian",
+    "short": "襄阳泽连",
+    "name": "襄阳泽连汽车零部件有限公司",
+    "kind": "公章",
+    "file": "xiangyang_zelian.png"
+  },
+  {
+    "id": "shenzhen_zezhong",
+    "short": "泽众芯诚",
+    "name": "深圳市泽众芯诚电子有限公司",
+    "kind": "公章",
+    "file": "shenzhen_zezhong.png"
+  },
+  {
+    "id": "hainan_runbang",
+    "short": "海南润邦",
+    "name": "海南润邦电子有限公司",
+    "kind": "公章",
+    "file": "hainan_runbang.png"
+  },
+  {
+    "id": "suzhou_aixi",
+    "short": "苏州爱习",
+    "name": "苏州爱习智能科技有限公司",
+    "kind": "公章",
+    "file": "suzhou_aixi.png"
+  },
+  {
+    "id": "hubei_zaoneng_admin",
+    "short": "湖北枣能行政章",
+    "name": "湖北枣能集团·行政部专用",
+    "kind": "行政部专用章",
+    "file": "hubei_zaoneng_admin.png"
+  }
+]

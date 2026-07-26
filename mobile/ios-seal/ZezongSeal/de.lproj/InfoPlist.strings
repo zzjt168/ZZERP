@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "ContractScan & eSign & Seal benötigt die Kamera zum Scannen von Dokumenten.";
+"NSPhotoLibraryUsageDescription" = "ContractScan & eSign & Seal benötigt Fotozugriff zum Import von Dokumenten und Stempeln.";
+"CFBundleDisplayName" = "ContractScan & eSign & Seal";

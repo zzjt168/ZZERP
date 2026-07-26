@@ -1,0 +1,43 @@
+{
+  "ok": true,
+  "login": "wechat_ok",
+  "company": "海南润邦电子有限公司",
+  "routes_learned": {
+    "workSpace": "#/workSpace",
+    "businessOverview": "#/businessOverview/:id*",
+    "sell_order_list": "#/sell/order/list",
+    "sell_order_detail": "#/sell/order/detail/{id}",
+    "sell_bill_list": "#/sell/bill/list",
+    "purchase_order_list": "#/purchase/order/list",
+    "inventory_search": "#/inventory/search/:id*",
+    "goods_list": "#/goods/list",
+    "received_list": "#/received/list",
+    "payment_list": "#/payment/list",
+    "purchase_bill_list": "#/purchase/list",
+    "purchase_bill_detail": "#/purchase/bill/detail/{id}"
+  },
+  "schemas": [
+    "calc_ssot.json",
+    "modules_schema.json",
+    "purchase_bill_schema.json",
+    "purchase_order_schema.json",
+    "route_map.json",
+    "sell_bill_schema.json",
+    "sell_order_detail_schema.json",
+    "sell_order_schema.json"
+  ],
+  "screenshots_dir": "docs/graspishop-shots/crawl-20260725",
+  "progress": {
+    "nav_shell": "done",
+    "sell_order_list_detail": "done",
+    "sell_bill_list": "done",
+    "purchase_order_list": "done",
+    "finance_lists": "done",
+    "inventory_search": "done",
+    "goods_list": "done",
+    "purchase_bill_list": "done",
+    "sell_bill_detail": "pending",
+    "purchase_bill_detail": "done",
+    "kpi_fee_fix": "done"
+  }
+}

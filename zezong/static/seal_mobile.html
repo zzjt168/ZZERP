@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
+<meta name="theme-color" content="#1E3A8A"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="泽众智管"/>
+<link rel="apple-touch-icon" href="/static/icon-192.png"/>
+<link rel="manifest" href="/static/manifest.webmanifest"/>
+<link rel="stylesheet" href="/static/brand.css"/>
+<title>泽众智管</title>
+<script>
+/* 合同盖章独立 App：/seal 或 ?app=seal */
+window.ZZ_SEAL_ONLY = (function(){
+  try{
+    const p = location.pathname || '';
+    if (/\/seal\/?$/.test(p)) return true;
+    return new URLSearchParams(location.search).get('app') === 'seal';
+  }catch(_){ return false; }
+})();
+if (window.ZZ_SEAL_ONLY) {
+  document.title = '合同盖章';
+  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content','合同盖章');
+}
+</script>
+</head>
+<body>
+
+<!-- 登录 -->
+<div id="pageLogin" class="page on">
+  <div class="zz-top">
+    <div class="brand-mark"><span class="logo-sq">泽</span><h1 id="loginBrandTitle">泽众智管</h1></div>
+    <div class="sub" id="loginBrandSub">掌上管家 · 与电脑同一套权限</div>
+  </div>
+  <div class="zz-section">
+    <div class="zz-card">
+      <label class="zz-label">我是谁</label>
+      <select id="user"></select>
+      <div id="pwdBox"><label class="zz-label">密码</label><input id="password" type="password"/></div>
+      <button class="zz-primary" id="btnLogin">进入工作台</button>
+      <div id="loginErr" class="zz-err"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 主壳：底栏四页 -->
+<div id="pageMain" class="page">
+  <!-- 进销存（管家婆主壳） -->
+  <div id="tabWorkbench" class="tab-pane on">
+    <div class="zz-top erp-workbench-top">
+      <div class="erp-top-row">
+        <button type="button" class="erp-menu-btn" id="btnErpMenu" aria-label="菜单">☰</button>
+        <div class="erp-top-titles">
+          <h1 id="erpPageTitle">概况</h1>
+          <div class="erp-company-name" id="erpCompany">—</div>
+        </div>
+      </div>
+    </div>
+    <div class="zz-section" id="erpOverview">
+      <div class="zz-hint">加载中…</div>
+    </div>
+    <!-- 单据列表（管家婆同款路径） -->
+    <div id="erpDocPane" class="erp-subpane" hidden>
+      <div class="erp-subpane-hd">
+        <button type="button" class="zz-ghost" id="btnErpDocBack" style="width:auto;padding:6px 10px;margin:0">‹ 返回</button>
+        <div class="erp-subpane-title" id="erpDocTitle">单据</div>
+        <button type="button" class="zz-ghost" id="btnErpDocNew" style="width:auto;padding:6px 10px;margin:0">新增</button>
+      </div>
+      <input class="zz-search" id="erpDocQ" type="search" placeholder="搜单号 / 往来"/>
+      <div id="erpDocList"></div>
+    </div>
+    <!-- 库存查询 -->
+    <div id="erpStockPane" class="erp-subpane" hidden>
+      <div class="erp-subpane-hd">
+        <button type="button" class="zz-ghost" id="btnErpStockBack" style="width:auto;padding:6px 10px;margin:0">‹ 返回</button>
+        <div class="erp-subpane-title">库存查询</div>
+        <span></span>
+      </div>
+      <input class="zz-search" id="erpStockQ" type="search" placeholder="搜货号 / 品名"/>
+      <div id="erpStockList"></div>
+    </div>
+    <!-- 往来单位 -->
+    <div id="erpPartnerPane" class="erp-subpane" hidden>
+      <div class="erp-subpane-hd">
+        <button type="button" class="zz-ghost" id="btnErpPartnerBack" style="width:auto;padding:6px 10px;margin:0">‹ 返回</button>
+        <div class="erp-subpane-title" id="erpPartnerTitle">往来</div>
+        <span></span>
+      </div>
+      <input class="zz-search" id="erpPartnerQ" type="search" placeholder="搜名称"/>
+      <div id="erpPartnerList"></div>
+    </div>
+    <!-- 简易分析 -->
+    <div id="erpReportPane" class="erp-subpane" hidden>
+      <div class="erp-subpane-hd">
+        <button type="button" class="zz-ghost" id="btnErpReportBack" style="width:auto;padding:6px 10px;margin:0">‹ 返回</button>
+        <div class="erp-subpane-title" id="erpReportTitle">分析</div>
+        <span></span>
+      </div>
+      <div id="erpReportBody" class="zz-section" style="padding-top:0"></div>
+    </div>
+    <!-- 单据详情 -->
+    <div id="erpDocDetailPane" class="erp-subpane" hidden>
+      <div class="erp-subpane-hd">
+        <button type="button" class="zz-ghost" id="btnErpDetailBack" style="width:auto;padding:6px 10px;margin:0">‹ 返回</button>
+        <div class="erp-subpane-title" id="erpDetailTitle">单据详情</div>
+        <span></span>
+      </div>
+      <div id="erpDocDetail" class="zz-section" style="padding-top:0"></div>
+    </div>
+  </div>
+
+  <!-- 侧栏抽屉：管家婆菜单 + 飞出层 + 智管 -->
+  <div id="erpDrawer" class="erp-drawer" aria-hidden="true">
+    <div class="erp-drawer-mask" id="erpDrawerMask"></div>
+    <aside class="erp-drawer-panel" id="erpDrawerPanel">
+      <div class="erp-drawer-brand">泽众智管 · 进销存</div>
+      <div id="erpNavList"></div>
+    </aside>
+    <div id="erpFlyout" class="erp-flyout" aria-hidden="true">
+      <div class="erp-flyout-hd">
+        <button type="button" class="erp-flyout-back" id="btnErpFlyoutBack">‹</button>
+        <div id="erpFlyoutTitle">业务流程图</div>
+      </div>
+      <div id="erpFlyoutBody" class="erp-flyout-body"></div>
+    </div>
+  </div>
+
+  <!-- 待办 -->
+  <div id="tabTodo" class="tab-pane">
+    <div class="zz-top"><h1>待办</h1><div class="sub">审批 · 消息 · 我发起的</div></div>
+    <div class="zz-section">
+      <div class="zz-seg">
+        <button type="button" class="on" data-todo-seg="pending">待我批</button>
+        <button type="button" data-todo-seg="mine">我发起的</button>
+        <button type="button" data-todo-seg="msg">消息</button>
+      </div>
+      <div id="todoList"></div>
+      <button class="zz-ghost" id="btnMarkAllRead" type="button">全部标为已读</button>
+    </div>
+  </div>
+
+  <!-- 通讯录 -->
+  <div id="tabContacts" class="tab-pane">
+    <div class="zz-top"><h1>通讯录</h1><div class="sub">按部门找人</div></div>
+    <div class="zz-section">
+      <input class="zz-search" id="contactQ" type="search" placeholder="搜姓名 / 岗位"/>
+      <div id="contactRoot"></div>
+    </div>
+  </div>
+
+  <!-- 我的 -->
+  <div id="tabMe" class="tab-pane">
+    <div class="zz-top"><h1>我的</h1><div class="sub" id="meWho">—</div></div>
+    <div class="zz-section">
+      <div class="zz-card">
+        <div id="meInfo" class="zz-hint">—</div>
+        <button class="zz-ghost" id="btnGoApprove" type="button">发起审批</button>
+        <button class="zz-ghost" id="btnGoReport" type="button">写工作汇报</button>
+        <button class="zz-ghost" id="btnAbsorbGjp" type="button">吸收管家婆导出</button>
+        <button class="zz-primary" id="btnLogout" type="button">切换账号</button>
+      </div>
+      <div class="zz-hint">把 Excel 放到资料库「管家婆导出」后点吸收；库存/客户会进手机壳。</div>
+    </div>
+  </div>
+
+  <nav class="zz-tabbar" id="tabbar">
+    <button type="button" class="zz-tab on" data-tab="tabWorkbench"><span class="ico">📦</span>进销存</button>
+    <button type="button" class="zz-tab" data-tab="tabTodo"><span class="ico">📋</span>待办<span class="badge hidden" id="tabBadge">0</span></button>
+    <button type="button" class="zz-tab" data-tab="tabContacts"><span class="ico">👤</span>通讯录</button>
+    <button type="button" class="zz-tab" data-tab="tabMe"><span class="ico">⋯</span>我的</button>
+  </nav>
+</div>
+
+<!-- 子页：发起审批 -->
+<div id="pageApprove" class="page">
+  <div class="zz-top">
+    <button class="zz-back" id="backApprove">← 返回</button>
+    <h1>发起审批</h1>
+    <div class="sub">请假 · 报销 · 用章</div>
+  </div>
+  <div class="zz-section">
+    <div class="zz-card">
+      <label class="zz-label">类型</label>
+      <select id="apKind">
+        <option value="leave">请假</option>
+        <option value="expense">报销</option>
+        <option value="seal_use">用章申请</option>
+      </select>
+      <div id="apLeave">
+        <label class="zz-label">开始日期</label><input type="date" id="leaveStart"/>
+        <label class="zz-label">结束日期</label><input type="date" id="leaveEnd"/>
+        <label class="zz-label">事由</label><textarea id="leaveReason" placeholder="请假原因…"></textarea>
+      </div>
+      <div id="apExpense" class="hidden">
+        <label class="zz-label">类别</label>
+        <select id="expCat"><option>差旅</option><option>招待</option><option>办公</option><option>其它</option></select>
+        <label class="zz-label">金额（元）</label><input type="number" id="expAmt" min="0" step="0.01"/>
+        <label class="zz-label">说明</label><textarea id="expReason" placeholder="用途说明…"></textarea>
+      </div>
+      <div id="apSeal" class="hidden">
+        <label class="zz-label">用章公司 / 印章</label><input id="sealCompany" placeholder="如：襄阳泽连 · 公章"/>
+        <label class="zz-label">文件说明</label><input id="sealFile" placeholder="合同名称或编号"/>
+        <label class="zz-label">事由</label><textarea id="sealReason" placeholder="用章事由…"></textarea>
+      </div>
+      <button class="zz-primary" id="btnSubmitAp">提交审批</button>
+      <div id="apMsg" class="zz-ok"></div>
+      <div id="apErr" class="zz-err"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 子页：审批详情 -->
+<div id="pageApDetail" class="page">
+  <div class="zz-top">
+    <button class="zz-back" id="backApDetail">← 返回</button>
+    <h1>审批详情</h1>
+    <div class="sub" id="apdSub">—</div>
+  </div>
+  <div class="zz-section">
+    <div class="zz-card" id="apdBody"></div>
+    <div id="apdActions" class="hidden">
+      <label class="zz-label">审批意见（可选）</label>
+      <input id="apdNote" placeholder="同意 / 请补充材料…"/>
+      <button class="zz-primary" id="btnApOk">通过</button>
+      <button class="zz-danger" id="btnApNo">驳回</button>
+    </div>
+    <div id="apdErr" class="zz-err"></div>
+  </div>
+</div>
+
+<!-- 工作汇报 -->
+<div id="pageReport" class="page">
+  <div class="zz-top">
+    <button class="zz-back" id="backFromReport">← 工作台</button>
+    <h1>工作汇报</h1>
+    <div class="sub">每天录几条，系统评人效更方便</div>
+  </div>
+  <div class="zz-section">
+    <div class="zz-card">
+      <label class="zz-label">汇报日期</label>
+      <input id="reportDate" type="date"/>
+      <label class="zz-label">今日工作</label>
+      <div id="reportItems"></div>
+      <button class="zz-ghost" id="btnAddItem" type="button">＋ 加一条</button>
+      <label class="zz-label">补充说明（可选）</label>
+      <textarea id="reportExtra"></textarea>
+      <button class="zz-primary" id="btnSubmitReport">提交汇报</button>
+      <div id="reportMsg" class="zz-ok"></div>
+      <div id="reportErr" class="zz-err"></div>
+    </div>
+    <div class="zz-card">
+      <label class="zz-label">我最近提交</label>
+      <div id="myReports"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 人效薪酬 -->
+<div id="pagePayroll" class="page">
+  <div class="zz-top">
+    <button class="zz-back" id="backPayroll">← 工作台</button>
+    <h1>人效薪酬</h1>
+    <div class="sub" id="payrollSub">发薪建议摘要</div>
+  </div>
+  <div class="zz-section">
+    <div class="zz-card" id="payrollBody"><div class="zz-hint">加载中…</div></div>
+  </div>
+</div>
+
+<!-- 销售作战 -->
+<div id="pageSales" class="page">
+  <div class="zz-top">
+    <button class="zz-back" id="backSales">← 工作台</button>
+    <h1>销售作战</h1>
+    <div class="sub">三线态势 · 手机摘要</div>
+  </div>
+  <div class="zz-section">
+    <div class="zz-card" id="salesBody"><div class="zz-hint">加载中…</div></div>
+  </div>
+</div>
+
+<!-- 资金风控 -->
+<div id="pageCash" class="page">
+  <div class="zz-top">
+    <button class="zz-back" id="backCash">← 工作台</button>
+    <h1>资金风控</h1>
+    <div class="sub">现金健康灯 · 只读</div>
+  </div>
+  <div class="zz-section">
+    <div class="zz-card" id="cashBody"><div class="zz-hint">加载中…</div></div>
+  </div>
+</div>
+
+<!-- 合同盖章 -->
+<div id="pageSeal" class="page">
+  <div class="zz-top">
+    <button class="zz-back" id="backFromSeal">← 工作台</button>
+    <h1>合同盖章</h1>
+    <div class="sub" id="sealTopSub">公司章已内置 · 支持微信导入</div>
+  </div>
+  <div class="zz-banner">印章已集成，点下方导入合同即可。</div>
+  <div class="zz-section">
+    <div class="zz-grid9" style="margin-bottom:12px">
+      <div class="zz-tile live" id="btnScan"><div class="em">📷</div><div class="t">智能扫描</div></div>
+      <div class="zz-tile live" id="btnImpImg"><div class="em">🖼️</div><div class="t">导入图片</div></div>
+      <div class="zz-tile live" id="btnImpDoc"><div class="em">📄</div><div class="t">导入文档</div></div>
+    </div>
+    <div class="zz-card">
+      <label class="zz-label">内置公司章</label>
+      <div class="zz-seals" id="sealStrip"></div>
+      <select id="seal" class="hidden"></select>
+      <img id="sealImg" alt="" style="display:block;width:100px;height:100px;object-fit:contain;margin:8px auto"/>
+      <div class="zz-file-chip" id="fileChip">还没选文件</div>
+      <input id="file" class="hidden" type="file" accept="application/pdf,image/*"/>
+      <button class="zz-danger" id="btnStamp">一键盖章</button>
+      <div id="msg" class="zz-ok"></div>
+      <div id="err" class="zz-err"></div>
+      <a id="dl" class="hidden" href="#" style="display:block;margin-top:10px;color:var(--zz-teal);font-weight:700">下载已盖章文件</a>
+    </div>
+  </div>
+</div>
+
+<div id="sheetImg" class="zz-sheet-mask hidden">
+  <div class="zz-sheet">
+    <button class="zz-close-x" data-close="sheetImg">×</button>
+    <h3>导入图片</h3>
+    <div class="zz-sheet-row">
+      <div class="zz-sheet-btn" id="pickWxImg"><div class="big">💬</div><div class="t">微信图片</div></div>
+      <div class="zz-sheet-btn" id="pickAlbum"><div class="big">📁</div><div class="t">系统相册</div></div>
+    </div>
+  </div>
+</div>
+<div id="sheetDoc" class="zz-sheet-mask hidden">
+  <div class="zz-sheet">
+    <button class="zz-close-x" data-close="sheetDoc">×</button>
+    <h3>导入文档</h3>
+    <div class="zz-sheet-row">
+      <div class="zz-sheet-btn" id="pickWxDoc"><div class="big">💬</div><div class="t">微信文件</div></div>
+      <div class="zz-sheet-btn" id="pickFiles"><div class="big">📂</div><div class="t">文件管理</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let token = sessionStorage.getItem('zezong_token') || '';
+let selectedSeal = '';
+let pendingFile = null;
+let todoSeg = 'pending';
+let todoFeed = null;
+let contactSections = [];
+let meUser = '';
+
+if (!/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) {
+  document.body.classList.add('zz-desktop-preview');
+}
+function hasNative(){ return !!(window.ZezongNative && typeof window.ZezongNative.smartScan==='function'); }
+
+async function api(path, opts={}) {
+  const headers = Object.assign({'Content-Type':'application/json'}, opts.headers||{});
+  if (token) headers['X-Zezong-Token'] = token;
+  const r = await fetch(path, Object.assign({}, opts, {headers}));
+  const j = await r.json().catch(()=>({ok:false,error:'网络异常'}));
+  if (!r.ok || j.ok===false) throw new Error(j.error || ('HTTP '+r.status));
+  return j;
+}
+
+function showPage(id) {
+  ['pageLogin','pageMain','pageApprove','pageApDetail','pageReport','pageSeal','pagePayroll','pageSales','pageCash'].forEach(p => $(p).classList.toggle('on', p===id));
+  document.body.classList.toggle('has-tabbar', id==='pageMain');
+  window.scrollTo(0,0);
+}
+function openSheet(id){ $(id).classList.remove('hidden'); }
+function closeSheet(id){ $(id).classList.add('hidden'); }
+document.querySelectorAll('[data-close]').forEach(el => el.onclick = () => closeSheet(el.getAttribute('data-close')));
+['sheetImg','sheetDoc'].forEach(id => $(id).addEventListener('click', e => { if(e.target===$(id)) closeSheet(id); }));
+
+function todayISO(){
+  const d=new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function statusPill(st){
+  if(st==='pending') return '<span class="zz-pill warn">待审</span>';
+  if(st==='approved') return '<span class="zz-pill ok">已通过</span>';
+  if(st==='rejected') return '<span class="zz-pill bad">已驳回</span>';
+  return '<span class="zz-pill">'+st+'</span>';
+}
+
+/* —— 底栏 —— */
+function switchTab(tabId){
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('on', p.id===tabId));
+  document.querySelectorAll('.zz-tab').forEach(t => t.classList.toggle('on', t.getAttribute('data-tab')===tabId));
+  if(tabId==='tabTodo') loadTodo();
+  if(tabId==='tabContacts') loadContacts();
+  if(tabId==='tabWorkbench'){ refreshBadge(); loadErpOverview(); }
+}
+document.querySelectorAll('.zz-tab').forEach(t => t.onclick = () => switchTab(t.getAttribute('data-tab')));
+
+async function loadUsers(){
+  const j=await api('/api/users');
+  $('user').innerHTML=j.users.map(u=>`<option value="${u}">${u}</option>`).join('');
+  if(!j.require_password) $('pwdBox').classList.add('hidden');
+}
+
+function renderGrid(sections){
+  const root=$('gridRoot');
+  root.innerHTML = sections.map(sec => `
+    <h2>${sec.dept}</h2>
+    <div class="zz-grid9">
+      ${sec.tiles.map(t => `
+        <div class="zz-tile ${t.status==='live'?'live':'soon'}" data-id="${t.id}" data-status="${t.status}">
+          <div class="em">${t.emoji||'▫️'}</div>
+          <div class="t">${t.title}</div>
+          <div class="tag">${t.blurb||''}</div>
+          ${t.status!=='live'?'<div class="soon-tag">即将上线</div>':''}
+        </div>`).join('')}
+    </div>`).join('');
+  root.querySelectorAll('.zz-tile').forEach(el=>{
+    el.onclick=()=>{
+      const id=el.getAttribute('data-id');
+      const st=el.getAttribute('data-status');
+      if(st!=='live'){ alert('即将上线'); return; }
+      if(id==='seal'){ showPage('pageSeal'); loadSeals(); }
+      else if(id==='report'){ openReport(); }
+      else if(id==='approve'){ openApprove(); }
+      else if(id==='payroll'){ openPayroll(); }
+      else if(id==='sales'){ openSales(); }
+      else if(id==='cash'){ openCash(); }
+    };
+  });
+}
+
+async function refreshBadge(){
+  try{
+    const s=await api('/api/todo/summary');
+    const n=s.badge||0;
+    const b=$('tabBadge');
+    if(n>0){ b.textContent=n>99?'99+':String(n); b.classList.remove('hidden'); }
+    else b.classList.add('hidden');
+  }catch(_){}
+}
+
+let erpMenuCache = [];
+
+function openErpDrawer(open){
+  const d=$('erpDrawer');
+  if(!d) return;
+  d.classList.toggle('open', !!open);
+  d.setAttribute('aria-hidden', open ? 'false' : 'true');
+  if(!open) openErpFlyout(false);
+}
+
+function openErpFlyout(open){
+  const f=$('erpFlyout');
+  if(!f) return;
+  f.classList.toggle('open', !!open);
+  f.setAttribute('aria-hidden', open ? 'false' : 'true');
+}
+
+function openErpNavItem(nav){
+  if(!nav) return;
+  const kind=nav.kind||'erp';
+  const mod=nav.module||'';
+  const id=nav.id||'';
+  if(kind==='smart' && mod){
+    openErpDrawer(false);
+    if(mod==='seal'){ showPage('pageSeal'); loadSeals(); }
+    else if(mod==='report'){ openReport(); }
+    else if(mod==='payroll'){ openPayroll(); }
+    else if(mod==='sales'){ openSales(); }
+    else if(mod==='cash'){ openCash(); }
+    else if(mod==='todo'){ switchTab('tabTodo'); loadTodo(); }
+    else alert('即将上线');
+    return;
+  }
+  if(id==='overview' || id==='favorites'){
+    openErpDrawer(false);
+    loadErpOverview();
+    return;
+  }
+  // 老板点「商品 / 库存」要直接看到货，不要停在空菜单页
+  if(id==='goods'){
+    openErpDrawer(false);
+    loadErpStock(true);
+    return;
+  }
+  if(id==='inventory'){
+    openErpDrawer(false);
+    loadErpStock(false);
+    return;
+  }
+  const cols=nav.columns||[];
+  if(cols.length){
+    renderErpFlyout(nav);
+    openErpFlyout(true);
+    return;
+  }
+  openErpDrawer(false);
+  if(nav.status!=='live'){ alert('菜单已挂好，内容即将充实'); return; }
+  loadErpOverview();
+}
+
+function showErpPane(which){
+  const ov=$('erpOverview');
+  const doc=$('erpDocPane');
+  const stock=$('erpStockPane');
+  const detail=$('erpDocDetailPane');
+  if(ov) ov.hidden = which!=='overview';
+  if(doc) doc.hidden = which!=='docs';
+  if(stock) stock.hidden = which!=='stock';
+  if(detail) detail.hidden = which!=='detail';
+  const partner=$('erpPartnerPane');
+  if(partner) partner.hidden = which!=='partners';
+  const report=$('erpReportPane');
+  if(report) report.hidden = which!=='report';
+  const h1=$('erpPageTitle');
+  if(h1){
+    if(which==='overview') h1.textContent='概况';
+    else if(which==='docs') h1.textContent=$('erpDocTitle')?.textContent||'单据';
+    else if(which==='stock') h1.textContent=erpStockMode?'商品列表':'库存查询';
+    else if(which==='detail') h1.textContent='单据详情';
+    else if(which==='partners') h1.textContent=$('erpPartnerTitle')?.textContent||'往来';
+    else if(which==='report') h1.textContent=$('erpReportTitle')?.textContent||'分析';
+  }
+}
+function statusLabel(st){
+  if(st==='confirmed') return '<span class="erp-status confirmed">已确认</span>';
+  if(st==='void') return '<span class="erp-status void">作废</span>';
+  return '<span class="erp-status">草稿</span>';
+}
+let erpDocType='so';
+let erpDocLabel='销售订单';
+let erpStockMode=false;
+async function loadErpDocList(docType, label){
+  erpDocType=docType||'so';
+  erpDocLabel=label||docType;
+  if($('erpDocTitle')) $('erpDocTitle').textContent=erpDocLabel;
+  showErpPane('docs');
+  openErpDrawer(false);
+  const box=$('erpDocList');
+  if(!box) return;
+  box.innerHTML='<div class="zz-hint" style="padding:12px">加载中…</div>';
+  try{
+    const q=($('erpDocQ')&&$('erpDocQ').value||'').trim();
+    const j=await api('/api/erp/docs?type='+encodeURIComponent(erpDocType)+(q?'&q='+encodeURIComponent(q):''));
+    const rows=j.rows||[];
+    if(!rows.length){ box.innerHTML='<div class="zz-hint" style="padding:12px">暂无单据。点右上角「新增」开一张。</div>'; return; }
+    box.innerHTML=rows.map(r=>`
+      <div class="erp-doc-row" data-id="${r.id}">
+        <div class="t">${r.doc_no||''} ${statusLabel(r.status)}</div>
+        <div class="m">${r.doc_date||''} · ${r.partner_name||'—'} · ${r.type_label||''}</div>
+        <div class="amt">¥${Number(r.total_amt||0).toFixed(2)}</div>
+      </div>`).join('');
+    box.querySelectorAll('.erp-doc-row').forEach(el=>{ el.onclick=()=>loadErpDocDetail(el.getAttribute('data-id')); });
+  }catch(e){ box.innerHTML=`<div class="zz-err" style="padding:12px">${e.message}</div>`; }
+}
+async function loadErpDocDetail(id){
+  showErpPane('detail');
+  const box=$('erpDocDetail');
+  box.innerHTML='<div class="zz-hint">加载中…</div>';
+  try{
+    const j=await api('/api/erp/docs/'+id);
+    const d=j.doc||{};
+    if($('erpDetailTitle')) $('erpDetailTitle').textContent=d.doc_no||'详情';
+    const lines=(d.lines||[]).map(ln=>`<div class="m">${ln.product_name||ln.sku} × ${ln.qty} @ ${ln.price} = ¥${Number(ln.amount||0).toFixed(2)}</div>`).join('')||'<div class="zz-hint">无明细</div>';
+    box.innerHTML=`
+      <div class="zz-card">
+        <div class="t">${d.type_label||''} ${statusLabel(d.status)}</div>
+        <div class="m">往来：${d.partner_name||'—'}</div>
+        <div class="m">日期：${d.doc_date||'—'} · 仓：${d.warehouse||'—'}</div>
+        <div style="margin-top:8px;font-weight:700;color:#B91C1C">合计 ¥${Number(d.total_amt||0).toFixed(2)}</div>
+        <div style="margin-top:10px;font-weight:700">明细</div>${lines}
+        <div class="erp-actions">
+          ${d.status==='draft'?`<button type="button" class="zz-primary" id="btnConfirmDoc">确认单据</button>`:''}
+          ${d.status!=='void'?`<button type="button" class="zz-ghost" id="btnVoidDoc">作废</button>`:''}
+        </div>
+      </div>`;
+    const bc=$('btnConfirmDoc');
+    if(bc) bc.onclick=async()=>{ try{ const r=await api('/api/erp/docs/confirm',{method:'POST',body:JSON.stringify({id:Number(id)})}); if(!r.ok) throw new Error(r.error||'失败'); alert('已确认'); loadErpDocDetail(id);}catch(e){alert(e.message);} };
+    const bv=$('btnVoidDoc');
+    if(bv) bv.onclick=async()=>{ if(!confirm('确定作废？')) return; try{ const r=await api('/api/erp/docs/void',{method:'POST',body:JSON.stringify({id:Number(id)})}); if(!r.ok) throw new Error(r.error||'失败'); alert('已作废'); loadErpDocList(erpDocType, erpDocLabel);}catch(e){alert(e.message);} };
+  }catch(e){ box.innerHTML=`<div class="zz-err">${e.message}</div>`; }
+}
+async function loadErpStock(asGoods){
+  erpStockMode=!!asGoods;
+  showErpPane('stock');
+  openErpDrawer(false);
+  const h=$('erpPageTitle');
+  if(h) h.textContent = erpStockMode ? '商品列表' : '库存查询';
+  const box=$('erpStockList');
+  box.innerHTML='<div class="zz-hint" style="padding:12px">加载中…</div>';
+  try{
+    const q=($('erpStockQ')&&$('erpStockQ').value||'').trim();
+    const path = erpStockMode ? '/api/erp/products' : '/api/erp/inventory';
+    const j=await api(path+(q?'?q='+encodeURIComponent(q):''));
+    const rows=j.rows||[];
+    if(!rows.length){
+      box.innerHTML=`<div class="zz-hint" style="padding:12px">
+        这边还没有商品。电脑已吸收管家婆库存的话，点下面刷新；还没有则先把导出放到「管家婆导出」再吸收。
+        <button type="button" class="zz-primary" id="btnStockAbsorb" style="margin-top:14px">去同步最新数据</button>
+      </div>`;
+      const b=$('btnStockAbsorb');
+      if(b) b.onclick=async()=>{ try{ await runAbsorbGjp(); loadErpStock(erpStockMode);}catch(err){ alert(err.message||err);} };
+      return;
+    }
+    const head=`<div class="zz-hint" style="padding:8px 4px 12px">共 ${rows.length} 个商品（同编号多仓已合并）</div>`;
+    box.innerHTML=head+rows.map(r=>`
+      <div class="erp-stock-row">
+        <div class="t">${r.name||r.sku||'—'}</div>
+        <div class="m">${r.sku||''} · ${r.warehouse||'默认仓'} · 成本 ${Number(r.cost||0).toFixed(2)} / 售价 ${Number(r.price||0).toFixed(2)}</div>
+        <div class="amt" style="color:#065F46">库存 ${Number(r.stock_qty||0)}</div>
+      </div>`).join('');
+  }catch(e){ box.innerHTML=`<div class="zz-err" style="padding:12px">${e.message}<br/><button type="button" class="zz-primary" id="btnStockRetry" style="margin-top:12px">重试加载</button></div>`;
+    const r=$('btnStockRetry'); if(r) r.onclick=()=>loadErpStock(erpStockMode);
+  }
+}
+async function createErpDraft(docType){
+  const partner = prompt('往来单位名称（客户/供应商）','') || '未命名往来';
+  let body;
+  if(docType==='receipt'||docType==='payment'){
+    const amount = Number(prompt('金额','100')||0);
+    if(!(amount>0)) throw new Error('金额要大于0');
+    body={type:docType, partner, amount, note:'手机开单'};
+  }else{
+    const product = prompt('品名','') || '待改品名';
+    const sku = prompt('货号（可空）','') || product;
+    const qty = Number(prompt('数量','1')||1);
+    const price = Number(prompt('单价','0')||0);
+    body={type:docType, partner, lines:[{sku, product_name:product, qty, price}], note:'手机开单'};
+  }
+  const j=await api('/api/erp/docs',{method:'POST',body:JSON.stringify(body)});
+  if(!j.ok) throw new Error(j.error||'失败');
+  return j.doc;
+}
+
+async function loadErpPartners(kind, title){
+  showErpPane('partners');
+  openErpDrawer(false);
+  if($('erpPartnerTitle')) $('erpPartnerTitle').textContent=title|| (kind==='supplier'?'供应商':'客户');
+  const box=$('erpPartnerList');
+  box.innerHTML='<div class="zz-hint" style="padding:12px">加载中…</div>';
+  try{
+    const q=($('erpPartnerQ')&&$('erpPartnerQ').value||'').trim();
+    let url='/api/erp/partners?kind='+encodeURIComponent(kind||'customer');
+    if(q) url+='&q='+encodeURIComponent(q);
+    const j=await api(url);
+    const rows=j.rows||[];
+    if(!rows.length){ box.innerHTML='<div class="zz-hint" style="padding:12px">暂无往来。吸收管家婆应收/应付导出后会出现。</div>'; return; }
+    box.innerHTML=rows.map(r=>`
+      <div class="erp-stock-row">
+        <div class="t">${r.name||'—'}</div>
+        <div class="m">${r.kind||''} · ${r.phone||''} · ${r.note||''}</div>
+      </div>`).join('');
+  }catch(e){ box.innerHTML=`<div class="zz-err" style="padding:12px">${e.message}</div>`; }
+}
+
+
+async function runAbsorbGjp(){
+  try{
+    const j=await api('/api/erp/absorb',{method:'POST',body:JSON.stringify({limit:120})});
+    if(!j.ok) throw new Error(j.error||j.summary||'失败');
+    alert('吸收完成\n'+(j.summary||('商品 '+((j.snap&&j.snap.erp_import||{}).products||0))));
+    loadErpOverview();
+  }catch(err){ alert(err.message||String(err)); }
+}
+async function loadErpReport(kind, title){
+  showErpPane('report');
+  openErpDrawer(false);
+  if($('erpReportTitle')) $('erpReportTitle').textContent=title||'分析';
+  const box=$('erpReportBody');
+  box.innerHTML='<div class="zz-hint">加载中…</div>';
+  try{
+    const ov=await api('/api/erp/overview');
+    const c=(ov.kpi&&ov.kpi.doc_counts)||{};
+    const stock=ov.kpi&&ov.kpi.stock_skus||0;
+    const lines = kind==='purchase'
+      ? [['进货订单',c.po],['进货单',c.inbound],['付款单',c.payment]]
+      : kind==='sales'
+      ? [['销售订单',c.so],['销售单',c.outbound],['收款单',c.receipt]]
+      : [['草稿',ov.kpi&&ov.kpi.draft],['库存SKU',stock],['销售订单',c.so],['进货单',c.inbound]];
+    box.innerHTML = `<div class="zz-card"><div style="font-weight:700;margin-bottom:8px">${title||'经营快览'}</div>` +
+      lines.map(([n,v])=>`<div class="m" style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #E5E7EB"><span>${n}</span><b>${v??0}</b></div>`).join('') +
+      `<div class="zz-hint" style="margin-top:10px">明细报表继续对齐管家婆；现先看数量骨架。</div></div>`;
+  }catch(e){ box.innerHTML=`<div class="zz-err">${e.message}</div>`; }
+}
+
+function renderErpFlyout(nav){
+  const title=$('erpFlyoutTitle');
+  const body=$('erpFlyoutBody');
+  if(title) title.textContent = nav.flyout_title || (nav.title+'业务流程图');
+  if(!body) return;
+  const cols=nav.columns||[];
+  body.innerHTML = cols.map(col=>{
+    const items=(col.items||[]).map(it=>{
+      const soon = it.status==='soon' ? '<span class="soon">即将</span>' : '';
+      return `<div class="erp-flyout-item" data-item-id="${it.id||''}" data-status="${it.status||'soon'}" data-doc="${it.doc_type||''}" data-can-new="${it.can_new?1:0}" data-title="${it.title||''}">
+        <span>${it.title||''}</span>${soon}</div>`;
+    }).join('');
+    return `<div class="erp-flyout-col"><h3>${col.title||''}</h3>${items}</div>`;
+  }).join('') || '<div class="zz-hint">暂无子菜单</div>';
+  body.querySelectorAll('.erp-flyout-item').forEach(el=>{
+    el.onclick=async()=>{
+      const st=el.getAttribute('data-status');
+      const doc=el.getAttribute('data-doc');
+      const itemId=el.getAttribute('data-item-id');
+      const titleTxt=el.getAttribute('data-title')||'';
+      if(itemId==='goods_list'){ loadErpStock(true); return; }
+      if(itemId==='stock_query' || itemId==='r_stock' || itemId==='stock_history'){ loadErpStock(false); return; }
+      if(itemId==='customer_list' || itemId==='customer_recon'){ loadErpPartners('customer', titleTxt||'客户'); return; }
+      if(itemId==='sales_analysis' || itemId==='so_exec'){ loadErpReport('sales', titleTxt||'销售分析'); return; }
+      if(itemId==='purchase_analysis' || itemId==='po_exec'){ loadErpReport('purchase', titleTxt||'进货分析'); return; }
+      if(itemId==='supplier_list' || itemId==='supplier_recon'){ loadErpPartners('supplier', titleTxt||'供应商'); return; }
+      if(st!=='live'){ alert('菜单已挂好，内容即将充实'); return; }
+      if(doc){ loadErpDocList(doc, titleTxt||doc); return; }
+      openErpDrawer(false);
+      loadErpOverview();
+    };
+  });
+}
+
+function renderErpNav(menu){
+  erpMenuCache = menu||[];
+  const root=$('erpNavList');
+  if(!root) return;
+  root.innerHTML = erpMenuCache.map(m=>{
+    if(m.id==='smart_divider') return `<div class="erp-nav-item divider">${m.blurb||m.title||'智管'}</div>`;
+    const ic=m.icon||'·';
+    return `<div class="erp-nav-item" data-id="${m.id}">
+      <span>${ic}</span><span>${m.title||''}</span></div>`;
+  }).join('');
+  root.querySelectorAll('.erp-nav-item[data-id]').forEach(el=>{
+    el.onclick=()=>{
+      const id=el.getAttribute('data-id');
+      const nav=erpMenuCache.find(x=>x.id===id);
+      root.querySelectorAll('.erp-nav-item').forEach(n=>n.classList.toggle('on', n===el));
+      openErpNavItem(nav);
+    };
+  });
+}
+
+async function loadErpOverview(){
+  const box=$('erpOverview');
+  if(!box) return;
+  showErpPane('overview');
+  box.innerHTML='<div class="zz-hint">加载中…</div>';
+  try{
+    const [menu, ov] = await Promise.all([api('/api/erp/menu'), api('/api/erp/overview')]);
+    const co = menu.company || ov.company || '—';
+    $('erpCompany').textContent = co;
+    renderErpNav(menu.menu||[]);
+    const k=ov.kpi||{};
+    const recent=ov.recent||[];
+    const recentHtml = recent.length ? recent.slice(0,8).map(r=>`
+      <div class="row" data-id="${r.id}">
+        <span class="row-main">${r.doc_no||''} · ${r.partner_name||''}</span>
+        <span class="row-amt">¥${Number(r.total_amt||0).toFixed(2)}</span>
+      </div>`).join('') : '<div class="zz-hint">还没有单据</div>';
+    box.innerHTML = `
+      <div class="erp-company-banner">
+        <div class="erp-company-banner-label">当前账套</div>
+        <div class="erp-company-banner-name">${co}</div>
+      </div>
+      <div class="erp-kpi">
+        <div class="card accent-red"><div class="k">草稿单据</div><div class="v">${k.draft??0}</div></div>
+        <div class="card accent-green"><div class="k">库存 SKU</div><div class="v">${k.stock_skus??0}</div></div>
+      </div>
+      <div class="erp-section-title">常用入口</div>
+      <div class="erp-hub4">
+        <button type="button" class="erp-hub-tile" id="hubGoods"><span class="ic">🛍️</span><span>商品列表</span></button>
+        <button type="button" class="erp-hub-tile" id="hubCustomer"><span class="ic">👤</span><span>客户</span></button>
+        <button type="button" class="erp-hub-tile" id="hubStock"><span class="ic">📦</span><span>库存</span></button>
+        <button type="button" class="erp-hub-tile" id="hubDocs"><span class="ic">📋</span><span>销售订单</span></button>
+      </div>
+      <div class="erp-section-title">常用开单</div>
+      <div class="erp-quick">
+        <button type="button" data-doc="so" data-label="销售订单">销售订单</button>
+        <button type="button" data-doc="outbound" data-label="销售单">销售单</button>
+        <button type="button" data-doc="po" data-label="进货订单">进货订单</button>
+        <button type="button" data-doc="inbound" data-label="进货单">进货单</button>
+        <button type="button" data-doc="receipt" data-label="收款单">收款单</button>
+        <button type="button" data-doc="payment" data-label="付款单">付款单</button>
+      </div>
+      <div class="erp-section-title">最近单据</div>
+      <div class="erp-recent" id="erpRecent">${recentHtml}</div>
+      <button type="button" class="zz-ghost" id="btnAbsorbOverview" style="margin-top:10px">吸收管家婆导出</button>
+      <div class="zz-hint">和电脑同一套路：点左上角 ☰ 打开菜单，进了页面菜单会藏起来；右边就是内容（手机窄、电脑宽）。</div>`;
+    box.querySelectorAll('[data-doc]').forEach(b=>{
+      b.onclick=()=>loadErpDocList(b.getAttribute('data-doc'), b.getAttribute('data-label')||'');
+    });
+    const hg=$('hubGoods'); if(hg) hg.onclick=()=>loadErpStock(true);
+    const hc=$('hubCustomer'); if(hc) hc.onclick=()=>loadErpPartners('customer','客户');
+    const hs=$('hubStock'); if(hs) hs.onclick=()=>loadErpStock(false);
+    const hd=$('hubDocs'); if(hd) hd.onclick=()=>loadErpDocList('so','销售订单');
+    const ba=$('btnAbsorbOverview'); if(ba) ba.onclick=()=>runAbsorbGjp();
+    box.querySelectorAll('#erpRecent .row[data-id]').forEach(el=>{
+      el.onclick=()=>loadErpDocDetail(el.getAttribute('data-id'));
+    });
+  }catch(e){
+    box.innerHTML=`<div class="zz-err">${e.message}</div>`;
+  }
+}
+
+async function afterLogin(){
+  const me=await api('/api/me');
+  meUser=me.user;
+  $('meWho').textContent = `${me.user} · ${me.dept||'—'}`;
+  $('meInfo').textContent = `岗位：${(me.roles||[]).join('、')||'—'}`;
+  if (window.ZZ_SEAL_ONLY) {
+    showPage('pageSeal');
+    loadSeals();
+    return;
+  }
+  showPage('pageMain');
+  switchTab('tabWorkbench');
+  await loadErpOverview();
+  await refreshBadge();
+}
+
+document.addEventListener('DOMContentLoaded', ()=>{
+  const btn=$('btnErpMenu');
+  if(btn) btn.onclick=()=>openErpDrawer(true);
+  const mask=$('erpDrawerMask');
+  if(mask) mask.onclick=()=>openErpDrawer(false);
+  const back=$('btnErpFlyoutBack');
+  if(back) back.onclick=()=>openErpFlyout(false);
+  const db=$('btnErpDocBack'); if(db) db.onclick=()=>loadErpOverview();
+  const sb=$('btnErpStockBack'); if(sb) sb.onclick=()=>loadErpOverview();
+  const xb=$('btnErpDetailBack'); if(xb) xb.onclick=()=>loadErpDocList(erpDocType, erpDocLabel);
+  const pb=$('btnErpPartnerBack'); if(pb) pb.onclick=()=>loadErpOverview();
+  const rb=$('btnErpReportBack'); if(rb) rb.onclick=()=>loadErpOverview();
+  const pq=$('erpPartnerQ'); if(pq) pq.oninput=()=>{ clearTimeout(pq._t); pq._t=setTimeout(()=>{
+    const title=$('erpPartnerTitle')?.textContent||'客户';
+    const kind=title.includes('供应')?'supplier':'customer';
+    loadErpPartners(kind, title);
+  }, 280); };
+  const dn=$('btnErpDocNew'); if(dn) dn.onclick=async()=>{
+    try{
+      const doc=await createErpDraft(erpDocType);
+      alert('已新增：'+(doc&&doc.doc_no||''));
+      loadErpDocList(erpDocType, erpDocLabel);
+    }catch(e){ alert(e.message); }
+  };
+  const dq=$('erpDocQ'); if(dq) dq.oninput=()=>{ clearTimeout(dq._t); dq._t=setTimeout(()=>loadErpDocList(erpDocType, erpDocLabel), 280); };
+  const sq=$('erpStockQ'); if(sq) sq.oninput=()=>{ clearTimeout(sq._t); sq._t=setTimeout(()=>loadErpStock(erpStockMode), 280); };
+});
+
+$('btnLogin').onclick=async()=>{
+  $('loginErr').textContent='';
+  try{
+    const j=await api('/api/login',{method:'POST',body:JSON.stringify({user:$('user').value,password:($('password')&&$('password').value)||''})});
+    token=j.token; sessionStorage.setItem('zezong_token',token);
+    await afterLogin();
+  }catch(e){ $('loginErr').textContent=e.message; }
+};
+const bag=$('btnAbsorbGjp'); if(bag) bag.onclick=()=>runAbsorbGjp();
+$('btnLogout').onclick=()=>{ token=''; sessionStorage.removeItem('zezong_token'); location.reload(); };
+$('btnGoApprove').onclick=()=>openApprove();
+$('btnGoReport').onclick=()=>openReport();
+
+/* —— 待办 —— */
+document.querySelectorAll('[data-todo-seg]').forEach(btn=>{
+  btn.onclick=()=>{
+    todoSeg=btn.getAttribute('data-todo-seg');
+    document.querySelectorAll('[data-todo-seg]').forEach(b=>b.classList.toggle('on', b===btn));
+    renderTodoList();
+  };
+});
+async function loadTodo(){
+  todoFeed=await api('/api/todo/feed');
+  renderTodoList();
+  await refreshBadge();
+}
+function renderTodoList(){
+  const box=$('todoList');
+  if(!todoFeed){ box.innerHTML='<div class="zz-hint">加载中…</div>'; return; }
+  if(todoSeg==='pending'){
+    const rows=todoFeed.pending_approve||[];
+    if(!rows.length){ box.innerHTML='<div class="zz-hint">没有待你审批的单据</div>'; return; }
+    box.innerHTML=rows.map(a=>`
+      <div class="zz-list-item" data-aid="${a.id}">
+        <div class="t">${a.kind_label} · ${a.title} ${statusPill(a.status)}</div>
+        <div class="m">${a.applicant} · ${a.created_at||''}</div>
+      </div>`).join('');
+  } else if(todoSeg==='mine'){
+    const rows=todoFeed.my_approvals||[];
+    if(!rows.length){ box.innerHTML='<div class="zz-hint">你还没发起过审批</div>'; return; }
+    box.innerHTML=rows.map(a=>`
+      <div class="zz-list-item" data-aid="${a.id}">
+        <div class="t">${a.kind_label} · ${a.title} ${statusPill(a.status)}</div>
+        <div class="m">${a.created_at||''}${a.decided_by?' · '+a.decided_by:''}</div>
+      </div>`).join('');
+  } else {
+    const rows=todoFeed.notifications||[];
+    if(!rows.length){ box.innerHTML='<div class="zz-hint">暂无消息</div>'; return; }
+    box.innerHTML=rows.map(n=>`
+      <div class="zz-list-item" data-nid="${n.id}" data-ref="${n.ref_id||''}">
+        <div class="t">${n.read?'':'🔵 '}${n.title}</div>
+        <div class="m">${n.body||''}<br/>${n.created_at||''}</div>
+      </div>`).join('');
+  }
+  box.querySelectorAll('[data-aid]').forEach(el=>{
+    el.onclick=()=>openApDetail(Number(el.getAttribute('data-aid')));
+  });
+  box.querySelectorAll('[data-nid]').forEach(el=>{
+    el.onclick=async()=>{
+      const nid=Number(el.getAttribute('data-nid'));
+      const rid=el.getAttribute('data-ref');
+      try{ await api('/api/todo/read',{method:'POST',body:JSON.stringify({id:nid})}); }catch(_){}
+      if(rid) openApDetail(Number(rid));
+      else loadTodo();
+    };
+  });
+}
+$('btnMarkAllRead').onclick=async()=>{
+  await api('/api/todo/read',{method:'POST',body:JSON.stringify({})});
+  await loadTodo();
+};
+
+/* —— 通讯录 —— */
+async function loadContacts(){
+  const j=await api('/api/contacts');
+  contactSections=j.sections||[];
+  renderContacts();
+}
+$('contactQ').oninput=()=>renderContacts();
+function renderContacts(){
+  const q=($('contactQ').value||'').trim();
+  const root=$('contactRoot');
+  const html=[];
+  for(const sec of contactSections){
+    const people=(sec.people||[]).filter(p=>{
+      if(!q) return true;
+      const blob=`${p.name} ${(p.roles||[]).join(' ')} ${p.note||''}`;
+      return blob.includes(q);
+    });
+    if(!people.length) continue;
+    html.push(`<h2>${sec.dept}</h2>`);
+    for(const p of people){
+      html.push(`<div class="zz-list-item">
+        <div class="t">${p.name}</div>
+        <div class="m">${(p.roles||[]).join('、')}${p.note?' · '+p.note:''}</div>
+      </div>`);
+    }
+  }
+  root.innerHTML=html.join('')||'<div class="zz-hint">没有匹配的人</div>';
+}
+
+/* —— 审批发起 —— */
+function openApprove(){
+  $('apMsg').textContent=''; $('apErr').textContent='';
+  $('leaveStart').value=todayISO(); $('leaveEnd').value=todayISO();
+  $('leaveReason').value=''; $('expAmt').value=''; $('expReason').value='';
+  $('sealCompany').value=''; $('sealFile').value=''; $('sealReason').value='';
+  $('apKind').value='leave'; syncApKind();
+  showPage('pageApprove');
+}
+function syncApKind(){
+  const k=$('apKind').value;
+  $('apLeave').classList.toggle('hidden', k!=='leave');
+  $('apExpense').classList.toggle('hidden', k!=='expense');
+  $('apSeal').classList.toggle('hidden', k!=='seal_use');
+}
+$('apKind').onchange=syncApKind;
+$('backApprove').onclick=()=>{ showPage('pageMain'); switchTab('tabWorkbench'); refreshBadge(); };
+$('btnSubmitAp').onclick=async()=>{
+  $('apMsg').textContent=''; $('apErr').textContent='';
+  const kind=$('apKind').value;
+  let payload={};
+  if(kind==='leave') payload={start:$('leaveStart').value,end:$('leaveEnd').value,reason:$('leaveReason').value};
+  else if(kind==='expense') payload={category:$('expCat').value,amount:$('expAmt').value,reason:$('expReason').value};
+  else payload={company:$('sealCompany').value,file:$('sealFile').value,reason:$('sealReason').value};
+  try{
+    const j=await api('/api/approve/create',{method:'POST',body:JSON.stringify({kind,payload})});
+    $('apMsg').textContent='已提交，单号 #'+j.approval.id+'（已通知审批人）';
+    setTimeout(()=>{ showPage('pageMain'); switchTab('tabTodo'); loadTodo(); }, 600);
+  }catch(e){ $('apErr').textContent=e.message; }
+};
+
+async function openApDetail(id){
+  $('apdErr').textContent='';
+  const j=await api('/api/approve/'+id);
+  const a=j.approval;
+  $('apdSub').textContent=`#${a.id} · ${a.kind_label}`;
+  const p=a.payload||{};
+  let extra='';
+  if(a.kind==='leave') extra=`起止：${p.start||''} ~ ${p.end||''}<br/>事由：${p.reason||''}`;
+  else if(a.kind==='expense') extra=`类别：${p.category||''} · 金额：¥${p.amount||''}<br/>说明：${p.reason||''}`;
+  else extra=`印章：${p.company||''}<br/>文件：${p.file||''}<br/>事由：${p.reason||''}`;
+  $('apdBody').innerHTML=`
+    <div>${statusPill(a.status)}</div>
+    <div style="font-weight:700;margin:8px 0">${a.title}</div>
+    <div class="zz-hint">申请人：${a.applicant}<br/>提交：${a.created_at||''}</div>
+    <div style="margin-top:10px;line-height:1.5">${extra}</div>
+    ${a.decided_by?`<div class="zz-hint" style="margin-top:10px">处理人：${a.decided_by} · ${a.decided_at||''}<br/>${a.decide_note||''}</div>`:''}
+  `;
+  $('apdActions').classList.toggle('hidden', !a.can_decide);
+  $('apdNote').value='';
+  $('apdActions').dataset.id=String(a.id);
+  showPage('pageApDetail');
+}
+$('backApDetail').onclick=()=>{ showPage('pageMain'); switchTab('tabTodo'); loadTodo(); };
+async function decide(ok){
+  const id=Number($('apdActions').dataset.id);
+  $('apdErr').textContent='';
+  try{
+    await api('/api/approve/decide',{method:'POST',body:JSON.stringify({id,approve:ok,note:$('apdNote').value||''})});
+    showPage('pageMain'); switchTab('tabTodo'); await loadTodo();
+  }catch(e){ $('apdErr').textContent=e.message; }
+}
+$('btnApOk').onclick=()=>decide(true);
+$('btnApNo').onclick=()=>decide(false);
+
+/* —— 汇报 —— */
+function addItemRow(val=''){
+  const row=document.createElement('div');
+  row.className='zz-item-row';
+  row.innerHTML=`<input type="text" placeholder="工作内容…" value="${(val||'').replace(/"/g,'&quot;')}"/><button type="button">删</button>`;
+  row.querySelector('button').onclick=()=>row.remove();
+  $('reportItems').appendChild(row);
+}
+function openReport(){
+  $('reportDate').value=todayISO();
+  $('reportItems').innerHTML=''; addItemRow(); addItemRow();
+  $('reportExtra').value=''; $('reportMsg').textContent=''; $('reportErr').textContent='';
+  showPage('pageReport'); loadMyReports();
+}
+$('btnAddItem').onclick=()=>addItemRow();
+$('backFromReport').onclick=()=>{ showPage('pageMain'); switchTab('tabWorkbench'); };
+$('btnSubmitReport').onclick=async()=>{
+  $('reportMsg').textContent=''; $('reportErr').textContent='';
+  const items=[...$('reportItems').querySelectorAll('input')].map(i=>i.value.trim()).filter(Boolean);
+  if(!items.length){ $('reportErr').textContent='请至少写一条'; return; }
+  try{
+    const j=await api('/api/report/submit',{method:'POST',body:JSON.stringify({date:$('reportDate').value||todayISO(),items,extra:$('reportExtra').value||''})});
+    $('reportMsg').textContent='已提交：'+j.file;
+    await loadMyReports();
+  }catch(e){ $('reportErr').textContent=e.message; }
+};
+async function loadMyReports(){
+  try{
+    const j=await api('/api/report/mine');
+    const rows=j.files||[];
+    $('myReports').innerHTML=rows.length?rows.map(f=>`<div class="zz-list-item"><div class="t">${f.name}</div><div class="m">${f.mtime||''}</div></div>`).join(''):'<div class="zz-hint">还没有提交记录</div>';
+  }catch(_){ $('myReports').innerHTML='<div class="zz-hint">暂无法读取</div>'; }
+}
+
+/* —— 盖章 —— */
+function fileToB64(file){
+  return new Promise((resolve,reject)=>{
+    const fr=new FileReader();
+    fr.onload=()=>{ const s=String(fr.result||''); const i=s.indexOf(','); resolve({name:file.name,data_b64:i>=0?s.slice(i+1):s,mime:file.type||''}); };
+    fr.onerror=reject; fr.readAsDataURL(file);
+  });
+}
+function setPending(meta){ pendingFile=meta; $('fileChip').textContent=meta.name; showPage('pageSeal'); closeSheet('sheetImg'); closeSheet('sheetDoc'); }
+window.zezongOnFilePicked = (name,mime,b64)=>{ if(!b64){alert('未选到文件');return;} setPending({name:name||'file.bin',mime:mime||'',data_b64:b64}); };
+window.zezongOnNativeError = (msg)=> alert(msg||'操作失败');
+def renderSeals(seals){
+  $('seal').innerHTML=seals.map(s=>`<option value="${s.id}">${s.short||s.name}</option>`).join('');
+  $('sealStrip').innerHTML=seals.map(s=>`<div class="zz-seal-item" data-id="${s.id}">
+    <img src="/static/seals/${encodeURIComponent(s.id)}.png" alt=""
+      onerror="this.onerror=null;this.src='/api/seal-preview?id=${encodeURIComponent(s.id)}&t=${Date.now()}'"/>
+    <div class="n">${s.short||s.name}</div>
+    <div class="k">${s.kind||'公章'}</div></div>`).join('');
+  const pick=(id)=>{ selectedSeal=id; $('seal').value=id;
+    $('sealImg').src='/static/seals/'+encodeURIComponent(id)+'.png?t='+Date.now();
+    document.querySelectorAll('.zz-seal-item').forEach(el=>el.classList.toggle('on',el.getAttribute('data-id')===id));
+  };
+  document.querySelectorAll('.zz-seal-item').forEach(el=>el.onclick=()=>pick(el.getAttribute('data-id')));
+  if(seals[0]) pick(seals[0].id);
+}
+async function loadSeals(){
+  try{
+    const j=await api('/api/seals');
+    renderSeals(j.seals||[]);
+  }catch(e){
+    // 离线兜底：读内置章清单
+    try{
+      const m=await fetch('/static/seals/manifest.json',{cache:'no-store'}).then(r=>r.json());
+      renderSeals(m||[]);
+    }catch(_){ $('err').textContent=e.message||'章库加载失败'; }
+  }
+}
+function fallbackPick(accept){
+  const inp=$('file'); inp.accept=accept;
+  inp.onchange=async()=>{ const f=inp.files&&inp.files[0]; if(!f)return; setPending(await fileToB64(f)); inp.value=''; };
+  inp.click();
+}
+$('backFromSeal').onclick=()=>{
+  if(window.ZZ_SEAL_ONLY){ return; }
+  showPage('pageMain'); switchTab('tabWorkbench');
+};
+$('backPayroll').onclick=()=>{ showPage('pageMain'); switchTab('tabWorkbench'); };
+$('backSales').onclick=()=>{ showPage('pageMain'); switchTab('tabWorkbench'); };
+$('backCash').onclick=()=>{ showPage('pageMain'); switchTab('tabWorkbench'); };
+
+function kpiHtml(kpis){
+  return `<div class="zz-kpi-grid">${(kpis||[]).map(k=>`
+    <div class="zz-kpi"><div class="l">${k.label}</div><div class="v">${k.value}</div></div>`).join('')}</div>`;
+}
+
+async function openPayroll(){
+  showPage('pagePayroll');
+  $('payrollBody').innerHTML='<div class="zz-hint">加载中…</div>';
+  try{
+    const j=await api('/api/module/payroll');
+    $('payrollSub').textContent = `${j.period||''} · 发薪日 ${j.pay_date||'—'}`;
+    let html = kpiHtml(j.kpis);
+    if((j.unreported_names||[]).length){
+      html += `<div style="font-weight:700;margin:8px 0;color:#111827">未汇报</div><div class="zz-hint">${j.unreported_names.join('、')}</div>`;
+    }
+    if((j.risk_top||[]).length){
+      html += `<div style="font-weight:700;margin:12px 0 6px;color:#111827">需关注</div>`;
+      html += j.risk_top.map(p=>`<div class="zz-list-item"><div class="t">${p.name}</div><div class="m">分 ${p.score||'—'} · ${p.risk||''}</div></div>`).join('');
+    }
+    (j.notes||[]).forEach(n=>{ html += `<div class="zz-hint" style="margin-top:8px">· ${n}</div>`; });
+    html += `<div class="zz-hint" style="margin-top:12px">${j.hint||''}</div>`;
+    $('payrollBody').innerHTML=html;
+  }catch(e){ $('payrollBody').innerHTML=`<div class="zz-err">${e.message}</div>`; }
+}
+
+async function openSales(){
+  showPage('pageSales');
+  $('salesBody').innerHTML='<div class="zz-hint">加载中…</div>';
+  try{
+    const j=await api('/api/module/sales');
+    let html = `<div class="zz-banner" style="margin:0 0 10px">${(j.thesis||'').replace(/\n/g,'<br/>')}</div>`;
+    if(j.reconcile && j.reconcile.summary){
+      const r=j.reconcile;
+      html += `<div class="zz-light-row red" style="margin-bottom:10px"><div class="t">营收核对 · 以管家婆为准</div>
+        <div class="m">${r.summary}<br/>${r.date||''} ${r.line||''} · 权威口径：管家婆</div></div>`;
+    }
+    if(j.ali) html += `<div class="zz-hint" style="margin-bottom:10px">${j.ali}</div>`;
+    (j.lines||[]).forEach(L=>{
+      html += `<div class="zz-light-row ${L.light||''}"><div class="t">${L.name} · ${L.light_zh||''}</div>
+        <div class="m">负责人：${L.owner||'—'}<br/>${L.action||''}<br/>${L.focus||''}</div></div>`;
+    });
+    const z=j.zzjt||{};
+    if(z.rfqs || z.orders){
+      html += `<div style="font-weight:700;margin:12px 0 6px;color:#111827">独立站（缓存）</div>`;
+      html += kpiHtml([
+        {label:'询盘',value:String(z.rfqs??'—')},
+        {label:'成单',value:String(z.orders??'—')},
+        {label:'GMV',value:String(z.gmv??'—')},
+        {label:'转化',value:String(z.conversion??'—')},
+      ]);
+    }
+    if((j.top_gp||[]).length){
+      html += `<div style="font-weight:700;margin:12px 0 6px;color:#111827">毛利 Top · ${j.sales_period||''}</div>`;
+      html += j.top_gp.map((p,i)=>`<div class="zz-list-item"><div class="t">${i+1}. ${p.name}</div><div class="m">${p.gp}</div></div>`).join('');
+    }
+    html += `<div class="zz-hint" style="margin-top:12px">${j.hint||''}</div>`;
+    $('salesBody').innerHTML=html;
+  }catch(e){ $('salesBody').innerHTML=`<div class="zz-err">${e.message}</div>`; }
+}
+
+async function openCash(){
+  showPage('pageCash');
+  $('cashBody').innerHTML='<div class="zz-hint">加载中…</div>';
+  try{
+    const j=await api('/api/module/cash');
+    let html = `<div class="zz-light-row ${j.light||''}"><div class="t">${j.light_zh||'—'}</div>
+      <div class="m">数据日 ${j.as_of||'—'} · 建议发薪日 ${j.pay_date||'—'}</div></div>`;
+    html += kpiHtml(j.kpis);
+    if((j.companies||[]).length){
+      html += `<div style="font-weight:700;margin:12px 0 6px;color:#111827">六公司（截至 ${j.as_of||'—'}）</div>`;
+      html += j.companies.map(c=>`<div class="zz-list-item">
+        <div class="t">${c.id} · ${c.full||''}</div>
+        <div class="m">现金 ${c.cash} · 承兑 ${c.acceptance}<br/>应收 ${c.receivables} · 应付 ${c.payables}</div>
+      </div>`).join('');
+    }
+    (j.advice||[]).forEach(a=>{ html += `<div class="zz-hint" style="margin-top:8px">· ${a}</div>`; });
+    html += `<div class="zz-hint" style="margin-top:12px">${j.hint||''}</div>`;
+    $('cashBody').innerHTML=html;
+  }catch(e){ $('cashBody').innerHTML=`<div class="zz-err">${e.message}</div>`; }
+}
+
+$('btnScan').onclick=()=>{ if(hasNative()) window.ZezongNative.smartScan(); else fallbackPick('image/*'); };
+$('btnImpImg').onclick=()=>openSheet('sheetImg');
+$('btnImpDoc').onclick=()=>openSheet('sheetDoc');
+$('pickWxImg').onclick=()=>{ if(hasNative()) window.ZezongNative.importWechatImage(); else fallbackPick('image/*'); };
+$('pickAlbum').onclick=()=>{ if(hasNative()) window.ZezongNative.importAlbum(); else fallbackPick('image/*'); };
+$('pickWxDoc').onclick=()=>{ if(hasNative()) window.ZezongNative.importWechatDoc(); else fallbackPick('application/pdf,*/*'); };
+$('pickFiles').onclick=()=>{ if(hasNative()) window.ZezongNative.importDocument(); else fallbackPick('application/pdf,image/*'); };
+$('btnStamp').onclick=async()=>{
+  $('msg').textContent=''; $('err').textContent=''; $('dl').classList.add('hidden');
+  if(!pendingFile){ $('err').textContent='请先导入合同'; return; }
+  const seal_id=$('seal').value||selectedSeal;
+  if(!seal_id){ $('err').textContent='请先选章'; return; }
+  $('btnStamp').disabled=true; $('btnStamp').textContent='盖章中…';
+  try{
+    const j=await api('/api/stamp',{method:'POST',body:JSON.stringify({seal_id,filename:pendingFile.name,data_b64:pendingFile.data_b64})});
+    $('msg').textContent='搞定了：'+j.name;
+    $('dl').href=j.download_url; $('dl').download=j.name; $('dl').textContent='下载 '+j.name; $('dl').classList.remove('hidden');
+  }catch(e){ $('err').textContent=e.message; }
+  finally{ $('btnStamp').disabled=false; $('btnStamp').textContent='一键盖章'; }
+};
+
+(async()=>{
+  if(window.ZZ_SEAL_ONLY){
+    const t=$('loginBrandTitle'); if(t) t.textContent='合同盖章';
+    const s=$('loginBrandSub'); if(s) s.textContent='集团常用章已内置 · 登录后即可盖章';
+    const b=$('btnLogin'); if(b) b.textContent='进入盖章';
+    const back=$('backFromSeal'); if(back){ back.style.visibility='hidden'; }
+  }
+  await loadUsers();
+  if(token){ try{ await afterLogin(); }catch(_){ token=''; sessionStorage.removeItem('zezong_token'); } }
+})();
+</script>
+<style>
+.tab-pane { display:none; }
+.tab-pane.on { display:block; }
+</style>
+</body>
+</html>

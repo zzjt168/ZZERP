@@ -1,0 +1,61 @@
+# —— 大缓存 / 虚拟环境（禁止进库）——
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.DS_Store
+Thumbs.db
+
+# —— 运行时数据 / 密钥 ——
+*.local.json
+*.local.txt
+*.local.env
+.env
+.env.*
+!.env.example
+config.json
+data/*.db
+data/**/*.db
+*.db-journal
+*.sqlite3
+
+# —— 临时 / 浏览器抓取档案 ——
+tmp/
+logs/
+*.log
+/tmp/
+
+# —— 构建产物 ——
+dist/
+mobile/**/build/
+mobile/**/DerivedData/
+mobile/**/.gradle/
+mobile/**/node_modules/
+mobile/**/*.apk
+mobile/**/*.ipa
+mobile/**/*.app
+mobile/ios-*/build/
+*.xcuserstate
+xcuserdata/
+
+# —— 截图/学习素材（体积大，留本机）——
+docs/graspishop-shots/
+docs/**/*.mp4
+docs/**/*.mov
+
+# —— iOS 签名密钥 ——
+mobile/ios-seal/signing/*.key
+mobile/ios-seal/signing/*.p12
+mobile/ios-seal/signing/*.p8
+mobile/ios-seal/signing/asc.env
+
+# —— 本地记忆草稿（可选）——
+memory/*.local.md
+
+# marathon runtime logs
+docs/MARATHON_*.log
+*.log

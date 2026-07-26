@@ -1,0 +1,693 @@
+"""商品档案（对齐管家婆 iShop 商品信息 / 编辑商品）。"""
+from __future__ import annotations
+
+import json
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Iterator
+
+from .erp_store import erp_db_path
+
+GOODS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS product_categories (
+  id INTEGER PRIMARY KEY,
+  parent_id INTEGER NOT NULL DEFAULT 0,
+  name TEXT NOT NULL,
+  level INTEGER NOT NULL DEFAULT 1,
+  name_path TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS product_units (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_id INTEGER NOT NULL,
+  unit_name TEXT NOT NULL,
+  rate REAL NOT NULL DEFAULT 1,
+  is_base INTEGER NOT NULL DEFAULT 0,
+  gjp_sid INTEGER,
+  UNIQUE(product_id, unit_name),
+  FOREIGN KEY(product_id) REFERENCES products(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS product_prices (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_id INTEGER NOT NULL,
+  unit_name TEXT NOT NULL,
+  price_id INTEGER NOT NULL,
+  price_name TEXT NOT NULL,
+  price_value REAL NOT NULL DEFAULT 0,
+  UNIQUE(product_id, unit_name, price_id),
+  FOREIGN KEY(product_id) REFERENCES products(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS product_bounds (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_id INTEGER NOT NULL,
+  warehouse TEXT NOT NULL DEFAULT '所有仓库',
+  warehouse_id INTEGER NOT NULL DEFAULT 0,
+  lower_qty REAL NOT NULL DEFAULT 0,
+  upper_qty REAL NOT NULL DEFAULT 0,
+  UNIQUE(product_id, warehouse_id),
+  FOREIGN KEY(product_id) REFERENCES products(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS product_stock_wh (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_id INTEGER NOT NULL,
+  warehouse TEXT NOT NULL,
+  warehouse_id INTEGER NOT NULL DEFAULT 0,
+  qty REAL NOT NULL DEFAULT 0,
+  cost REAL NOT NULL DEFAULT 0,
+  UNIQUE(product_id, warehouse_id),
+  FOREIGN KEY(product_id) REFERENCES products(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_pcat_parent ON product_categories(parent_id);
+CREATE INDEX IF NOT EXISTS idx_punit_pid ON product_units(product_id);
+CREATE INDEX IF NOT EXISTS idx_pprice_pid ON product_prices(product_id);
+"""
+
+# sync/goods 压缩字段 → 语义（对照 GoodsDetail）
+SYNC_MAP = {
+    "a": "gjp_id",
+    "b": "sku",
+    "c": "name",
+    "d": "use_multi_unit",
+    "e": "mem_code",
+    "f": "is_stop",
+    "g": "image",
+    "j": "barcode",
+    "u": "unit",
+    "k": "category",
+    "r": "note",
+    "w": "spec",
+    "x": "model",
+    "v": "brand",
+}
+
+
+class GoodsStore:
+    def __init__(self, cfg: dict[str, Any] | None = None) -> None:
+        self.cfg = cfg or {}
+        self.path = erp_db_path(self.cfg)
+        self._init()
+
+    def _init(self) -> None:
+        with self._conn() as con:
+            con.executescript(GOODS_SCHEMA)
+            cols = {r[1] for r in con.execute("PRAGMA table_info(products)").fetchall()}
+            for col, decl in (
+                ("gjp_id", "INTEGER"),
+                ("barcode", "TEXT"),
+                ("mem_code", "TEXT"),
+                ("category", "TEXT"),
+                ("category_id", "INTEGER"),
+                ("supplier", "TEXT"),
+                ("supplier_id", "INTEGER"),
+                ("brand", "TEXT"),
+                ("spec", "TEXT"),
+                ("model", "TEXT"),
+                ("goods_type", "TEXT DEFAULT '普通商品'"),
+                ("is_stop", "INTEGER NOT NULL DEFAULT 0"),
+                ("use_multi_unit", "INTEGER NOT NULL DEFAULT 0"),
+                ("image", "TEXT"),
+                ("trade_price", "REAL NOT NULL DEFAULT 0"),
+                ("stock_qty", "REAL NOT NULL DEFAULT 0"),
+                ("updated_at", "TEXT"),
+            ):
+                if col not in cols:
+                    con.execute(f"ALTER TABLE products ADD COLUMN {col} {decl}")
+
+    @contextmanager
+    def _conn(self) -> Iterator[sqlite3.Connection]:
+        con = sqlite3.connect(str(self.path))
+        con.row_factory = sqlite3.Row
+        con.execute("PRAGMA foreign_keys = ON")
+        try:
+            yield con
+            con.commit()
+        finally:
+            con.close()
+
+    def _now(self) -> str:
+        return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    def upsert_categories(self, rows: list[dict[str, Any]]) -> int:
+        n = 0
+        with self._conn() as con:
+            for r in rows:
+                cid = int(r.get("CID") if r.get("CID") is not None else r.get("id") or 0)
+                name = str(r.get("CName") or r.get("name") or "").strip()
+                if not name and cid == 0:
+                    name = "未分类"
+                if not name:
+                    continue
+                con.execute(
+                    """INSERT INTO product_categories(id,parent_id,name,level,name_path,sort_order)
+                       VALUES(?,?,?,?,?,?)
+                       ON CONFLICT(id) DO UPDATE SET
+                         parent_id=excluded.parent_id, name=excluded.name,
+                         level=excluded.level, name_path=excluded.name_path,
+                         sort_order=excluded.sort_order""",
+                    (
+                        cid,
+                        int(r.get("ParID") or r.get("parent_id") or 0),
+                        name,
+                        int(r.get("CLevel") or r.get("level") or 1),
+                        str(r.get("NameLine") or r.get("name_path") or name),
+                        int(r.get("COrder") or r.get("sort_order") or 0),
+                    ),
+                )
+                n += 1
+        return n
+
+    def list_categories(self) -> list[dict[str, Any]]:
+        """按管家婆树序返回：父类 → 其子类（同级再按 sort_order）。"""
+        with self._conn() as con:
+            rows = [dict(r) for r in con.execute("SELECT * FROM product_categories").fetchall()]
+        by_parent: dict[int, list[dict[str, Any]]] = {}
+        for r in rows:
+            pid = int(r.get("parent_id") or 0)
+            by_parent.setdefault(pid, []).append(r)
+        for lst in by_parent.values():
+            lst.sort(key=lambda x: (int(x.get("sort_order") or 0), int(x.get("id") or 0)))
+
+        out: list[dict[str, Any]] = []
+
+        def walk(parent_id: int) -> None:
+            for r in by_parent.get(parent_id, []):
+                out.append(r)
+                walk(int(r.get("id") or 0))
+
+        # 根：parent_id=0；未分类(id=0)若存在放最后
+        roots = by_parent.get(0, [])
+        roots_main = [r for r in roots if int(r.get("id") or 0) != 0]
+        roots_uncat = [r for r in roots if int(r.get("id") or 0) == 0]
+        for r in roots_main:
+            out.append(r)
+            walk(int(r.get("id") or 0))
+        out.extend(roots_uncat)
+        return out
+
+    def category_report(self) -> dict[str, Any]:
+        """商品分类报表：树序 + 商品数（按 category 名匹配）。"""
+        cats = self.list_categories()
+        with self._conn() as con:
+            cnt_rows = con.execute(
+                """
+                SELECT TRIM(COALESCE(category,'')) AS cat, COUNT(*) AS n
+                FROM products
+                GROUP BY TRIM(COALESCE(category,''))
+                """
+            ).fetchall()
+        cnt = {str(r["cat"] or ""): int(r["n"] or 0) for r in cnt_rows}
+        rows = []
+        for c in cats:
+            name = str(c.get("name") or c.get("classname") or "").strip()
+            if not name:
+                continue
+            n = int(cnt.get(name) or 0)
+            # 含子类名精确匹配不够时，用前缀粗算
+            if n == 0:
+                n = sum(v for k, v in cnt.items() if k.startswith(name))
+            rows.append(
+                {
+                    "id": c.get("id"),
+                    "name": name,
+                    "parent_id": c.get("parent_id") or 0,
+                    "sort_order": c.get("sort_order") or 0,
+                    "product_count": n,
+                }
+            )
+        uncat = int(cnt.get("") or 0)
+        if uncat:
+            rows.append({"id": 0, "name": "（未填分类）", "parent_id": 0, "sort_order": 99999, "product_count": uncat})
+        return {
+            "ok": True,
+            "title": "商品分类",
+            "columns": ["分类", "商品数", "父级ID"],
+            "rows": rows,
+            "note": "分类来自商品档案；点分类可回商品列表筛选（工作台→商品）。",
+        }
+
+    def upsert_from_list_row(self, r: dict[str, Any]) -> int:
+        """BaseInfo.GoodsListPC 一行。"""
+        sku = str(r.get("goodscode") or r.get("sku") or "").strip()
+        name = str(r.get("goodsname") or r.get("name") or "").strip()
+        if not sku and not name:
+            return 0
+        if not sku:
+            sku = name
+        gjp_id = int(r.get("goodsid") or r.get("gjp_id") or 0) or None
+        stock = float(r.get("storeqty") if r.get("storeqty") is not None else r.get("stock_qty") or 0)
+        unit = str(r.get("goodsunit") or r.get("unit") or "PCS")
+        raw_stop = r.get("isstop")
+        if raw_stop is None:
+            raw_stop = r.get("statetext")
+        stop_s = str(raw_stop if raw_stop is not None else "0").strip().lower()
+        if stop_s in {"1", "true", "停用", "stop", "yes"}:
+            is_stop = 1
+        elif stop_s in {"0", "false", "启用", "enable", "no", ""}:
+            is_stop = 0
+        else:
+            try:
+                is_stop = 1 if int(float(stop_s)) else 0
+            except (TypeError, ValueError):
+                is_stop = 0
+        cat = str(r.get("classname") or r.get("category") or "").strip()
+        with self._conn() as con:
+            exist = None
+            if gjp_id:
+                exist = con.execute("SELECT id FROM products WHERE gjp_id=?", (gjp_id,)).fetchone()
+            if not exist:
+                exist = con.execute("SELECT id FROM products WHERE sku=?", (sku,)).fetchone()
+            def _f(key: str, *alts: str) -> float:
+                for k in (key, *alts):
+                    if r.get(k) is None or r.get(k) == "":
+                        continue
+                    try:
+                        return float(r.get(k))
+                    except (TypeError, ValueError):
+                        continue
+                return 0.0
+
+            cost = _f("costprice", "price_1", "cost")
+            price = _f("saleprice", "price_2", "price")
+            trade = _f("tradeprice", "price_3", "trade_price")
+            vals = dict(
+                sku=sku,
+                name=name or sku,
+                unit=unit,
+                barcode=str(r.get("barcode") or ""),
+                category=cat,
+                supplier=str(r.get("supname") or ""),
+                is_stop=is_stop,
+                stock_qty=stock,
+                image=str(r.get("goodsimage") or r.get("image") or ""),
+                use_multi_unit=int(r.get("usesku2") or 0),
+                updated_at=self._now(),
+                gjp_id=gjp_id,
+                cost=cost,
+                price=price,
+                trade_price=trade,
+                spec=str(r.get("extend_info2") or r.get("spec") or ""),
+                model=str(r.get("extend_info3") or r.get("model") or ""),
+                note=str(r.get("remarks") or r.get("note") or ""),
+            )
+            if exist:
+                pid = int(exist["id"])
+                con.execute(
+                    """UPDATE products SET name=?, unit=?, barcode=?, category=?, supplier=?,
+                       is_stop=?, stock_qty=?, image=?, use_multi_unit=?, updated_at=?, gjp_id=COALESCE(?, gjp_id),
+                       cost=CASE WHEN ?>0 THEN ? ELSE cost END,
+                       price=CASE WHEN ?>0 THEN ? ELSE price END,
+                       trade_price=CASE WHEN ?>0 THEN ? ELSE trade_price END,
+                       spec=CASE WHEN ?!='' THEN ? ELSE spec END,
+                       model=CASE WHEN ?!='' THEN ? ELSE model END,
+                       note=CASE WHEN ?!='' THEN ? ELSE note END
+                       WHERE id=?""",
+                    (
+                        vals["name"], vals["unit"], vals["barcode"], vals["category"], vals["supplier"],
+                        vals["is_stop"], vals["stock_qty"], vals["image"], vals["use_multi_unit"],
+                        vals["updated_at"], vals["gjp_id"],
+                        vals["cost"], vals["cost"], vals["price"], vals["price"],
+                        vals["trade_price"], vals["trade_price"],
+                        vals["spec"], vals["spec"], vals["model"], vals["model"],
+                        vals["note"], vals["note"], pid,
+                    ),
+                )
+            else:
+                con.execute(
+                    """INSERT INTO products(sku,name,unit,cost,price,note,created_at,gjp_id,barcode,category,
+                       supplier,is_stop,stock_qty,image,use_multi_unit,updated_at,trade_price,spec,model)
+                       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (
+                        vals["sku"], vals["name"], vals["unit"], vals["cost"], vals["price"], vals["note"],
+                        self._now(), vals["gjp_id"], vals["barcode"], vals["category"], vals["supplier"],
+                        vals["is_stop"], vals["stock_qty"], vals["image"], vals["use_multi_unit"],
+                        vals["updated_at"], vals["trade_price"], vals["spec"], vals["model"],
+                    ),
+                )
+                pid = int(con.execute("SELECT last_insert_rowid()").fetchone()[0])
+            # mirror stock into inventory
+            con.execute(
+                "INSERT INTO inventory(product_id,warehouse,qty,updated_at) VALUES(?,?,?,?) "
+                "ON CONFLICT(product_id, warehouse) DO UPDATE SET qty=excluded.qty, updated_at=excluded.updated_at",
+                (pid, str(r.get("storename") or "默认仓"), stock, self._now()),
+            )
+            return pid
+
+    def upsert_from_sync_row(self, r: dict[str, Any]) -> int:
+        mapped = {SYNC_MAP[k]: r[k] for k in SYNC_MAP if k in r}
+        return self.upsert_from_list_row(
+            {
+                "goodsid": mapped.get("gjp_id"),
+                "goodscode": mapped.get("sku"),
+                "goodsname": mapped.get("name"),
+                "goodsunit": mapped.get("unit"),
+                "barcode": mapped.get("barcode"),
+                "classname": mapped.get("category"),
+                "isstop": mapped.get("is_stop"),
+                "goodsimage": mapped.get("image"),
+                "usesku2": mapped.get("use_multi_unit"),
+                "storeqty": 0,
+            }
+        )
+
+    def apply_detail(self, detail: dict[str, Any]) -> dict[str, Any]:
+        """GoodsDetail RetObject。"""
+        gjp_id = int(detail.get("GoodsID") or 0)
+        sku = str(detail.get("GoodsCode") or "").strip()
+        name = str(detail.get("GoodsName") or "").strip()
+        if not sku:
+            raise ValueError("缺少货号")
+        # prices from base unit
+        cost = 0.0
+        sale = 0.0
+        trade = 0.0
+        bounds = detail.get("BoundPriceSimpleList") or []
+        units_meta = []
+        new_unit = detail.get("NewUnit") or {}
+        base_name = str(new_unit.get("Name") or detail.get("GoodsUnit") or "PCS")
+        units_meta.append({"unit_name": base_name, "rate": 1.0, "is_base": 1, "gjp_sid": new_unit.get("BaseID")})
+        for it in new_unit.get("Items") or []:
+            if not it.get("Used", True):
+                continue
+            units_meta.append(
+                {
+                    "unit_name": str(it.get("Name") or ""),
+                    "rate": float(it.get("Rate") or 1),
+                    "is_base": 0,
+                    "gjp_sid": it.get("SID"),
+                }
+            )
+        # map SKUIDStr last segment to unit
+        sid_to_unit = {int(u["gjp_sid"]): u["unit_name"] for u in units_meta if u.get("gjp_sid")}
+        price_rows = []
+        bound_rows = []
+        for bp in bounds:
+            skustr = str(bp.get("SKUIDStr") or "")
+            sid = 0
+            parts = skustr.split("_")
+            if parts:
+                try:
+                    sid = int(parts[-1])
+                except ValueError:
+                    sid = 0
+            uname = sid_to_unit.get(sid) or (base_name if sid == 0 or sid == int(new_unit.get("BaseID") or 0) else str(sid))
+            if sid == int(new_unit.get("BaseID") or -1) or skustr.endswith(f"_{new_unit.get('BaseID')}"):
+                uname = base_name
+            for p in bp.get("GoodsPriceSimpleList") or []:
+                pid = int(p.get("PriceID") or 0)
+                pval = float(p.get("PriceValue") or 0)
+                pname = {1: "进价", 2: "零售价", 3: "批发价"}.get(pid, f"价格{pid}")
+                # try from GoodsBasicInfo
+                for pt in ((detail.get("GoodsBasicInfo") or {}).get("PriceTypeSimpleList") or []):
+                    if int(pt.get("PriceID") or 0) == pid:
+                        pname = str(pt.get("PriceName") or pname)
+                price_rows.append({"unit_name": uname, "price_id": pid, "price_name": pname, "price_value": pval})
+                if uname == base_name or sid == int(new_unit.get("BaseID") or 0):
+                    if pid == 1:
+                        cost = pval
+                    elif pid == 2:
+                        sale = pval
+                    elif pid == 3:
+                        trade = pval
+            for b in bp.get("GoodsBoundSimpleList") or []:
+                bound_rows.append(
+                    {
+                        "warehouse_id": int(b.get("StoreID") or 0),
+                        "warehouse": "所有仓库" if int(b.get("StoreID") or 0) == 0 else f"仓{b.get('StoreID')}",
+                        "lower_qty": float(b.get("LowerQty") or 0),
+                        "upper_qty": float(b.get("UpperQty") or 0),
+                    }
+                )
+
+        # 详情不含列表库存：保留已有 stock_qty，勿用 0 覆盖
+        keep_stock = None
+        with self._conn() as con:
+            if gjp_id:
+                ex = con.execute("SELECT stock_qty FROM products WHERE gjp_id=?", (gjp_id,)).fetchone()
+            else:
+                ex = None
+            if not ex:
+                ex = con.execute("SELECT stock_qty FROM products WHERE sku=?", (sku,)).fetchone()
+            if ex and ex["stock_qty"] is not None:
+                keep_stock = float(ex["stock_qty"])
+        list_row = {
+            "goodsid": gjp_id,
+            "goodscode": sku,
+            "goodsname": name,
+            "goodsunit": base_name,
+            "barcode": detail.get("BarCode"),
+            "classname": detail.get("ClassNameStr"),
+            "supname": detail.get("SupName"),
+            "isstop": int(detail.get("IsStop") or 0),
+            "usesku2": int(detail.get("UseSKU2") or 0),
+            "goodsimage": (detail.get("GoodsImgSimpleList") or [{}])[0].get("ImgName") if detail.get("GoodsImgSimpleList") else "",
+            "storeqty": keep_stock if keep_stock is not None else 0,
+        }
+        pid = self.upsert_from_list_row(list_row)
+        with self._conn() as con:
+            con.execute(
+                """UPDATE products SET cost=?, price=?, trade_price=?, mem_code=?, brand=?, spec=?, model=?,
+                   note=?, category_id=?, supplier=?, goods_type=?, use_multi_unit=?, updated_at=? WHERE id=?""",
+                (
+                    cost,
+                    sale,
+                    trade,
+                    str(detail.get("MemCode") or ""),
+                    str(detail.get("BrandName") or ""),
+                    str(detail.get("Extend_Info2") or ""),
+                    str(detail.get("Extend_Info3") or ""),
+                    str(detail.get("Remarks") or ""),
+                    int(detail.get("ClassID") or 0) or None,
+                    str(detail.get("SupName") or ""),
+                    "普通商品" if int(detail.get("GoodsType") or 0) == 0 else f"类型{detail.get('GoodsType')}",
+                    int(detail.get("UseSKU2") or 0),
+                    self._now(),
+                    pid,
+                ),
+            )
+            con.execute("DELETE FROM product_units WHERE product_id=?", (pid,))
+            for u in units_meta:
+                if not u["unit_name"]:
+                    continue
+                con.execute(
+                    """INSERT INTO product_units(product_id,unit_name,rate,is_base,gjp_sid)
+                       VALUES(?,?,?,?,?)""",
+                    (pid, u["unit_name"], u["rate"], u["is_base"], u.get("gjp_sid")),
+                )
+            con.execute("DELETE FROM product_prices WHERE product_id=?", (pid,))
+            for p in price_rows:
+                con.execute(
+                    """INSERT INTO product_prices(product_id,unit_name,price_id,price_name,price_value)
+                       VALUES(?,?,?,?,?)""",
+                    (pid, p["unit_name"], p["price_id"], p["price_name"], p["price_value"]),
+                )
+            con.execute("DELETE FROM product_bounds WHERE product_id=?", (pid,))
+            for b in bound_rows:
+                con.execute(
+                    """INSERT INTO product_bounds(product_id,warehouse,warehouse_id,lower_qty,upper_qty)
+                       VALUES(?,?,?,?,?)""",
+                    (pid, b["warehouse"], b["warehouse_id"], b["lower_qty"], b["upper_qty"]),
+                )
+        return self.get_product(pid)
+
+    def get_product(self, product_id: int) -> dict[str, Any]:
+        with self._conn() as con:
+            row = con.execute("SELECT * FROM products WHERE id=?", (product_id,)).fetchone()
+            if not row:
+                raise KeyError(f"商品不存在: {product_id}")
+            units = con.execute(
+                "SELECT * FROM product_units WHERE product_id=? ORDER BY is_base DESC, rate",
+                (product_id,),
+            ).fetchall()
+            prices = con.execute(
+                "SELECT * FROM product_prices WHERE product_id=? ORDER BY unit_name, price_id",
+                (product_id,),
+            ).fetchall()
+            bounds = con.execute(
+                "SELECT * FROM product_bounds WHERE product_id=?", (product_id,)
+            ).fetchall()
+            stocks = con.execute(
+                "SELECT * FROM product_stock_wh WHERE product_id=?", (product_id,)
+            ).fetchall()
+        out = dict(row)
+        out["units"] = [dict(x) for x in units]
+        out["prices"] = [dict(x) for x in prices]
+        out["bounds"] = [dict(x) for x in bounds]
+        out["stocks"] = [dict(x) for x in stocks]
+        out["status_text"] = "停用" if int(out.get("is_stop") or 0) else "启用"
+        return out
+
+    def get_by_sku(self, sku: str) -> dict[str, Any] | None:
+        with self._conn() as con:
+            row = con.execute("SELECT id FROM products WHERE sku=?", (sku,)).fetchone()
+        if not row:
+            return None
+        return self.get_product(int(row["id"]))
+
+    def category_filter_names(self, category: str) -> list[str]:
+        """点父类时含子类名（对齐管家婆：点「端子类」也能看到 TE/JAE 下商品）。"""
+        cat = (category or "").strip()
+        if not cat or cat in {"all", "全部商品", "全部分类"}:
+            return []
+        rows = self.list_categories()
+        by_id = {int(r.get("id") or 0): r for r in rows}
+        by_parent: dict[int, list[dict[str, Any]]] = {}
+        for r in rows:
+            by_parent.setdefault(int(r.get("parent_id") or 0), []).append(r)
+        hit = next((r for r in rows if (r.get("name") or "") == cat), None)
+        names = {cat}
+        if hit:
+            stack = [int(hit.get("id") or 0)]
+            while stack:
+                pid = stack.pop()
+                for ch in by_parent.get(pid, []):
+                    names.add(str(ch.get("name") or ""))
+                    stack.append(int(ch.get("id") or 0))
+            path = str(hit.get("name_path") or "")
+            if path:
+                names.add(path)
+        return [n for n in names if n]
+
+    def list_products(
+        self,
+        *,
+        q: str = "",
+        category: str = "",
+        only_enabled: bool = True,
+        limit: int = 500,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        where_p = ["1=1"]
+        args_p: list[Any] = []
+        if only_enabled:
+            where_p.append("COALESCE(p.is_stop,0)=0")
+        cat_names = self.category_filter_names(category)
+        if cat_names:
+            placeholders = ",".join("?" * len(cat_names))
+            # 精确匹配叶子名，或 path 前缀（少数商品可能写成 端子类/TE）
+            where_p.append(
+                f"(p.category IN ({placeholders}) OR "
+                + " OR ".join(["p.category LIKE ?" for _ in cat_names])
+                + ")"
+            )
+            args_p.extend(cat_names)
+            args_p.extend([f"{n}%" for n in cat_names])
+        if q.strip():
+            where_p.append(
+                "(p.sku LIKE ? OR p.name LIKE ? OR IFNULL(p.barcode,'') LIKE ? OR IFNULL(p.mem_code,'') LIKE ?)"
+            )
+            qq = f"%{q.strip()}%"
+            args_p.extend([qq, qq, qq, qq])
+        sql_where_p = " AND ".join(where_p)
+        with self._conn() as con:
+            total = con.execute(
+                f"SELECT COUNT(*) AS c FROM products p WHERE {sql_where_p}", args_p
+            ).fetchone()["c"]
+            stock_sum = con.execute(
+                f"""SELECT COALESCE(SUM(COALESCE(p.stock_qty,
+                         (SELECT SUM(i2.qty) FROM inventory i2 WHERE i2.product_id=p.id), 0)),0) AS s
+                    FROM products p
+                    WHERE {sql_where_p}""",
+                args_p,
+            ).fetchone()["s"]
+            rows = con.execute(
+                f"""SELECT p.id, p.sku, p.name, p.unit, p.cost, p.price, p.trade_price, p.barcode, p.category,
+                           p.supplier, p.is_stop,
+                           COALESCE(p.stock_qty,
+                             (SELECT SUM(i2.qty) FROM inventory i2 WHERE i2.product_id=p.id), 0) AS stock_qty,
+                           p.image, p.use_multi_unit, p.note, p.spec, p.brand, p.gjp_id
+                    FROM products p
+                    WHERE {sql_where_p}
+                    ORDER BY p.sku LIMIT ? OFFSET ?""",
+                [*args_p, limit, offset],
+            ).fetchall()
+        items = []
+        for r in rows:
+            d = dict(r)
+            d["status_text"] = "停用" if int(d.get("is_stop") or 0) else "启用"
+            items.append(d)
+        return {"total": int(total), "stock_sum": float(stock_sum or 0), "rows": items}
+
+    def save_product(self, data: dict[str, Any]) -> dict[str, Any]:
+        """网页编辑保存（基础信息 + 可选多单位/价格）。"""
+        pid = int(data.get("id") or 0)
+        sku = str(data.get("sku") or "").strip()
+        name = str(data.get("name") or "").strip()
+        if not sku or not name:
+            raise ValueError("货号和品名必填")
+        with self._conn() as con:
+            if pid:
+                con.execute(
+                    """UPDATE products SET sku=?, name=?, unit=?, barcode=?, mem_code=?, category=?,
+                       supplier=?, brand=?, spec=?, model=?, note=?, cost=?, price=?, trade_price=?,
+                       is_stop=?, use_multi_unit=?, goods_type=?, updated_at=? WHERE id=?""",
+                    (
+                        sku, name, str(data.get("unit") or "PCS"), str(data.get("barcode") or ""),
+                        str(data.get("mem_code") or ""), str(data.get("category") or ""),
+                        str(data.get("supplier") or ""), str(data.get("brand") or ""),
+                        str(data.get("spec") or ""), str(data.get("model") or ""),
+                        str(data.get("note") or ""), float(data.get("cost") or 0),
+                        float(data.get("price") or 0), float(data.get("trade_price") or 0),
+                        int(data.get("is_stop") or 0), int(data.get("use_multi_unit") or 0),
+                        str(data.get("goods_type") or "普通商品"), self._now(), pid,
+                    ),
+                )
+            else:
+                con.execute(
+                    """INSERT INTO products(sku,name,unit,cost,price,note,created_at,barcode,mem_code,category,
+                       supplier,brand,spec,model,trade_price,is_stop,use_multi_unit,goods_type,updated_at,stock_qty)
+                       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)""",
+                    (
+                        sku, name, str(data.get("unit") or "PCS"), float(data.get("cost") or 0),
+                        float(data.get("price") or 0), str(data.get("note") or ""), self._now(),
+                        str(data.get("barcode") or ""), str(data.get("mem_code") or ""),
+                        str(data.get("category") or ""), str(data.get("supplier") or ""),
+                        str(data.get("brand") or ""), str(data.get("spec") or ""),
+                        str(data.get("model") or ""), float(data.get("trade_price") or 0),
+                        int(data.get("is_stop") or 0), int(data.get("use_multi_unit") or 0),
+                        str(data.get("goods_type") or "普通商品"), self._now(),
+                    ),
+                )
+                pid = int(con.execute("SELECT last_insert_rowid()").fetchone()[0])
+            if isinstance(data.get("units"), list):
+                con.execute("DELETE FROM product_units WHERE product_id=?", (pid,))
+                for u in data["units"]:
+                    if not isinstance(u, dict) or not u.get("unit_name"):
+                        continue
+                    con.execute(
+                        "INSERT INTO product_units(product_id,unit_name,rate,is_base) VALUES(?,?,?,?)",
+                        (pid, u["unit_name"], float(u.get("rate") or 1), int(u.get("is_base") or 0)),
+                    )
+            if isinstance(data.get("prices"), list):
+                con.execute("DELETE FROM product_prices WHERE product_id=?", (pid,))
+                for p in data["prices"]:
+                    if not isinstance(p, dict):
+                        continue
+                    con.execute(
+                        """INSERT INTO product_prices(product_id,unit_name,price_id,price_name,price_value)
+                           VALUES(?,?,?,?,?)""",
+                        (
+                            pid, str(p.get("unit_name") or "PCS"), int(p.get("price_id") or 0),
+                            str(p.get("price_name") or ""), float(p.get("price_value") or 0),
+                        ),
+                    )
+            if isinstance(data.get("bounds"), list):
+                con.execute("DELETE FROM product_bounds WHERE product_id=?", (pid,))
+                for b in data["bounds"]:
+                    if not isinstance(b, dict):
+                        continue
+                    con.execute(
+                        """INSERT INTO product_bounds(product_id,warehouse,warehouse_id,lower_qty,upper_qty)
+                           VALUES(?,?,?,?,?)""",
+                        (
+                            pid, str(b.get("warehouse") or "所有仓库"), int(b.get("warehouse_id") or 0),
+                            float(b.get("lower_qty") or 0), float(b.get("upper_qty") or 0),
+                        ),
+                    )
+        return self.get_product(pid)

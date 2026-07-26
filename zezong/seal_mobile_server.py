@@ -1,0 +1,566 @@
+"""泽众智管 · 手机端 HTTP 服务（本机，华为鸿蒙 WebView / 浏览器可用）。
+
+用法：
+  python -m zezong.seal_mobile_server
+  adb reverse tcp:8765 tcp:8765   # 数据线时手机访问 127.0.0.1:8765
+
+九宫格按登录人部门/权限过滤；合同盖章写 `_系统/印章/`；工作汇报写资料库「工作汇报/」。
+"""
+from __future__ import annotations
+
+import base64
+import datetime as _dt
+import json
+import mimetypes
+import re
+import secrets
+import tempfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+from .auth_passwords import passwords_enabled, verify_password
+from .config import load_config
+from .seal_stamp import list_seals, output_dir, resolve_seal_path, stamp_image_file, stamp_pdf_file
+
+HOST = "0.0.0.0"
+PORT = 8765
+
+HTML_PATH = Path(__file__).resolve().parent / "static" / "seal_mobile.html"
+WEB_HTML_PATH = Path(__file__).resolve().parent / "static" / "gjp_web.html"
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+def load_index_html() -> str:
+    """默认进网页端管家婆同款壳；手机旧壳走 /m。"""
+    if WEB_HTML_PATH.exists():
+        return WEB_HTML_PATH.read_text(encoding="utf-8")
+    if HTML_PATH.exists():
+        return HTML_PATH.read_text(encoding="utf-8")
+    return "<h1>缺少 static/gjp_web.html</h1>"
+
+
+def load_mobile_html() -> str:
+    if HTML_PATH.exists():
+        return HTML_PATH.read_text(encoding="utf-8")
+    return "<h1>缺少 static/seal_mobile.html</h1>"
+
+
+def _cfg() -> dict[str, Any]:
+    return load_config()
+
+
+def _reports_dir(cfg: dict[str, Any]) -> Path:
+    return Path(cfg.get("reports_dir") or "/Users/admin/ai-hq/泽众人效管理系统/工作汇报")
+
+
+def _require_module(user: str, module_id: str, cfg: dict[str, Any]) -> str | None:
+    """返回错误文案；None 表示通过。"""
+    from .access import can_view_module
+
+    if not can_view_module(user, module_id, cfg):
+        return "你的岗位暂无此模块权限"
+    return None
+
+
+class SealMobileHandler(BaseHTTPRequestHandler):
+    server_version = "ZezongZhiguan/1.0"
+    # token -> user
+    sessions: dict[str, str] = {}
+
+    def log_message(self, fmt: str, *args: Any) -> None:  # quieter
+        print("[zezong-mobile]", fmt % args)
+
+    def _json(self, code: int, obj: dict[str, Any]) -> None:
+        raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Zezong-Token")
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _html(self, html: str) -> None:
+        raw = html.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+        self.send_header("Pragma", "no-cache")
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _read_json(self) -> dict[str, Any]:
+        n = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(n) if n else b"{}"
+        try:
+            return json.loads(raw.decode("utf-8") or "{}")
+        except Exception:  # noqa: BLE001
+            return {}
+
+    def _user(self) -> str | None:
+        tok = self.headers.get("X-Zezong-Token") or ""
+        return self.sessions.get(tok)
+
+    def do_OPTIONS(self) -> None:  # noqa: N802
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Zezong-Token")
+        self.end_headers()
+
+    def do_GET(self) -> None:  # noqa: N802
+        u = urlparse(self.path)
+        if u.path in {"/", "/index.html", "/web", "/web/"}:
+            self._html(load_index_html())
+            return
+        if u.path in {"/m", "/mobile", "/m/", "/seal", "/seal/"}:
+            # /seal = 合同盖章独立 App 入口（同手机壳 + app=seal）
+            self._html(load_mobile_html())
+            return
+        if u.path.startswith("/static/"):
+            name = Path(u.path).name
+            if ".." in name or not name:
+                self._json(404, {"ok": False, "error": "not found"})
+                return
+            path = STATIC_DIR / name
+            if not path.exists() or not path.is_file():
+                self._json(404, {"ok": False, "error": "not found"})
+                return
+            data = path.read_bytes()
+            ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
+            if name.endswith(".webmanifest"):
+                ctype = "application/manifest+json"
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if u.path in {"/api/health", "/health"}:
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "service": "zezong-mobile",
+                    "port": PORT,
+                    "at": __import__("datetime").datetime.now().isoformat(timespec="seconds"),
+                },
+            )
+            return
+        if u.path == "/api/users":
+            from .access import known_users
+
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "users": known_users(),
+                    "require_password": passwords_enabled(_cfg()),
+                },
+            )
+            return
+        if u.path == "/api/me":
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            from .access import dept_display, roles_of, visible_modules
+            from .erp_rbac import session_rbac
+
+            cfg = _cfg()
+            rbac = session_rbac(user)
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "user": user,
+                    "dept": dept_display(user),
+                    "roles": roles_of(user),
+                    "modules": sorted(visible_modules(user, cfg)),
+                    **rbac,
+                },
+            )
+            return
+        if u.path == "/api/home":
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            from .mobile_modules import dept_sections_for_user
+
+            cfg = _cfg()
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "sections": dept_sections_for_user(user, cfg),
+                },
+            )
+            return
+        # 管家婆 ERP API
+        if u.path.startswith("/api/erp"):
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            from .erp_api import handle_erp_get
+
+            q = parse_qs(u.query or "")
+            self._json(200, handle_erp_get(u.path, q, _cfg(), user))
+            return
+        # OA：通讯录 / 待办 / 审批详情
+        if u.path.startswith("/api/contacts") or u.path.startswith("/api/todo") or u.path.startswith("/api/approve/"):
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            from .oa_api import handle_oa_get
+
+            if handle_oa_get(u.path, user=user, cfg=_cfg(), json_out=self._json):
+                return
+        # 三大模块摘要
+        if u.path in {"/api/module/payroll", "/api/module/sales", "/api/module/cash"}:
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            cfg = _cfg()
+            mid = u.path.rsplit("/", 1)[-1]
+            err = _require_module(user, mid, cfg)
+            if err:
+                self._json(403, {"ok": False, "error": err})
+                return
+            from .mobile_summaries import cash_summary, payroll_summary, sales_summary
+
+            try:
+                if mid == "payroll":
+                    data = payroll_summary(cfg)
+                elif mid == "sales":
+                    data = sales_summary(cfg)
+                else:
+                    data = cash_summary(cfg)
+            except Exception as e:  # noqa: BLE001
+                self._json(500, {"ok": False, "error": str(e)})
+                return
+            if data.get("ok") is False:
+                self._json(400, data)
+                return
+            self._json(200, data)
+            return
+        if u.path == "/api/seals":
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            cfg = _cfg()
+            err = _require_module(user, "seal", cfg)
+            if err:
+                self._json(403, {"ok": False, "error": err})
+                return
+            seals = [
+                {
+                    "id": s.get("id"),
+                    "short": s.get("short") or s.get("name"),
+                    "name": s.get("name"),
+                    "kind": s.get("kind") or "公章",
+                }
+                for s in list_seals(cfg)
+            ]
+            self._json(200, {"ok": True, "seals": seals})
+            return
+        if u.path == "/api/report/mine":
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            cfg = _cfg()
+            err = _require_module(user, "report", cfg)
+            if err:
+                self._json(403, {"ok": False, "error": err})
+                return
+            root = _reports_dir(cfg)
+            files: list[dict[str, Any]] = []
+            if root.exists():
+                # 本人：姓名工作汇报*.xlsx
+                pat = re.compile(re.escape(user) + r"工作汇报")
+                paths = [p for p in root.glob("*.xlsx") if pat.search(p.name)]
+                paths.sort(key=lambda x: x.stat().st_mtime, reverse=True)
+                for fp in paths[:15]:
+                    mtime = _dt.datetime.fromtimestamp(fp.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
+                    files.append({"name": fp.name, "mtime": mtime})
+            self._json(200, {"ok": True, "files": files})
+            return
+        if u.path == "/api/recent":
+            if not self._user():
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            out = output_dir(_cfg())
+            files = []
+            if out.exists():
+                paths = sorted(out.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True)
+                for fp in paths[:20]:
+                    if not fp.is_file() or fp.name.startswith("."):
+                        continue
+                    mtime = _dt.datetime.fromtimestamp(fp.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
+                    files.append(
+                        {
+                            "name": fp.name,
+                            "mtime": mtime,
+                            "download_url": f"/api/download/{fp.name}",
+                        }
+                    )
+            self._json(200, {"ok": True, "files": files})
+            return
+        if u.path == "/api/seal-preview":
+            if not self._user():
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            qs = parse_qs(u.query)
+            sid = (qs.get("id") or [""])[0]
+            path = resolve_seal_path(_cfg(), sid)
+            if not path.exists():
+                self._json(404, {"ok": False, "error": "章不存在"})
+                return
+            data = path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if u.path.startswith("/api/download/"):
+            if not self._user():
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            name = Path(u.path).name
+            path = output_dir(_cfg()) / name
+            if not path.exists() or ".." in name:
+                self._json(404, {"ok": False, "error": "文件不存在"})
+                return
+            data = path.read_bytes()
+            ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        self._json(404, {"ok": False, "error": "not found"})
+
+    def do_POST(self) -> None:  # noqa: N802
+        u = urlparse(self.path)
+        body = self._read_json()
+        if u.path == "/api/login":
+            user = str(body.get("user") or "").strip()
+            password = str(body.get("password") or "")
+            cfg = _cfg()
+            from .access import known_users
+
+            if user not in known_users():
+                self._json(403, {"ok": False, "error": "账号不存在"})
+                return
+            if passwords_enabled(cfg) and not verify_password(user, password, cfg):
+                self._json(403, {"ok": False, "error": "账号或密码不对"})
+                return
+            tok = secrets.token_hex(16)
+            self.sessions[tok] = user
+            self._json(200, {"ok": True, "token": tok, "user": user})
+            return
+        if u.path.startswith("/api/erp"):
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            from .erp_api import handle_erp_post
+
+            self._json(200, handle_erp_post(u.path, body if isinstance(body, dict) else {}, _cfg(), user))
+            return
+        # OA POST
+        if u.path.startswith("/api/todo/") or u.path.startswith("/api/approve/"):
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            from .oa_api import handle_oa_post
+
+            if handle_oa_post(u.path, body, user=user, cfg=_cfg(), json_out=self._json):
+                return
+        if u.path == "/api/report/submit":
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            cfg = _cfg()
+            err = _require_module(user, "report", cfg)
+            if err:
+                self._json(403, {"ok": False, "error": err})
+                return
+            items_raw = body.get("items") or []
+            if isinstance(items_raw, str):
+                items = [ln.strip() for ln in items_raw.splitlines() if ln.strip()]
+            else:
+                items = [str(x).strip() for x in items_raw if str(x).strip()]
+            extra = str(body.get("extra") or "").strip()
+            if extra:
+                items.append(extra)
+            if not items:
+                self._json(400, {"ok": False, "error": "请至少写一条工作内容"})
+                return
+            date_s = str(body.get("date") or "").strip() or _dt.date.today().isoformat()
+            try:
+                _dt.date.fromisoformat(date_s)
+            except ValueError:
+                self._json(400, {"ok": False, "error": "日期格式不对"})
+                return
+            from .access import dept_display, roles_of
+            from .report_excel import write_person_report_xlsx, _find_template
+            from .wechat_report_parse import PersonReport
+
+            dept = dept_display(user) or ""
+            title = "、".join(roles_of(user)[:2])
+            report = PersonReport(
+                person_name=user,
+                report_date=date_s,
+                items=items,
+                raw="\n".join(items),
+            )
+            root = _reports_dir(cfg)
+            root.mkdir(parents=True, exist_ok=True)
+            d = _dt.date.fromisoformat(date_s)
+            fname = f"{user}工作汇报{d.year}.{d.month}.{d.day}.xlsx"
+            out_path = root / fname
+            template = _find_template(root)
+            write_person_report_xlsx(
+                report,
+                out_path,
+                template_path=template,
+                dept=dept,
+                title=title,
+            )
+            # also day index under 群日报
+            day_dir = root / "群日报" / date_s
+            day_dir.mkdir(parents=True, exist_ok=True)
+            write_person_report_xlsx(
+                report,
+                day_dir / fname,
+                template_path=template,
+                dept=dept,
+                title=title,
+            )
+            index = day_dir / "名单.txt"
+            lines: list[str] = []
+            if index.exists():
+                lines = [ln for ln in index.read_text(encoding="utf-8").splitlines() if ln.strip()]
+            # replace same person line
+            key = user + "\t"
+            lines = [ln for ln in lines if not ln.startswith(key)]
+            lines.append(f"{user}\t{len(items)}条")
+            index.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+            # raw audit trail
+            raw_dir = root / "_原始粘贴"
+            raw_dir.mkdir(parents=True, exist_ok=True)
+            stamp = _dt.datetime.now().strftime("%Y%m%d_%H%M%S")
+            blob = f"{user}工作汇报{d.year}.{d.month}.{d.day}\n" + "\n".join(
+                f"{i+1}、{it}" for i, it in enumerate(items)
+            )
+            (raw_dir / f"mobile_{user}_{stamp}.txt").write_text(blob, encoding="utf-8")
+
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "file": fname,
+                    "path": str(out_path),
+                    "items": len(items),
+                    "date": date_s,
+                },
+            )
+            return
+        if u.path == "/api/stamp":
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            cfg = _cfg()
+            err = _require_module(user, "seal", cfg)
+            if err:
+                self._json(403, {"ok": False, "error": err})
+                return
+            seal_id = str(body.get("seal_id") or "")
+            filename = str(body.get("filename") or "contract.bin")
+            b64 = str(body.get("data_b64") or "")
+            if not seal_id or not b64:
+                self._json(400, {"ok": False, "error": "缺少章或文件"})
+                return
+            try:
+                raw = base64.b64decode(b64)
+            except Exception:  # noqa: BLE001
+                self._json(400, {"ok": False, "error": "文件解码失败"})
+                return
+            if len(raw) > 40 * 1024 * 1024:
+                self._json(400, {"ok": False, "error": "文件太大（限40MB）"})
+                return
+            seal_path = resolve_seal_path(cfg, seal_id)
+            suffix = Path(filename).suffix.lower() or ".bin"
+            with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+                tmp.write(raw)
+                src = Path(tmp.name)
+            try:
+                if suffix == ".pdf":
+                    out = stamp_pdf_file(src, cfg, seal_path=seal_path, pages="last")
+                elif suffix in {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".heic"}:
+                    out = stamp_image_file(src, cfg, seal_path=seal_path, enhance="scan")
+                else:
+                    self._json(400, {"ok": False, "error": "只支持 PDF / 图片"})
+                    return
+            except Exception as e:  # noqa: BLE001
+                self._json(500, {"ok": False, "error": f"盖章失败：{e}"})
+                return
+            finally:
+                try:
+                    src.unlink(missing_ok=True)
+                except Exception:  # noqa: BLE001
+                    pass
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "name": out.name,
+                    "path": str(out),
+                    "download_url": f"/api/download/{out.name}",
+                    "by": user,
+                },
+            )
+            return
+        self._json(404, {"ok": False, "error": "not found"})
+
+
+def main(port: int = PORT) -> None:
+    cfg = _cfg()
+    output_dir(cfg).mkdir(parents=True, exist_ok=True)
+    _reports_dir(cfg).mkdir(parents=True, exist_ok=True)
+    from .seal_stamp import sync_static_seals
+
+    n = len(sync_static_seals(cfg))
+    httpd = ThreadingHTTPServer((HOST, port), SealMobileHandler)
+    print(f"泽众智管手机服务已启动：http://127.0.0.1:{port}")
+    print(f"集团印章已装入 App：{n} 枚")
+    print("密码：%s" % ("已开启" if passwords_enabled(cfg) else "已关闭（试用）"))
+    print("盖章入口：http://127.0.0.1:%d/seal" % port)
+    print("数据线：adb reverse tcp:%d tcp:%d" % (port, port))
+    print("同一 WiFi：http://<本机IP>:%d" % port)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\n已停止")
+
+
+if __name__ == "__main__":
+    main()

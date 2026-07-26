@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>获取 iPhone 设备号（给总部装盖章 App）</title>
+<style>
+  body{font-family:-apple-system,sans-serif;max-width:520px;margin:24px auto;padding:0 16px;color:#111;line-height:1.55}
+  h1{font-size:22px;color:#1E3A8A}
+  .box{background:#F5F7FB;border-radius:12px;padding:14px 16px;margin:14px 0}
+  .step{font-weight:700;color:#0D9488}
+  code{background:#EEF2FF;padding:2px 6px;border-radius:4px}
+  a.btn{display:inline-block;margin-top:8px;background:#1E3A8A;color:#fff;text-decoration:none;padding:12px 16px;border-radius:10px;font-weight:600}
+</style>
+</head>
+<body>
+  <h1>苹果手机装「泽众盖章扫描工具」</h1>
+  <p>公司多地办公，不需要把手机寄回总部。请先把本机<strong>设备号（UDID）</strong>发给管理员，登记后会给你安装链接。</p>
+
+  <div class="box">
+    <div class="step">方法一（推荐，用网页一键）</div>
+    <p>用 <strong>iPhone 自带 Safari</strong> 打开下面网站，按提示安装描述文件，即可显示设备号，再复制发给微信。</p>
+    <p><a class="btn" href="https://udid.tech/" target="_blank" rel="noopener">打开 udid.tech 获取设备号</a></p>
+    <p style="font-size:13px;color:#6B7280">也可搜「获取 UDID」同类页面，原理一样。</p>
+  </div>
+
+  <div class="box">
+    <div class="step">方法二（手动）</div>
+    <ol>
+      <li>用数据线把 iPhone 连到任意电脑（Windows 也行）</li>
+      <li>用爱思助手 / 3uTools / Apple Configurator 查看 UDID</li>
+      <li>把一长串字母数字发给管理员</li>
+    </ol>
+  </div>
+
+  <div class="box">
+    <div class="step">发给谁</div>
+    <p>微信发给公司管理员，备注：姓名 + 城市 + 要装盖章 App。</p>
+    <p>装好后登录：用户 <code>admin</code>　密码 <code>zz123456</code></p>
+  </div>
+
+  <p style="font-size:13px;color:#6B7280">说明：安卓/华为同事直接装 APK 即可，不用设备号。苹果以后会改成 TestFlight 链接，就更省事了。</p>
+</body>
+</html>

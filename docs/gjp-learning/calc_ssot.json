@@ -1,0 +1,30 @@
+{
+  "period": "month",
+  "formula_home": "利润 = 收入(销售单−退货) − 销售成本(销货成本) − 费用(费用单)",
+  "formula_line": "DiscountPrice = Price × Discount(系数); Total ≈ Qty × DiscountPrice",
+  "graspishop_live_2026_07_25": {
+    "InCome": 2489549.17,
+    "CostTotal": 1887572.11,
+    "Expense": 5600.0,
+    "Profit": 596377.06,
+    "BuyTotal": 1809060.81,
+    "RelaInCome": "-24.83%"
+  },
+  "zezong": {
+    "revenue_net": 2488809.17,
+    "sales_cost_cogs": 1943782.1631,
+    "expense": 5040.0,
+    "profit": 539987.0068999999,
+    "mom": {
+      "revenue": -24.72,
+      "sales_cost": -8.82,
+      "expense": -74.21,
+      "profit": -53.23
+    },
+    "july_outbound_headers_synced": 297,
+    "docs_with_lines": 26
+  },
+  "gap_note": "收入已贴近（差约740）；成本/利润差来自退货成本与日期口径，继续批量拉详情收窄",
+  "live_verified_at": "2026-07-25",
+  "company": "海南润邦电子有限公司"
+}

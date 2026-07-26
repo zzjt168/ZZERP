@@ -1,0 +1,27 @@
+{
+  "received_list": {
+    "route": "#/received/list",
+    "prefix": "SKD"
+  },
+  "payment_list": {
+    "route": "#/payment/list",
+    "prefix": "FKD",
+    "amount_field": "付款金额（元）"
+  },
+  "inventory_search": {
+    "route": "#/inventory/search/:id*"
+  },
+  "goods_list": {
+    "route": "#/goods/list",
+    "columns": [
+      "编号",
+      "名称",
+      "库存数量",
+      "状态",
+      "默认供应商",
+      "进价(元)",
+      "零售价(元)",
+      "商品性质"
+    ]
+  }
+}

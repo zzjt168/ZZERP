@@ -1,0 +1,158 @@
+{
+  "updated_at": "2026-07-25T20:28:50",
+  "sales_return": {
+    "report": "Bill.SaleReturnPC",
+    "detail": "/apc/bill/salereturn/detail",
+    "sample_billid": 169226901844001,
+    "sample_billno": "XSTH2308170001"
+  },
+  "purchase_return": {
+    "report": "Bill.BuyReturnPC",
+    "detail": "/apc/bill/buyreturn/detail",
+    "sample_billid": 169857646396303,
+    "sample_billno": "JHTD2310290001"
+  },
+  "probe_log": {
+    "sales_return": {
+      "lists": {
+        "Bill.SaleReturnBillPC": {
+          "status": 200,
+          "code": -1,
+          "n": 0,
+          "msg": "报表对象【Bill.SaleReturnBillPC】，未定义此报表或传入的名称错误。",
+          "err": null
+        },
+        "Bill.SaleReturnPC": {
+          "status": 200,
+          "code": 0,
+          "n": 5,
+          "msg": "成功",
+          "err": null
+        },
+        "Bill.SaleBillReturnPC": {
+          "status": 200,
+          "code": -1,
+          "n": 0,
+          "msg": "报表对象【Bill.SaleBillReturnPC】，未定义此报表或传入的名称错误。",
+          "err": null
+        },
+        "Bill.SaleTHPC": {
+          "status": 200,
+          "code": -1,
+          "n": 0,
+          "msg": "报表对象【Bill.SaleTHPC】，未定义此报表或传入的名称错误。",
+          "err": null
+        }
+      },
+      "details": {
+        "/apc/bill/salereturnbill/detail": {
+          "status": 404,
+          "ok": false,
+          "goods_n": 0,
+          "code": null,
+          "msg": null,
+          "err": null,
+          "raw": "{\"Message\":\"你访问'http://v9754api.graspishop.com/apc/bill/salereturnbill/detail?billId=169226901844001'不存在\"}"
+        },
+        "/apc/bill/salereturn/detail": {
+          "status": 200,
+          "ok": true,
+          "goods_n": 1,
+          "code": 0,
+          "msg": "成功",
+          "err": null,
+          "raw": "{\"RetCode\":0,\"RetMessage\":\"成功\",\"RetObject\":{\"CustName\":\"合肥政可汽车技术有限公司（张正博开发 陈犇跟单）\",\"CustLabelName\":\"未分类\",\"CustLinkMan\":\"\",\"CustLinkTel\":\"\",\"CustAddress\":\"\",\"CustEmail\":\"\",\"CustAllPr"
+        },
+        "/apc/bill/saleReturn/detail": {
+          "status": 200,
+          "ok": true,
+          "goods_n": 1,
+          "code": 0,
+          "msg": "成功",
+          "err": null,
+          "raw": "{\"RetCode\":0,\"RetMessage\":\"成功\",\"RetObject\":{\"CustName\":\"合肥政可汽车技术有限公司（张正博开发 陈犇跟单）\",\"CustLabelName\":\"未分类\",\"CustLinkMan\":\"\",\"CustLinkTel\":\"\",\"CustAddress\":\"\",\"CustEmail\":\"\",\"CustAllPr"
+        },
+        "/apc/bill/saleth/detail": {
+          "status": 404,
+          "ok": false,
+          "goods_n": 0,
+          "code": null,
+          "msg": null,
+          "err": null,
+          "raw": "{\"Message\":\"你访问'http://v9754api.graspishop.com/apc/bill/saleth/detail?billId=169226901844001'不存在\"}"
+        }
+      }
+    },
+    "purchase_return": {
+      "lists": {
+        "Bill.BuyReturnBillPC": {
+          "status": 200,
+          "code": -1,
+          "n": 0,
+          "msg": "报表对象【Bill.BuyReturnBillPC】，未定义此报表或传入的名称错误。",
+          "err": null
+        },
+        "Bill.BuyReturnPC": {
+          "status": 200,
+          "code": 0,
+          "n": 5,
+          "msg": "成功",
+          "err": null
+        },
+        "Bill.BuyBillReturnPC": {
+          "status": 200,
+          "code": -1,
+          "n": 0,
+          "msg": "报表对象【Bill.BuyBillReturnPC】，未定义此报表或传入的名称错误。",
+          "err": null
+        },
+        "Bill.BuyTHPC": {
+          "status": 200,
+          "code": -1,
+          "n": 0,
+          "msg": "报表对象【Bill.BuyTHPC】，未定义此报表或传入的名称错误。",
+          "err": null
+        }
+      },
+      "details": {
+        "/apc/bill/buyreturnbill/detail": {
+          "status": 404,
+          "ok": false,
+          "goods_n": 0,
+          "code": null,
+          "msg": null,
+          "err": null,
+          "raw": "{\"Message\":\"你访问'http://v9754api.graspishop.com/apc/bill/buyreturnbill/detail?billId=169857646396303'不存在\"}"
+        },
+        "/apc/bill/buyreturn/detail": {
+          "status": 200,
+          "ok": true,
+          "goods_n": 2,
+          "code": 0,
+          "msg": "成功",
+          "err": null,
+          "raw": "{\"RetCode\":0,\"RetMessage\":\"成功\",\"RetObject\":{\"SupName\":\"坤准汽车零部件(苏州)有限公司-V9\",\"SupLabelName\":\"03.高频供应商\",\"SupLinkMan\":\"\",\"SupLinkTel\":\"50\",\"SupAddress\":\"月结（当月票次月7号前结清）\",\"SupAllPretotal"
+        },
+        "/apc/bill/buyReturn/detail": {
+          "status": 200,
+          "ok": true,
+          "goods_n": 2,
+          "code": 0,
+          "msg": "成功",
+          "err": null,
+          "raw": "{\"RetCode\":0,\"RetMessage\":\"成功\",\"RetObject\":{\"SupName\":\"坤准汽车零部件(苏州)有限公司-V9\",\"SupLabelName\":\"03.高频供应商\",\"SupLinkMan\":\"\",\"SupLinkTel\":\"50\",\"SupAddress\":\"月结（当月票次月7号前结清）\",\"SupAllPretotal"
+        },
+        "/apc/bill/buyth/detail": {
+          "status": 404,
+          "ok": false,
+          "goods_n": 0,
+          "code": null,
+          "msg": null,
+          "err": null,
+          "raw": "{\"Message\":\"你访问'http://v9754api.graspishop.com/apc/bill/buyth/detail?billId=169857646396303'不存在\"}"
+        }
+      }
+    }
+  },
+  "source": "browser-cdp"
+}

@@ -1,0 +1,37 @@
+{
+  "sales_return": {
+    "error": "no auth",
+    "sample": {
+      "doc_no": "XSTH2308170001",
+      "gjp_bill_id": "169226901844001"
+    }
+  },
+  "purchase_return": {
+    "error": "no auth",
+    "sample": {
+      "doc_no": "JHTD2310290001",
+      "gjp_bill_id": "169857646396303"
+    }
+  },
+  "receipt": {
+    "error": "no auth",
+    "sample": {
+      "doc_no": "SKD2310140001",
+      "gjp_bill_id": "169727385475903"
+    }
+  },
+  "payment": {
+    "error": "no auth",
+    "sample": {
+      "doc_no": "FKD2309070001",
+      "gjp_bill_id": "173295372790005"
+    }
+  },
+  "outbound": {
+    "error": "no auth",
+    "sample": {
+      "doc_no": "XSD2211300001",
+      "gjp_bill_id": "171696842848505"
+    }
+  }
+}

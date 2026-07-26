@@ -1,0 +1,164 @@
+{
+  "receipt": {
+    "lists": {
+      "Bill.ReceiveBillPC": {
+        "code": -1,
+        "msg": "报表对象【Bill.ReceiveBillPC】，未定义此报表或传入的名称错误。",
+        "n": 0
+      },
+      "Bill.ReceivedPC": {
+        "code": -1,
+        "msg": "报表对象【Bill.ReceivedPC】，未定义此报表或传入的名称错误。",
+        "n": 0
+      },
+      "Bill.GatheringBillPC": {
+        "code": -1,
+        "msg": "报表对象【Bill.GatheringBillPC】，未定义此报表或传入的名称错误。",
+        "n": 0
+      },
+      "Bill.RecvBillPC": {
+        "code": 0,
+        "msg": "成功",
+        "n": 5
+      },
+      "Bill.SKDBillPC": {
+        "code": -1,
+        "msg": "报表对象【Bill.SKDBillPC】，未定义此报表或传入的名称错误。",
+        "n": 0
+      },
+      "Finance.ReceiveBillPC": {
+        "code": -1,
+        "msg": "报表对象【Finance.ReceiveBillPC】，未定义此报表或传入的名称错误。",
+        "n": 0
+      },
+      "Bill.IncomeBillPC": {
+        "code": -1,
+        "msg": "报表对象【Bill.IncomeBillPC】，未定义此报表或传入的名称错误。",
+        "n": 0
+      },
+      "Bill.CollectionBillPC": {
+        "code": -1,
+        "msg": "报表对象【Bill.CollectionBillPC】，未定义此报表或传入的名称错误。",
+        "n": 0
+      }
+    },
+    "details": {
+      "/apc/bill/receivebill/detail?170471702964305": {
+        "error": "HTTP Error 404: Not Found"
+      },
+      "/apc/bill/receivebill/detail?169727385475903": {
+        "error": "HTTP Error 404: Not Found"
+      },
+      "/apc/bill/received/detail?170471702964305": {
+        "error": "HTTP Error 404: Not Found"
+      },
+      "/apc/bill/received/detail?169727385475903": {
+        "error": "HTTP Error 404: Not Found"
+      },
+      "/apc/bill/recvbill/detail?170471702964305": {
+        "code": 0,
+        "msg": "成功",
+        "ok": true,
+        "keys": [
+          "LinkTel",
+          "Email",
+          "EmpName",
+          "CustName",
+          "CustLableName",
+          "CustLinkMan",
+          "CustLinkTel",
+          "CustEmail",
+          "CustQQNO",
+          "AdditionalList",
+          "DetailList",
+          "ShareList",
+          "BillID",
+          "BillNO",
+          "BillDate",
+          "SettleType",
+          "CustID",
+          "To_MShopName",
+          "DebtTotal",
+          "Effect"
+        ],
+        "lists_n": 3
+      }
+    },
+    "sample": {
+      "billno": "SKD2401080002",
+      "billid": 170471702964305
+    },
+    "hit_detail": "/apc/bill/recvbill/detail",
+    "hit_report": "Bill.RecvBillPC"
+  },
+  "payment": {
+    "lists": {
+      "Bill.PayBillPC": {
+        "code": 0,
+        "msg": "成功",
+        "n": 5
+      },
+      "Bill.PaymentBillPC": {
+        "code": -1,
+        "msg": "报表对象【Bill.PaymentBillPC】，未定义此报表或传入的名称错误。",
+        "n": 0
+      },
+      "Bill.PaymentPC": {
+        "code": -1,
+        "msg": "报表对象【Bill.PaymentPC】，未定义此报表或传入的名称错误。",
+        "n": 0
+      },
+      "Bill.FKDBillPC": {
+        "code": -1,
+        "msg": "报表对象【Bill.FKDBillPC】，未定义此报表或传入的名称错误。",
+        "n": 0
+      },
+      "Finance.PayBillPC": {
+        "code": -1,
+        "msg": "报表对象【Finance.PayBillPC】，未定义此报表或传入的名称错误。",
+        "n": 0
+      },
+      "Bill.PayOutBillPC": {
+        "code": -1,
+        "msg": "报表对象【Bill.PayOutBillPC】，未定义此报表或传入的名称错误。",
+        "n": 0
+      }
+    },
+    "details": {
+      "/apc/bill/paybill/detail?174099635546001": {
+        "code": 0,
+        "msg": "成功",
+        "ok": true,
+        "keys": [
+          "LinkTel",
+          "Email",
+          "EmpName",
+          "SupName",
+          "SupLabelName",
+          "SupLinkMan",
+          "SupLinkTel",
+          "SupEmail",
+          "SupAddress",
+          "SupZipCode",
+          "SupBankName",
+          "SupBankNO",
+          "To_MShopName",
+          "AdditionalList",
+          "DetailList",
+          "ShareList",
+          "BillID",
+          "BillNO",
+          "BillDate",
+          "SupID"
+        ],
+        "lists_n": 0
+      }
+    },
+    "sample": {
+      "billno": "FKD2401230001",
+      "billid": 174099635546001
+    },
+    "hit_detail": "/apc/bill/paybill/detail",
+    "hit_report": "Bill.PayBillPC"
+  }
+}

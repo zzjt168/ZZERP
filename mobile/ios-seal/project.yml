@@ -1,0 +1,59 @@
+name: ZezongSeal
+options:
+  bundleIdPrefix: com.zezong
+  deploymentTarget:
+    iOS: "16.0"
+  developmentLanguage: en
+  useBaseInternationalization: false
+  knownRegions:
+    - en
+    - zh-Hans
+    - zh-Hant
+    - ja
+    - ko
+    - es
+    - fr
+    - de
+    - pt-BR
+    - it
+    - ru
+    - ar
+    - hi
+    - th
+    - vi
+    - id
+    - tr
+    - pl
+    - nl
+    - ms
+    - Base
+settings:
+  base:
+    DEVELOPMENT_TEAM: 5NPZM4GDHT
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  ZezongSeal:
+    type: application
+    platform: iOS
+    sources:
+      - path: ZezongSeal
+        excludes:
+          - "Seals/**"
+          - "Resources/**"
+          - "**/*.md"
+          - "RootTabView.swift"
+          - "SealAuth.swift"
+          - "SealCatalog.swift"
+    resources:
+      - path: ZezongSeal/Assets.xcassets
+      - path: ZezongSeal/L10nCatalog.json
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zezong.seal
+        PRODUCT_NAME: ContractScanSeal
+        INFOPLIST_FILE: ZezongSeal/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        DEVELOPMENT_LANGUAGE: en

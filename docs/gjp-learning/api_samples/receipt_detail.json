@@ -1,0 +1,200 @@
+{
+  "LinkTel": "",
+  "Email": "",
+  "EmpName": "管理员",
+  "CustName": "佛山市鸿顺电子有限公司",
+  "CustLableName": "未分类",
+  "CustLinkMan": "",
+  "CustLinkTel": "",
+  "CustEmail": "",
+  "CustQQNO": "",
+  "AdditionalList": [
+    {
+      "AccName": "建设银行",
+      "SettleType": 0,
+      "Points": 0.0,
+      "Remarks": "",
+      "PointJson": "",
+      "AccID": 28,
+      "Total": 1898.4,
+      "MShopId": 1,
+      "PayAccID": 0
+    }
+  ],
+  "DetailList": [
+    {
+      "RType": 5,
+      "TypeName": "销售单",
+      "RBillID": 169529915450402,
+      "BillNO": "XSD2309210004",
+      "BillDate": 1695225600,
+      "Qty": 4000.0,
+      "Remarks": "",
+      "Total": 632.8,
+      "ChkedTotal": 632.8,
+      "UnChkedTotal": 0.0,
+      "ChkTotal": 632.8,
+      "StoreId": 0,
+      "EmpName": "黄经理",
+      "GoodsName": [
+        "端子928930-2，4K/R 16K/X=10.9KG"
+      ],
+      "GoodsImg": [
+        "725570240628dcf3f6ff137d42c2939e12b10bf90197.jpg"
+      ],
+      "RDeptId": 1,
+      "RDeptName": "海南润邦电子有限公司",
+      "Before_SettleTotal": 0.0,
+      "Before_NoSettleTotal": 0.0,
+      "MShopId": 1,
+      "LinkBillType": 0,
+      "LinkBillId": 0,
+      "LinkBillNo": null,
+      "BillDetailInvokeBillList": null
+    },
+    {
+      "RType": 5,
+      "TypeName": "销售单",
+      "RBillID": 170021885577503,
+      "BillNO": "XSD2311170016",
+      "BillDate": 1700150400,
+      "Qty": 4000.0,
+      "Remarks": "",
+      "Total": 632.8,
+      "ChkedTotal": 632.8,
+      "UnChkedTotal": 0.0,
+      "ChkTotal": 632.8,
+      "StoreId": 0,
+      "EmpName": "黄经理",
+      "GoodsName": [
+        "端子928930-2，4K/R 16K/X=10.9KG"
+      ],
+      "GoodsImg": [
+        "725570240628dcf3f6ff137d42c2939e12b10bf90197.jpg"
+      ],
+      "RDeptId": 1,
+      "RDeptName": "海南润邦电子有限公司",
+      "Before_SettleTotal": 0.0,
+      "Before_NoSettleTotal": 0.0,
+      "MShopId": 1,
+      "LinkBillType": 0,
+      "LinkBillId": 0,
+      "LinkBillNo": null,
+      "BillDetailInvokeBillList": null
+    },
+    {
+      "RType": 5,
+      "TypeName": "销售单",
+      "RBillID": 170470741742301,
+      "BillNO": "XSD2401080018",
+      "BillDate": 1704643200,
+      "Qty": 1.0,
+      "Remarks": "",
+      "Total": 632.8,
+      "ChkedTotal": 632.8,
+      "UnChkedTotal": 0.0,
+      "ChkTotal": 632.8,
+      "StoreId": 0,
+      "EmpName": "黄经理",
+      "GoodsName": [
+        "端子928930-2，4K/R 16K/X=10.9KG"
+      ],
+      "GoodsImg": [
+        "725570240628dcf3f6ff137d42c2939e12b10bf90197.jpg"
+      ],
+      "RDeptId": 1,
+      "RDeptName": "海南润邦电子有限公司",
+      "Before_SettleTotal": 0.0,
+      "Before_NoSettleTotal": 0.0,
+      "MShopId": 1,
+      "LinkBillType": 0,
+      "LinkBillId": 0,
+      "LinkBillNo": null,
+      "BillDetailInvokeBillList": null
+    }
+  ],
+  "ShareList": [
+    {
+      "RType": 5,
+      "RBillID": 169529915450402,
+      "Total": 632.8
+    },
+    {
+      "RType": 5,
+      "RBillID": 170021885577503,
+      "Total": 632.8
+    },
+    {
+      "RType": 5,
+      "RBillID": 170470741742301,
+      "Total": 632.8
+    }
+  ],
+  "BillID": 170471702964305,
+  "BillNO": "SKD2401080002",
+  "BillDate": 1704643200,
+  "SettleType": 0,
+  "CustID": 1622,
+  "To_MShopName": null,
+  "DebtTotal": 1898.4,
+  "Effect": 1,
+  "RedOld": 0,
+  "RedNew": 0,
+  "LinkID": 0,
+  "Remarks": "",
+  "BillMethod": 1,
+  "BindPayBillId": 0,
+  "SUserId": 0,
+  "BindPayRedNewBillId": 0,
+  "IsAutoOperate": false,
+  "PrintTimes": 0,
+  "EnableZeroQty": false,
+  "BillPrintList": null,
+  "UserID": 1,
+  "EmpID": 1,
+  "UserName": "委外审计",
+  "UserMobile": "19315214308",
+  "State": 4,
+  "AttachNames": "",
+  "OtherKeys": "",
+  "Attachs": [],
+  "BillDateString": "2024-01-08",
+  "CreateDate": 1704717030,
+  "CreateDateSting": "2024-1-8 20:30:30",
+  "Udf_BillHeader": [],
+  "OrderType": "",
+  "OrderTypeMob": "",
+  "OrderTypePc": "",
+  "OrderTypePad": "",
+  "MShopId": 1,
+  "MShopName": "",
+  "DeptId": 1,
+  "DeptName": "",
+  "To_MShopId": 0,
+  "SkuCount": 0,
+  "SpuCount": 0,
+  "BillFlowState": {
+    "FlowState": 4,
+    "FlowStateText": "已过账",
+    "ShowAuditCourse": 0,
+    "RejectReason": "",
+    "flowBtn": null,
+    "rejectModifySubmit": null,
+    "nodeLevel": null,
+    "hasNode": false,
+    "isHistory": true
+  },
+  "BillReceiveAddr": null,
+  "SyncHistoryPrice": false,
+  "OrderTotalList": [],
+  "AuditParams": {
+    "FlowRowId": 0,
+    "AuditResult": 0,
+    "FlowAuditInfo": null,
+    "IsBillModify": true,
+    "AuditType": 0,
+    "BillTypes": null,
+    "BillType": 0,
+    "BillId": 0
+  }
+}

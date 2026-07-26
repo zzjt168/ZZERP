@@ -1,0 +1,31 @@
+{
+  "route": "#/purchase/list",
+  "detail_route": "#/purchase/bill/detail/{id}",
+  "title": "进货单列表",
+  "prefix": "JHD",
+  "list_columns_primary": [
+    "业务日期",
+    "备注",
+    "单据编号",
+    "单据状态",
+    "供应商",
+    "实际进货数量",
+    "实际进货金额(元)",
+    "付款日期",
+    "操作"
+  ],
+  "status_values": ["已过账", "草稿"],
+  "calc": {
+    "line_amount": "金额 = 数量 × 折后单价",
+    "bill_amount": "实际进货金额 = Σ明细金额",
+    "payable": "应付金额 = 实际进货金额 - 订金 - 整单优惠 ±
+    "stock_effect": "进货单过账入库加库存；可关联进货订单 JHDD"
+  },
+  "example": {
+    "doc_no": "JHD2607240003",
+    "qty": 8,
+    "unit_price": 480,
+    "amount": 3840,
+    "ref_po": "JHDD2607220003"
+  }
+}

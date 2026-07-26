@@ -1,0 +1,2743 @@
+"""泽众自建轻量进销存（对标管家婆常用 6 单）。
+
+单据：
+- 进货订单 = 采购合同 (po)
+- 进货单   = 入库单 (inbound)
+- 销售订单 = 销售合同 (so)
+- 销售单   = 出库单 (outbound)  ※老板说的「销售单」按出库理解
+- 收款单 (receipt)
+- 付款单 (payment)
+
+数据：资料库 `_系统/zezong_erp.db`，全公司内网自用，不经过管家婆。
+"""
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+from contextlib import contextmanager
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any, Iterator
+
+DOC_TYPES = {
+    "po": "进货订单（采购合同）",
+    "inbound": "进货单（入库单）",
+    "purchase_return": "进货退货单",
+    "so": "销售订单（销售合同）",
+    "outbound": "销售单（出库单）",
+    "sales_return": "销售退货单",
+    "receipt": "收款单",
+    "payment": "付款单",
+    "other_expense": "其他费用单",
+    "other_income": "其他收入单",
+    "voucher": "会计凭证",
+    "transfer": "账户转账单",
+    "acct_adjust": "账户调整单",
+    "other_in": "其他入库单",
+    "other_out": "其他出库单",
+    "stock_transfer": "移仓单",
+    "stock_check": "盘点单",
+    "stock_adjust": "库存调整单",
+}
+
+# 对齐管家婆 iShop 字头（见 docs/ERP_REVERSE_FROM_LEDGER.md）
+DOC_PREFIX = {
+    "po": "JHDD",
+    "inbound": "JHD",
+    "so": "XSDD",
+    "outbound": "XSD",
+    "receipt": "SKD",
+    "payment": "FKD",
+    "sales_return": "XSTH",
+    "purchase_return": "JHTD",
+    "other_in": "QTRK",
+    "other_out": "QTCK",
+    "stock_adjust": "KCTZ",
+    "stock_transfer": "YCD",
+    "stock_check": "PDD",
+    "other_expense": "FYD",
+    "other_income": "SRD",
+    "voucher": "PZ",
+    "transfer": "ZZD",
+    "acct_adjust": "ZHTZ",
+}
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS partners (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL, -- customer | supplier | both
+  name TEXT NOT NULL UNIQUE,
+  contact TEXT,
+  phone TEXT,
+  note TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS products (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sku TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  unit TEXT NOT NULL DEFAULT 'PCS',
+  cost REAL NOT NULL DEFAULT 0,
+  price REAL NOT NULL DEFAULT 0,
+  note TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS inventory (
+  product_id INTEGER NOT NULL,
+  warehouse TEXT NOT NULL DEFAULT '默认仓',
+  qty REAL NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (product_id, warehouse),
+  FOREIGN KEY(product_id) REFERENCES products(id)
+);
+
+CREATE TABLE IF NOT EXISTS documents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  doc_type TEXT NOT NULL,
+  doc_no TEXT NOT NULL UNIQUE,
+  doc_date TEXT NOT NULL,
+  partner_id INTEGER,
+  partner_name TEXT,
+  status TEXT NOT NULL DEFAULT 'draft', -- draft | confirmed | void
+  total_qty REAL NOT NULL DEFAULT 0,
+  total_amt REAL NOT NULL DEFAULT 0,
+  warehouse TEXT NOT NULL DEFAULT '默认仓',
+  warehouse_to TEXT,
+  ref_doc_no TEXT,
+  remark TEXT,
+  created_by TEXT,
+  confirmed_by TEXT,
+  created_at TEXT NOT NULL,
+  confirmed_at TEXT,
+  FOREIGN KEY(partner_id) REFERENCES partners(id)
+);
+
+CREATE TABLE IF NOT EXISTS document_lines (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  document_id INTEGER NOT NULL,
+  product_id INTEGER,
+  sku TEXT,
+  product_name TEXT NOT NULL,
+  unit TEXT NOT NULL DEFAULT 'PCS',
+  qty REAL NOT NULL DEFAULT 0,
+  price REAL NOT NULL DEFAULT 0,
+  discount REAL NOT NULL DEFAULT 1,
+  discount_price REAL NOT NULL DEFAULT 0,
+  amount REAL NOT NULL DEFAULT 0,
+  cost_price REAL NOT NULL DEFAULT 0,
+  cost_total REAL NOT NULL DEFAULT 0,
+  ref_doc_no TEXT,
+  book_qty REAL NOT NULL DEFAULT 0,
+  note TEXT,
+  FOREIGN KEY(document_id) REFERENCES documents(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS stock_moves (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  document_id INTEGER,
+  doc_no TEXT,
+  product_id INTEGER,
+  sku TEXT,
+  warehouse TEXT,
+  qty_delta REAL NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_docs_type_date ON documents(doc_type, doc_date);
+CREATE INDEX IF NOT EXISTS idx_docs_status ON documents(status);
+CREATE INDEX IF NOT EXISTS idx_lines_doc ON document_lines(document_id);
+"""
+
+
+def erp_db_path(cfg: dict[str, Any] | None = None) -> Path:
+    hub = Path(
+        (cfg or {}).get("data_hub")
+        or "/Users/admin/ai-hq/泽众人效管理系统"
+    )
+    d = hub / "_系统"
+    d.mkdir(parents=True, exist_ok=True)
+    return d / "zezong_erp.db"
+
+
+class ErpStore:
+    def __init__(self, cfg: dict[str, Any] | None = None) -> None:
+        self.cfg = cfg or {}
+        self.path = erp_db_path(self.cfg)
+        self._init()
+
+    def _init(self) -> None:
+        with self._conn() as con:
+            con.executescript(SCHEMA)
+            self._migrate(con)
+
+    def _migrate(self, con: sqlite3.Connection) -> None:
+        """增量列：对齐管家婆成本/折扣/关联单（旧库可升级）。"""
+        doc_cols = {r[1] for r in con.execute("PRAGMA table_info(documents)").fetchall()}
+        for col, decl in (
+            ("cost_total", "REAL NOT NULL DEFAULT 0"),
+            ("fee_total", "REAL NOT NULL DEFAULT 0"),
+            ("profit_amt", "REAL NOT NULL DEFAULT 0"),
+            ("gjp_bill_id", "TEXT"),
+            ("gjp_state", "TEXT"),
+            ("salesperson", "TEXT"),
+            ("warehouse_to", "TEXT"),
+        ):
+            if col not in doc_cols:
+                con.execute(f"ALTER TABLE documents ADD COLUMN {col} {decl}")
+        line_cols = {r[1] for r in con.execute("PRAGMA table_info(document_lines)").fetchall()}
+        for col, decl in (
+            ("discount", "REAL NOT NULL DEFAULT 1"),
+            ("discount_price", "REAL NOT NULL DEFAULT 0"),
+            ("cost_price", "REAL NOT NULL DEFAULT 0"),
+            ("cost_total", "REAL NOT NULL DEFAULT 0"),
+            ("ref_doc_no", "TEXT"),
+            ("book_qty", "REAL NOT NULL DEFAULT 0"),
+            ("warehouse", "TEXT"),
+        ):
+            if col not in line_cols:
+                con.execute(f"ALTER TABLE document_lines ADD COLUMN {col} {decl}")
+        # 库存：单仓 → 多仓 (product_id, warehouse)
+        create_sql = con.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='inventory'"
+        ).fetchone()
+        sql = (create_sql["sql"] if create_sql else "") or ""
+        if sql and "PRIMARY KEY (product_id, warehouse)" not in sql.replace(" ", ""):
+            # 兼容 PRIMARY KEY(product_id, warehouse) 无空格写法
+            compact = sql.replace(" ", "").replace("\n", "")
+            if "PRIMARY KEY(product_id,warehouse)" not in compact:
+                con.execute(
+                    """CREATE TABLE IF NOT EXISTS inventory_mw (
+                         product_id INTEGER NOT NULL,
+                         warehouse TEXT NOT NULL DEFAULT '默认仓',
+                         qty REAL NOT NULL DEFAULT 0,
+                         updated_at TEXT NOT NULL,
+                         PRIMARY KEY (product_id, warehouse)
+                       )"""
+                )
+                con.execute(
+                    """INSERT OR IGNORE INTO inventory_mw(product_id,warehouse,qty,updated_at)
+                       SELECT product_id, COALESCE(NULLIF(warehouse,''),'默认仓'), qty,
+                              COALESCE(updated_at, ?) FROM inventory""",
+                    (self._now(),),
+                )
+                con.execute("DROP TABLE inventory")
+                con.execute("ALTER TABLE inventory_mw RENAME TO inventory")
+        con.execute(
+            """CREATE TABLE IF NOT EXISTS erp_settings (
+                 key TEXT PRIMARY KEY,
+                 value TEXT NOT NULL,
+                 updated_at TEXT NOT NULL
+               )"""
+        )
+        row = con.execute("SELECT value FROM erp_settings WHERE key='return_rate'").fetchone()
+        if not row:
+            now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            con.execute(
+                "INSERT INTO erp_settings(key,value,updated_at) VALUES(?,?,?)",
+                (
+                    "return_rate",
+                    json.dumps({"default_rate": 0, "warn_rate": 5, "note": ""}, ensure_ascii=False),
+                    now,
+                ),
+            )
+
+    @contextmanager
+    def _conn(self) -> Iterator[sqlite3.Connection]:
+        con = sqlite3.connect(str(self.path))
+        con.row_factory = sqlite3.Row
+        con.execute("PRAGMA foreign_keys = ON")
+        try:
+            yield con
+            con.commit()
+        finally:
+            con.close()
+
+    def _now(self) -> str:
+        return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    def next_doc_no(self, doc_type: str, day: str | None = None) -> str:
+        """管家婆同款：{前缀}{YYMMDD}{流水4位}，例 XSDD2607240001。"""
+        from .erp_docno import format_doc_no, prefixes_from_cfg, to_yymmdd
+
+        yymmdd = to_yymmdd(day)
+        prefix = prefixes_from_cfg(self.cfg).get(doc_type) or DOC_PREFIX.get(doc_type, "XX")
+        with self._conn() as con:
+            like = f"{prefix}{yymmdd}%"
+            row = con.execute(
+                "SELECT doc_no FROM documents WHERE doc_no LIKE ? ORDER BY doc_no DESC LIMIT 1",
+                (like,),
+            ).fetchone()
+        if not row:
+            return format_doc_no(prefix, yymmdd, 1)
+        last = str(row["doc_no"])
+        try:
+            seq = int(last[-4:]) + 1
+        except ValueError:
+            seq = 1
+        return format_doc_no(prefix, yymmdd, seq)
+
+    def set_stock_qty(self, product_id: int, qty: float, warehouse: str = "默认仓") -> None:
+        wh = warehouse or "默认仓"
+        with self._conn() as con:
+            exist = con.execute(
+                "SELECT product_id FROM inventory WHERE product_id=? AND warehouse=?",
+                (product_id, wh),
+            ).fetchone()
+            if exist:
+                con.execute(
+                    "UPDATE inventory SET qty=?, updated_at=? WHERE product_id=? AND warehouse=?",
+                    (float(qty), self._now(), product_id, wh),
+                )
+            else:
+                con.execute(
+                    "INSERT INTO inventory(product_id,warehouse,qty,updated_at) VALUES(?,?,?,?)",
+                    (product_id, wh, float(qty), self._now()),
+                )
+
+    # —— partners / products ——
+    @staticmethod
+    def _line_warehouse(ln: dict[str, Any] | None, doc_wh: str = "默认仓") -> str:
+        """明细仓优先，缺省回单据抬头仓。"""
+        wh = str((ln or {}).get("warehouse") or "").strip()
+        return wh or (str(doc_wh or "").strip() or "默认仓")
+
+    def upsert_partner(self, name: str, kind: str = "both", **kw: Any) -> int:
+        name = name.strip()
+        if not name:
+            raise ValueError("往来单位名称不能为空")
+        with self._conn() as con:
+            exist = con.execute("SELECT id FROM partners WHERE name=?", (name,)).fetchone()
+            if exist:
+                # 开单带出同名客户时，禁止把联系人/电话冲成空（串档元凶之一）
+                sets = ["kind=?"]
+                vals: list[Any] = [kind]
+                for k in ("contact", "phone", "note"):
+                    if k in kw:
+                        sets.append(f"{k}=?")
+                        vals.append(str(kw.get(k) or ""))
+                vals.append(int(exist["id"]))
+                con.execute(f"UPDATE partners SET {', '.join(sets)} WHERE id=?", vals)
+                return int(exist["id"])
+            cur = con.execute(
+                "INSERT INTO partners(kind,name,contact,phone,note,created_at) VALUES(?,?,?,?,?,?)",
+                (kind, name, kw.get("contact") or "", kw.get("phone") or "", kw.get("note") or "", self._now()),
+            )
+            return int(cur.lastrowid)
+
+    def get_partner(self, partner_id: int) -> dict[str, Any]:
+        with self._conn() as con:
+            row = con.execute("SELECT * FROM partners WHERE id=?", (int(partner_id),)).fetchone()
+        if not row:
+            raise KeyError(f"往来单位不存在: {partner_id}")
+        return dict(row)
+
+    def update_partner(
+        self,
+        partner_id: int,
+        *,
+        name: str | None = None,
+        kind: str | None = None,
+        contact: str | None = None,
+        phone: str | None = None,
+        note: str | None = None,
+    ) -> dict[str, Any]:
+        """按 id 改档：改名不新建；同名冲突拒绝（防串档）。"""
+        pid = int(partner_id)
+        with self._conn() as con:
+            row = con.execute("SELECT * FROM partners WHERE id=?", (pid,)).fetchone()
+            if not row:
+                raise KeyError(f"往来单位不存在: {pid}")
+            old = dict(row)
+            new_name = (name if name is not None else old["name"]).strip()
+            if not new_name:
+                raise ValueError("往来单位名称不能为空")
+            if new_name != old["name"]:
+                clash = con.execute(
+                    "SELECT id FROM partners WHERE name=? AND id!=?",
+                    (new_name, pid),
+                ).fetchone()
+                if clash:
+                    raise ValueError(f"已有同名往来「{new_name}」，不能改成它（会串档）")
+            new_kind = kind if kind is not None else old["kind"]
+            if new_kind not in {"customer", "supplier", "both"}:
+                raise ValueError("kind 须为 customer / supplier / both")
+            new_contact = old.get("contact") or "" if contact is None else str(contact)
+            new_phone = old.get("phone") or "" if phone is None else str(phone)
+            new_note = old.get("note") or "" if note is None else str(note)
+            con.execute(
+                "UPDATE partners SET name=?, kind=?, contact=?, phone=?, note=? WHERE id=?",
+                (new_name, new_kind, new_contact, new_phone, new_note, pid),
+            )
+            # 历史单据抬头跟着改名，避免列表显示旧名像两家客户
+            if new_name != old["name"]:
+                con.execute(
+                    "UPDATE documents SET partner_name=? WHERE partner_id=?",
+                    (new_name, pid),
+                )
+        return self.get_partner(pid)
+
+    def list_partners(self, kind: str | None = None) -> list[dict[str, Any]]:
+        with self._conn() as con:
+            if kind:
+                rows = con.execute(
+                    "SELECT * FROM partners WHERE kind IN (?, 'both') ORDER BY name",
+                    (kind,),
+                ).fetchall()
+            else:
+                rows = con.execute("SELECT * FROM partners ORDER BY name").fetchall()
+        return [dict(r) for r in rows]
+
+    def upsert_product(self, sku: str, name: str, unit: str = "PCS", cost: float = 0, price: float = 0) -> int:
+        sku = sku.strip() or name.strip()
+        name = name.strip()
+        if not name:
+            raise ValueError("品名不能为空")
+        with self._conn() as con:
+            exist = con.execute("SELECT id, cost, price FROM products WHERE sku=?", (sku,)).fetchone()
+            if exist:
+                # 已有档案：禁止用 0 覆盖成本/售价（开销订曾把成本写成 0，毛利全毁）
+                sets = ["name=?", "unit=?"]
+                vals: list[Any] = [name, unit]
+                if float(cost) > 0:
+                    sets.append("cost=?")
+                    vals.append(float(cost))
+                if float(price) > 0:
+                    sets.append("price=?")
+                    vals.append(float(price))
+                vals.append(int(exist["id"]))
+                con.execute(f"UPDATE products SET {', '.join(sets)} WHERE id=?", vals)
+                return int(exist["id"])
+            cur = con.execute(
+                "INSERT INTO products(sku,name,unit,cost,price,note,created_at) VALUES(?,?,?,?,?,?,?)",
+                (sku, name, unit, float(cost), float(price), "", self._now()),
+            )
+            pid = int(cur.lastrowid)
+            con.execute(
+                "INSERT OR IGNORE INTO inventory(product_id,warehouse,qty,updated_at) VALUES(?,?,?,?)",
+                (pid, "默认仓", 0, self._now()),
+            )
+            return pid
+
+    def list_products(self) -> list[dict[str, Any]]:
+        with self._conn() as con:
+            rows = con.execute(
+                """
+                SELECT p.*, COALESCE(s.stock_qty,0) AS stock_qty, COALESCE(s.warehouse,'默认仓') AS warehouse
+                FROM products p
+                LEFT JOIN (
+                  SELECT product_id, SUM(qty) AS stock_qty,
+                         GROUP_CONCAT(DISTINCT warehouse) AS warehouse
+                  FROM inventory GROUP BY product_id
+                ) s ON s.product_id = p.id
+                ORDER BY p.sku
+                """
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def inventory_rows(self) -> list[dict[str, Any]]:
+        """按仓展开库存行（多仓）。口径对齐管家婆：
+
+        - 实际库存 stock_qty = 已过账出入库后的账面（订单/草稿均不进）
+        - 订单占用 reserved_qty = 已过账销售订单未发量（草稿不占）
+        - 可用库存 available_qty = 实际 − 订单占用
+        """
+        reserved = self._reserved_qty_map()
+        with self._conn() as con:
+            rows = con.execute(
+                """
+                SELECT p.sku, p.name, p.unit, p.cost, p.price,
+                       i.warehouse, i.qty AS stock_qty, p.id AS product_id
+                FROM inventory i
+                JOIN products p ON p.id = i.product_id
+                WHERE ABS(i.qty) > 0.0001
+                ORDER BY p.sku, i.warehouse
+                """
+            ).fetchall()
+        seen: set[tuple[int, str]] = set()
+        out: list[dict[str, Any]] = []
+        for r in rows:
+            d = dict(r)
+            qty = float(d.get("stock_qty") or 0)
+            wh = str(d.get("warehouse") or "默认仓")
+            key = (int(d["product_id"]), wh)
+            seen.add(key)
+            res = float(reserved.get(key) or 0)
+            d["warehouse"] = wh
+            d["qty"] = qty
+            d["reserved_qty"] = round(res, 4)
+            d["available_qty"] = round(qty - res, 4)
+            out.append(d)
+        # 实际为 0 但仍有订单占用的行也露出（可用为负 = 超订风险）
+        if reserved:
+            with self._conn() as con:
+                for (pid, wh), res in reserved.items():
+                    if (pid, wh) in seen or res <= 0:
+                        continue
+                    prow = con.execute(
+                        "SELECT sku, name, unit, cost, price, id AS product_id FROM products WHERE id=?",
+                        (pid,),
+                    ).fetchone()
+                    if not prow:
+                        continue
+                    d = dict(prow)
+                    d["warehouse"] = wh
+                    d["stock_qty"] = 0.0
+                    d["qty"] = 0.0
+                    d["reserved_qty"] = round(res, 4)
+                    d["available_qty"] = round(-res, 4)
+                    out.append(d)
+        out.sort(key=lambda x: (str(x.get("sku") or ""), str(x.get("warehouse") or "")))
+        return out
+
+    def _reserved_qty_map(self) -> dict[tuple[int, str], float]:
+        """订单占用（管家婆可销库存口径简化版）。
+
+        - 只认「已过账」销售订单；草稿订单/草稿出库一律不占可用
+        - 占用 = 销订数量 − 已按订单号转出的已过账销售出库数量
+        - 进货订单、销售订单都不改「实际库存」
+        """
+        with self._conn() as con:
+            ordered = con.execute(
+                """
+                SELECT l.product_id,
+                       COALESCE(NULLIF(TRIM(l.warehouse), ''), NULLIF(TRIM(d.warehouse), ''), '默认仓') AS wh,
+                       SUM(l.qty) AS q
+                FROM document_lines l
+                JOIN documents d ON d.id = l.document_id
+                WHERE d.doc_type = 'so' AND d.status = 'confirmed'
+                  AND l.product_id IS NOT NULL AND ABS(l.qty) > 0.0001
+                GROUP BY l.product_id, wh
+                """
+            ).fetchall()
+            shipped = con.execute(
+                """
+                SELECT l.product_id,
+                       COALESCE(NULLIF(TRIM(l.warehouse), ''), NULLIF(TRIM(d.warehouse), ''), '默认仓') AS wh,
+                       SUM(l.qty) AS q
+                FROM document_lines l
+                JOIN documents d ON d.id = l.document_id
+                WHERE d.doc_type = 'outbound' AND d.status = 'confirmed'
+                  AND IFNULL(d.ref_doc_no, '') != ''
+                  AND l.product_id IS NOT NULL AND ABS(l.qty) > 0.0001
+                GROUP BY l.product_id, wh
+                """
+            ).fetchall()
+        ship_map = {(int(r["product_id"]), str(r["wh"])): float(r["q"] or 0) for r in shipped}
+        out: dict[tuple[int, str], float] = {}
+        for r in ordered:
+            key = (int(r["product_id"]), str(r["wh"]))
+            open_qty = float(r["q"] or 0) - float(ship_map.get(key) or 0)
+            if open_qty > 0.0001:
+                out[key] = open_qty
+        return out
+
+    def warehouse_summary(self) -> dict[str, Any]:
+        """仓库档案/分布：按仓汇总 SKU 数、实际数量、订单占用、可用。"""
+        rows = self.inventory_rows()
+        by: dict[str, dict[str, float]] = {}
+        for r in rows:
+            wh = str(r.get("warehouse") or "默认仓")
+            b = by.setdefault(wh, {"skus": 0, "qty": 0.0, "reserved": 0.0, "available": 0.0, "amt": 0.0})
+            b["skus"] += 1
+            b["qty"] += float(r.get("stock_qty") or 0)
+            b["reserved"] += float(r.get("reserved_qty") or 0)
+            b["available"] += float(r.get("available_qty") or 0)
+            b["amt"] += float(r.get("stock_qty") or 0) * float(r.get("cost") or 0)
+        out_rows = [
+            {
+                "warehouse": k,
+                "sku_count": int(v["skus"]),
+                "stock_qty": round(v["qty"], 2),
+                "reserved_qty": round(v["reserved"], 2),
+                "available_qty": round(v["available"], 2),
+                "stock_amt": round(v["amt"], 2),
+            }
+            for k, v in sorted(by.items(), key=lambda x: x[0])
+        ]
+        return {
+            "ok": True,
+            "title": "仓库档案 / 库存分布",
+            "columns": ["仓库", "SKU数", "实际库存", "订单占用", "可用库存", "存货金额"],
+            "rows": out_rows,
+            "note": "对齐管家婆：实际=过账账面；占用=已过账销订未发；草稿不占；订单不改实际。",
+            "formula": "available = on_hand − max(0, confirmed_SO − confirmed_outbound_by_ref)",
+        }
+
+    def cost_recalc(self, *, dry_run: bool = False) -> dict[str, Any]:
+        """成本重算：按近 365 天已过账进货加权平均回写商品成本（对齐管家婆数据处理）。"""
+        with self._conn() as con:
+            rows = con.execute(
+                """
+                SELECT p.id, p.sku, p.name, p.cost AS old_cost,
+                       SUM(l.qty) AS in_qty,
+                       SUM(CASE WHEN l.qty>0 THEN l.qty * COALESCE(NULLIF(l.cost_price,0), NULLIF(l.price,0), p.cost, 0) ELSE 0 END) AS in_amt
+                FROM products p
+                JOIN document_lines l ON l.product_id = p.id
+                JOIN documents d ON d.id = l.document_id
+                WHERE d.doc_type='inbound' AND d.status='confirmed'
+                  AND d.doc_date >= date('now','localtime','-365 day')
+                  AND l.qty > 0
+                GROUP BY p.id
+                HAVING in_qty > 0.0001
+                """
+            ).fetchall()
+            preview: list[dict[str, Any]] = []
+            updated = 0
+            for r in rows:
+                qty = float(r["in_qty"] or 0)
+                amt = float(r["in_amt"] or 0)
+                if qty <= 0:
+                    continue
+                new_cost = round(amt / qty, 4)
+                old = float(r["old_cost"] or 0)
+                preview.append(
+                    {
+                        "sku": r["sku"],
+                        "name": r["name"],
+                        "old_cost": old,
+                        "new_cost": new_cost,
+                        "in_qty": round(qty, 2),
+                    }
+                )
+                if not dry_run and abs(new_cost - old) > 1e-9:
+                    con.execute(
+                        "UPDATE products SET cost=? WHERE id=?",
+                        (new_cost, int(r["id"])),
+                    )
+                    updated += 1
+        return {
+            "ok": True,
+            "title": "成本重算",
+            "dry_run": bool(dry_run),
+            "updated": updated,
+            "count": len(preview),
+            "rows": preview[:200],
+            "note": "按近一年已过账进货单加权平均成本回写；无进货记录的商品不动。",
+        }
+
+    def stock_closing_snapshot(self) -> dict[str, Any]:
+        """结存：生成当前库存快照（写入设置，可反复查看）。"""
+        rows = self.inventory_rows()
+        snap = {
+            "at": self._now(),
+            "rows": [
+                {
+                    "sku": r.get("sku"),
+                    "name": r.get("name"),
+                    "warehouse": r.get("warehouse"),
+                    "qty": float(r.get("stock_qty") or 0),
+                    "cost": float(r.get("cost") or 0),
+                    "amt": round(float(r.get("stock_qty") or 0) * float(r.get("cost") or 0), 2),
+                }
+                for r in rows
+                if float(r.get("stock_qty") or 0) > 0.0001
+            ],
+        }
+        hist = self.get_setting("stock_closings", []) or []
+        if not isinstance(hist, list):
+            hist = []
+        hist.insert(0, {"at": snap["at"], "sku_lines": len(snap["rows"]), "amt": round(sum(x["amt"] for x in snap["rows"]), 2)})
+        self.set_setting("stock_closings", hist[:30])
+        self.set_setting("stock_closing_latest", snap)
+        return {
+            "ok": True,
+            "title": "结存",
+            "at": snap["at"],
+            "lines": len(snap["rows"]),
+            "stock_amt": round(sum(x["amt"] for x in snap["rows"]), 2),
+            "history": hist[:10],
+            "note": "已保存当前账面结存快照（对齐管家婆数据处理·结存）。",
+        }
+
+    def list_warehouses(self) -> list[dict[str, Any]]:
+        """仓库档案：设置里登记的仓名 + 库存里出现过的仓。"""
+        configured = self.get_setting("warehouses", []) or []
+        if not isinstance(configured, list):
+            configured = []
+        names: list[str] = []
+        for n in configured:
+            s = str(n or "").strip()
+            if s and s not in names:
+                names.append(s)
+        for r in self.warehouse_summary().get("rows") or []:
+            s = str(r.get("warehouse") or "").strip()
+            if s and s not in names:
+                names.append(s)
+        if "默认仓" not in names:
+            names.insert(0, "默认仓")
+        summary = {str(r.get("warehouse")): r for r in (self.warehouse_summary().get("rows") or [])}
+        out = []
+        for n in names:
+            meta = summary.get(n) or {}
+            out.append(
+                {
+                    "name": n,
+                    "sku_count": int(meta.get("sku_count") or 0),
+                    "stock_qty": float(meta.get("stock_qty") or 0),
+                    "available_qty": float(meta.get("available_qty") or 0),
+                    "stock_amt": float(meta.get("stock_amt") or 0),
+                    "configured": n in [str(x) for x in configured] or n == "默认仓",
+                }
+            )
+        return out
+
+    def add_warehouse(self, name: str) -> list[dict[str, Any]]:
+        n = str(name or "").strip()
+        if not n:
+            raise ValueError("请填写仓库名称")
+        configured = self.get_setting("warehouses", []) or []
+        if not isinstance(configured, list):
+            configured = []
+        if n not in [str(x) for x in configured]:
+            configured.append(n)
+            self.set_setting("warehouses", configured)
+        return self.list_warehouses()
+
+    def best_warehouse_for(
+        self, product_id: int, *, need_qty: float = 0.0, prefer: str = ""
+    ) -> tuple[str, float]:
+        """选有货仓：优先 prefer（够扣），否则取库存最多的仓。"""
+        with self._conn() as con:
+            rows = con.execute(
+                """
+                SELECT warehouse, qty FROM inventory
+                WHERE product_id=? AND qty > 0.0001
+                ORDER BY qty DESC
+                """,
+                (product_id,),
+            ).fetchall()
+        if not rows:
+            return (prefer or "默认仓"), 0.0
+        pref = (prefer or "").strip()
+        if pref:
+            for r in rows:
+                if str(r["warehouse"]) == pref and float(r["qty"]) + 1e-9 >= float(need_qty or 0):
+                    return pref, float(r["qty"])
+        top = rows[0]
+        return str(top["warehouse"]), float(top["qty"])
+
+    def stock_hint_for(self, product_id: int, sku: str | None = None) -> str:
+        with self._conn() as con:
+            rows = con.execute(
+                """
+                SELECT warehouse, qty FROM inventory
+                WHERE product_id=? AND ABS(qty) > 0.0001
+                ORDER BY qty DESC LIMIT 6
+                """,
+                (product_id,),
+            ).fetchall()
+        if not rows:
+            return f"{sku or product_id} 各仓均无库存"
+        reserved = self._reserved_qty_map()
+        parts = []
+        for r in rows:
+            wh = str(r["warehouse"])
+            on = float(r["qty"])
+            res = float(reserved.get((product_id, wh)) or 0)
+            avail = on - res
+            if res > 0:
+                parts.append(f"{wh}=实际{on:g}/订单占{res:g}/可用{avail:g}")
+            else:
+                parts.append(f"{wh}=实际{on:g}")
+        return f"{sku or product_id}：" + "，".join(parts)
+
+    # —— documents ——
+    def create_document(
+        self,
+        doc_type: str,
+        *,
+        partner_name: str = "",
+        doc_date: str | None = None,
+        warehouse: str = "默认仓",
+        warehouse_to: str = "",
+        remark: str = "",
+        created_by: str = "",
+        lines: list[dict[str, Any]] | None = None,
+        ref_doc_no: str = "",
+        total_amt_override: float | None = None,
+    ) -> dict[str, Any]:
+        if doc_type not in DOC_TYPES:
+            raise ValueError(f"未知单据类型: {doc_type}")
+        doc_date = doc_date or date.today().isoformat()
+        doc_no = self.next_doc_no(doc_type, doc_date.replace("-", ""))
+        partner_id = None
+        if partner_name.strip():
+            kind = "supplier" if doc_type in {"po", "inbound", "purchase_return", "payment"} else "customer"
+            if doc_type in {"receipt", "payment", "other_expense", "voucher", "transfer", "acct_adjust", "other_income"}:
+                kind = "both"
+            if doc_type == "sales_return":
+                kind = "customer"
+            if doc_type == "purchase_return":
+                kind = "supplier"
+            if doc_type in {"other_in", "other_out", "stock_transfer", "stock_check", "stock_adjust"}:
+                kind = "both"
+            partner_id = self.upsert_partner(partner_name.strip(), kind=kind)
+
+        lines = lines or []
+        total_qty = 0.0
+        total_amt = 0.0
+        norm_lines: list[dict[str, Any]] = []
+        cash_types = {"receipt", "payment", "other_expense", "voucher", "transfer", "acct_adjust", "other_income"}
+        for ln in lines:
+            qty = float(ln.get("qty") or 0)
+            price = float(ln.get("price") or 0)
+            amt = float(ln.get("amount") if ln.get("amount") is not None else qty * price)
+            pname = str(ln.get("product_name") or ln.get("name") or "").strip()
+            sku = str(ln.get("sku") or "").strip()
+            # 只填货号：从商品档补名称（避免因无 name 被静默丢行，空单过账）
+            if not pname and sku and doc_type not in cash_types:
+                with self._conn() as con:
+                    row = con.execute(
+                        "SELECT name, price, cost FROM products WHERE sku=?", (sku,)
+                    ).fetchone()
+                if row:
+                    pname = str(row["name"] or sku)
+                    if price <= 0:
+                        price = float(row["price"] or 0) or float(row["cost"] or 0)
+                    if ln.get("amount") is None:
+                        amt = qty * price
+            if not sku:
+                sku = pname
+            # 数量铁律：非调整单禁止 <=0（负数量出库会变成加库存）；须在丢行之前校验
+            if doc_type == "stock_adjust":
+                if abs(qty) < 1e-12:
+                    continue
+            elif doc_type not in cash_types and (pname or sku) and qty <= 0:
+                raise ValueError(f"明细数量必须大于 0（{sku or pname}）")
+            if not pname and doc_type not in cash_types:
+                continue
+            if doc_type in cash_types and not pname:
+                if doc_type == "other_expense":
+                    pname, sku = "费用", "FEE"
+                elif doc_type == "voucher":
+                    pname, sku = "凭证分录", "VCH"
+                elif doc_type == "transfer":
+                    pname, sku = "账户互转", "XFER"
+                elif doc_type == "acct_adjust":
+                    pname, sku = "账户调整", "ADJ"
+                elif doc_type == "other_income":
+                    pname, sku = "其他收入", "INC"
+                else:
+                    pname, sku = "款项", "CASH"
+            pid = None
+            if doc_type not in cash_types and pname:
+                pid = self.upsert_product(sku, pname, str(ln.get("unit") or "PCS"), cost=price if doc_type in {"po", "inbound"} else 0, price=price if doc_type in {"so", "outbound"} else 0)
+            total_qty += qty
+            total_amt += amt
+            line_wh = str(ln.get("warehouse") or "").strip()
+            norm_lines.append(
+                {
+                    "product_id": pid,
+                    "sku": sku,
+                    "product_name": pname,
+                    "unit": str(ln.get("unit") or "PCS"),
+                    "qty": qty,
+                    "book_qty": float(ln.get("book_qty") or 0),
+                    "price": price,
+                    "amount": amt,
+                    "note": str(ln.get("note") or ""),
+                    "warehouse": line_wh,  # 空则稍后回落抬头仓
+                }
+            )
+        if not norm_lines and doc_type not in cash_types and total_amt_override is None:
+            raise ValueError("单据至少需要一行有效明细")
+
+        if total_amt_override is not None:
+            total_amt = float(total_amt_override)
+            if not norm_lines and doc_type in cash_types:
+                fee_name = {
+                    "other_expense": "费用",
+                    "voucher": "凭证分录",
+                    "transfer": "账户互转",
+                    "acct_adjust": "账户调整",
+                    "other_income": "其他收入",
+                }.get(doc_type, "款项")
+                fee_sku = {
+                    "other_expense": "FEE",
+                    "voucher": "VCH",
+                    "transfer": "XFER",
+                    "acct_adjust": "ADJ",
+                    "other_income": "INC",
+                }.get(doc_type, "CASH")
+                norm_lines = [
+                    {
+                        "product_id": None,
+                        "sku": fee_sku,
+                        "product_name": fee_name,
+                        "unit": "笔",
+                        "qty": 1,
+                        "price": total_amt,
+                        "amount": total_amt,
+                        "note": "",
+                        "warehouse": "",
+                    }
+                ]
+
+        # 出库类：仅当明细未指定仓时，才允许抬头自动切仓（有按行分仓则尊重明细）
+        wh = (warehouse or "").strip() or "默认仓"
+        explicit_line_wh = any(str(ln.get("warehouse") or "").strip() for ln in norm_lines)
+        if (
+            doc_type in {"outbound", "purchase_return", "other_out"}
+            and norm_lines
+            and not explicit_line_wh
+        ):
+            first_pid = next((ln.get("product_id") for ln in norm_lines if ln.get("product_id")), None)
+            first_need = float(next((ln.get("qty") for ln in norm_lines if ln.get("product_id")), 0) or 0)
+            if first_pid and first_need > 0:
+                with self._conn() as con:
+                    row = con.execute(
+                        "SELECT qty FROM inventory WHERE product_id=? AND warehouse=?",
+                        (int(first_pid), wh),
+                    ).fetchone()
+                cur_have = float(row["qty"]) if row else 0.0
+                if cur_have + 1e-9 < first_need:
+                    best, have = self.best_warehouse_for(int(first_pid), need_qty=first_need, prefer="")
+                    if best and best != wh and have + 1e-9 >= first_need:
+                        remark = (remark or "").strip()
+                        tag = f"[自动选仓 {wh}→{best}]"
+                        remark = f"{remark} {tag}".strip() if remark else tag
+                        wh = best
+
+        for ln in norm_lines:
+            ln["warehouse"] = self._line_warehouse(ln, wh)
+
+        with self._conn() as con:
+            cur = con.execute(
+                """
+                INSERT INTO documents(
+                  doc_type,doc_no,doc_date,partner_id,partner_name,status,
+                  total_qty,total_amt,warehouse,warehouse_to,ref_doc_no,remark,created_by,created_at
+                ) VALUES(?,?,?,?,?,'draft',?,?,?,?,?,?,?,?)
+                """,
+                (
+                    doc_type,
+                    doc_no,
+                    doc_date,
+                    partner_id,
+                    partner_name.strip(),
+                    total_qty,
+                    total_amt,
+                    wh,
+                    (warehouse_to or "").strip() or None,
+                    ref_doc_no,
+                    remark,
+                    created_by,
+                    self._now(),
+                ),
+            )
+            doc_id = int(cur.lastrowid)
+            for ln in norm_lines:
+                con.execute(
+                    """
+                    INSERT INTO document_lines(
+                      document_id,product_id,sku,product_name,unit,qty,book_qty,price,amount,note,warehouse
+                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                    """,
+                    (
+                        doc_id,
+                        ln["product_id"],
+                        ln["sku"],
+                        ln["product_name"],
+                        ln["unit"],
+                        ln["qty"],
+                        float(ln.get("book_qty") or 0),
+                        ln["price"],
+                        ln["amount"],
+                        ln["note"],
+                        ln.get("warehouse") or wh,
+                    ),
+                )
+        return self.get_document(doc_id)
+
+    def get_document(self, doc_id: int) -> dict[str, Any]:
+        with self._conn() as con:
+            doc = con.execute("SELECT * FROM documents WHERE id=?", (doc_id,)).fetchone()
+            if not doc:
+                raise KeyError(f"单据不存在: {doc_id}")
+            lines = con.execute(
+                "SELECT * FROM document_lines WHERE document_id=? ORDER BY id", (doc_id,)
+            ).fetchall()
+        out = dict(doc)
+        out["lines"] = [dict(x) for x in lines]
+        out["type_label"] = DOC_TYPES.get(out["doc_type"], out["doc_type"])
+        out["salesman"] = out.get("salesperson") or out.get("created_by") or ""
+        # 订单执行：是否还能转正式单
+        if out.get("doc_type") in {"so", "po"} and out.get("status") != "void":
+            target = "outbound" if out["doc_type"] == "so" else "inbound"
+            order_no = str(out.get("doc_no") or "")
+            already = self.order_converted_qty(order_no, target_type=target)
+            remain_total = 0.0
+            for ln in out["lines"]:
+                key = str(ln.get("sku") or ln.get("product_name") or "").strip()
+                remain_total += max(0.0, float(ln.get("qty") or 0) - float(already.get(key) or 0))
+            state = str(out.get("gjp_state") or "")
+            out["convert_remaining_qty"] = round(remain_total, 4)
+            out["can_convert"] = remain_total > 1e-9 and state not in {"已完成", "全部调用"}
+        else:
+            out["can_convert"] = False
+            out["convert_remaining_qty"] = 0
+        return out
+
+    @staticmethod
+    def period_date_range(period: str, *, today: date | None = None) -> tuple[str | None, str | None]:
+        """Return (d0, d1) inclusive ISO dates for period key, or (None, None) for all."""
+        today = today or date.today()
+        if period == "today":
+            d = today.isoformat()
+            return d, d
+        if period == "yesterday":
+            d = (today - timedelta(days=1)).isoformat()
+            return d, d
+        if period == "week":
+            # 本周：周一至今
+            d0 = (today - timedelta(days=today.weekday())).isoformat()
+            return d0, today.isoformat()
+        if period == "month":
+            return today.replace(day=1).isoformat(), today.isoformat()
+        if period == "quarter":
+            qm = ((today.month - 1) // 3) * 3 + 1
+            d0 = today.replace(month=qm, day=1).isoformat()
+            return d0, today.isoformat()
+        if period == "year":
+            return today.replace(month=1, day=1).isoformat(), today.isoformat()
+        return None, None
+
+    def list_documents(
+        self,
+        doc_type: str | None = None,
+        limit: int = 200,
+        *,
+        d0: str | None = None,
+        d1: str | None = None,
+        status: str | None = None,
+        doc_types: list[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        with self._conn() as con:
+            clauses: list[str] = []
+            params: list[Any] = []
+            types = [t for t in (doc_types or []) if t]
+            if not types and doc_type:
+                # other_io = 其他入+其他出；逗号分隔多类型
+                raw = str(doc_type).strip()
+                if raw == "other_io":
+                    types = ["other_in", "other_out"]
+                elif "," in raw:
+                    types = [x.strip() for x in raw.split(",") if x.strip()]
+                else:
+                    types = [raw]
+            if len(types) == 1:
+                clauses.append("doc_type=?")
+                params.append(types[0])
+            elif len(types) > 1:
+                placeholders = ",".join("?" for _ in types)
+                clauses.append(f"doc_type IN ({placeholders})")
+                params.extend(types)
+            if status:
+                clauses.append("status=?")
+                params.append(status)
+            if d0 and d1:
+                clauses.append("doc_date>=? AND doc_date<=?")
+                params.extend([d0, d1])
+            where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+            params.append(limit)
+            rows = con.execute(
+                f"SELECT * FROM documents{where} ORDER BY doc_date DESC, id DESC LIMIT ?",
+                params,
+            ).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["type_label"] = DOC_TYPES.get(d["doc_type"], d["doc_type"])
+            out.append(d)
+        return out
+
+    def confirm_document(self, doc_id: int, *, user: str = "") -> dict[str, Any]:
+        doc = self.get_document(doc_id)
+        if doc["status"] == "confirmed":
+            return doc
+        if doc["status"] == "void":
+            raise ValueError("已作废单据不能确认")
+        doc_type = doc["doc_type"]
+        stock_types = {
+            "inbound", "outbound", "sales_return", "purchase_return",
+            "other_in", "other_out", "stock_adjust", "stock_transfer", "stock_check",
+        }
+        if doc_type in stock_types:
+            bad = [
+                ln for ln in (doc.get("lines") or [])
+                if float(ln.get("qty") or 0) != 0 and not ln.get("product_id")
+            ]
+            if bad:
+                raise ValueError("明细缺少正式商品，无法过账（请从库存选货，勿手填不存在货号）")
+        # 单事务：CAS draft→confirmed + 动库存；失败整单回滚（防双击/并发双扣）
+        with self._conn() as con:
+            cur = con.execute(
+                "UPDATE documents SET status='confirmed', confirmed_by=?, confirmed_at=? WHERE id=? AND status='draft'",
+                (user, self._now(), doc_id),
+            )
+            if cur.rowcount != 1:
+                latest = self.get_document(doc_id)
+                if latest.get("status") == "confirmed":
+                    return latest
+                raise ValueError(f"单据状态不允许过账：{latest.get('status')}")
+            lines = [
+                dict(x)
+                for x in con.execute(
+                    "SELECT * FROM document_lines WHERE document_id=? ORDER BY id", (doc_id,)
+                ).fetchall()
+            ]
+            wh = str(doc.get("warehouse") or "默认仓")
+            if doc_type == "inbound" or doc_type == "sales_return" or doc_type == "other_in":
+                for ln in lines:
+                    if not ln.get("product_id"):
+                        continue
+                    ln_wh = self._line_warehouse(ln, wh)
+                    self._move_stock(con, ln["product_id"], ln.get("sku"), ln_wh, float(ln["qty"]), doc)
+            elif doc_type == "outbound" or doc_type == "purchase_return" or doc_type == "other_out":
+                for ln in lines:
+                    if not ln.get("product_id"):
+                        continue
+                    ln_wh = self._line_warehouse(ln, wh)
+                    self._move_stock(con, ln["product_id"], ln.get("sku"), ln_wh, -float(ln["qty"]), doc)
+            elif doc_type == "stock_adjust":
+                for ln in lines:
+                    if not ln.get("product_id"):
+                        continue
+                    ln_wh = self._line_warehouse(ln, wh)
+                    self._move_stock(con, ln["product_id"], ln.get("sku"), ln_wh, float(ln["qty"]), doc)
+            elif doc_type == "stock_transfer":
+                wh_from = doc.get("warehouse") or "默认仓"
+                wh_to = (doc.get("warehouse_to") or "").strip() or "默认仓"
+                if wh_from == wh_to:
+                    raise ValueError("移仓单出仓与入仓不能相同")
+                for ln in lines:
+                    if not ln.get("product_id"):
+                        continue
+                    q = float(ln["qty"])
+                    # 移仓仍以抬头出/入仓为准；明细仓若填了当作出仓覆盖
+                    ln_from = self._line_warehouse(ln, wh_from)
+                    self._move_stock(con, ln["product_id"], ln.get("sku"), ln_from, -q, doc)
+                    self._move_stock(con, ln["product_id"], ln.get("sku"), wh_to, q, doc)
+            elif doc_type == "stock_check":
+                # 过账瞬间锁账面：以库存表为准，不信任客户端 book_qty
+                for ln in lines:
+                    if not ln.get("product_id"):
+                        continue
+                    actual = float(ln["qty"])
+                    ln_wh = self._line_warehouse(ln, wh)
+                    row = con.execute(
+                        "SELECT qty FROM inventory WHERE product_id=? AND warehouse=?",
+                        (int(ln["product_id"]), ln_wh),
+                    ).fetchone()
+                    book = float(row["qty"]) if row else 0.0
+                    con.execute(
+                        "UPDATE document_lines SET book_qty=? WHERE id=?",
+                        (book, int(ln["id"])),
+                    )
+                    delta = actual - book
+                    if abs(delta) < 1e-9:
+                        continue
+                    self._move_stock(con, ln["product_id"], ln.get("sku"), ln_wh, delta, doc)
+        if doc_type in {"receipt", "payment", "acct_adjust", "other_income"}:
+            amt = float(doc["total_amt"] or 0)
+            if doc_type == "acct_adjust":
+                self._nudge_cashflow("receipt" if amt >= 0 else "payment", abs(amt))
+            elif doc_type == "other_income":
+                self._nudge_cashflow("receipt", amt)
+            else:
+                self._nudge_cashflow(doc_type, amt)
+        return self.get_document(doc_id)
+
+    def void_document(self, doc_id: int, *, user: str = "") -> dict[str, Any]:
+        doc = self.get_document(doc_id)
+        if doc["status"] == "void":
+            return doc
+        was_confirmed = doc["status"] == "confirmed"
+        if was_confirmed and doc["doc_type"] in {
+            "inbound", "outbound", "sales_return", "purchase_return",
+            "other_in", "other_out", "stock_adjust", "stock_transfer", "stock_check",
+        }:
+            # 反冲库存
+            with self._conn() as con:
+                for ln in doc["lines"]:
+                    if not ln.get("product_id"):
+                        continue
+                    dt = doc["doc_type"]
+                    doc_wh = doc.get("warehouse") or "默认仓"
+                    if dt == "stock_transfer":
+                        wh_from = self._line_warehouse(ln, doc.get("warehouse") or "默认仓")
+                        wh_to = (doc.get("warehouse_to") or "").strip() or "默认仓"
+                        q = float(ln["qty"])
+                        self._move_stock(con, ln["product_id"], ln.get("sku"), wh_to, -q, doc, note="void")
+                        self._move_stock(con, ln["product_id"], ln.get("sku"), wh_from, q, doc, note="void")
+                        continue
+                    ln_wh = self._line_warehouse(ln, doc_wh)
+                    if dt == "stock_check":
+                        delta = -(float(ln["qty"]) - float(ln.get("book_qty") or 0))
+                        self._move_stock(con, ln["product_id"], ln.get("sku"), ln_wh, delta, doc, note="void")
+                        continue
+                    if dt in {"inbound", "sales_return", "other_in"}:
+                        delta = -float(ln["qty"])
+                    elif dt == "stock_adjust":
+                        delta = -float(ln["qty"])
+                    else:
+                        delta = float(ln["qty"])
+                    self._move_stock(con, ln["product_id"], ln.get("sku"), ln_wh, delta, doc, note="void")
+                con.execute(
+                    "UPDATE documents SET status='void', remark=COALESCE(remark,'')||? WHERE id=?",
+                    (f"\n[作废 by {user} {self._now()}]", doc_id),
+                )
+        else:
+            with self._conn() as con:
+                con.execute(
+                    "UPDATE documents SET status='void', remark=COALESCE(remark,'')||? WHERE id=?",
+                    (f"\n[作废 by {user} {self._now()}]", doc_id),
+                )
+        # 资金单：已过账再作废必须反冲（否则银行余额越作废越错）
+        if was_confirmed and doc["doc_type"] in {"receipt", "payment", "acct_adjust", "other_income"}:
+            amt = float(doc.get("total_amt") or 0)
+            dt = doc["doc_type"]
+            if dt == "acct_adjust":
+                # 确认时：正数当收款；作废反向
+                self._nudge_cashflow("payment" if amt >= 0 else "receipt", abs(amt))
+            elif dt == "other_income":
+                self._nudge_cashflow("payment", amt)  # 反冲收款
+            elif dt == "receipt":
+                self._nudge_cashflow("payment", amt)
+            elif dt == "payment":
+                self._nudge_cashflow("receipt", amt)
+        return self.get_document(doc_id)
+
+    def _move_stock(
+        self,
+        con: sqlite3.Connection,
+        product_id: int,
+        sku: str | None,
+        warehouse: str,
+        qty_delta: float,
+        doc: dict[str, Any],
+        note: str = "",
+    ) -> None:
+        wh = warehouse or "默认仓"
+        con.execute(
+            "INSERT OR IGNORE INTO inventory(product_id,warehouse,qty,updated_at) VALUES(?,?,?,?)",
+            (product_id, wh, 0, self._now()),
+        )
+        # 原子加减，避免并发读改写丢库存
+        con.execute(
+            "UPDATE inventory SET qty = qty + ?, updated_at=? WHERE product_id=? AND warehouse=?",
+            (float(qty_delta), self._now(), product_id, wh),
+        )
+        row = con.execute(
+            "SELECT qty FROM inventory WHERE product_id=? AND warehouse=?",
+            (product_id, wh),
+        ).fetchone()
+        new_qty = float(row["qty"]) if row else 0.0
+        if new_qty < -0.0001 and note != "void":
+            hint = ""
+            try:
+                hint = "；" + self.stock_hint_for(int(product_id), sku)
+            except Exception:  # noqa: BLE001
+                hint = ""
+            # 回滚本事务：抛错即可
+            raise ValueError(
+                f"库存不足，无法过账：{(sku or product_id)} @ {wh} 过账后将为 {new_qty:g}{hint}"
+            )
+        con.execute(
+            "INSERT INTO stock_moves(document_id,doc_no,product_id,sku,warehouse,qty_delta,created_at) VALUES(?,?,?,?,?,?,?)",
+            (doc["id"], doc["doc_no"], product_id, sku or "", wh, qty_delta, self._now()),
+        )
+
+    def apply_gjp_header(
+        self,
+        doc_no: str,
+        *,
+        cost_total: float | None = None,
+        fee_total: float | None = None,
+        profit_amt: float | None = None,
+        gjp_bill_id: str | None = None,
+        gjp_state: str | None = None,
+        salesperson: str | None = None,
+        total_amt: float | None = None,
+        total_qty: float | None = None,
+    ) -> bool:
+        """用管家婆列表/详情头字段回填（不删单据）。"""
+        with self._conn() as con:
+            row = con.execute("SELECT id FROM documents WHERE doc_no=?", (doc_no,)).fetchone()
+            if not row:
+                return False
+            fields: list[str] = []
+            vals: list[Any] = []
+            for col, val in (
+                ("cost_total", cost_total),
+                ("fee_total", fee_total),
+                ("profit_amt", profit_amt),
+                ("gjp_bill_id", gjp_bill_id),
+                ("gjp_state", gjp_state),
+                ("salesperson", salesperson),
+                ("total_amt", total_amt),
+                ("total_qty", total_qty),
+            ):
+                if val is not None:
+                    fields.append(f"{col}=?")
+                    vals.append(val)
+            if not fields:
+                return True
+            vals.append(doc_no)
+            con.execute(f"UPDATE documents SET {', '.join(fields)} WHERE doc_no=?", vals)
+            return True
+
+    def replace_document_lines(self, doc_no: str, lines: list[dict[str, Any]]) -> dict[str, Any]:
+        """整单替换明细（吸收管家婆详情 GoodsList）。已过账单禁止改行（防账实分叉）。"""
+        with self._conn() as con:
+            doc = con.execute("SELECT id, status FROM documents WHERE doc_no=?", (doc_no,)).fetchone()
+            if not doc:
+                raise KeyError(f"单据不存在: {doc_no}")
+            if str(doc["status"] or "") == "confirmed":
+                raise ValueError("已过账单据不能直接改明细；请先作废反冲后再重录，或走红冲")
+            if str(doc["status"] or "") == "void":
+                raise ValueError("已作废单据不能改明细")
+            doc_id = int(doc["id"])
+        prepared: list[dict[str, Any]] = []
+        for ln in lines:
+            qty = float(ln.get("qty") or 0)
+            if qty <= 0:
+                continue
+            price = float(ln.get("price") or 0)
+            discount = float(ln.get("discount") if ln.get("discount") is not None else 1)
+            dprice = float(
+                ln.get("discount_price") if ln.get("discount_price") is not None else price * discount
+            )
+            amt = float(ln.get("amount") if ln.get("amount") is not None else qty * dprice)
+            cprice = float(ln.get("cost_price") or 0)
+            ctot = float(ln.get("cost_total") if ln.get("cost_total") is not None else qty * cprice)
+            pname = str(ln.get("product_name") or ln.get("name") or "").strip() or "商品"
+            sku = str(ln.get("sku") or pname).strip()
+            pid = self.upsert_product(
+                sku, pname, str(ln.get("unit") or "PCS"), cost=cprice or 0, price=dprice or price or 0
+            )
+            prepared.append(
+                {
+                    "product_id": pid,
+                    "sku": sku,
+                    "product_name": pname,
+                    "unit": str(ln.get("unit") or "PCS"),
+                    "qty": qty,
+                    "book_qty": float(ln.get("book_qty") or 0),
+                    "price": price,
+                    "discount": discount,
+                    "discount_price": dprice,
+                    "amount": amt,
+                    "cost_price": cprice,
+                    "cost_total": ctot,
+                    "ref_doc_no": str(ln.get("ref_doc_no") or "") or None,
+                    "note": str(ln.get("note") or ""),
+                    "warehouse": str(ln.get("warehouse") or "").strip() or None,
+                }
+            )
+        with self._conn() as con:
+            # 二次确认未过账（防并发）
+            st = con.execute("SELECT status, warehouse FROM documents WHERE id=?", (doc_id,)).fetchone()
+            if not st or str(st["status"]) == "confirmed":
+                raise ValueError("已过账单据不能直接改明细")
+            doc_wh = str(st["warehouse"] or "默认仓")
+            con.execute("DELETE FROM document_lines WHERE document_id=?", (doc_id,))
+            total_qty = sum(x["qty"] for x in prepared)
+            total_amt = sum(x["amount"] for x in prepared)
+            cost_total = sum(x["cost_total"] for x in prepared)
+            for ln in prepared:
+                ln_wh = self._line_warehouse(ln, doc_wh)
+                con.execute(
+                    """INSERT INTO document_lines(
+                        document_id,product_id,sku,product_name,unit,qty,book_qty,price,discount,discount_price,
+                        amount,cost_price,cost_total,ref_doc_no,note,warehouse
+                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (
+                        doc_id,
+                        ln["product_id"],
+                        ln["sku"],
+                        ln["product_name"],
+                        ln["unit"],
+                        ln["qty"],
+                        float(ln.get("book_qty") or 0),
+                        ln["price"],
+                        ln["discount"],
+                        ln["discount_price"],
+                        ln["amount"],
+                        ln["cost_price"],
+                        ln["cost_total"],
+                        ln["ref_doc_no"],
+                        ln["note"],
+                        ln_wh,
+                    ),
+                )
+            con.execute(
+                "UPDATE documents SET total_qty=?, total_amt=?, cost_total=?, profit_amt=? WHERE id=?",
+                (total_qty, total_amt, cost_total, total_amt - cost_total, doc_id),
+            )
+        return self.get_document(doc_id)
+
+    def update_draft_document(
+        self,
+        doc_id: int,
+        *,
+        partner_name: str | None = None,
+        doc_date: str | None = None,
+        warehouse: str | None = None,
+        warehouse_to: str | None = None,
+        remark: str | None = None,
+        lines: list[dict[str, Any]] | None = None,
+        total_amt_override: float | None = None,
+        user: str = "",
+    ) -> dict[str, Any]:
+        """草稿改单：改抬头 + 整单换明细；已过账/作废拒绝。"""
+        doc = self.get_document(doc_id)
+        if doc.get("status") != "draft":
+            raise ValueError(f"仅草稿可改单（当前：{doc.get('status')}）")
+        doc_type = str(doc.get("doc_type") or "")
+        cash_types = {"receipt", "payment", "other_expense", "voucher", "transfer", "acct_adjust", "other_income"}
+
+        pname = partner_name if partner_name is not None else str(doc.get("partner_name") or "")
+        partner_id = doc.get("partner_id")
+        if partner_name is not None:
+            if pname.strip():
+                kind = "supplier" if doc_type in {"po", "inbound", "purchase_return", "payment"} else "customer"
+                if doc_type in cash_types or doc_type in {
+                    "other_in", "other_out", "stock_transfer", "stock_check", "stock_adjust",
+                }:
+                    kind = "both"
+                if doc_type == "sales_return":
+                    kind = "customer"
+                if doc_type == "purchase_return":
+                    kind = "supplier"
+                partner_id = self.upsert_partner(pname.strip(), kind=kind)
+            else:
+                partner_id = None
+
+        wh = warehouse if warehouse is not None else str(doc.get("warehouse") or "默认仓")
+        wh = (wh or "").strip() or "默认仓"
+        wh_to = warehouse_to if warehouse_to is not None else (doc.get("warehouse_to") or "")
+        new_date = doc_date if doc_date is not None else str(doc.get("doc_date") or date.today().isoformat())
+        new_remark = remark if remark is not None else str(doc.get("remark") or "")
+        if user:
+            tag = f"[改单 by {user} {self._now()}]"
+            if tag not in new_remark:
+                new_remark = f"{new_remark}\n{tag}".strip() if new_remark else tag
+
+        with self._conn() as con:
+            cur = con.execute(
+                """
+                UPDATE documents SET partner_id=?, partner_name=?, doc_date=?, warehouse=?, warehouse_to=?, remark=?
+                WHERE id=? AND status='draft'
+                """,
+                (
+                    partner_id,
+                    pname.strip(),
+                    new_date,
+                    wh,
+                    (str(wh_to).strip() or None),
+                    new_remark,
+                    int(doc_id),
+                ),
+            )
+            if cur.rowcount != 1:
+                raise ValueError("单据状态已变，无法改单")
+
+        if lines is not None:
+            prepared: list[dict[str, Any]] = []
+            for ln in lines:
+                if not isinstance(ln, dict):
+                    continue
+                qty = float(ln.get("qty") or 0)
+                if doc_type == "stock_adjust":
+                    if abs(qty) < 1e-12:
+                        continue
+                elif doc_type not in cash_types and qty <= 0:
+                    raise ValueError(f"明细数量必须大于 0（{ln.get('sku') or ln.get('product_name') or ''}）")
+                price = float(ln.get("price") or 0)
+                name = str(ln.get("product_name") or ln.get("name") or "").strip()
+                sku = str(ln.get("sku") or name).strip()
+                if not name and doc_type not in cash_types:
+                    continue
+                prepared.append(
+                    {
+                        "sku": sku or name,
+                        "product_name": name or sku,
+                        "unit": str(ln.get("unit") or "PCS"),
+                        "qty": qty if doc_type != "stock_adjust" else qty,
+                        "book_qty": float(ln.get("book_qty") or 0),
+                        "price": price,
+                        "amount": float(ln.get("amount") if ln.get("amount") is not None else qty * price),
+                        "discount": float(ln.get("discount") if ln.get("discount") is not None else 1),
+                        "discount_price": ln.get("discount_price"),
+                        "cost_price": float(ln.get("cost_price") or 0),
+                        "cost_total": ln.get("cost_total"),
+                        "ref_doc_no": ln.get("ref_doc_no"),
+                        "note": str(ln.get("note") or ""),
+                        "warehouse": str(ln.get("warehouse") or "").strip() or wh,
+                    }
+                )
+            if not prepared and doc_type not in cash_types:
+                raise ValueError("改单后至少需要一行有效明细")
+            if prepared:
+                self.replace_document_lines(str(doc["doc_no"]), prepared)
+        elif total_amt_override is not None and doc_type in cash_types:
+            amt = float(total_amt_override)
+            with self._conn() as con:
+                con.execute(
+                    "UPDATE documents SET total_amt=?, total_qty=1 WHERE id=? AND status='draft'",
+                    (amt, int(doc_id)),
+                )
+                # 同步唯一明细金额
+                rows = con.execute(
+                    "SELECT id FROM document_lines WHERE document_id=? ORDER BY id",
+                    (int(doc_id),),
+                ).fetchall()
+                if rows:
+                    con.execute(
+                        "UPDATE document_lines SET qty=1, price=?, amount=? WHERE id=?",
+                        (amt, amt, int(rows[0]["id"])),
+                    )
+                else:
+                    con.execute(
+                        """INSERT INTO document_lines(
+                            document_id,product_id,sku,product_name,unit,qty,book_qty,price,amount,note,warehouse
+                        ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                        (int(doc_id), None, "CASH", "款项", "笔", 1, 0, amt, amt, "", wh),
+                    )
+        return self.get_document(doc_id)
+
+    def order_converted_qty(self, order_no: str, *, target_type: str) -> dict[str, float]:
+        """按货号汇总：该订单已转出的已过账正式单数量。"""
+        with self._conn() as con:
+            rows = con.execute(
+                """
+                SELECT COALESCE(NULLIF(TRIM(l.sku), ''), l.product_name) AS k, SUM(l.qty) AS q
+                FROM document_lines l
+                JOIN documents d ON d.id = l.document_id
+                WHERE d.ref_doc_no = ?
+                  AND d.doc_type = ?
+                  AND d.status = 'confirmed'
+                GROUP BY k
+                """,
+                (order_no, target_type),
+            ).fetchall()
+        return {str(r["k"]): float(r["q"] or 0) for r in rows}
+
+    def convert_order_to_bill(self, doc_id: int, *, user: str = "") -> dict[str, Any]:
+        """销售订单→销售单 / 进货订单→进货单（幂等：只转剩余未发数量）。"""
+        src = self.get_document(doc_id)
+        mapping = {"so": "outbound", "po": "inbound"}
+        target = mapping.get(src["doc_type"])
+        if not target:
+            raise ValueError("仅销售订单/进货订单可转换")
+        if src.get("status") == "void":
+            raise ValueError("已作废订单不能转换")
+        if not src.get("lines"):
+            raise ValueError("无明细，无法转换（请先同步管家婆详情或手工录入明细）")
+        if str(src.get("gjp_state") or "") in {"已完成", "全部调用"}:
+            raise ValueError("订单已全部转出，勿重复转换")
+
+        order_no = str(src.get("doc_no") or "")
+        already = self.order_converted_qty(order_no, target_type=target)
+        lines = []
+        for ln in src["lines"]:
+            disc = ln.get("discount")
+            try:
+                disc_f = float(disc) if disc is not None else 1.0
+            except (TypeError, ValueError):
+                disc_f = 1.0
+            price = float(ln.get("price") or 0)
+            dprice = ln.get("discount_price")
+            dprice = float(dprice) if dprice is not None else price * disc_f
+            qty = float(ln.get("qty") or 0)
+            key = str(ln.get("sku") or ln.get("product_name") or "").strip()
+            remain = qty - float(already.get(key) or 0)
+            if remain <= 1e-9:
+                continue
+            amt = remain * dprice
+            lines.append(
+                {
+                    "sku": ln.get("sku"),
+                    "product_name": ln.get("product_name"),
+                    "unit": ln.get("unit") or "PCS",
+                    "qty": remain,
+                    "price": dprice,
+                    "amount": amt,
+                    "note": ln.get("note") or "",
+                    "ref_doc_no": order_no,
+                    "warehouse": ln.get("warehouse") or src.get("warehouse") or "默认仓",
+                }
+            )
+        if not lines:
+            raise ValueError("订单已全部转出，没有剩余可转数量")
+
+        if src["doc_type"] == "po":
+            link_remark = f"关联进货订单：{order_no}"
+            btn_label = "进货订单转进货单"
+        else:
+            link_remark = f"关联销售订单：{order_no}"
+            btn_label = "销售订单转销售单"
+        old_remark = str(src.get("remark") or "").strip()
+        remark = f"{link_remark}" + (f"；{old_remark}" if old_remark else "")
+
+        new_doc = self.create_document(
+            target,
+            partner_name=str(src.get("partner_name") or ""),
+            doc_date=str(src.get("doc_date") or date.today().isoformat()),
+            warehouse=str(src.get("warehouse") or "默认仓"),
+            remark=remark,
+            created_by=user or str(src.get("salesperson") or src.get("created_by") or btn_label),
+            lines=lines,
+            ref_doc_no=order_no,
+        )
+        try:
+            confirmed = self.confirm_document(int(new_doc["id"]), user=user or "转换")
+        except Exception:
+            # 过账失败：作废孤儿草稿，避免堆积
+            try:
+                self.void_document(int(new_doc["id"]), user=user or "转换失败回滚")
+            except Exception:  # noqa: BLE001
+                pass
+            raise
+
+        # 更新订单执行状态
+        already2 = self.order_converted_qty(order_no, target_type=target)
+        all_done = True
+        for ln in src["lines"]:
+            key = str(ln.get("sku") or ln.get("product_name") or "").strip()
+            if float(ln.get("qty") or 0) - float(already2.get(key) or 0) > 1e-9:
+                all_done = False
+                break
+        state = "已完成" if all_done else "部分调用"
+        with self._conn() as con:
+            con.execute(
+                "UPDATE documents SET gjp_state=?, remark=COALESCE(remark,'')||? WHERE id=?",
+                (
+                    state,
+                    f"\n[已转 {confirmed['doc_no']} @ {self._now()}]",
+                    doc_id,
+                ),
+            )
+        return confirmed
+
+    def _nudge_cashflow(self, doc_type: str, amount: float) -> None:
+        try:
+            from .cashflow import load_cashflow, save_cashflow
+
+            m = load_cashflow(self.cfg)
+            if doc_type == "receipt":
+                m["bank_balance"] = float(m.get("bank_balance") or 0) + amount
+                m["receivables"] = max(0.0, float(m.get("receivables") or 0) - amount)
+            else:
+                m["bank_balance"] = float(m.get("bank_balance") or 0) - amount
+                m["payables"] = max(0.0, float(m.get("payables") or 0) - amount)
+            m["notes"] = (m.get("notes") or "") + f"\n[进销存{doc_type} {amount:.2f} @ {self._now()}]"
+            save_cashflow(m, self.cfg, user="进销存")
+        except Exception:  # noqa: BLE001
+            pass
+
+    def dashboard(self, period: str = "all") -> dict[str, Any]:
+        """经营概况。period: all|today|yesterday|week|month|quarter|year —— 对齐管家婆首页 KPI。"""
+        d0, d1 = self.period_date_range(period)
+
+        with self._conn() as con:
+            counts = {}
+            for t in DOC_TYPES:
+                counts[t] = con.execute(
+                    "SELECT COUNT(*) AS c FROM documents WHERE doc_type=? AND status!='void'",
+                    (t,),
+                ).fetchone()["c"]
+            stock_skus = con.execute("SELECT COUNT(*) AS c FROM inventory WHERE qty!=0").fetchone()["c"]
+            stock_qty = con.execute("SELECT COALESCE(SUM(qty),0) AS s FROM inventory").fetchone()["s"]
+            draft = con.execute("SELECT COUNT(*) AS c FROM documents WHERE status='draft'").fetchone()["c"]
+            today = date.today().isoformat()
+            draft_today = con.execute(
+                "SELECT COUNT(*) AS c FROM documents WHERE status='draft' AND doc_date=?",
+                (today,),
+            ).fetchone()["c"]
+            void_count = con.execute("SELECT COUNT(*) AS c FROM documents WHERE status='void'").fetchone()["c"]
+
+            def _sum(doc_type: str) -> float:
+                # 财务/经营 KPI 只认已过账，草稿不进收入/成本/收付
+                if d0 and d1:
+                    row = con.execute(
+                        "SELECT COALESCE(SUM(total_amt),0) AS s FROM documents "
+                        "WHERE doc_type=? AND status='confirmed' AND doc_date>=? AND doc_date<=?",
+                        (doc_type, d0, d1),
+                    ).fetchone()
+                else:
+                    row = con.execute(
+                        "SELECT COALESCE(SUM(total_amt),0) AS s FROM documents "
+                        "WHERE doc_type=? AND status='confirmed'",
+                        (doc_type,),
+                    ).fetchone()
+                return float(row["s"] or 0)
+
+            # 对齐管家婆首页四卡 BusinessRealTimeSurvey：
+            # 收入 ≈ 销售单 − 销售退货；销售成本 = 销货成本(documents.cost_total)；
+            # 费用 = 费用单；利润 = 收入 − 销售成本 − 费用（≠进货合计、≠付款单）
+            sales_gross = _sum("outbound")
+            sales_return = _sum("sales_return")
+            sales_amt = sales_gross - sales_return
+            if d0 and d1:
+                row_c = con.execute(
+                    "SELECT COALESCE(SUM(cost_total),0) AS s FROM documents "
+                    "WHERE doc_type='outbound' AND status='confirmed' AND doc_date>=? AND doc_date<=?",
+                    (d0, d1),
+                ).fetchone()
+            else:
+                row_c = con.execute(
+                    "SELECT COALESCE(SUM(cost_total),0) AS s FROM documents "
+                    "WHERE doc_type='outbound' AND status='confirmed'"
+                ).fetchone()
+            sales_cost = float(row_c["s"] or 0)
+            # 诚实：成本未同步时标 missing，禁止用进货金额冒充销售成本
+            cost_missing = bool(sales_amt > 0.005 and sales_cost <= 0.005)
+            cost_basis = "outbound_cost_total" if sales_cost > 0.005 else ("missing" if cost_missing else "zero")
+            receipt_amt = _sum("receipt")
+            expense_amt = _sum("other_expense")
+            payment_amt = _sum("payment")
+            profit_amt = sales_amt - sales_cost - expense_amt
+
+        mom = self._kpi_mom(period)
+
+        return {
+            "counts": counts,
+            "stock_skus": stock_skus,
+            "stock_qty": float(stock_qty or 0),
+            "draft": draft,
+            "db": str(self.path),
+            "labels": DOC_TYPES,
+            "period": period,
+            "sales_amt": sales_amt,
+            "sales_cost": sales_cost,
+            "receipt_amt": receipt_amt,
+            "expense_amt": expense_amt,
+            "payment_amt": payment_amt,
+            "profit_amt": profit_amt,
+            "cost_missing": cost_missing,
+            "cost_basis": cost_basis,
+            "kpi_basis": "confirmed_only",
+            "mom": mom,
+            "product_count": self._product_count(),
+            "trend": self._sales_trend_months(8),
+            "hot_products": self._hot_products(8),
+            "todos": {
+                "draft": draft,
+                "draft_today": draft_today,
+                "pending_receipt": int(counts.get("so") or 0),
+                "pending_payment": int(counts.get("po") or 0),
+                "low_stock": self._low_stock_count(),
+                # 审核中心：只亮「今日草稿」，避免历史镜像草稿上万条吓人
+                "pending_review": draft_today,
+                "my_submitted": draft_today,
+                "my_rejected": int(void_count or 0),
+                "notify_me": self._low_stock_count(),
+            },
+        }
+
+    def _kpi_mom(self, period: str) -> dict[str, float | None]:
+        """月环比：对本月 KPI 对比上月；其它时段暂返回 None。"""
+        if period not in {"month", "all"}:
+            return {"revenue": None, "sales_cost": None, "expense": None, "profit": None}
+        today = date.today()
+        y, m = today.year, today.month
+        py, pm = (y - 1, 12) if m == 1 else (y, m - 1)
+
+        def _month_sum(doc_type: str, yy: int, mm: int) -> float:
+            d0 = f"{yy:04d}-{mm:02d}-01"
+            if mm == 12:
+                d1 = f"{yy + 1:04d}-01-01"
+            else:
+                d1 = f"{yy:04d}-{mm + 1:02d}-01"
+            with self._conn() as con:
+                row = con.execute(
+                    "SELECT COALESCE(SUM(total_amt),0) AS s FROM documents "
+                    "WHERE doc_type=? AND status='confirmed' AND doc_date>=? AND doc_date<?",
+                    (doc_type, d0, d1),
+                ).fetchone()
+            return float(row["s"] or 0)
+
+        def _mom(cur: float, prev: float) -> float | None:
+            if prev == 0:
+                return None
+            return round((cur - prev) / abs(prev) * 100, 2)
+
+        def _month_net_rev(yy: int, mm: int) -> float:
+            return _month_sum("outbound", yy, mm) - _month_sum("sales_return", yy, mm)
+
+        def _month_cogs(yy: int, mm: int) -> float:
+            d0 = f"{yy:04d}-{mm:02d}-01"
+            d1 = f"{yy + 1:04d}-01-01" if mm == 12 else f"{yy:04d}-{mm + 1:02d}-01"
+            with self._conn() as con:
+                row = con.execute(
+                    "SELECT COALESCE(SUM(cost_total),0) AS s FROM documents "
+                    "WHERE doc_type='outbound' AND status='confirmed' AND doc_date>=? AND doc_date<?",
+                    (d0, d1),
+                ).fetchone()
+            return float(row["s"] or 0)
+
+        rev, rev_p = _month_net_rev(y, m), _month_net_rev(py, pm)
+        cost, cost_p = _month_cogs(y, m), _month_cogs(py, pm)
+        exp, exp_p = _month_sum("other_expense", y, m), _month_sum("other_expense", py, pm)
+        profit, profit_p = rev - cost - exp, rev_p - cost_p - exp_p
+        return {
+            "revenue": _mom(rev, rev_p),
+            "sales_cost": _mom(cost, cost_p),
+            "expense": _mom(exp, exp_p),
+            "profit": _mom(profit, profit_p),
+        }
+
+    def _sales_trend_months(self, n: int = 8) -> list[dict[str, Any]]:
+        with self._conn() as con:
+            rows = con.execute(
+                """
+                SELECT substr(doc_date,1,7) AS ym, ROUND(SUM(total_amt),2) AS amt
+                FROM documents
+                WHERE doc_type='outbound' AND status='confirmed'
+                GROUP BY 1 ORDER BY 1 DESC LIMIT ?
+                """,
+                (n,),
+            ).fetchall()
+        out = [{"ym": r["ym"], "amt": float(r["amt"] or 0)} for r in rows]
+        out.reverse()
+        return out
+
+    def _hot_products(self, n: int = 8) -> list[dict[str, Any]]:
+        """明细行为空时，用库存金额近似「热销/重点商品」。"""
+        with self._conn() as con:
+            rows = con.execute(
+                """
+                SELECT p.name AS name, p.sku AS sku,
+                       COALESCE(i.qty,0) AS qty,
+                       ROUND(COALESCE(i.qty,0)*COALESCE(p.cost,0),2) AS amt
+                FROM products p
+                LEFT JOIN inventory i ON i.product_id=p.id
+                ORDER BY amt DESC
+                LIMIT ?
+                """,
+                (n,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def _low_stock_count(self) -> int:
+        try:
+            return len(self.low_stock_rows(limit=500))
+        except Exception:  # noqa: BLE001
+            return 0
+
+    def low_stock_rows(self, *, limit: int = 50, threshold: float = 10.0) -> list[dict[str, Any]]:
+        """库存预警：qty>0 且低于阈值（默认 10）。"""
+        with self._conn() as con:
+            rows = con.execute(
+                """
+                SELECT p.sku, p.name, p.unit, i.warehouse, i.qty AS stock_qty, p.id AS product_id
+                FROM inventory i
+                JOIN products p ON p.id = i.product_id
+                WHERE i.qty > 0 AND i.qty < ?
+                ORDER BY i.qty ASC, p.sku
+                LIMIT ?
+                """,
+                (threshold, limit),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def _product_count(self) -> int:
+        try:
+            with self._conn() as con:
+                return int(con.execute("SELECT COUNT(*) AS c FROM products").fetchone()["c"] or 0)
+        except Exception:  # noqa: BLE001
+            return 0
+
+    def get_setting(self, key: str, default: Any = None) -> Any:
+        with self._conn() as con:
+            row = con.execute("SELECT value FROM erp_settings WHERE key=?", (key,)).fetchone()
+        if not row:
+            return default
+        try:
+            return json.loads(row["value"])
+        except Exception:  # noqa: BLE001
+            return row["value"]
+
+    def set_setting(self, key: str, value: Any) -> Any:
+        raw = json.dumps(value, ensure_ascii=False) if not isinstance(value, str) else value
+        with self._conn() as con:
+            con.execute(
+                """INSERT INTO erp_settings(key,value,updated_at) VALUES(?,?,?)
+                   ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at""",
+                (key, raw, self._now()),
+            )
+        return self.get_setting(key)
+
+    ARCHIVE_DEFAULTS: dict[str, list[str]] = {
+        "settle": ["现金", "基本户", "支付宝", "微信"],
+        "expense": ["差旅费", "快递费", "办公费", "招待费", "其他费用"],
+        "income": ["其他收入", "利息收入", "废料收入"],
+        "acct": [
+            "1001 库存现金",
+            "1002 银行存款",
+            "1122 应收账款",
+            "2202 应付账款",
+            "1405 库存商品",
+            "5001 主营业务收入",
+            "5401 主营业务成本",
+            "5602 管理费用",
+        ],
+        "logistics": ["顺丰", "德邦", "中通", "自提"],
+    }
+
+    _ARCHIVE_KEY_MAP: dict[str, tuple[str, str]] = {
+        "settle": ("archive_settle", "结算账户"),
+        "a_settle": ("archive_settle", "结算账户"),
+        "expense": ("archive_expense", "费用科目"),
+        "a_expense": ("archive_expense", "费用科目"),
+        "income": ("archive_income", "收入科目"),
+        "a_income": ("archive_income", "收入科目"),
+        "acct": ("archive_acct", "会计科目"),
+        "a_acct": ("archive_acct", "会计科目"),
+        "logistics": ("archive_logistics", "物流商档案"),
+        "a_logistics": ("archive_logistics", "物流商档案"),
+    }
+
+    def list_archive(self, kind: str) -> dict[str, Any]:
+        """结算账户 / 费用科目 / 收入科目 / 会计科目 / 物流商（设置表，可增删）。"""
+        kind = (kind or "").strip().lower()
+        if kind not in self._ARCHIVE_KEY_MAP:
+            return {"ok": False, "error": f"未知档案类型 {kind}"}
+        skey, title = self._ARCHIVE_KEY_MAP[kind]
+        default_key = skey.replace("archive_", "")
+        rows = self.get_setting(skey, None)
+        if not isinstance(rows, list) or not rows:
+            rows = list(self.ARCHIVE_DEFAULTS.get(default_key, []))
+            self.set_setting(skey, rows)
+        return {
+            "ok": True,
+            "kind": default_key,
+            "title": title,
+            "rows": [{"name": str(x)} for x in rows if str(x).strip()],
+            "note": "档案可增删；开单时收付款/费用可对照选用（非完整总账科目余额）。",
+        }
+
+    def add_archive_item(self, kind: str, name: str) -> dict[str, Any]:
+        data = self.list_archive(kind)
+        if not data.get("ok"):
+            return data
+        n = str(name or "").strip()
+        if not n:
+            return {"ok": False, "error": "请填写名称"}
+        skey = f"archive_{data['kind']}"
+        names = [r["name"] for r in data["rows"]]
+        if n not in names:
+            names.append(n)
+            self.set_setting(skey, names)
+        return self.list_archive(data["kind"])
+
+    def remove_archive_item(self, kind: str, name: str) -> dict[str, Any]:
+        data = self.list_archive(kind)
+        if not data.get("ok"):
+            return data
+        n = str(name or "").strip()
+        skey = f"archive_{data['kind']}"
+        names = [r["name"] for r in data["rows"] if r["name"] != n]
+        self.set_setting(skey, names)
+        return self.list_archive(data["kind"])
+
+    def address_book(self, *, limit: int = 500) -> dict[str, Any]:
+        """地址管理：从往来档案汇总联系人/电话/备注（当地址）。"""
+        limit = max(1, min(int(limit or 500), 2000))
+        partners = self.list_partners(None)[:limit]
+        rows = [
+            {
+                "name": p.get("name") or "",
+                "kind": p.get("kind") or "",
+                "contact": p.get("contact") or "",
+                "phone": p.get("phone") or "",
+                "address": p.get("note") or "",
+            }
+            for p in partners
+        ]
+        return {
+            "ok": True,
+            "title": "地址管理",
+            "columns": ["往来", "类型", "联系人", "电话", "地址/备注"],
+            "rows": rows,
+            "note": "地址取自客户/供应商档案备注；改档在「客户/供应商」里保存即可。",
+        }
+
+    def doc_type_stats(self) -> dict[str, Any]:
+        """单据综合统计：各类型草稿/已过账/作废笔数与金额。"""
+        with self._conn() as con:
+            rows = con.execute(
+                """
+                SELECT doc_type,
+                       SUM(CASE WHEN status='draft' THEN 1 ELSE 0 END) AS draft_n,
+                       SUM(CASE WHEN status='confirmed' THEN 1 ELSE 0 END) AS conf_n,
+                       SUM(CASE WHEN status='void' THEN 1 ELSE 0 END) AS void_n,
+                       ROUND(SUM(CASE WHEN status='confirmed' THEN COALESCE(total_amt,0) ELSE 0 END),2) AS conf_amt
+                FROM documents
+                GROUP BY doc_type
+                ORDER BY conf_n DESC, doc_type
+                """
+            ).fetchall()
+        out = []
+        for r in rows:
+            dt = r["doc_type"]
+            out.append(
+                {
+                    "doc_type": dt,
+                    "label": DOC_TYPES.get(dt, dt),
+                    "draft_n": int(r["draft_n"] or 0),
+                    "conf_n": int(r["conf_n"] or 0),
+                    "void_n": int(r["void_n"] or 0),
+                    "conf_amt": float(r["conf_amt"] or 0),
+                }
+            )
+        return {
+            "ok": True,
+            "title": "单据综合统计",
+            "columns": ["单据", "草稿", "已过账", "作废", "过账金额"],
+            "rows": out,
+            "note": "金额仅汇总已过账单据。",
+        }
+
+    def partner_category_report(self, kind: str = "customer") -> dict[str, Any]:
+        """往来分类：按备注首段「分类:xxx」或「未分类」分组。"""
+        kind = "supplier" if kind == "supplier" else "customer"
+        partners = self.list_partners(kind)
+        buckets: dict[str, list[str]] = {}
+        for p in partners:
+            note = str(p.get("note") or "").strip()
+            cat = "未分类"
+            if note.startswith("分类:") or note.startswith("分类："):
+                cat = note.split(":", 1)[-1].split("：", 1)[-1].split()[0] or "未分类"
+            elif note:
+                # 备注第一段（逗号/空格前）当粗分类
+                cat = re.split(r"[,，\s/|]", note, maxsplit=1)[0][:20] or "未分类"
+            buckets.setdefault(cat, []).append(str(p.get("name") or ""))
+        rows = [
+            {"category": k, "count": len(v), "sample": "、".join(v[:5]) + ("…" if len(v) > 5 else "")}
+            for k, v in sorted(buckets.items(), key=lambda x: (-len(x[1]), x[0]))
+        ]
+        return {
+            "ok": True,
+            "kind": kind,
+            "title": ("供应商分类" if kind == "supplier" else "客户分类"),
+            "columns": ["分类", "户数", "示例"],
+            "rows": rows,
+            "note": "分类取自往来备注：写「分类:华南」可归类；否则取备注首词。可在往来档案改备注。",
+        }
+
+    @staticmethod
+    def _mnemonic(name: str) -> str:
+        """助记符：有限姓氏首字母表，否则取名首字拼音近似大写。"""
+        # 常用姓/名首字母（够用；完整拼音库不引入依赖）
+        mp = {
+            "张": "Z", "陈": "C", "李": "L", "王": "W", "刘": "L", "裴": "P", "贺": "H",
+            "唐": "T", "饶": "R", "马": "M", "林": "L", "付": "F", "周": "Z", "金": "J",
+            "正": "Z", "博": "B", "犇": "B", "力": "L", "荣": "R", "毅": "Y", "冲": "C",
+            "茂": "M", "华": "H", "凤": "F", "娟": "J", "霜": "S", "琴": "Q", "向": "X",
+            "静": "J", "衣": "Y", "非": "F", "洁": "J", "小": "X", "川": "C", "亚": "Y",
+            "伶": "L", "涛": "T", "阳": "Y", "经": "J", "理": "L", "管": "G", "员": "Y",
+        }
+        s = "".join(mp.get(ch, ch.upper() if ch.isascii() else "X") for ch in (name or "").strip())
+        return (s[:8] or "XX").upper()
+
+    def list_salespeople(self, q: str = "") -> list[dict[str, Any]]:
+        """业务员档案（对齐管家婆：编号/名称/助记符/电话…）。"""
+        from .roles import APPOINTMENTS
+
+        rows = self.get_setting("salespeople", None)
+        if not isinstance(rows, list) or not rows:
+            rows = []
+            for i, name in enumerate(sorted(APPOINTMENTS.keys()), start=1):
+                rows.append(
+                    {
+                        "id": f"sp{i:03d}",
+                        "code": f"E{i:03d}",
+                        "name": name,
+                        "mnemonic": self._mnemonic(name),
+                        "join_date": "",
+                        "phone": "",
+                        "email": "",
+                        "note": "",
+                        "status": "启用",
+                        "id_card": "",
+                        "sort": i,
+                    }
+                )
+            self.set_setting("salespeople", rows)
+        qq = (q or "").strip().lower()
+        out = [dict(r) for r in rows if isinstance(r, dict)]
+        out.sort(key=lambda r: int(r.get("sort") or 0) or 9999)
+        if qq:
+            out = [
+                r
+                for r in out
+                if qq in str(r.get("code") or "").lower()
+                or qq in str(r.get("name") or "").lower()
+                or qq in str(r.get("mnemonic") or "").lower()
+                or qq in str(r.get("phone") or "").lower()
+            ]
+        return out
+
+    def upsert_salesperson(self, body: dict[str, Any]) -> dict[str, Any]:
+        rows = self.list_salespeople()
+        sid = str(body.get("id") or "").strip()
+        name = str(body.get("name") or "").strip()
+        if not name:
+            raise ValueError("请填写业务员名称")
+        code = str(body.get("code") or "").strip()
+        mnemonic = str(body.get("mnemonic") or "").strip() or self._mnemonic(name)
+        payload = {
+            "code": code,
+            "name": name,
+            "mnemonic": mnemonic,
+            "join_date": str(body.get("join_date") or "").strip(),
+            "phone": str(body.get("phone") or "").strip(),
+            "email": str(body.get("email") or "").strip(),
+            "note": str(body.get("note") or "").strip(),
+            "status": str(body.get("status") or "启用").strip() or "启用",
+            "id_card": str(body.get("id_card") or "").strip(),
+        }
+        if sid:
+            hit = next((r for r in rows if str(r.get("id")) == sid), None)
+            if not hit:
+                raise KeyError(f"业务员不存在: {sid}")
+            # 编号唯一
+            if payload["code"]:
+                clash = next(
+                    (r for r in rows if str(r.get("code")) == payload["code"] and str(r.get("id")) != sid),
+                    None,
+                )
+                if clash:
+                    raise ValueError(f"编号已存在：{payload['code']}")
+            hit.update(payload)
+            if not hit.get("code"):
+                hit["code"] = f"E{int(hit.get('sort') or 1):03d}"
+            self.set_setting("salespeople", rows)
+            return dict(hit)
+        # 新建
+        if not payload["code"]:
+            n = len(rows) + 1
+            payload["code"] = f"E{n:03d}"
+        clash = next((r for r in rows if str(r.get("code")) == payload["code"]), None)
+        if clash:
+            raise ValueError(f"编号已存在：{payload['code']}")
+        new_id = f"sp{int(__import__('time').time()) % 1000000:06d}"
+        row = {"id": new_id, "sort": len(rows) + 1, **payload}
+        rows.append(row)
+        self.set_setting("salespeople", rows)
+        return dict(row)
+
+    def delete_salesperson(self, salesperson_id: str) -> bool:
+        rows = self.list_salespeople()
+        sid = str(salesperson_id or "").strip()
+        new_rows = [r for r in rows if str(r.get("id")) != sid]
+        if len(new_rows) == len(rows):
+            raise KeyError(f"业务员不存在: {sid}")
+        self.set_setting("salespeople", new_rows)
+        return True
+
+    def move_salesperson(self, salesperson_id: str, *, direction: str) -> list[dict[str, Any]]:
+        """业务员排序：up / down / top。"""
+        rows = self.list_salespeople()
+        sid = str(salesperson_id or "").strip()
+        idx = next((i for i, r in enumerate(rows) if str(r.get("id")) == sid), -1)
+        if idx < 0:
+            raise KeyError(f"业务员不存在: {sid}")
+        if direction == "top":
+            item = rows.pop(idx)
+            rows.insert(0, item)
+        elif direction == "up" and idx > 0:
+            rows[idx - 1], rows[idx] = rows[idx], rows[idx - 1]
+        elif direction == "down" and idx < len(rows) - 1:
+            rows[idx + 1], rows[idx] = rows[idx], rows[idx + 1]
+        for i, r in enumerate(rows, start=1):
+            r["sort"] = i
+        self.set_setting("salespeople", rows)
+        return rows
+
+    def partner_balances(self, kind: str = "customer") -> list[dict[str, Any]]:
+        """简易对账：按往来汇总应收/应付（仅已过账单据）。
+
+        客户应收 ≈ 销售单 − 销售退货 − 收款
+        供应商应付 ≈ 进货单 − 进货退货 − 付款
+        """
+        kind = "supplier" if kind == "supplier" else "customer"
+        if kind == "customer":
+            plus_types = ("outbound",)
+            minus_types = ("sales_return", "receipt")
+            partner_filter = "customer"
+        else:
+            plus_types = ("inbound",)
+            minus_types = ("purchase_return", "payment")
+            partner_filter = "supplier"
+
+        with self._conn() as con:
+            partners = con.execute(
+                "SELECT id, name, contact, phone, note FROM partners WHERE kind IN (?, 'both') ORDER BY name",
+                (partner_filter,),
+            ).fetchall()
+            rows_out: list[dict[str, Any]] = []
+            for p in partners:
+                name = p["name"]
+                debits = 0.0
+                for dt in plus_types:
+                    debits += float(
+                        con.execute(
+                            "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
+                            "WHERE partner_name=? AND doc_type=? AND status='confirmed'",
+                            (name, dt),
+                        ).fetchone()["s"]
+                        or 0
+                    )
+                credits = 0.0
+                for dt in minus_types:
+                    credits += float(
+                        con.execute(
+                            "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
+                            "WHERE partner_name=? AND doc_type=? AND status='confirmed'",
+                            (name, dt),
+                        ).fetchone()["s"]
+                        or 0
+                    )
+                bal = debits - credits
+                if abs(bal) < 0.005 and debits < 0.005:
+                    continue
+                rows_out.append(
+                    {
+                        "partner_id": p["id"],
+                        "name": name,
+                        "contact": p["contact"] or "",
+                        "phone": p["phone"] or "",
+                        "debit": round(debits, 2),
+                        "credit": round(credits, 2),
+                        "balance": round(bal, 2),
+                        "kind": kind,
+                        "label": "应收" if kind == "customer" else "应付",
+                        "basis": "confirmed_only",
+                    }
+                )
+            rows_out.sort(key=lambda r: abs(float(r["balance"])), reverse=True)
+            return rows_out
+
+    def partner_aging(self, kind: str = "customer", *, overdue_days: int = 30) -> list[dict[str, Any]]:
+        """超期应收/应付：按往来余额 + 最近一笔正式单日期估账龄。"""
+        from datetime import date as _date
+
+        balances = self.partner_balances(kind)
+        today = _date.today()
+        bill_type = "outbound" if kind != "supplier" else "inbound"
+        out: list[dict[str, Any]] = []
+        with self._conn() as con:
+            for b in balances:
+                name = b["name"]
+                row = con.execute(
+                    """
+                    SELECT doc_date FROM documents
+                    WHERE partner_name=? AND doc_type=? AND status!='void'
+                    ORDER BY doc_date DESC LIMIT 1
+                    """,
+                    (name, bill_type),
+                ).fetchone()
+                last = str(row["doc_date"] or "")[:10] if row else ""
+                age = 0
+                if last:
+                    try:
+                        y, m, d = [int(x) for x in last.split("-")]
+                        age = (today - _date(y, m, d)).days
+                    except Exception:  # noqa: BLE001
+                        age = 0
+                bucket = "当期"
+                if age >= overdue_days * 3:
+                    bucket = f"{overdue_days*3}+天"
+                elif age >= overdue_days * 2:
+                    bucket = f"{overdue_days*2}-{overdue_days*3}天"
+                elif age >= overdue_days:
+                    bucket = f"{overdue_days}-{overdue_days*2}天"
+                elif age > 0:
+                    bucket = f"0-{overdue_days}天"
+                item = dict(b)
+                item.update(
+                    {
+                        "last_bill_date": last,
+                        "age_days": age,
+                        "bucket": bucket,
+                        "overdue": age >= overdue_days and abs(float(b.get("balance") or 0)) >= 0.01,
+                    }
+                )
+                out.append(item)
+        out.sort(key=lambda r: (0 if r.get("overdue") else 1, -int(r.get("age_days") or 0)))
+        return out
+
+    def order_exec(self, order_type: str = "so", *, limit: int = 200) -> list[dict[str, Any]]:
+        """订单执行表：订单数量 vs 已转正式单数量（按 ref_doc_no 关联）。"""
+        order_type = "po" if order_type == "po" else "so"
+        bill_type = "inbound" if order_type == "po" else "outbound"
+        with self._conn() as con:
+            orders = con.execute(
+                """
+                SELECT id, doc_no, doc_date, partner_name, total_qty, total_amt, status
+                FROM documents
+                WHERE doc_type=? AND status!='void'
+                ORDER BY doc_date DESC, id DESC
+                LIMIT ?
+                """,
+                (order_type, limit),
+            ).fetchall()
+            out: list[dict[str, Any]] = []
+            for o in orders:
+                ono = o["doc_no"]
+                fulfilled = con.execute(
+                    """
+                    SELECT COALESCE(SUM(total_qty),0) q, COALESCE(SUM(total_amt),0) a, COUNT(*) n
+                    FROM documents
+                    WHERE doc_type=? AND status!='void' AND IFNULL(ref_doc_no,'')=?
+                    """,
+                    (bill_type, ono),
+                ).fetchone()
+                oq = float(o["total_qty"] or 0)
+                fq = float(fulfilled["q"] or 0)
+                pct = round(100.0 * fq / oq, 1) if oq > 0 else (100.0 if fq > 0 else 0.0)
+                out.append(
+                    {
+                        "order_id": o["id"],
+                        "doc_no": ono,
+                        "doc_date": o["doc_date"],
+                        "partner_name": o["partner_name"] or "",
+                        "status": o["status"],
+                        "order_qty": oq,
+                        "order_amt": float(o["total_amt"] or 0),
+                        "fulfilled_qty": fq,
+                        "fulfilled_amt": float(fulfilled["a"] or 0),
+                        "bill_count": int(fulfilled["n"] or 0),
+                        "exec_pct": pct,
+                        "order_type": order_type,
+                        "bill_type": bill_type,
+                    }
+                )
+            return out
+
+    def analysis_summary(self, kind: str = "sales", *, period: str = "month") -> dict[str, Any]:
+        """进货/销售分析摘要（基于 dashboard + 单据汇总）。"""
+        dash = self.dashboard(period=period)
+        counts = dash.get("counts") or {}
+        if kind == "purchase":
+            inbound_amt = 0.0
+            with self._conn() as con:
+                d0, d1 = self.period_date_range(period)
+                if d0 and d1:
+                    inbound_amt = float(
+                        con.execute(
+                            "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
+                            "WHERE doc_type='inbound' AND status!='void' AND doc_date>=? AND doc_date<=?",
+                            (d0, d1),
+                        ).fetchone()["s"]
+                        or 0
+                    )
+                else:
+                    inbound_amt = float(
+                        con.execute(
+                            "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
+                            "WHERE doc_type='inbound' AND status!='void'"
+                        ).fetchone()["s"]
+                        or 0
+                    )
+            return {
+                "kind": "purchase",
+                "period": period,
+                "kpis": {
+                    "inbound_amt": inbound_amt,
+                    "payment_amt": dash.get("payment_amt"),
+                    "counts": {
+                        "po": counts.get("po"),
+                        "inbound": counts.get("inbound"),
+                        "payment": counts.get("payment"),
+                    },
+                },
+                "trend": dash.get("trend") or [],
+            }
+        return {
+            "kind": "sales",
+            "period": period,
+            "kpis": {
+                "sales_amt": dash.get("sales_amt"),
+                "sales_cost": dash.get("sales_cost"),
+                "receipt_amt": dash.get("receipt_amt"),
+                "expense_amt": dash.get("expense_amt"),
+                "profit": dash.get("profit_amt"),
+                "counts": {
+                    "so": counts.get("so"),
+                    "outbound": counts.get("outbound"),
+                    "receipt": counts.get("receipt"),
+                },
+            },
+            "hot_products": dash.get("hot_products") or [],
+            "trend": dash.get("trend") or [],
+        }
+
+    def finance_statements(self, kind: str = "pl", *, period: str = "month") -> dict[str, Any]:
+        """三大报表（进销存口径硬刷版，非完整会计准则，但数字来自真实单据）。
+
+        - pl 利润表：收入 − 成本 − 费用
+        - balance 资产负债表：存货+应收+现金 vs 应付+权益（轧差）
+        - cf 现金流量表：收款 − 付款 − 费用
+        """
+        kind = (kind or "pl").strip().lower()
+        if kind in {"r_pl", "profit", "income_statement"}:
+            kind = "pl"
+        if kind in {"r_balance", "bs", "balance_sheet"}:
+            kind = "balance"
+        if kind in {"r_cf", "cashflow", "cash_flow"}:
+            kind = "cf"
+
+        dash = self.dashboard(period=period)
+        ar = sum(float(r.get("balance") or 0) for r in self.partner_balances("customer") if float(r.get("balance") or 0) > 0)
+        ap = sum(float(r.get("balance") or 0) for r in self.partner_balances("supplier") if float(r.get("balance") or 0) > 0)
+        inv_amt = 0.0
+        with self._conn() as con:
+            row = con.execute(
+                """
+                SELECT COALESCE(SUM(i.qty * COALESCE(p.cost,0)),0) AS s
+                FROM inventory i
+                LEFT JOIN products p ON p.id=i.product_id
+                """
+            ).fetchone()
+            inv_amt = float(row["s"] or 0)
+        cash = 0.0
+        try:
+            from .cashflow import load_cashflow
+
+            m = load_cashflow(self.cfg)
+            cash = float(m.get("bank_balance") or 0) + float(m.get("cash_on_hand") or 0)
+        except Exception:  # noqa: BLE001
+            cash = 0.0
+
+        sales = float(dash.get("sales_amt") or 0)
+        cost = float(dash.get("sales_cost") or 0)
+        expense = float(dash.get("expense_amt") or 0)
+        receipt = float(dash.get("receipt_amt") or 0)
+        payment = float(dash.get("payment_amt") or 0)
+        profit = float(dash.get("profit_amt") or (sales - cost - expense))
+        cost_missing = bool(dash.get("cost_missing"))
+        basis = "仅已过账单据（confirmed）；草稿不计入"
+
+        if kind == "pl":
+            rows = [
+                {"item": "一、营业收入（销售出库−销退）", "amount": round(sales, 2)},
+                {"item": "减：营业成本（销售单 cost_total）", "amount": round(cost, 2)},
+                {"item": "减：期间费用（其他费用单）", "amount": round(expense, 2)},
+                {"item": "二、营业利润", "amount": round(profit, 2)},
+            ]
+            note = (
+                f"{basis}。公式：利润=收入−销货成本−费用。"
+                + (" ⚠销售成本尚未同步，利润偏高，勿当正式决算。" if cost_missing else "")
+                + " 非完整会计准则总账利润表。"
+            )
+            return {
+                "ok": True,
+                "kind": "pl",
+                "title": "利润表（进销存口径）",
+                "period": period,
+                "note": note,
+                "formula": "profit = (outbound − sales_return) − outbound.cost_total − other_expense",
+                "cost_missing": cost_missing,
+                "basis": "confirmed_only",
+                "rows": rows,
+                "kpis": {"sales": sales, "cost": cost, "expense": expense, "profit": profit},
+            }
+
+        if kind == "cf":
+            net = receipt - payment - expense
+            rows = [
+                {"item": "经营活动：销售收款", "amount": round(receipt, 2)},
+                {"item": "经营活动：采购付款", "amount": round(-payment, 2)},
+                {"item": "经营活动：费用支出", "amount": round(-expense, 2)},
+                {"item": "现金净增加额（单据口径）", "amount": round(net, 2)},
+                {"item": "期末货币资金（资金台账）", "amount": round(cash, 2)},
+            ]
+            return {
+                "ok": True,
+                "kind": "cf",
+                "title": "现金流量表（进销存口径）",
+                "period": period,
+                "note": f"{basis}。净增加=收款−付款−费用；期末现金取资金台账（可与净增加不一致，因台账可手工改）。",
+                "formula": "net = receipt − payment − expense; ending_cash = cashflow.bank + cash_on_hand",
+                "basis": "confirmed_only",
+                "rows": rows,
+                "kpis": {"receipt": receipt, "payment": payment, "expense": expense, "net": net, "cash": cash},
+            }
+
+        # balance
+        assets = inv_amt + ar + cash
+        liab = ap
+        equity = assets - liab
+        rows = [
+            {"item": "流动资产：货币资金", "amount": round(cash, 2), "side": "资产"},
+            {"item": "流动资产：应收账款", "amount": round(ar, 2), "side": "资产"},
+            {"item": "流动资产：存货（qty×商品成本）", "amount": round(inv_amt, 2), "side": "资产"},
+            {"item": "资产合计", "amount": round(assets, 2), "side": "资产"},
+            {"item": "流动负债：应付账款", "amount": round(liab, 2), "side": "负债"},
+            {"item": "所有者权益（轧差，非法定资本）", "amount": round(equity, 2), "side": "权益"},
+            {"item": "负债和权益合计", "amount": round(liab + equity, 2), "side": "负债权益"},
+        ]
+        return {
+            "ok": True,
+            "kind": "balance",
+            "title": "资产负债表（进销存口径）",
+            "period": period,
+            "note": f"{basis}。资产=存货+应收+资金台账现金；应收/应付见对账公式；权益=资产−负债（轧差试算，非完整所有者权益）。",
+            "formula": "assets = inv(qty×cost) + AR + cash; equity = assets − AP",
+            "basis": "confirmed_only",
+            "rows": rows,
+            "kpis": {"assets": assets, "liabilities": liab, "equity": equity, "inventory": inv_amt, "ar": ar, "ap": ap, "cash": cash},
+        }
+
+    def voucher_ledger(self, *, limit: int = 200) -> dict[str, Any]:
+        """凭证簿：手工凭证单 + 由进销存单据自动生成的分录预览。"""
+        limit = max(1, min(int(limit or 200), 500))
+        manual = self.list_documents(doc_type="voucher", limit=limit)
+        auto: list[dict[str, Any]] = []
+        with self._conn() as con:
+            rows = con.execute(
+                """
+                SELECT doc_no, doc_type, doc_date, partner_name, total_amt, status, created_by
+                FROM documents
+                WHERE status='confirmed' AND doc_type IN (
+                  'outbound','inbound','receipt','payment','other_expense','sales_return','purchase_return'
+                )
+                ORDER BY doc_date DESC, id DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        map_entry = {
+            "outbound": ("借：应收账款 / 贷：主营业务收入", "销售出库"),
+            "inbound": ("借：库存商品 / 贷：应付账款", "进货入库"),
+            "receipt": ("借：银行存款 / 贷：应收账款", "收款"),
+            "payment": ("借：应付账款 / 贷：银行存款", "付款"),
+            "other_expense": ("借：费用 / 贷：银行存款", "费用"),
+            "sales_return": ("借：主营业务收入 / 贷：应收账款/库存", "销退"),
+            "purchase_return": ("借：应付账款 / 贷：库存商品", "进退"),
+        }
+        for r in rows:
+            entry, lab = map_entry.get(r["doc_type"], ("分录", r["doc_type"]))
+            auto.append(
+                {
+                    "doc_no": r["doc_no"],
+                    "doc_date": r["doc_date"],
+                    "partner_name": r["partner_name"],
+                    "amount": r["total_amt"],
+                    "entry": entry,
+                    "label": lab,
+                    "source": "auto",
+                    "created_by": r["created_by"],
+                }
+            )
+        return {
+            "ok": True,
+            "title": "会计凭证簿",
+            "manual": manual,
+            "auto": auto,
+            "note": "手工凭证可开单过账；下方为进销存单据自动对照分录（只读）。",
+        }
+
+    def biz_report(self, kind: str, *, limit: int = 200) -> dict[str, Any]:
+        """杂项业务报表：历史库存流水 / 业务员业绩 / 复购 / 操作员日报 / 客户分层 / 品牌."""
+        kind = (kind or "").strip()
+        limit = max(1, min(int(limit or 200), 500))
+        with self._conn() as con:
+            if kind in {"stock_history", "r_stock_hist"}:
+                rows = con.execute(
+                    """
+                    SELECT m.created_at, m.doc_no, m.sku, p.name AS product_name,
+                           m.warehouse, m.qty_delta
+                    FROM stock_moves m
+                    LEFT JOIN products p ON p.id=m.product_id
+                    ORDER BY m.id DESC LIMIT ?
+                    """,
+                    (limit,),
+                ).fetchall()
+                return {"ok": True, "kind": kind, "title": "历史库存（流水）", "columns": ["时间", "单号", "货号", "品名", "仓库", "变动"], "rows": [dict(r) for r in rows]}
+
+            if kind in {"turnover", "r_turn"}:
+                # 粗周转：近 90 天出库数量 / 当前实际库存（按 SKU）
+                rows = con.execute(
+                    """
+                    SELECT p.sku, p.name,
+                           ROUND(COALESCE(i.on_hand,0),2) AS stock_qty,
+                           ROUND(COALESCE(o.out_qty,0),2) AS out_90d,
+                           CASE WHEN COALESCE(i.on_hand,0) > 0.0001
+                                THEN ROUND(COALESCE(o.out_qty,0) / i.on_hand, 2)
+                                ELSE NULL END AS turns
+                    FROM products p
+                    LEFT JOIN (
+                      SELECT product_id, SUM(qty) AS on_hand FROM inventory GROUP BY product_id
+                    ) i ON i.product_id=p.id
+                    LEFT JOIN (
+                      SELECT l.product_id, SUM(l.qty) AS out_qty
+                      FROM document_lines l
+                      JOIN documents d ON d.id=l.document_id
+                      WHERE d.doc_type='outbound' AND d.status='confirmed'
+                        AND d.doc_date >= date('now','localtime','-90 day')
+                        AND l.product_id IS NOT NULL
+                      GROUP BY l.product_id
+                    ) o ON o.product_id=p.id
+                    WHERE COALESCE(i.on_hand,0) > 0.0001 OR COALESCE(o.out_qty,0) > 0.0001
+                    ORDER BY CASE WHEN turns IS NULL THEN 1 ELSE 0 END, turns DESC, out_90d DESC
+                    LIMIT ?
+                    """,
+                    (limit,),
+                ).fetchall()
+                return {
+                    "ok": True,
+                    "kind": kind,
+                    "title": "库存周转（近90天粗算）",
+                    "columns": ["货号", "品名", "实际库存", "90天出库量", "周转次数"],
+                    "rows": [dict(r) for r in rows],
+                    "note": "周转≈近90天已过账出库数量÷当前实际库存；非财务加权平均成本周转。",
+                    "formula": "turns ≈ outbound_qty_90d / on_hand_qty",
+                }
+
+            if kind in {"r_sales_perf", "sales_perf"}:
+                rows = con.execute(
+                    """
+                    SELECT COALESCE(NULLIF(salesperson,''), NULLIF(created_by,''), '未填') AS person,
+                           COUNT(*) AS bill_cnt,
+                           ROUND(SUM(COALESCE(total_amt,0)),2) AS amt
+                    FROM documents
+                    WHERE doc_type='outbound' AND status='confirmed'
+                    GROUP BY person
+                    ORDER BY amt DESC
+                    LIMIT ?
+                    """,
+                    (limit,),
+                ).fetchall()
+                return {"ok": True, "kind": kind, "title": "业务员业绩", "columns": ["业务员", "单数", "销售额"], "rows": [dict(r) for r in rows]}
+
+            if kind in {"r_repurchase", "repurchase"}:
+                rows = con.execute(
+                    """
+                    SELECT partner_name AS name, COUNT(*) AS bill_cnt,
+                           ROUND(SUM(COALESCE(total_amt,0)),2) AS amt
+                    FROM documents
+                    WHERE doc_type='outbound' AND status!='void' AND IFNULL(partner_name,'')!=''
+                    GROUP BY partner_name
+                    HAVING COUNT(*)>=2
+                    ORDER BY bill_cnt DESC, amt DESC
+                    LIMIT ?
+                    """,
+                    (limit,),
+                ).fetchall()
+                return {"ok": True, "kind": kind, "title": "复购客户", "columns": ["客户", "成交单数", "金额"], "rows": [dict(r) for r in rows]}
+
+            if kind in {"r_op_daily", "op_daily"}:
+                rows = con.execute(
+                    """
+                    SELECT COALESCE(NULLIF(created_by,''),'系统') AS person,
+                           doc_type, COUNT(*) AS cnt,
+                           ROUND(SUM(COALESCE(total_amt,0)),2) AS amt
+                    FROM documents
+                    WHERE date(doc_date)=date('now','localtime') AND status!='void'
+                    GROUP BY person, doc_type
+                    ORDER BY person, cnt DESC
+                    """
+                ).fetchall()
+                return {"ok": True, "kind": kind, "title": "操作员日报（今日）", "columns": ["操作员", "单据", "笔数", "金额"], "rows": [dict(r) for r in rows]}
+
+            if kind in {"r_tier", "tier"}:
+                bals = self.partner_balances("customer")
+                tiers = {"高额应收(≥1万)": 0, "中额(1千-1万)": 0, "小额(<1千)": 0, "无余额": 0}
+                detail = []
+                for b in bals:
+                    bal = abs(float(b.get("balance") or 0))
+                    if bal >= 10000:
+                        t = "高额应收(≥1万)"
+                    elif bal >= 1000:
+                        t = "中额(1千-1万)"
+                    elif bal >= 0.01:
+                        t = "小额(<1千)"
+                    else:
+                        t = "无余额"
+                    tiers[t] += 1
+                    if bal >= 0.01:
+                        detail.append({"name": b.get("name"), "balance": b.get("balance"), "tier": t})
+                detail.sort(key=lambda x: -abs(float(x.get("balance") or 0)))
+                rows = [{"tier": k, "count": v} for k, v in tiers.items()] + detail[: max(0, limit - 4)]
+                return {"ok": True, "kind": kind, "title": "客户分层", "columns": ["分层/客户", "数量或余额"], "rows": rows}
+
+            if kind in {"brand", "brands"}:
+                rows = con.execute(
+                    """
+                    SELECT COALESCE(NULLIF(brand,''), NULLIF(supplier,''), '未填品牌') AS brand,
+                           COUNT(*) AS cnt
+                    FROM products
+                    GROUP BY brand
+                    ORDER BY cnt DESC
+                    LIMIT ?
+                    """,
+                    (limit,),
+                ).fetchall()
+                return {"ok": True, "kind": kind, "title": "品牌管理", "columns": ["品牌/供应商", "商品数"], "rows": [dict(r) for r in rows]}
+
+            if kind in {"price_level"}:
+                rows = con.execute(
+                    """
+                    SELECT sku, name, ROUND(COALESCE(cost,0),4) AS cost,
+                           ROUND(COALESCE(price,0),4) AS price,
+                           ROUND(COALESCE(trade_price,0),4) AS trade_price
+                    FROM products
+                    WHERE COALESCE(is_stop,0)=0
+                    ORDER BY name
+                    LIMIT ?
+                    """,
+                    (limit,),
+                ).fetchall()
+                return {"ok": True, "kind": kind, "title": "价格等级（成本/售价/批发）", "columns": ["货号", "品名", "成本", "售价", "批发"], "rows": [dict(r) for r in rows]}
+
+            if kind in {"r_income", "income"}:
+                rows = con.execute(
+                    """
+                    SELECT substr(doc_date,1,7) AS ym,
+                           COUNT(*) AS cnt,
+                           ROUND(SUM(COALESCE(total_amt,0)),2) AS amt
+                    FROM documents
+                    WHERE doc_type='receipt' AND status!='void'
+                    GROUP BY ym
+                    ORDER BY ym DESC
+                    LIMIT 24
+                    """
+                ).fetchall()
+                return {"ok": True, "kind": kind, "title": "收入报表（收款）", "columns": ["月份", "笔数", "金额"], "rows": [dict(r) for r in rows]}
+
+            if kind in {"r_profit_analysis", "profit_analysis"}:
+                # 与利润表同口径，供 biz-report 探针/外部调用
+                return self.finance_statements("pl", period="month")
+
+            if kind in {"operators", "salesperson"}:
+                from .access import known_users, roles_of, dept_display
+
+                rows = [
+                    {"name": u, "dept": dept_display(u) or "", "roles": "、".join(roles_of(u) or [])}
+                    for u in known_users()
+                ]
+                return {"ok": True, "kind": kind, "title": "操作员/业务员", "columns": ["姓名", "部门", "岗位"], "rows": rows}
+
+        return {"ok": False, "error": f"未知报表: {kind}", "rows": []}
+
+    def export_snapshot(self) -> Path:
+        hub = Path(self.cfg.get("data_hub") or "/Users/admin/ai-hq/泽众人效管理系统")
+        out = hub / "部门台账" / "进销存" / "erp_snapshot.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "generated_at": self._now(),
+            "dashboard": self.dashboard(),
+            "recent": self.list_documents(limit=50),
+            "inventory": self.inventory_rows()[:500],
+        }
+        out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return out

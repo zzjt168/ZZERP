@@ -1,0 +1,14 @@
+{
+  "workSpace": "#/workSpace",
+  "businessOverview": "#/businessOverview/:id*",
+  "sell_order_list": "#/sell/order/list",
+  "sell_order_detail": "#/sell/order/detail/{id}",
+  "sell_bill_list": "#/sell/bill/list",
+  "purchase_order_list": "#/purchase/order/list",
+  "inventory_search": "#/inventory/search/:id*",
+  "goods_list": "#/goods/list",
+  "received_list": "#/received/list",
+  "payment_list": "#/payment/list",
+  "purchase_bill_list": "#/purchase/list",
+  "purchase_bill_detail": "#/purchase/bill/detail/{id}"
+}

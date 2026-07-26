@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "需要使用相機掃描文件後再蓋章。";
+"NSPhotoLibraryUsageDescription" = "需要存取相簿以匯入文件與印章圖片。";
+"CFBundleDisplayName" = "合同簽章掃描";

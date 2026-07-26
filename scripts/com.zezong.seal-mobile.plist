@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.zezong.seal-mobile</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/admin/AI_Workspace/zezong-zhiguan/.venv/bin/python</string>
+    <string>-u</string>
+    <string>-m</string>
+    <string>zezong.seal_mobile_server</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/admin/AI_Workspace/zezong-zhiguan</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PYTHONPATH</key>
+    <string>/Users/admin/AI_Workspace/zezong-zhiguan</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/tmp/zezong-seal-mobile.out</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/zezong-seal-mobile.err</string>
+</dict>
+</plist>

@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "ContractScan & eSign & Sealは押印前の書類スキャンにカメラを使用します。";
+"NSPhotoLibraryUsageDescription" = "ContractScan & eSign & Sealは書類と印影の取り込みに写真へのアクセスが必要です。";
+"CFBundleDisplayName" = "ContractScan & eSign & Seal";

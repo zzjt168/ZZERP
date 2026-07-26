@@ -1,0 +1,299 @@
+"""部门权限（集团五大部门口径）。
+
+主要部门（老板口径）：
+1. 委外审计部
+2. 销售部
+3. 财务部
+4. 总经理
+5. 生产部（分三块：端子生产、绣花生产、包装生产）
+
+财务敏感：人效薪酬 / 资金风控 / 现金流 — 仅财务部、总经理岗（总/副总/法人）、委外审计可看。
+挂靠「总经理」的行政等岗位不自动看财务。
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from .roles import APPOINTMENTS
+
+# —— 组织 SSOT ——
+MAIN_DEPARTMENTS: tuple[str, ...] = (
+    "委外审计部",
+    "销售部",
+    "财务部",
+    "总经理",
+    "生产部",
+)
+
+PRODUCTION_BLOCKS: tuple[str, ...] = (
+    "端子生产",
+    "绣花生产",
+    "包装生产",
+)
+
+# 财务敏感模块：导航里直接隐藏
+FINANCE_MODULES: frozenset[str] = frozenset({"payroll", "cash"})
+
+ERP_MODULE: frozenset[str] = frozenset({"erp"})
+
+# 全员可见（司令台对非财务脱敏）
+PUBLIC_MODULES: frozenset[str] = frozenset(
+    {
+        "command",
+        "sales",
+        "seal",
+        "org",
+        "supply",
+        "warehouse",
+        "production",
+        "ops",
+        "erp",
+        "report",  # 手机/全员每日工作汇报
+        "approve",  # OA 审批（请假/报销/用章）
+        "todo",  # 待办中心
+        "contacts",  # 通讯录
+    }
+)
+
+# 岗位头衔 → 五大部门之一
+ROLE_TO_DEPT: dict[str, str] = {
+    # 财务部
+    "财务部": "财务部",
+    "法人": "财务部",
+    # 销售部（含运营获客）
+    "销售部主管": "销售部",
+    "绣花部销售经理": "销售部",
+    "包装部销售经理": "销售部",
+    "端子部销售总监": "销售部",
+    "运营部经理": "销售部",
+    # 总经理办（行政挂靠；看财务仍看岗位是否总/副总/法人/老板）
+    "总部总经理": "总经理",
+    "总部副总经理": "总经理",
+    "行政主管": "总经理",
+    "行政总监": "总经理",
+    # 生产部（仓储/采购服务产线）
+    "仓储部": "生产部",
+    "采购部经理": "生产部",
+    "端子生产主管": "生产部",
+    "绣花生产主管": "生产部",
+    "包装生产主管": "生产部",
+    # 实际老板 + 委外审计
+    "老板": "委外审计部",
+    "委外审计管理员": "委外审计部",
+}
+
+# 岗位 → 生产三块（仅生产相关岗；销售岗不算产线）
+ROLE_TO_PRODUCTION_BLOCK: dict[str, str] = {
+    "端子生产主管": "端子生产",
+    "绣花生产主管": "绣花生产",
+    "包装生产主管": "包装生产",
+}
+
+# 可看财务敏感数据的岗位（聘请 CEO 可看经营财务；实际老板/审计同样可看）
+EXEC_ROLES: frozenset[str] = frozenset({"总部总经理", "总部副总经理", "法人", "老板"})
+FINANCE_ROLES: frozenset[str] = frozenset({"财务部", "法人"})
+AUDIT_ROLES: frozenset[str] = frozenset({"委外审计管理员", "老板"})
+
+# 部门 → 默认可进模块（在公共模块基础上叠加）
+# 注意：「总经理」部门本身不送财务模块；总/副总靠 EXEC_ROLES 全开
+DEPT_EXTRA_MODULES: dict[str, frozenset[str]] = {
+    "财务部": FINANCE_MODULES | ERP_MODULE,
+    "销售部": frozenset({"sales", "seal", "ops", "erp"}),
+    "生产部": frozenset({"production", "warehouse", "supply", "erp", "org"}),
+    "总经理": frozenset({"command", "org", "ops"}),
+    "委外审计部": PUBLIC_MODULES | FINANCE_MODULES,
+}
+
+
+def roles_of(person_name: str) -> list[str]:
+    return list(APPOINTMENTS.get(person_name, []))
+
+
+def depts_of(person_name: str) -> list[str]:
+    """返回五大部门标签（去重、保序）。"""
+    depts: list[str] = []
+    for r in roles_of(person_name):
+        d = ROLE_TO_DEPT.get(r)
+        if d and d not in depts:
+            depts.append(d)
+    return depts
+
+
+def production_blocks_of(person_name: str) -> list[str]:
+    """生产部下的端子/绣花/包装块（可空）。"""
+    blocks: list[str] = []
+    for r in roles_of(person_name):
+        b = ROLE_TO_PRODUCTION_BLOCK.get(r)
+        if b and b not in blocks:
+            blocks.append(b)
+    return blocks
+
+
+def dept_display(person_name: str) -> str:
+    """登录预览用：部门 + 可选产线。"""
+    depts = depts_of(person_name)
+    if not depts:
+        return "未分配部门"
+    parts: list[str] = []
+    blocks = production_blocks_of(person_name)
+    for d in depts:
+        if d == "生产部" and blocks:
+            parts.append(f"生产部（{'、'.join(blocks)}）")
+        else:
+            parts.append(d)
+    return "、".join(parts)
+
+
+def is_finance_viewer(person_name: str | None) -> bool:
+    if not person_name:
+        return False
+    roles = set(roles_of(person_name))
+    if roles & FINANCE_ROLES:
+        return True
+    if roles & EXEC_ROLES:
+        return True
+    if roles & AUDIT_ROLES:
+        return True
+    return False
+
+
+def is_exec(person_name: str | None) -> bool:
+    if not person_name:
+        return False
+    return bool(set(roles_of(person_name)) & EXEC_ROLES)
+
+
+def is_audit_admin(person_name: str | None) -> bool:
+    if not person_name:
+        return False
+    return bool(set(roles_of(person_name)) & AUDIT_ROLES)
+
+
+def visible_modules(person_name: str | None, cfg: dict[str, Any] | None = None) -> set[str]:
+    """当前登录人可见的模块 ID 集合。"""
+    access = (cfg or {}).get("access") or {}
+    overrides = access.get("user_modules") or {}
+
+    if not person_name:
+        return set(PUBLIC_MODULES)
+
+    if person_name in overrides:
+        mods = overrides[person_name]
+        if mods == "*" or mods == ["*"]:
+            return set(PUBLIC_MODULES) | set(FINANCE_MODULES)
+        return set(mods)
+
+    roles = set(roles_of(person_name))
+    mods: set[str] = set(PUBLIC_MODULES)
+
+    if roles & EXEC_ROLES or roles & AUDIT_ROLES:
+        return set(PUBLIC_MODULES) | set(FINANCE_MODULES)
+
+    if roles & FINANCE_ROLES:
+        mods |= set(FINANCE_MODULES)
+
+    for d in depts_of(person_name):
+        mods |= set(DEPT_EXTRA_MODULES.get(d, frozenset()))
+
+    deny = set((access.get("deny_modules") or {}).get(person_name) or [])
+    return mods - deny
+
+
+def can_view_module(person_name: str | None, module_id: str, cfg: dict[str, Any] | None = None) -> bool:
+    return module_id in visible_modules(person_name, cfg)
+
+
+def can_view_finance(person_name: str | None, cfg: dict[str, Any] | None = None) -> bool:
+    if is_finance_viewer(person_name):
+        return True
+    access = (cfg or {}).get("access") or {}
+    extra = set(access.get("finance_extra_users") or [])
+    return bool(person_name and person_name in extra)
+
+
+def session_from_cfg(cfg: dict[str, Any]) -> dict[str, Any]:
+    return dict(cfg.get("_session") or {})
+
+
+def set_session(cfg: dict[str, Any], person_name: str) -> dict[str, Any]:
+    from .erp_rbac import session_rbac
+
+    depts = depts_of(person_name)
+    blocks = production_blocks_of(person_name)
+    rbac = session_rbac(person_name)
+    sess = {
+        "user": person_name,
+        "depts": depts,
+        "dept_label": dept_display(person_name),
+        "production_blocks": blocks,
+        "roles": roles_of(person_name),
+        "finance": can_view_finance(person_name, cfg),
+        "modules": sorted(visible_modules(person_name, cfg)),
+        **rbac,
+    }
+    cfg["_session"] = sess
+    access = dict(cfg.get("access") or {})
+    access["last_user"] = person_name
+    cfg["access"] = access
+    return sess
+
+
+def known_users() -> list[str]:
+    return sorted(APPOINTMENTS.keys())
+
+
+def org_overview() -> dict[str, Any]:
+    """五大部门 + 在职名单（供说明页 / 调试）。"""
+    by_dept: dict[str, list[str]] = {d: [] for d in MAIN_DEPARTMENTS}
+    for name in known_users():
+        for d in depts_of(name):
+            if d in by_dept and name not in by_dept[d]:
+                by_dept[d].append(name)
+    return {
+        "main_departments": list(MAIN_DEPARTMENTS),
+        "production_blocks": list(PRODUCTION_BLOCKS),
+        "by_dept": by_dept,
+    }
+
+
+def redact_brief_for_viewer(brief: dict[str, Any], person_name: str | None, cfg: dict[str, Any] | None = None) -> dict[str, Any]:
+    """司令台简报脱敏：非财务看不到发薪合计、用工成本、财务决策明细数字。"""
+    out = dict(brief)
+    if can_view_finance(person_name, cfg):
+        return out
+    out["wage_suggest_total"] = None
+    out["labor_cost_total"] = None
+    out["sales_gross_profit"] = None
+    out["_redacted"] = True
+    out["_redact_note"] = "财务数据仅财务部 / 总经理岗 / 委外审计可见；您看到的是脱敏简报。"
+    decisions = []
+    for d in out.get("decisions") or []:
+        mid = d.get("module_id")
+        if mid in FINANCE_MODULES:
+            decisions.append(
+                {
+                    **d,
+                    "title": "【财务内部】" + str(d.get("title") or ""),
+                    "reason": "详情仅财务部可见",
+                    "action": "请财务同事在「人效薪酬 / 资金风控」处理",
+                }
+            )
+        else:
+            decisions.append(d)
+    out["decisions"] = decisions
+    must = []
+    for d in out.get("must_decide_today") or []:
+        mid = d.get("module_id")
+        if mid in FINANCE_MODULES:
+            must.append(
+                {
+                    **d,
+                    "title": "【财务内部】" + str(d.get("title") or ""),
+                    "reason": "详情仅财务部可见",
+                    "action": "请财务同事处理",
+                }
+            )
+        else:
+            must.append(d)
+    out["must_decide_today"] = must
+    return out

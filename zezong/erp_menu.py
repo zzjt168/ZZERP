@@ -1,0 +1,723 @@
+"""泽众 ERP 菜单 SSOT —— 严格对齐管家婆 iShop 骨架。
+
+产品铁律（老板口径 · 双 App）：
+1. 管家婆继续租用 = 日常开单正本；泽众智管 = 全量备份镜像 + 智能统子；
+2. 左侧 ≥60% 必须是管家婆同款进销存菜单（常用→短信），员工不用重新学位置；
+3. 销售作战 / 合同盖章 / 工作汇报 / 司令台等「智能扩展」
+   一律挂在管家婆骨架**后面**（红框区），不得抢首页、不得当主产品；
+4. 手机可同时装管家婆 + 泽众智管两个 App（可接受）；数据靠导出吸收/日后官方 API 同步。
+
+样式：左侧深色主导航 + 飞出「业务流程图」。未接通入口 status=soon。
+详见 docs/DUAL_APP_GUANJIAPO.md
+"""
+from __future__ import annotations
+
+from typing import Any
+
+COMPANY_NAME = "海南润邦电子有限公司"
+
+# status: live = 已接通可开单/可看； soon = 骨架已挂、内容后续充实
+# kind: erp = 管家婆骨架； smart = 泽众智管扩展（必须排在短信之后）
+
+
+def _i(
+    iid: str,
+    title: str,
+    *,
+    status: str = "soon",
+    can_new: bool = False,
+    doc_type: str | None = None,
+    module: str | None = None,
+    score: bool = True,
+) -> dict[str, Any]:
+    return {
+        "id": iid,
+        "title": title,
+        "status": status,
+        "can_new": can_new,
+        "doc_type": doc_type,
+        "module": module,
+        "score": score,
+    }
+
+
+def _col(title: str, items: list[dict[str, Any]]) -> dict[str, Any]:
+    return {"title": title, "items": items}
+
+
+def _nav(
+    nid: str,
+    title: str,
+    *,
+    icon: str,
+    kind: str = "erp",
+    status: str = "soon",
+    blurb: str = "",
+    flyout_title: str = "",
+    columns: list[dict[str, Any]] | None = None,
+    module: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "id": nid,
+        "title": title,
+        "icon": icon,
+        "kind": kind,
+        "status": status,
+        "blurb": blurb,
+        "flyout_title": flyout_title,
+        "columns": columns or [],
+        "module": module,
+    }
+
+
+FULL_MENU: list[dict[str, Any]] = [
+    _nav("favorites", "常用", icon="⭐", status="live", blurb="收藏入口，后续可自定义"),
+    _nav("overview", "概况", icon="📊", status="live", blurb="经营情况 · 智能分析"),
+    _nav(
+        "goods",
+        "商品",
+        icon="🛍️",
+        status="live",
+        flyout_title="商品业务流程图",
+        columns=[
+            _col(
+                "商品业务",
+                [
+                    _i("goods_list", "商品信息", status="live", can_new=True),
+                    _i("goods_combo", "套餐商品", status="soon", score=False),
+                    _i("goods_category", "商品分类", status="live"),
+                ],
+            ),
+            _col(
+                "商品管理",
+                [
+                    _i("brand", "品牌管理", status="live"),
+                    _i("barcode_mgr", "条码管理", status="soon", score=False),
+                ],
+            ),
+            _col(
+                "价格",
+                [
+                    _i("price_level", "价格等级", status="live"),
+                    _i("price_adjust", "调价单", status="live", can_new=True, doc_type="stock_adjust"),
+                ],
+            ),
+        ],
+    ),
+    _nav(
+        "customer",
+        "客户",
+        icon="👤",
+        status="live",
+        flyout_title="客户业务流程图",
+        columns=[
+            _col(
+                "客户业务",
+                [
+                    _i("customer_list", "客户", status="live", can_new=True),
+                    _i("customer_category", "客户分类", status="live"),
+                ],
+            ),
+            _col(
+                "供应商业务",
+                [
+                    _i("supplier_list", "供应商", status="live", can_new=True),
+                    _i("supplier_category", "供应商分类", status="live"),
+                ],
+            ),
+        ],
+    ),
+    _nav(
+        "purchase",
+        "进货",
+        icon="🛒",
+        status="live",
+        flyout_title="进货业务流程图",
+        columns=[
+            _col(
+                "进货业务",
+                [
+                    _i("po", "进货订单", status="live", can_new=True, doc_type="po"),
+                    _i("inbound", "进货单", status="live", can_new=True, doc_type="inbound"),
+                    _i("purchase_return", "进货退货单", status="live", can_new=True, doc_type="purchase_return"),
+                    # 对齐管家婆：进货飞出也有付款入口（财务仍是完整归口）
+                    _i("payment", "付款单", status="live", can_new=True, doc_type="payment"),
+                ],
+            ),
+            _col(
+                "进货报表",
+                [
+                    _i("supplier_recon", "供应商对账", status="live"),
+                    _i("purchase_analysis", "进货分析", status="live"),
+                    _i("po_exec", "进货订单执行表", status="live"),
+                ],
+            ),
+        ],
+    ),
+    _nav(
+        "sales",
+        "销售",
+        icon="🏪",
+        status="live",
+        flyout_title="销售业务流程图",
+        columns=[
+            _col(
+                "销售业务",
+                [
+                    _i("so", "销售订单", status="live", can_new=True, doc_type="so"),
+                    _i("outbound", "销售单", status="live", can_new=True, doc_type="outbound"),
+                    _i("sales_return", "销售退货单", status="live", can_new=True, doc_type="sales_return"),
+                    # 对齐管家婆：销售飞出也有收款入口
+                    _i("receipt", "收款单", status="live", can_new=True, doc_type="receipt"),
+                    _i("return_rate", "退换货率设置", status="live"),
+                ],
+            ),
+            _col(
+                "销售报表",
+                [
+                    _i("customer_recon", "客户对账", status="live"),
+                    _i("sales_analysis", "销售分析", status="live"),
+                    _i("so_exec", "销售订单执行表", status="live"),
+                ],
+            ),
+        ],
+    ),
+    _nav(
+        "inventory",
+        "库存",
+        icon="📦",
+        status="live",
+        flyout_title="库存业务流程图",
+        columns=[
+            _col(
+                "库存业务",
+                [
+                    # 拆装单只挂「组装」（对齐管家婆，避免库存飞出多一项撕裂习惯）
+                    _i("stock_transfer", "移仓单", status="live", can_new=True, doc_type="stock_transfer"),
+                    _i("stock_check", "盘点单", status="live", can_new=True, doc_type="stock_check"),
+                    _i("stock_adjust", "库存调整单", status="live", can_new=True, doc_type="stock_adjust"),
+                    _i("cost_adjust", "成本调整单", status="live", can_new=True, doc_type="stock_adjust"),
+                    _i("other_in", "其他入库单", status="live", can_new=True, doc_type="other_in"),
+                    _i("other_out", "其他出库单", status="live", can_new=True, doc_type="other_out"),
+                    _i("batch_check", "分量盘点单", status="live", can_new=True, doc_type="stock_check"),
+                ],
+            ),
+            _col(
+                "库存报表",
+                [
+                    _i("stock_query", "库存查询", status="live"),
+                    _i("stock_history", "历史库存查询", status="live"),
+                    _i("stock_dist", "库存分布表", status="live"),
+                    _i("rfid", "RFID报表", status="soon", score=False),
+                    _i("turnover", "库存周转率报表", status="live"),
+                ],
+            ),
+            _col(
+                "数据处理",
+                [
+                    _i("cost_recalc", "成本重算", status="live"),
+                    _i("closing", "结存", status="live"),
+                ],
+            ),
+        ],
+    ),
+    _nav(
+        "finance",
+        "财务",
+        icon="💰",
+        status="live",
+        flyout_title="财务业务流程图",
+        columns=[
+            _col(
+                "财务业务",
+                [
+                    _i("receipt", "收款单", status="live", can_new=True, doc_type="receipt"),
+                    _i("payment", "付款单", status="live", can_new=True, doc_type="payment"),
+                    _i("other_expense", "其他费用单", status="live", can_new=True, doc_type="other_expense"),
+                    _i("other_income", "其他收入单", status="live", can_new=True, doc_type="other_income"),
+                    _i("voucher", "会计凭证", status="live", can_new=True, doc_type="voucher"),
+                    _i("transfer", "账户转账单", status="live", can_new=True, doc_type="transfer"),
+                    _i("acct_adjust", "账户调整单", status="live", can_new=True, doc_type="acct_adjust"),
+                    _i("pre_receipt", "预收款单", status="soon", score=False),
+                    _i("pre_payment", "预付款单", status="soon", score=False),
+                    _i("writeoff", "核销单", status="soon", score=False),
+                ],
+            ),
+            # 对齐管家婆财务飞出：财务业务 | 单据报表（三大报表归「报表」导航）
+            _col(
+                "单据报表",
+                [
+                    _i("doc_stats", "单据综合统计", status="live"),
+                    _i("drafts", "业务草稿", status="live"),
+                    _i("history", "经营历程", status="live", module="history"),
+                    _i("r_overdue", "超期应收应付查询", status="live"),
+                    _i("r_expense", "费用报表", status="live"),
+                    _i("r_income", "收入报表", status="live"),
+                ],
+            ),
+        ],
+    ),
+    _nav(
+        "reports",
+        "报表",
+        icon="📈",
+        flyout_title="经营报表",
+        columns=[
+            _col(
+                "进货",
+                [
+                    _i("supplier_recon", "供应商对账", status="live"),
+                    _i("r_purchase_trend", "进货走势", status="live"),
+                    _i("purchase_analysis", "进货分析", status="live"),
+                    _i("r_purchase_detail", "进货明细表", status="live"),
+                    _i("r_po_exec", "进货订单执行表", status="live"),
+                    _i("r_inbound_stats", "进货单统计", status="live"),
+                    _i("r_po_track", "进货订单跟踪表", status="live"),
+                ],
+            ),
+            _col(
+                "销售",
+                [
+                    _i("customer_recon", "客户对账", status="live"),
+                    _i("r_sales_daily", "销售日报", status="live"),
+                    _i("sales_analysis", "销售分析", status="live"),
+                    _i("r_sales_rank", "销售排行报表", status="live"),
+                    _i("r_sales_detail", "销售明细表", status="live"),
+                    _i("r_so_exec", "销售订单执行表", status="live"),
+                    _i("r_sales_perf", "业务员业绩分析", status="live"),
+                    _i("r_repurchase", "复购率统计", status="live"),
+                    _i("r_dist_analysis", "铺货分析", status="live"),
+                    _i("r_so_track", "销售订单跟踪表", status="live"),
+                ],
+            ),
+            _col(
+                "库存",
+                [
+                    _i("r_stock", "库存查询", status="live"),
+                    _i("r_stock_hist", "历史库存查询", status="live"),
+                    _i("r_transfer", "移仓单统计", status="live"),
+                    _i("r_other_in_stats", "其他入库单统计", status="live"),
+                    _i("r_other_out_stats", "其他出库单统计", status="live"),
+                    _i("r_dist", "库存分布表", status="live"),
+                    _i("r_turn", "库存周转率报表", status="live"),
+                    _i("rfid", "RFID报表", status="soon", score=False),
+                ],
+            ),
+            _col(
+                "财务",
+                [
+                    _i("r_balance", "资产负债表", status="live"),
+                    _i("r_pl", "利润表", status="live"),
+                    _i("r_cf", "现金流量表", status="live"),
+                    _i("r_partner_stats", "往来统计", status="live"),
+                    _i("r_profit_analysis", "利润分析", status="live"),
+                    _i("r_acct_io_old", "账户收支分析(旧)", status="live"),
+                    _i("r_overdue", "超期应收应付查询", status="live"),
+                    _i("r_expense", "费用报表", status="live"),
+                    _i("r_income", "收入报表", status="live"),
+                    _i("r_paytong", "支付通对账单", status="soon", score=False),
+                ],
+            ),
+            _col(
+                "业务报表",
+                [
+                    _i("drafts", "业务草稿", status="live"),
+                    _i("history", "经营历程", status="live", module="history"),
+                    _i("doc_stats", "单据综合统计", status="live"),
+                    _i("r_psi", "进销存综合分析", status="live"),
+                    _i("r_op_daily", "操作员日报", status="live"),
+                    _i("r_price_track", "价格跟踪报表", status="live"),
+                    _i("r_tier", "客户分层管理", status="live"),
+                    _i("r_share_hist", "分享历史", status="soon", score=False),
+                    _i("r_gift", "赠品报表", status="soon", score=False),
+                    _i("r_customer_analysis", "客户分析报表", status="live"),
+                ],
+            ),
+            _col(
+                "组装",
+                [
+                    _i("asm_stats", "拆装单统计", status="live"),
+                ],
+            ),
+        ],
+    ),
+    _nav(
+        "archive",
+        "档案",
+        icon="📂",
+        flyout_title="档案",
+        columns=[
+            _col(
+                "科目档案",
+                [
+                    _i("a_settle", "结算账户", status="live"),
+                    _i("a_expense", "费用科目", status="live"),
+                    _i("a_income", "收入科目", status="live"),
+                    _i("a_acct", "会计科目", status="live"),
+                ],
+            ),
+            _col(
+                "其他档案",
+                [
+                    _i("a_wh", "仓库档案", status="live"),
+                    _i("a_logistics", "物流商档案", status="live"),
+                    _i("a_addr", "地址管理", status="live"),
+                ],
+            ),
+        ],
+    ),
+    _nav(
+        "staff",
+        "员工",
+        icon="👥",
+        flyout_title="员工管理",
+        columns=[
+            _col(
+                "员工管理",
+                [
+                    _i("operator", "操作员", status="live"),
+                    _i("salesperson", "业务员", status="live"),
+                ],
+            ),
+        ],
+    ),
+    _nav(
+        "settings",
+        "设置",
+        icon="⚙️",
+        flyout_title="系统设置",
+        columns=[
+            _col(
+                "系统设置",
+                [
+                    _i("s_basic", "基础设置", status="live"),
+                    _i("s_doc", "单据设置", status="live"),
+                    # SaaS 云设备/跨账套打印：本地壳不做假 live
+                    _i("s_device", "设备管理", status="soon", score=False),
+                    _i("s_migrate", "跨账套迁移及打印模板", status="soon", score=False),
+                ],
+            ),
+            _col(
+                "其他管理",
+                [
+                    _i("s_init", "系统初始化", status="live"),
+                    _i("s_backup", "数据备份/还原", status="live"),
+                ],
+            ),
+            _col(
+                "个性化设置",
+                [
+                    _i("s_fields", "自定义字段", status="soon", score=False),
+                ],
+            ),
+        ],
+    ),
+    _nav(
+        "service",
+        "服务",
+        icon="⬜",
+        flyout_title="服务",
+        columns=[
+            _col(
+                "服务",
+                [
+                    _i("svc_buy", "购买/续期/加用户", status="soon", score=False),
+                    _i("svc_mall", "官方商城", status="soon", score=False),
+                    _i("svc_guide", "新手入门", status="live"),
+                ],
+            ),
+        ],
+    ),
+    _nav(
+        "member",
+        "会员",
+        icon="💎",
+        flyout_title="会员信息",
+        columns=[
+            _col(
+                "会员",
+                [
+                    _i("member_levels", "全部会员等级", status="soon", score=False),
+                ],
+            ),
+        ],
+    ),
+    _nav(
+        "webshop",
+        "网店",
+        icon="💻",
+        flyout_title="网店业务流程图",
+        columns=[
+            _col(
+                "网店业务",
+                [
+                    _i("ws_order", "网店订单", status="soon", score=False),
+                    _i("ws_after", "网店售后单", status="soon", score=False),
+                    _i("ws_out", "网店出库单", status="soon", score=False),
+                    _i("ws_in", "网店入库单", status="soon", score=False),
+                ],
+            ),
+            _col(
+                "基础设置",
+                [
+                    _i("ws_list", "网店列表", status="soon", can_new=True, score=False),
+                    _i("ws_map", "商品下载与对应", status="soon", score=False),
+                ],
+            ),
+        ],
+    ),
+    _nav(
+        "assembly",
+        "组装",
+        icon="🧩",
+        flyout_title="组装业务流程图",
+        columns=[
+            _col(
+                "组装业务",
+                [
+                    _i("asm_doc", "拆装单", status="live", can_new=True, doc_type="stock_adjust"),
+                ],
+            ),
+            _col(
+                "组装报表",
+                [
+                    _i("asm_stats", "拆装单统计", status="live"),
+                ],
+            ),
+        ],
+    ),
+    _nav(
+        "sms",
+        "短信",
+        icon="💬",
+        flyout_title="短信业务流程图",
+        columns=[
+            _col(
+                "短信业务",
+                [
+                    _i("sms_mass", "群发短信", status="soon", can_new=True, score=False),
+                    _i("sms_push", "短信推送", status="soon", score=False),
+                    _i("sms_sign", "签名管理", status="soon", can_new=True, score=False),
+                    _i("sms_tpl", "正文模板管理", status="soon", can_new=True, score=False),
+                    _i("sms_pkg", "短信套餐", status="soon", score=False),
+                    _i("sms_set", "短信设置", status="soon", score=False),
+                ],
+            ),
+            _col(
+                "短信报表",
+                [
+                    _i("sms_vol", "短信发送量统计", status="soon", score=False),
+                    _i("sms_detail", "短信发送明细", status="soon", score=False),
+                ],
+            ),
+        ],
+    ),
+    # —— 智管扩展：必须在短信之后 ——
+    _nav(
+        "smart_divider",
+        "智管",
+        icon="──",
+        kind="smart",
+        status="live",
+        blurb="以下为泽众自研智能模块，挂在管家婆骨架后",
+    ),
+    _nav(
+        "smart_sales",
+        "销售作战",
+        icon="🎯",
+        kind="smart",
+        status="live",
+        blurb="三线态势 · 毛利 · 独立站",
+        module="sales",
+    ),
+    _nav(
+        "smart_seal",
+        "合同盖章",
+        icon="🖋️",
+        kind="smart",
+        status="live",
+        blurb="扫描 / 微信导入 / 公司章",
+        module="seal",
+    ),
+    _nav(
+        "smart_report",
+        "工作汇报",
+        icon="📝",
+        kind="smart",
+        status="live",
+        blurb="每日汇报 · 人效原料",
+        module="report",
+    ),
+    _nav(
+        "smart_todo",
+        "我的待办",
+        icon="✅",
+        kind="smart",
+        status="live",
+        blurb="审批 · 催交 · 提醒",
+        module="todo",
+    ),
+    _nav(
+        "smart_payroll",
+        "人效薪酬",
+        icon="💵",
+        kind="smart",
+        status="live",
+        blurb="发薪建议 · 毛利封顶",
+        module="payroll",
+    ),
+    _nav(
+        "smart_cash",
+        "资金风控",
+        icon="🏦",
+        kind="smart",
+        status="live",
+        blurb="现金灯 · 发薪缺口",
+        module="cash",
+    ),
+    _nav(
+        "smart_command",
+        "司令台",
+        icon="🎛️",
+        kind="smart",
+        status="live",
+        blurb="红黄绿灯 · 今日必决",
+        module="command",
+    ),
+    _nav(
+        "smart_org",
+        "组织人才",
+        icon="👥",
+        kind="smart",
+        status="live",
+        blurb="任职与备份风险",
+        module="org",
+    ),
+    # 菜单设置：渲染时钉在侧栏底部（对齐管家婆），不跟智管项混排
+    _nav(
+        "menu_settings",
+        "菜单设置",
+        icon="≡",
+        kind="footer",
+        status="live",
+        blurb="对齐管家婆底部菜单设置",
+    ),
+]
+
+
+def company_name(cfg: dict[str, Any] | None = None) -> str:
+    return str(((cfg or {}).get("erp") or {}).get("company_name") or COMPANY_NAME)
+
+
+def erp_menu_items() -> list[dict[str, Any]]:
+    return [m for m in FULL_MENU if m.get("kind") != "smart" or m.get("id") == "smart_divider"]
+
+
+def smart_menu_items() -> list[dict[str, Any]]:
+    return [m for m in FULL_MENU if m.get("kind") == "smart" and m.get("id") != "smart_divider"]
+
+
+def find_item(item_id: str) -> dict[str, Any] | None:
+    for nav in FULL_MENU:
+        if nav.get("id") == item_id:
+            return nav
+        for col in nav.get("columns") or []:
+            for it in col.get("items") or []:
+                if it.get("id") == item_id:
+                    return {**it, "nav_id": nav.get("id"), "nav_title": nav.get("title")}
+    return None
+
+
+def _filter_menu_for_user(menu: list[dict[str, Any]], user: str | None) -> list[dict[str, Any]]:
+    """按岗位分权裁剪 can_new；仅单据类显示可开/仅查看。"""
+    from .erp_rbac import DOC_WRITE_PERM, can_view_item, can_write_doc, has_perm
+
+    # 菜单 id → 开单类型（无 doc_type 时）
+    id_to_doc = {
+        "price_adjust": "stock_adjust",
+        "cost_adjust": "stock_adjust",
+        "asm_doc": "stock_adjust",
+        "batch_check": "stock_check",
+        **{k: k for k in DOC_WRITE_PERM},
+    }
+
+    out: list[dict[str, Any]] = []
+    for nav in menu:
+        nav2 = dict(nav)
+        cols_out: list[dict[str, Any]] = []
+        for col in nav.get("columns") or []:
+            col2 = dict(col)
+            items_out: list[dict[str, Any]] = []
+            for it in col.get("items") or []:
+                it2 = dict(it)
+                item_id = str(it2.get("id") or "")
+                dtype = str(it2.get("doc_type") or "") or None
+                write_type = dtype or id_to_doc.get(item_id)
+                if write_type and not dtype:
+                    it2["doc_type"] = write_type
+                    dtype = write_type
+                # 操作员：有 erp.operators 则上线
+                if item_id in {"operator", "salesperson"} and has_perm(user, "erp.operators"):
+                    it2["status"] = "live"
+                visible = can_view_item(user, item_id, doc_type=dtype)
+                it2["hidden"] = not visible
+                # 仅「单据类」才谈 can_new；报表/档案不标只读
+                if write_type:
+                    it2["is_doc"] = True
+                    it2["can_new"] = can_write_doc(user, write_type)
+                else:
+                    it2["is_doc"] = False
+                    # 档案类「+ 新增」：商品/客户/供应商（对齐管家婆流程图红字）
+                    if item_id == "goods_list":
+                        it2["can_new"] = bool(
+                            it2.get("can_new")
+                            and (has_perm(user, "erp.products.write") or has_perm(user, "erp.archives.write"))
+                        )
+                    elif item_id == "customer_list":
+                        it2["can_new"] = bool(it2.get("can_new") and has_perm(user, "erp.customers.write"))
+                    elif item_id == "supplier_list":
+                        it2["can_new"] = bool(
+                            it2.get("can_new")
+                            and (has_perm(user, "erp.suppliers.write") or has_perm(user, "erp.customers.write"))
+                        )
+                if visible:
+                    items_out.append(it2)
+            if items_out:
+                col2["items"] = items_out
+                cols_out.append(col2)
+        if cols_out or not (nav.get("columns") or []):
+            if cols_out:
+                nav2["columns"] = cols_out
+            out.append(nav2)
+        elif nav.get("kind") in {"smart", "smart_divider", "footer"} or not nav.get("columns"):
+            out.append(nav2)
+    return out
+
+
+def menu_for_api(cfg: dict[str, Any] | None = None, user: str | None = None) -> dict[str, Any]:
+    """给手机 / 外部应用的菜单树。骨架=管家婆；智管扩展仅在短信之后。按 user 岗位分权。"""
+    from .erp_rbac import session_rbac
+
+    raw = FULL_MENU
+    menu = _filter_menu_for_user(raw, user) if user else raw
+    erp = [m for m in menu if m.get("kind") != "smart"]
+    smart = [m for m in menu if m.get("kind") == "smart"]
+    live_erp = sum(1 for m in erp if m.get("status") == "live")
+    rbac = session_rbac(user) if user else {}
+    return {
+        "ok": True,
+        "company": company_name(cfg),
+        "thesis": "管家婆正本继续租；智管=同款菜单备份壳+智能层。双 App 可接受。",
+        "erp_ratio": round(len(erp) / max(len(FULL_MENU), 1), 2),
+        "live_erp_top": live_erp,
+        "menu": menu,
+        "erp": erp,
+        "smart": smart,
+        "rbac": rbac,
+        "dual_app": {
+            "primary": "管家婆iShop（正本·继续租用）",
+            "backup": "泽众智管（全量备份镜像+智能模块）",
+            "policy_doc": "docs/DUAL_APP_GUANJIAPO.md",
+            "rbac_doc": "docs/ERP_RBAC_FROM_GRASP.md",
+        },
+    }

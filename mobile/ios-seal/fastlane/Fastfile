@@ -1,0 +1,29 @@
+default_platform(:ios)
+
+platform :ios do
+  desc "Archive + upload to TestFlight (requires Distribution cert + ASC API key)"
+  lane :beta do
+    api_key = app_store_connect_api_key(
+      key_id: ENV["ASC_KEY_ID"],
+      issuer_id: ENV["ASC_ISSUER_ID"],
+      key_filepath: "#{Dir.home}/.appstoreconnect/private_keys/AuthKey_#{ENV['ASC_KEY_ID']}.p8",
+      duration: 1200,
+      in_house: false
+    )
+
+    build_app(
+      project: "ZezongSeal.xcodeproj",
+      scheme: "ZezongSeal",
+      export_method: "app-store",
+      export_options: "ExportOptions-appstore.plist",
+      output_directory: "../../dist/ios-testflight",
+      output_name: "泽众盖章扫描工具-TestFlight"
+    )
+
+    upload_to_testflight(
+      api_key: api_key,
+      skip_waiting_for_build_processing: true,
+      changelog: "内部盖章：拖动摆章、本机保存。测试账号 admin / zz123456"
+    )
+  end
+end

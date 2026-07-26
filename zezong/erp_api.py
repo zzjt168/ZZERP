@@ -1,0 +1,1099 @@
+"""泽众 ERP HTTP API —— 供手机端 / 外部应用调用。
+
+路由（需登录，Header: X-Zezong-Token）：
+  GET  /api/erp/search?q=           # 全局搜：单号/商品/客户
+  GET  /api/erp/low-stock           # 库存预警列表
+  POST /api/erp/webhooks/test       # Webhook 试推（骨架）
+  GET  /api/erp/menu
+  GET  /api/erp/warehouses
+  GET  /api/erp/operators
+  GET  /api/erp/posts/{code}/permissions
+  GET  /api/erp/salespeople?q=
+  POST /api/erp/salespeople          {id?, code?, name, ...}
+  POST /api/erp/salespeople/delete   {id}
+  POST /api/erp/salespeople/move     {id, direction: up|down|top}
+  GET  /api/erp/archives/{kind}?q=&category=   # settle|expense|income|acct|warehouse|logistics|address
+  POST /api/erp/archives/{kind}                # upsert
+  POST /api/erp/archives/{kind}/delete         {id}
+  POST /api/erp/archives/{kind}/move           {id, direction}
+  POST /api/erp/archives/{kind}/child          {parent_id, name?, code?}
+  GET  /api/erp/partner-balances?kind=customer|supplier
+  GET  /api/erp/order-exec?type=po|so
+  GET  /api/erp/analysis?kind=sales|purchase&period=month
+  GET  /api/erp/inventory?q=
+  GET  /api/erp/partners?kind=customer|supplier
+  GET  /api/erp/products?q=&category=&only_enabled=1&limit=&offset=
+  GET  /api/erp/products/{id}
+  GET  /api/erp/product-categories
+  GET  /api/erp/item/{id}
+  POST /api/erp/partners      {id?, name, kind?, contact?, phone?, note?}  # 有 id 则按 id 改档不串档
+  POST /api/erp/warehouses    {name}
+  POST /api/erp/products      商品新建/保存（含多单位/价格/预警）
+  POST /api/erp/docs          {type, partner, warehouse?, lines?, amount?, note?}
+  POST /api/erp/docs/update   {id, partner?, warehouse?, lines?, amount?, note?}  # 仅草稿
+  POST /api/erp/docs/confirm  {id}
+  POST /api/erp/docs/void     {id}
+  POST /api/erp/absorb        {}  # 一键：导出+pull+live+pending
+  GET  /api/erp/stock/cost-recalc?dry=1
+  POST /api/erp/stock/cost-recalc   {dry_run?}
+  POST /api/erp/stock/closing       {}  # 结存快照
+  POST /api/erp/gjp/live_sync {mode:auto|pull|live|pending, kinds?, pagesize?}
+  POST /api/erp/gjp/session   {token, esn}  # 本机保存网页会话（*.local.json）
+  POST /api/erp/gjp/goods_list / goods_categories / goods_detail
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from .erp_menu import company_name, find_item, menu_for_api
+from .erp_store import DOC_TYPES, ErpStore
+from .goods_store import GoodsStore
+
+
+def _store(cfg: dict[str, Any]) -> ErpStore:
+    return ErpStore(cfg)
+
+
+def _goods(cfg: dict[str, Any]) -> GoodsStore:
+    return GoodsStore(cfg)
+
+
+def _q1(query: dict[str, list[str]], key: str, default: str = "") -> str:
+    return (query.get(key) or [default])[0]
+
+
+def handle_erp_get(
+    path: str,
+    query: dict[str, list[str]],
+    cfg: dict[str, Any],
+    user: str,
+) -> dict[str, Any]:
+    from .erp_rbac import require_perm
+
+    if path == "/api/erp/menu":
+        return menu_for_api(cfg, user=user)
+
+    if path == "/api/erp/rbac":
+        from .erp_rbac import session_rbac
+
+        return {"ok": True, "user": user, **session_rbac(user)}
+
+    if path == "/api/erp/search":
+        q = _q1(query, "q").strip()
+        if len(q) < 1:
+            return {"ok": True, "q": q, "docs": [], "products": [], "partners": [], "user": user}
+        store = _store(cfg)
+        ql = q.lower()
+        docs = [
+            r
+            for r in store.list_documents(limit=80)
+            if ql in str(r.get("doc_no") or "").lower()
+            or ql in str(r.get("partner_name") or "").lower()
+            or ql in str(r.get("remark") or "").lower()
+        ][:12]
+        products = []
+        try:
+            products = (_goods(cfg).list_products(q=q, limit=12, offset=0).get("rows") or [])[:12]
+        except Exception:  # noqa: BLE001
+            products = [
+                p
+                for p in store.list_products()
+                if ql in str(p.get("sku") or "").lower() or ql in str(p.get("name") or "").lower()
+            ][:12]
+        partners = [
+            p
+            for p in store.list_partners()
+            if ql in str(p.get("name") or "").lower()
+            or ql in str(p.get("phone") or "").lower()
+            or ql in str(p.get("contact") or "").lower()
+        ][:12]
+        return {
+            "ok": True,
+            "q": q,
+            "docs": docs,
+            "products": products,
+            "partners": partners,
+            "user": user,
+        }
+
+    if path == "/api/erp/low-stock":
+        rows = _store(cfg).low_stock_rows(limit=int(_q1(query, "limit", "50") or 50))
+        return {"ok": True, "rows": rows, "count": len(rows), "user": user}
+
+    if path == "/api/erp/overview":
+        store = _store(cfg)
+        _PERIODS = {"all", "today", "yesterday", "week", "month", "quarter", "year"}
+        period = _q1(query, "period", "all") or "all"
+        if period not in _PERIODS:
+            period = "all"
+        recent_period = _q1(query, "recent_period", period) or period
+        if recent_period not in _PERIODS:
+            recent_period = period
+        d = store.dashboard(period=period)
+        d0, d1 = store.period_date_range(recent_period)
+        recent = store.list_documents(limit=50, d0=d0, d1=d1)
+        revenue = float(d.get("sales_amt") or 0)
+        sales_cost = float(d.get("sales_cost") or 0)
+        expense_amt = float(d.get("expense_amt") or 0)
+        profit_amt = float(d.get("profit_amt") or 0)
+        return {
+            "ok": True,
+            "company": company_name(cfg),
+            "period": period,
+            "recent_period": recent_period,
+            "kpi": {
+                "draft": d.get("draft"),
+                "stock_skus": d.get("stock_skus"),
+                "stock_qty": d.get("stock_qty"),
+                "doc_counts": d.get("counts"),
+                "product_count": d.get("product_count"),
+                # 管家婆首页四卡：收入 / 销售成本 / 费用 / 利润
+                "sales_amt": revenue,
+                "receipt_amt": float(d.get("receipt_amt") or 0),
+                "expense_amt": expense_amt,
+                "profit_amt": profit_amt,
+                "revenue": revenue,
+                "sales_cost": sales_cost,
+                "expense": expense_amt,
+                "profit": profit_amt,
+                "mom": d.get("mom") or {},
+                "cost_missing": bool(d.get("cost_missing")),
+                "cost_basis": d.get("cost_basis") or "",
+                "kpi_basis": d.get("kpi_basis") or "confirmed_only",
+            },
+            "doc_prefix": "见 erp_docno",
+            "doc_no_rule": "{前缀}{YYMMDD}{流水4位} 例 XSDD2607230012",
+            "recent": recent,
+            "trend": d.get("trend") or [],
+            "hot_products": d.get("hot_products") or [],
+            "todos": d.get("todos") or {},
+            "hide_data": False,
+            "user": user,
+        }
+
+    if path == "/api/erp/partner-balances":
+        kind = _q1(query, "kind", "customer") or "customer"
+        rows = _store(cfg).partner_balances(kind)
+        return {
+            "ok": True,
+            "kind": "supplier" if kind == "supplier" else "customer",
+            "label": "供应商对账" if kind == "supplier" else "客户对账",
+            "rows": rows,
+            "user": user,
+        }
+
+    if path == "/api/erp/partner-aging":
+        kind = _q1(query, "kind", "customer") or "customer"
+        days = int(_q1(query, "days", "30") or 30)
+        rows = _store(cfg).partner_aging(kind, overdue_days=days)
+        overdue = [r for r in rows if r.get("overdue")]
+        return {
+            "ok": True,
+            "kind": "supplier" if kind == "supplier" else "customer",
+            "label": "逾期应付" if kind == "supplier" else "逾期应收",
+            "days": days,
+            "rows": overdue or rows[:80],
+            "all_count": len(rows),
+            "overdue_count": len(overdue),
+            "user": user,
+        }
+
+    if path == "/api/erp/biz-report":
+        kind = _q1(query, "kind", "") or ""
+        data = _store(cfg).biz_report(kind, limit=int(_q1(query, "limit", "200") or 200))
+        data["user"] = user
+        return data
+
+    if path == "/api/erp/finance-statements":
+        denied = require_perm(user, "erp.finance.view")
+        if denied:
+            return denied
+        kind = _q1(query, "kind", "pl") or "pl"
+        period = _q1(query, "period", "month") or "month"
+        data = _store(cfg).finance_statements(kind, period=period)
+        data["user"] = user
+        return data
+
+    if path == "/api/erp/voucher-ledger":
+        denied = require_perm(user, "erp.finance.view")
+        if denied:
+            return denied
+        data = _store(cfg).voucher_ledger(limit=int(_q1(query, "limit", "200") or 200))
+        data["user"] = user
+        return data
+
+    if path == "/api/erp/warehouse-summary":
+        data = _store(cfg).warehouse_summary()
+        data["user"] = user
+        return data
+
+    if path == "/api/erp/stock/cost-recalc":
+        from .erp_rbac import has_perm
+
+        if not (has_perm(user, "erp.inventory.write") or has_perm(user, "erp.products.write")):
+            return {"ok": False, "error": "无成本重算权限", "need": "erp.inventory.write"}
+        dry = (_q1(query, "dry", "1") or "1") not in {"0", "false", "no"}
+        data = _store(cfg).cost_recalc(dry_run=dry)
+        data["user"] = user
+        return data
+
+    if path == "/api/erp/archive":
+        kind = _q1(query, "kind", "settle") or "settle"
+        data = _store(cfg).list_archive(kind)
+        data["user"] = user
+        return data
+
+    if path == "/api/erp/address-book":
+        data = _store(cfg).address_book(limit=int(_q1(query, "limit", "500") or 500))
+        data["user"] = user
+        return data
+
+    if path == "/api/erp/doc-stats":
+        data = _store(cfg).doc_type_stats()
+        data["user"] = user
+        return data
+
+    if path == "/api/erp/partner-categories":
+        kind = _q1(query, "kind", "customer") or "customer"
+        data = _store(cfg).partner_category_report(kind)
+        data["user"] = user
+        return data
+
+    if path == "/api/erp/order-exec":
+        otype = _q1(query, "type", "so") or "so"
+        rows = _store(cfg).order_exec(otype, limit=int(_q1(query, "limit", "200") or 200))
+        return {
+            "ok": True,
+            "type": "po" if otype == "po" else "so",
+            "label": "进货订单执行表" if otype == "po" else "销售订单执行表",
+            "rows": rows,
+            "user": user,
+        }
+
+    if path == "/api/erp/analysis":
+        kind = _q1(query, "kind", "sales") or "sales"
+        period = _q1(query, "period", "month") or "month"
+        data = _store(cfg).analysis_summary(kind, period=period)
+        return {"ok": True, **data, "user": user}
+
+    if path == "/api/erp/docs":
+        dtype = _q1(query, "type", "")
+        # other_io / 逗号多类型：由 store.list_documents 展开
+        multi = bool(dtype) and (dtype == "other_io" or "," in dtype)
+        if dtype and not multi and dtype not in DOC_TYPES:
+            return {"ok": False, "error": f"未知单据类型 {dtype}"}
+        status = _q1(query, "status", "") or None
+        rows = _store(cfg).list_documents(
+            dtype or None,
+            limit=int(_q1(query, "limit", "200") or 200),
+            status=status,
+        )
+        q = _q1(query, "q").strip().lower()
+        if q:
+            rows = [
+                r
+                for r in rows
+                if q in str(r.get("doc_no") or "").lower()
+                or q in str(r.get("partner_name") or "").lower()
+                or q in str(r.get("remark") or "").lower()
+            ]
+        if dtype == "other_io":
+            label = "其他出入库"
+        elif multi:
+            label = "多类型单据"
+        else:
+            label = DOC_TYPES.get(dtype, "全部单据") if dtype else "全部单据"
+        if status == "draft":
+            label = "业务草稿"
+        return {"ok": True, "type": dtype or "all", "status": status or "all", "label": label, "rows": rows, "user": user}
+
+    if path.startswith("/api/erp/docs/"):
+        raw_id = path.rsplit("/", 1)[-1]
+        if raw_id.isdigit():
+            try:
+                doc = _store(cfg).get_document(int(raw_id))
+                return {"ok": True, "doc": doc, "user": user}
+            except KeyError as e:
+                return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/inventory":
+        rows = _store(cfg).inventory_rows()
+        q = _q1(query, "q").strip().lower()
+        if q:
+            rows = [
+                r
+                for r in rows
+                if q in str(r.get("sku") or "").lower() or q in str(r.get("name") or "").lower()
+            ]
+        return {"ok": True, "rows": rows, "user": user}
+
+    if path == "/api/erp/partners":
+        kind = _q1(query, "kind") or None
+        if kind in {"", "all"}:
+            kind = None
+        rows = _store(cfg).list_partners(kind)
+        q = _q1(query, "q").strip().lower()
+        if q:
+            rows = [r for r in rows if q in str(r.get("name") or "").lower()]
+        return {"ok": True, "rows": rows, "kind": kind or "all", "user": user}
+
+    if path == "/api/erp/warehouses":
+        rows = _store(cfg).list_warehouses()
+        return {"ok": True, "rows": rows, "count": len(rows), "user": user}
+
+    if path == "/api/erp/operators":
+        from .erp_rbac import has_perm, operators_board, session_rbac
+
+        board = operators_board()
+        return {
+            "ok": True,
+            **board,
+            "can_manage": has_perm(user, "erp.operators"),
+            "iron": "操作员分权仅实际老板张正博可管",
+            "user": user,
+            **session_rbac(user),
+        }
+
+    if path.startswith("/api/erp/posts/") and path.endswith("/permissions"):
+        from .erp_rbac import has_perm, post_permission_matrix
+
+        # /api/erp/posts/{code}/permissions
+        parts = path.strip("/").split("/")
+        code = parts[3] if len(parts) >= 5 else ""
+        if not has_perm(user, "erp.operators") and not has_perm(user, "erp.workbench"):
+            return {"ok": False, "error": "无查看权限"}
+        return {"ok": True, **post_permission_matrix(code), "can_manage": has_perm(user, "erp.operators"), "user": user}
+
+    if path == "/api/erp/salespeople":
+        from .erp_rbac import has_perm
+
+        if not has_perm(user, "erp.operators"):
+            return {"ok": False, "error": "无业务员档案权限", "need": "erp.operators"}
+        q = _q1(query, "q")
+        rows = _store(cfg).list_salespeople(q)
+        return {
+            "ok": True,
+            "rows": rows,
+            "count": len(rows),
+            "can_manage": has_perm(user, "erp.operators"),
+            "user": user,
+        }
+
+    if path.startswith("/api/erp/archives/"):
+        from .archive_store import KIND_KEYS, ArchiveStore
+        from .erp_rbac import has_perm
+
+        parts = [p for p in path.strip("/").split("/") if p]
+        # api erp archives {kind} [action]
+        kind = parts[3] if len(parts) >= 4 else ""
+        if kind not in KIND_KEYS:
+            return {"ok": False, "error": f"未知档案: {kind}"}
+        if not (has_perm(user, "erp.archives.view") or has_perm(user, "erp.workbench")):
+            return {"ok": False, "error": "无档案查看权限", "need": "erp.archives.view"}
+        q = _q1(query, "q")
+        category = _q1(query, "category")
+        data = ArchiveStore(_store(cfg)).list(kind, q=q, category=category)
+        data["can_manage"] = has_perm(user, "erp.archives.write") or has_perm(user, "erp.operators")
+        data["user"] = user
+        return data
+
+    if path == "/api/erp/gjp/pending_details":
+        """待补明细：有 gjp_bill_id、尚无明细行的单据。"""
+        kind = _q1(query, "kind", "po") or "po"
+        limit = int(_q1(query, "limit", "300") or 300)
+        store = _store(cfg)
+        with store._conn() as con:  # noqa: SLF001
+            rows = con.execute(
+                """
+                SELECT d.doc_no, d.gjp_bill_id, d.doc_type, d.doc_date
+                FROM documents d
+                WHERE d.doc_type=?
+                  AND IFNULL(d.gjp_bill_id,'')!=''
+                  AND NOT EXISTS (
+                    SELECT 1 FROM document_lines dl WHERE dl.document_id=d.id
+                  )
+                ORDER BY d.doc_date DESC
+                LIMIT ?
+                """,
+                (kind, limit),
+            ).fetchall()
+        return {
+            "ok": True,
+            "kind": kind,
+            "rows": [dict(r) for r in rows],
+            "count": len(rows),
+            "user": user,
+        }
+
+    if path == "/api/erp/gjp/coverage":
+        """各单别明细覆盖率（取代进度看板）。"""
+        store = _store(cfg)
+        kinds = [
+            "po", "inbound", "so", "outbound",
+            "sales_return", "purchase_return", "receipt", "payment",
+            "other_expense", "other_in", "other_out",
+            "stock_transfer", "stock_adjust", "stock_check",
+        ]
+        out = []
+        with store._conn() as con:  # noqa: SLF001
+            for k in kinds:
+                total = con.execute(
+                    "SELECT COUNT(*) c FROM documents WHERE doc_type=? AND status!='void'", (k,)
+                ).fetchone()["c"]
+                empty = con.execute(
+                    """SELECT COUNT(*) c FROM documents d WHERE d.doc_type=? AND d.status!='void'
+                       AND NOT EXISTS(SELECT 1 FROM document_lines l WHERE l.document_id=d.id)""",
+                    (k,),
+                ).fetchone()["c"]
+                with_id = con.execute(
+                    "SELECT COUNT(*) c FROM documents WHERE doc_type=? AND status!='void' AND IFNULL(gjp_bill_id,'')!=''",
+                    (k,),
+                ).fetchone()["c"]
+                lined = total - empty
+                out.append(
+                    {
+                        "kind": k,
+                        "total": total,
+                        "with_lines": lined,
+                        "empty": empty,
+                        "with_billid": with_id,
+                        "cover_pct": round(100.0 * lined / total, 1) if total else 100.0,
+                    }
+                )
+        return {"ok": True, "rows": out, "user": user}
+
+    if path == "/api/erp/product-categories":
+        rows = _goods(cfg).list_categories()
+        return {"ok": True, "rows": rows, "user": user}
+
+    if path == "/api/erp/product-category-report":
+        data = _goods(cfg).category_report()
+        data["user"] = user
+        return data
+
+    if path == "/api/erp/products":
+        only = _q1(query, "only_enabled", "1") not in {"0", "false", "False", "all"}
+        data = _goods(cfg).list_products(
+            q=_q1(query, "q"),
+            category=_q1(query, "category"),
+            only_enabled=only,
+            limit=int(_q1(query, "limit", "50") or 50),
+            offset=int(_q1(query, "offset", "0") or 0),
+        )
+        return {
+            "ok": True,
+            "rows": data["rows"],
+            "total": data["total"],
+            "stock_sum": data["stock_sum"],
+            "user": user,
+        }
+
+    if path.startswith("/api/erp/products/"):
+        raw_id = path.rsplit("/", 1)[-1]
+        if raw_id.isdigit():
+            try:
+                return {"ok": True, "product": _goods(cfg).get_product(int(raw_id)), "user": user}
+            except KeyError as e:
+                return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/settings/return_rate":
+        data = _store(cfg).get_setting(
+            "return_rate",
+            {"default_rate": 0, "warn_rate": 5, "note": ""},
+        )
+        return {"ok": True, "settings": data if isinstance(data, dict) else {}, "user": user}
+
+    if path.startswith("/api/erp/item/"):
+        item_id = path.rsplit("/", 1)[-1]
+        item = find_item(item_id)
+        if not item:
+            return {"ok": False, "error": "菜单项不存在"}
+        return {"ok": True, "item": item}
+
+    return {"ok": False, "error": "unknown erp route"}
+
+
+def handle_erp_post(
+    path: str,
+    body: dict[str, Any],
+    cfg: dict[str, Any],
+    user: str,
+) -> dict[str, Any]:
+    from .erp_rbac import require_doc_write, require_perm
+
+    store = _store(cfg)
+    if path == "/api/erp/docs":
+        dtype = str(body.get("type") or "").strip()
+        if dtype not in DOC_TYPES:
+            return {"ok": False, "error": f"未知单据类型 {dtype}"}
+        denied = require_doc_write(user, dtype)
+        if denied:
+            return denied
+        partner = str(body.get("partner") or "未命名往来").strip()
+        note = str(body.get("note") or body.get("remark") or "").strip()
+        if dtype in {"receipt", "payment", "other_expense", "other_income", "voucher", "transfer", "acct_adjust"}:
+            amt = float(body.get("amount") or 0)
+            if dtype == "acct_adjust":
+                if abs(amt) < 1e-9:
+                    return {"ok": False, "error": "请填写调整金额（正数入账/负数出账）"}
+            elif amt <= 0:
+                return {"ok": False, "error": "请填写金额"}
+            doc = store.create_document(
+                dtype,
+                partner_name=partner,
+                remark=note,
+                created_by=user,
+                total_amt_override=amt,
+            )
+        else:
+            lines_in = body.get("lines") or []
+            lines = []
+            for ln in lines_in:
+                if not isinstance(ln, dict):
+                    continue
+                lines.append(
+                    {
+                        "sku": str(ln.get("sku") or ln.get("product_name") or ln.get("name") or "SKU"),
+                        "product_name": str(ln.get("product_name") or ln.get("name") or "商品"),
+                        "qty": float(ln.get("qty") or 0),
+                        "book_qty": float(ln.get("book_qty") or 0),
+                        "price": float(ln.get("price") or 0),
+                        "warehouse": str(ln.get("warehouse") or "").strip(),
+                    }
+                )
+            if not lines:
+                return {"ok": False, "error": "请至少一行明细"}
+            doc = store.create_document(
+                dtype,
+                partner_name=partner,
+                warehouse=str(body.get("warehouse") or "默认仓"),
+                warehouse_to=str(body.get("warehouse_to") or ""),
+                remark=note,
+                created_by=user,
+                lines=lines,
+            )
+        return {"ok": True, "doc": doc}
+
+    if path == "/api/erp/docs/update":
+        from .erp_rbac import require_doc_write
+
+        try:
+            doc_id = int(body.get("id") or 0)
+            existing = store.get_document(doc_id)
+            denied = require_doc_write(user, str(existing.get("doc_type") or ""))
+            if denied:
+                return denied
+            dtype = str(existing.get("doc_type") or "")
+            cashish = dtype in {
+                "receipt", "payment", "other_expense", "other_income", "voucher", "transfer", "acct_adjust",
+            }
+            lines_arg = None
+            amt_override = None
+            if cashish and body.get("amount") is not None:
+                amt_override = float(body.get("amount") or 0)
+            elif "lines" in body:
+                lines_in = body.get("lines") or []
+                lines_arg = []
+                for ln in lines_in:
+                    if not isinstance(ln, dict):
+                        continue
+                    lines_arg.append(
+                        {
+                            "sku": str(ln.get("sku") or ln.get("product_name") or ln.get("name") or "SKU"),
+                            "product_name": str(ln.get("product_name") or ln.get("name") or "商品"),
+                            "qty": float(ln.get("qty") or 0),
+                            "book_qty": float(ln.get("book_qty") or 0),
+                            "price": float(ln.get("price") or 0),
+                            "warehouse": str(ln.get("warehouse") or "").strip(),
+                            "note": str(ln.get("note") or ""),
+                        }
+                    )
+            doc = store.update_draft_document(
+                doc_id,
+                partner_name=str(body["partner"]) if "partner" in body else None,
+                doc_date=str(body["doc_date"]) if body.get("doc_date") else None,
+                warehouse=str(body["warehouse"]) if "warehouse" in body else None,
+                warehouse_to=str(body["warehouse_to"]) if "warehouse_to" in body else None,
+                remark=str(body["note"]) if "note" in body else (str(body["remark"]) if "remark" in body else None),
+                lines=lines_arg,
+                total_amt_override=amt_override,
+                user=user,
+            )
+            return {"ok": True, "doc": doc}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/docs/confirm":
+        try:
+            doc_id = int(body.get("id") or 0)
+            existing = store.get_document(doc_id)
+            denied = require_doc_write(user, str(existing.get("doc_type") or ""))
+            if denied:
+                return denied
+            doc = store.confirm_document(doc_id, user=user)
+            try:
+                from .webhook import emit_event
+
+                emit_event(
+                    store,
+                    "doc.confirmed",
+                    {"doc_no": doc.get("doc_no"), "doc_type": doc.get("doc_type"), "id": doc.get("id")},
+                    cfg,
+                )
+                if doc.get("doc_type") in {
+                    "inbound",
+                    "outbound",
+                    "sales_return",
+                    "purchase_return",
+                    "other_in",
+                    "other_out",
+                    "stock_adjust",
+                    "stock_transfer",
+                    "stock_check",
+                }:
+                    emit_event(
+                        store,
+                        "stock.changed",
+                        {"doc_no": doc.get("doc_no"), "doc_type": doc.get("doc_type")},
+                        cfg,
+                    )
+            except Exception:  # noqa: BLE001
+                pass
+            return {"ok": True, "doc": doc}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/docs/void":
+        try:
+            doc_id = int(body.get("id") or 0)
+            existing = store.get_document(doc_id)
+            denied = require_doc_write(user, str(existing.get("doc_type") or ""))
+            if denied:
+                return denied
+            doc = store.void_document(doc_id, user=user)
+            return {"ok": True, "doc": doc}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/docs/convert":
+        try:
+            doc_id = int(body.get("id") or 0)
+            existing = store.get_document(doc_id)
+            src = str(existing.get("doc_type") or "")
+            # so→outbound 出库；po→inbound 入库 —— 必须有库存变动权限
+            target = "outbound" if src == "so" else ("inbound" if src == "po" else "")
+            if not target:
+                return {"ok": False, "error": "仅销售订单/进货订单可转换"}
+            denied = require_doc_write(user, target)
+            if denied:
+                return denied
+            doc = store.convert_order_to_bill(doc_id, user=user)
+            return {"ok": True, "doc": doc}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/gjp/apply_headers":
+        denied = require_perm(user, "erp.gjp.sync")
+        if denied:
+            return denied
+        rows = body.get("rows") or []
+        n = 0
+        for r in rows:
+            if not isinstance(r, dict):
+                continue
+            ok = store.apply_gjp_header(
+                str(r.get("doc_no") or r.get("billno") or ""),
+                cost_total=float(r["cost_total"]) if r.get("cost_total") is not None else None,
+                fee_total=float(r["fee_total"]) if r.get("fee_total") is not None else None,
+                profit_amt=float(r["profit_amt"]) if r.get("profit_amt") is not None else None,
+                gjp_bill_id=str(r["gjp_bill_id"]) if r.get("gjp_bill_id") is not None else None,
+                gjp_state=str(r["gjp_state"]) if r.get("gjp_state") is not None else None,
+                salesperson=str(r["salesperson"]) if r.get("salesperson") is not None else None,
+                total_amt=float(r["total_amt"]) if r.get("total_amt") is not None else None,
+                total_qty=float(r["total_qty"]) if r.get("total_qty") is not None else None,
+            )
+            if ok:
+                n += 1
+        return {"ok": True, "updated": n, "user": user}
+
+    if path == "/api/erp/gjp/apply_detail":
+        denied = require_perm(user, "erp.gjp.sync")
+        if denied:
+            return denied
+        doc_no = str(body.get("doc_no") or "").strip()
+        lines = body.get("lines") or []
+        if not doc_no:
+            return {"ok": False, "error": "缺少 doc_no"}
+        try:
+            doc = store.replace_document_lines(doc_no, lines if isinstance(lines, list) else [])
+            if body.get("header") and isinstance(body["header"], dict):
+                h = body["header"]
+                store.apply_gjp_header(
+                    doc_no,
+                    cost_total=h.get("cost_total"),
+                    fee_total=h.get("fee_total"),
+                    profit_amt=h.get("profit_amt"),
+                    gjp_bill_id=str(h["gjp_bill_id"]) if h.get("gjp_bill_id") is not None else None,
+                    gjp_state=str(h["gjp_state"]) if h.get("gjp_state") is not None else None,
+                    salesperson=str(h["salesperson"]) if h.get("salesperson") is not None else None,
+                )
+                doc = store.get_document(int(doc["id"]))
+            return {"ok": True, "doc": doc}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/gjp/bill_detail":
+        """整包吸收管家婆单据详情 RetObject（进货/销售订单与正式单）。"""
+        denied = require_perm(user, "erp.gjp.sync")
+        if denied:
+            return denied
+        from .gjp_bill_sync import apply_bill_detail
+
+        detail = body.get("detail") or body.get("RetObject") or body
+        if not isinstance(detail, dict) or not (detail.get("BillNO") or detail.get("billno")):
+            return {"ok": False, "error": "缺少单据详情 BillNO"}
+        try:
+            doc = apply_bill_detail(store, detail)
+            return {"ok": True, "doc": doc, "lines": len(doc.get("lines") or []), "user": user}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/gjp/bill_headers":
+        """批量吸收列表行（回填 billid / 仓库 / 业务员）。"""
+        denied = require_perm(user, "erp.gjp.sync")
+        if denied:
+            return denied
+        from .gjp_bill_sync import apply_list_header
+
+        kind = str(body.get("kind") or "po")
+        rows = body.get("rows") or []
+        if not isinstance(rows, list):
+            return {"ok": False, "error": "rows 须为数组"}
+        n = 0
+        for r in rows:
+            if isinstance(r, dict) and apply_list_header(store, r, kind):
+                n += 1
+        return {"ok": True, "upserted": n, "kind": kind, "user": user}
+
+    if path == "/api/erp/stock/cost-recalc":
+        from .erp_rbac import has_perm, require_perm
+
+        if not (has_perm(user, "erp.inventory.write") or has_perm(user, "erp.products.write")):
+            return {"ok": False, "error": "无成本重算权限", "need": "erp.inventory.write"}
+        dry = bool(body.get("dry_run")) if "dry_run" in body else False
+        data = store.cost_recalc(dry_run=dry)
+        data["user"] = user
+        return data
+
+    if path == "/api/erp/stock/closing":
+        from .erp_rbac import has_perm
+
+        if not (has_perm(user, "erp.inventory.write") or has_perm(user, "erp.stocktake.write")):
+            return {"ok": False, "error": "无结存权限", "need": "erp.inventory.write"}
+        data = store.stock_closing_snapshot()
+        data["user"] = user
+        return data
+
+    if path == "/api/erp/absorb":
+        """一键吸收：导出 + 落盘包 + 网页增量 + 空明细补齐。"""
+        denied = require_perm(user, "erp.gjp.sync")
+        if denied:
+            return denied
+        from .gjp_one_click import one_click_absorb
+
+        body = body if isinstance(body, dict) else {}
+        result = one_click_absorb(
+            cfg,
+            do_export=body.get("export", True) is not False,
+            do_pull=body.get("pull", True) is not False,
+            do_live=body.get("live", True) is not False,
+            do_pending=body.get("pending", True) is not False,
+            pagesize=int(body.get("pagesize") or 40),
+            detail_limit=int(body.get("detail_limit") or 15),
+            pending_limit=int(body.get("limit") or 120),
+            workers=int(body.get("workers") or 6),
+        )
+        return {**result, "user": user, "snap": result.get("export")}
+
+    if path == "/api/erp/gjp/live_sync":
+        denied = require_perm(user, "erp.gjp.sync")
+        if denied:
+            return denied
+        from .gjp_web_client import sync_from_pull, sync_live, sync_pending_details
+
+        mode = str(body.get("mode") or "auto")
+        kinds = body.get("kinds") or ["outbound", "so", "inbound", "po"]
+        if isinstance(kinds, str):
+            kinds = [k.strip() for k in kinds.split(",") if k.strip()]
+        if mode == "pull":
+            return {**sync_from_pull(cfg), "user": user}
+        if mode == "discover_returns":
+            from .gjp_web_client import discover_return_apis
+
+            return {**discover_return_apis(cfg), "user": user}
+        if mode == "pending":
+            return {
+                **sync_pending_details(
+                    cfg,
+                    kinds=list(kinds) if kinds else None,
+                    limit_per_kind=int(body.get("limit") or 200),
+                    force=bool(body.get("force")),
+                    workers=int(body.get("workers") or 6),
+                ),
+                "user": user,
+            }
+        if mode == "live":
+            return {
+                **sync_live(
+                    cfg,
+                    kinds=list(kinds),
+                    pagesize=int(body.get("pagesize") or 50),
+                    detail_limit=int(body.get("detail_limit") or 8),
+                    date_from=str(body.get("date_from") or "2026-01-01"),
+                    date_to=str(body.get("date_to") or "2035-01-01"),
+                ),
+                "user": user,
+            }
+        # auto: 与顶栏一键同通道（默认可跳过 Excel 导出，适合 API 调用）
+        from .gjp_one_click import one_click_absorb
+
+        result = one_click_absorb(
+            cfg,
+            do_export=bool(body.get("export")),
+            do_pull=True,
+            do_live=True,
+            do_pending=True,
+            live_kinds=list(kinds) if kinds else None,
+            pagesize=int(body.get("pagesize") or 40),
+            detail_limit=int(body.get("detail_limit") or 12),
+            pending_limit=int(body.get("limit") or 100),
+            workers=int(body.get("workers") or 6),
+        )
+        return {**result, "user": user}
+
+    if path == "/api/erp/gjp/session":
+        """本机写入管家婆网页会话（勿提交；*.local.json）。"""
+        denied = require_perm(user, "erp.gjp.sync")
+        if denied:
+            return denied
+        from .gjp_web_client import save_session
+
+        token = str(body.get("token") or "").strip()
+        esn = str(body.get("esn") or "").strip()
+        if not token or not esn:
+            return {"ok": False, "error": "需要 token 与 esn"}
+        path_s = save_session(token, esn, cfg, source=str(body.get("source") or "api"))
+        return {"ok": True, "path": str(path_s), "token_len": len(token), "user": user}
+
+    if path == "/api/erp/archive":
+        kind = str(body.get("kind") or "settle").strip()
+        action = str(body.get("action") or "add").strip()
+        name = str(body.get("name") or "").strip()
+        if action == "remove":
+            data = store.remove_archive_item(kind, name)
+        else:
+            data = store.add_archive_item(kind, name)
+        data["user"] = user
+        return data
+
+    if path == "/api/erp/products":
+        from .erp_rbac import has_perm
+
+        if not (has_perm(user, "erp.products.write") or has_perm(user, "erp.archives.write")):
+            return {"ok": False, "error": "无商品建档权限", "need": "erp.products.write"}
+        try:
+            product = _goods(cfg).save_product(body if isinstance(body, dict) else {})
+            return {"ok": True, "product": product, "user": user}
+        except (ValueError, KeyError) as e:
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/gjp/goods_categories":
+        denied = require_perm(user, "erp.gjp.sync")
+        if denied:
+            return denied
+        rows = body.get("rows") or body.get("RetObject") or []
+        if not isinstance(rows, list):
+            return {"ok": False, "error": "rows 须为数组"}
+        n = _goods(cfg).upsert_categories(rows)
+        return {"ok": True, "upserted": n, "user": user}
+
+    if path == "/api/erp/gjp/goods_list":
+        denied = require_perm(user, "erp.gjp.sync")
+        if denied:
+            return denied
+        rows = body.get("rows") or body.get("RetObject") or []
+        if not isinstance(rows, list):
+            return {"ok": False, "error": "rows 须为数组"}
+        gs = _goods(cfg)
+        n = 0
+        errors = 0
+        for r in rows:
+            if not isinstance(r, dict):
+                continue
+            try:
+                if gs.upsert_from_list_row(r):
+                    n += 1
+            except Exception:  # noqa: BLE001
+                errors += 1
+        return {"ok": True, "upserted": n, "errors": errors, "user": user}
+
+    if path == "/api/erp/gjp/goods_detail":
+        denied = require_perm(user, "erp.gjp.sync")
+        if denied:
+            return denied
+        detail = body.get("detail") or body.get("RetObject") or body
+        if not isinstance(detail, dict) or not detail.get("GoodsID"):
+            return {"ok": False, "error": "缺少 GoodsDetail"}
+        try:
+            product = _goods(cfg).apply_detail(detail)
+            return {"ok": True, "product": product, "user": user}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/settings/return_rate":
+        from .erp_rbac import has_perm
+
+        if not (has_perm(user, "erp.finance.write") or has_perm(user, "erp.operators")):
+            return {"ok": False, "error": "无设置权限", "need": "erp.finance.write"}
+        cur = store.get_setting("return_rate", {}) or {}
+        if not isinstance(cur, dict):
+            cur = {}
+        cur["default_rate"] = float(
+            body.get("default_rate") if body.get("default_rate") is not None else cur.get("default_rate") or 0
+        )
+        cur["warn_rate"] = float(
+            body.get("warn_rate") if body.get("warn_rate") is not None else cur.get("warn_rate") or 5
+        )
+        cur["note"] = str(body.get("note") if body.get("note") is not None else cur.get("note") or "")
+        saved = store.set_setting("return_rate", cur)
+        return {"ok": True, "settings": saved, "user": user}
+
+    if path == "/api/erp/partners":
+        from .erp_rbac import has_perm, require_perm
+
+        name = str(body.get("name") or "").strip()
+        if not name:
+            return {"ok": False, "error": "请填写往来单位名称"}
+        kind = str(body.get("kind") or "customer").strip()
+        if kind not in {"customer", "supplier", "both"}:
+            return {"ok": False, "error": "kind 须为 customer / supplier / both"}
+        need = "erp.customers.write" if kind == "customer" else (
+            "erp.suppliers.write" if kind == "supplier" else None
+        )
+        if kind == "both":
+            if not (has_perm(user, "erp.customers.write") or has_perm(user, "erp.suppliers.write")):
+                return {"ok": False, "error": "无客户/供应商建档权限", "need": "erp.customers.write"}
+        else:
+            denied = require_perm(user, need or "erp.customers.write")
+            if denied:
+                return denied
+        try:
+            raw_id = body.get("id")
+            if raw_id not in (None, "", 0, "0"):
+                partner = store.update_partner(
+                    int(raw_id),
+                    name=name,
+                    kind=kind,
+                    contact=str(body.get("contact") or "").strip(),
+                    phone=str(body.get("phone") or "").strip(),
+                    note=str(body.get("note") or "").strip(),
+                )
+                return {"ok": True, "id": int(partner["id"]), "partner": partner, "updated": True, "user": user}
+            pid = store.upsert_partner(
+                name,
+                kind=kind,
+                contact=str(body.get("contact") or "").strip(),
+                phone=str(body.get("phone") or "").strip(),
+                note=str(body.get("note") or "").strip(),
+            )
+            rows = store.list_partners(kind if kind != "both" else None)
+            partner = next((r for r in rows if int(r.get("id") or 0) == pid), None)
+            return {"ok": True, "id": pid, "partner": partner, "updated": False, "user": user}
+        except (ValueError, KeyError) as e:
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/warehouses":
+        from .erp_rbac import has_perm
+
+        if not (has_perm(user, "erp.warehouses.write") or has_perm(user, "erp.inventory.write")):
+            return {"ok": False, "error": "无仓库建档权限", "need": "erp.warehouses.write"}
+        try:
+            rows = store.add_warehouse(str(body.get("name") or body.get("warehouse") or ""))
+            return {"ok": True, "rows": rows, "user": user}
+        except ValueError as e:
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/salespeople":
+        from .erp_rbac import has_perm, require_perm
+
+        denied = require_perm(user, "erp.operators")
+        if denied:
+            return denied
+        try:
+            row = store.upsert_salesperson(body if isinstance(body, dict) else {})
+            return {"ok": True, "row": row, "user": user}
+        except (ValueError, KeyError) as e:
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/salespeople/delete":
+        from .erp_rbac import require_perm
+
+        denied = require_perm(user, "erp.operators")
+        if denied:
+            return denied
+        try:
+            store.delete_salesperson(str(body.get("id") or ""))
+            return {"ok": True, "user": user}
+        except KeyError as e:
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/salespeople/move":
+        from .erp_rbac import require_perm
+
+        denied = require_perm(user, "erp.operators")
+        if denied:
+            return denied
+        try:
+            rows = store.move_salesperson(
+                str(body.get("id") or ""),
+                direction=str(body.get("direction") or "up"),
+            )
+            return {"ok": True, "rows": rows, "user": user}
+        except KeyError as e:
+            return {"ok": False, "error": str(e)}
+
+    if path.startswith("/api/erp/archives/"):
+        from .archive_store import KIND_KEYS, ArchiveStore
+        from .erp_rbac import has_perm
+
+        parts = [p for p in path.strip("/").split("/") if p]
+        kind = parts[3] if len(parts) >= 4 else ""
+        action = parts[4] if len(parts) >= 5 else ""
+        if kind not in KIND_KEYS:
+            return {"ok": False, "error": f"未知档案: {kind}"}
+        if not (has_perm(user, "erp.archives.write") or has_perm(user, "erp.operators")):
+            return {"ok": False, "error": "无档案写权限", "need": "erp.archives.write"}
+        arch = ArchiveStore(store)
+        try:
+            if action == "delete":
+                arch.delete(kind, str(body.get("id") or ""))
+                return {"ok": True, "user": user}
+            if action == "move":
+                rows = arch.move(kind, str(body.get("id") or ""), direction=str(body.get("direction") or "up"))
+                return {"ok": True, "rows": rows, "user": user}
+            if action == "child":
+                row = arch.add_child(kind, str(body.get("parent_id") or ""), body)
+                return {"ok": True, "row": row, "user": user}
+            # upsert
+            row = arch.upsert(kind, body if isinstance(body, dict) else {})
+            return {"ok": True, "row": row, "user": user}
+        except (ValueError, KeyError) as e:
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/webhooks/test":
+        from .webhook import emit_event
+
+        event = str(body.get("event") or "ping")
+        return emit_event(store, event, {"ping": True, "by": user}, cfg)
+
+    return {"ok": False, "error": "unknown erp route"}
