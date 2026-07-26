@@ -1036,8 +1036,17 @@ class ErpStore:
                 clauses.append(f"doc_type IN ({placeholders})")
                 params.extend(types)
             if status:
-                clauses.append("status=?")
-                params.append(status)
+                # 管家婆订单态：部分调用 / 已完成（落 gjp_state）；其余走 status 字段
+                st = str(status).strip()
+                if st in {"部分调用", "partial"}:
+                    clauses.append("gjp_state=?")
+                    params.append("部分调用")
+                elif st in {"已完成", "done", "completed", "全部调用"}:
+                    clauses.append("(gjp_state=? OR gjp_state=?)")
+                    params.extend(["已完成", "全部调用"])
+                else:
+                    clauses.append("status=?")
+                    params.append(st)
             if d0 and d1:
                 clauses.append("doc_date>=? AND doc_date<=?")
                 params.extend([d0, d1])
@@ -1806,6 +1815,193 @@ class ErpStore:
         out = [{"ym": r["ym"], "amt": float(r["amt"] or 0)} for r in rows]
         out.reverse()
         return out
+
+    def _kpi_trend_days(self, period: str = "month") -> list[dict[str, Any]]:
+        """概况经营趋势：按日收入/成本/费用/利润（对齐管家婆线图选项卡）。"""
+        from datetime import datetime, timedelta
+
+        d0, d1 = self.period_date_range(period)
+        if not d0 or not d1:
+            # 「全部」时取近 31 天，避免全库扫爆
+            today = date.today()
+            d1 = today.isoformat()
+            d0 = (today - timedelta(days=30)).isoformat()
+        with self._conn() as con:
+            sales = {
+                r["d"]: float(r["s"] or 0)
+                for r in con.execute(
+                    "SELECT doc_date AS d, COALESCE(SUM(total_amt),0) AS s FROM documents "
+                    "WHERE doc_type='outbound' AND status='confirmed' AND doc_date>=? AND doc_date<=? "
+                    "GROUP BY 1",
+                    (d0, d1),
+                ).fetchall()
+            }
+            sret = {
+                r["d"]: float(r["s"] or 0)
+                for r in con.execute(
+                    "SELECT doc_date AS d, COALESCE(SUM(total_amt),0) AS s FROM documents "
+                    "WHERE doc_type='sales_return' AND status='confirmed' AND doc_date>=? AND doc_date<=? "
+                    "GROUP BY 1",
+                    (d0, d1),
+                ).fetchall()
+            }
+            cost = {
+                r["d"]: float(r["s"] or 0)
+                for r in con.execute(
+                    "SELECT doc_date AS d, COALESCE(SUM(cost_total),0) AS s FROM documents "
+                    "WHERE doc_type='outbound' AND status='confirmed' AND doc_date>=? AND doc_date<=? "
+                    "GROUP BY 1",
+                    (d0, d1),
+                ).fetchall()
+            }
+            expense = {
+                r["d"]: float(r["s"] or 0)
+                for r in con.execute(
+                    "SELECT doc_date AS d, COALESCE(SUM(total_amt),0) AS s FROM documents "
+                    "WHERE doc_type='other_expense' AND status='confirmed' AND doc_date>=? AND doc_date<=? "
+                    "GROUP BY 1",
+                    (d0, d1),
+                ).fetchall()
+            }
+        cur = datetime.strptime(d0, "%Y-%m-%d").date()
+        end = datetime.strptime(d1, "%Y-%m-%d").date()
+        out: list[dict[str, Any]] = []
+        while cur <= end:
+            ds = cur.isoformat()
+            rev = float(sales.get(ds, 0) - sret.get(ds, 0))
+            c = float(cost.get(ds, 0))
+            e = float(expense.get(ds, 0))
+            profit = rev - c - e
+            margin = (profit / rev * 100.0) if abs(rev) > 0.005 else 0.0
+            out.append(
+                {
+                    "d": ds,
+                    "label": f"{cur.month}/{cur.day}",
+                    "revenue": round(rev, 2),
+                    "sales_cost": round(c, 2),
+                    "expense": round(e, 2),
+                    "profit": round(profit, 2),
+                    "margin": round(margin, 2),
+                }
+            )
+            cur += timedelta(days=1)
+        return out
+
+    def overview_widgets(self, period: str = "month") -> dict[str, Any]:
+        """概况页：账户分布 + 应收应付排行 + 日趋势（管家婆骨架）。"""
+        import ast
+
+        dash = self.dashboard(period=period)
+        ar_rows = [r for r in self.partner_balances("customer") if abs(float(r.get("balance") or 0)) >= 0.01]
+        ap_rows = [r for r in self.partner_balances("supplier") if abs(float(r.get("balance") or 0)) >= 0.01]
+        ar_total = sum(float(r.get("balance") or 0) for r in ar_rows if float(r.get("balance") or 0) > 0)
+        ap_total = sum(float(r.get("balance") or 0) for r in ap_rows if float(r.get("balance") or 0) > 0)
+
+        # 结算账户名（兼容历史把 dict 误存成字符串的情况）
+        raw = self.list_archive("settle")
+        accounts: list[dict[str, Any]] = []
+        for item in raw.get("rows") or []:
+            name = item.get("name") if isinstance(item, dict) else str(item)
+            bal = 0.0
+            if isinstance(name, str) and name.strip().startswith("{"):
+                try:
+                    obj = ast.literal_eval(name)
+                    if isinstance(obj, dict):
+                        name = str(obj.get("name") or obj.get("code") or name)
+                        bal = float(obj.get("balance") or obj.get("opening") or 0)
+                except Exception:  # noqa: BLE001
+                    pass
+            name = str(name or "").strip()
+            if not name:
+                continue
+            accounts.append({"name": name, "balance": round(bal, 2)})
+        # 若账户余额全 0，把资金台账总额挂到「基本户/现金」便于骨架观感
+        if accounts and all(abs(float(a.get("balance") or 0)) < 0.005 for a in accounts):
+            try:
+                from .cashflow import load_cashflow
+
+                m = load_cashflow(self.cfg)
+                total_cash = float(m.get("bank_balance") or 0) + float(m.get("cash_on_hand") or 0)
+            except Exception:  # noqa: BLE001
+                total_cash = 0.0
+            if abs(total_cash) >= 0.005:
+                for prefer in ("基本户", "现金", "工商银行"):
+                    hit = next((a for a in accounts if a["name"] == prefer), None)
+                    if hit:
+                        hit["balance"] = round(total_cash, 2)
+                        break
+                else:
+                    accounts[0]["balance"] = round(total_cash, 2)
+
+        # 今日销售情况（管家婆概况底部）
+        today = date.today().isoformat()
+        with self._conn() as con:
+            today_sales = float(
+                con.execute(
+                    "SELECT COALESCE(SUM(total_amt),0) AS s FROM documents "
+                    "WHERE doc_type='outbound' AND status='confirmed' AND doc_date=?",
+                    (today,),
+                ).fetchone()["s"]
+                or 0
+            )
+            today_ret = float(
+                con.execute(
+                    "SELECT COALESCE(SUM(total_amt),0) AS s FROM documents "
+                    "WHERE doc_type='sales_return' AND status='confirmed' AND doc_date=?",
+                    (today,),
+                ).fetchone()["s"]
+                or 0
+            )
+            today_qty = float(
+                con.execute(
+                    "SELECT COALESCE(SUM(total_qty),0) AS s FROM documents "
+                    "WHERE doc_type='outbound' AND status='confirmed' AND doc_date=?",
+                    (today,),
+                ).fetchone()["s"]
+                or 0
+            )
+            today_bills = int(
+                con.execute(
+                    "SELECT COUNT(*) AS c FROM documents "
+                    "WHERE doc_type='outbound' AND status='confirmed' AND doc_date=?",
+                    (today,),
+                ).fetchone()["c"]
+                or 0
+            )
+
+        return {
+            "period": period,
+            "kpi": {
+                "revenue": float(dash.get("sales_amt") or 0),
+                "sales_cost": float(dash.get("sales_cost") or 0),
+                "expense": float(dash.get("expense_amt") or 0),
+                "profit": float(dash.get("profit_amt") or 0),
+                "mom": dash.get("mom") or {},
+                "cost_missing": bool(dash.get("cost_missing")),
+            },
+            "trend_days": self._kpi_trend_days(period),
+            "accounts": accounts[:16],
+            "account_total": round(sum(float(a.get("balance") or 0) for a in accounts), 2),
+            "arap": {
+                "ar_total": round(ar_total, 2),
+                "ap_total": round(ap_total, 2),
+                "ar": [
+                    {"rank": i + 1, "name": r.get("name"), "balance": float(r.get("balance") or 0)}
+                    for i, r in enumerate(ar_rows[:5])
+                ],
+                "ap": [
+                    {"rank": i + 1, "name": r.get("name"), "balance": float(r.get("balance") or 0)}
+                    for i, r in enumerate(ap_rows[:5])
+                ],
+            },
+            "sales_today": {
+                "amt": round(today_sales - today_ret, 2),
+                "qty": round(today_qty, 2),
+                "bills": today_bills,
+            },
+            "hot_products": dash.get("hot_products") or [],
+            "updated_at": self._now(),
+        }
 
     def _hot_products(self, n: int = 8) -> list[dict[str, Any]]:
         """明细行为空时，用库存金额近似「热销/重点商品」。"""

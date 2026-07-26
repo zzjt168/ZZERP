@@ -345,7 +345,18 @@ if (window.ZZ_SEAL_ONLY) {
 
 <script>
 const $ = (id) => document.getElementById(id);
-let token = sessionStorage.getItem('zezong_token') || '';
+// 与网页进销存共用登录态（localStorage 优先，兼容旧 sessionStorage）
+let token = localStorage.getItem('zezong_token') || sessionStorage.getItem('zezong_token') || '';
+function persistToken(t) {
+  token = t || '';
+  if (token) {
+    localStorage.setItem('zezong_token', token);
+    sessionStorage.setItem('zezong_token', token);
+  } else {
+    localStorage.removeItem('zezong_token');
+    sessionStorage.removeItem('zezong_token');
+  }
+}
 let selectedSeal = '';
 let pendingFile = null;
 let todoSeg = 'pending';
@@ -850,12 +861,12 @@ $('btnLogin').onclick=async()=>{
   $('loginErr').textContent='';
   try{
     const j=await api('/api/login',{method:'POST',body:JSON.stringify({user:$('user').value,password:($('password')&&$('password').value)||''})});
-    token=j.token; sessionStorage.setItem('zezong_token',token);
+    persistToken(j.token);
     await afterLogin();
   }catch(e){ $('loginErr').textContent=e.message; }
 };
 const bag=$('btnAbsorbGjp'); if(bag) bag.onclick=()=>runAbsorbGjp();
-$('btnLogout').onclick=()=>{ token=''; sessionStorage.removeItem('zezong_token'); location.reload(); };
+$('btnLogout').onclick=()=>{ persistToken(''); location.reload(); };
 $('btnGoApprove').onclick=()=>openApprove();
 $('btnGoReport').onclick=()=>openReport();
 
@@ -1057,7 +1068,7 @@ function fileToB64(file){
 function setPending(meta){ pendingFile=meta; $('fileChip').textContent=meta.name; showPage('pageSeal'); closeSheet('sheetImg'); closeSheet('sheetDoc'); }
 window.zezongOnFilePicked = (name,mime,b64)=>{ if(!b64){alert('未选到文件');return;} setPending({name:name||'file.bin',mime:mime||'',data_b64:b64}); };
 window.zezongOnNativeError = (msg)=> alert(msg||'操作失败');
-def renderSeals(seals){
+function renderSeals(seals){
   $('seal').innerHTML=seals.map(s=>`<option value="${s.id}">${s.short||s.name}</option>`).join('');
   $('sealStrip').innerHTML=seals.map(s=>`<div class="zz-seal-item" data-id="${s.id}">
     <img src="/static/seals/${encodeURIComponent(s.id)}.png" alt=""
@@ -1206,7 +1217,7 @@ $('btnStamp').onclick=async()=>{
     const back=$('backFromSeal'); if(back){ back.style.visibility='hidden'; }
   }
   await loadUsers();
-  if(token){ try{ await afterLogin(); }catch(_){ token=''; sessionStorage.removeItem('zezong_token'); } }
+  if(token){ try{ await afterLogin(); }catch(_){ persistToken(''); } }
 })();
 </script>
 <style>

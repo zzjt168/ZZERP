@@ -1,26 +1,28 @@
 # 左侧栏菜单闭环审计
 
-> 生成：2026-07-26 07:41 · `python scripts/menu_closure_audit.py`
+> 生成：2026-07-26 12:08 · `python scripts/menu_closure_audit.py`
 
 ## 汇总
 
 | 等级 | 数量 | 含义 |
 |------|------|------|
-| ok | 111 | 真页面/真单据/真报表 |
+| ok | 105 | 真页面/真单据/真报表 |
 | partial | 0 | 能进但借用别的屏或文案页 |
 | routed | 0 | 有路由待人工确认强度 |
 | fake | 0 | live 但点开落空 |
-| soon | 28 | 骨架占位（含不计分 SaaS） |
+| soon | 30 | 骨架占位（含不计分 SaaS） |
 
-计入分 live 项：111 · 其中 ok≈111
+计入分 live 项：105 · 其中 ok≈105
 
 ## 明细
 
 | 导航 | 分组 | id | 标题 | 菜单状态 | 闭环 | 可开单 | doc_type |
 |------|------|-----|------|----------|------|--------|----------|
 | 商品 | 商品业务 | `goods_list` | 商品信息 | live | **ok** | 是 |  |
+| 商品 | 商品业务 | `goods_combo` | 套餐商品 | soon | **soon** |  |  |
 | 商品 | 商品业务 | `goods_category` | 商品分类 | live | **ok** |  |  |
-| 商品 | 商品业务 | `brand` | 品牌管理 | live | **ok** |  |  |
+| 商品 | 商品管理 | `brand` | 品牌管理 | live | **ok** |  |  |
+| 商品 | 商品管理 | `barcode_mgr` | 条码管理 | soon | **soon** |  |  |
 | 商品 | 价格 | `price_level` | 价格等级 | live | **ok** |  |  |
 | 商品 | 价格 | `price_adjust` | 调价单 | live | **ok** | 是 | stock_adjust |
 | 客户 | 客户业务 | `customer_list` | 客户 | live | **ok** | 是 |  |
@@ -30,18 +32,19 @@
 | 进货 | 进货业务 | `po` | 进货订单 | live | **ok** | 是 | po |
 | 进货 | 进货业务 | `inbound` | 进货单 | live | **ok** | 是 | inbound |
 | 进货 | 进货业务 | `purchase_return` | 进货退货单 | live | **ok** | 是 | purchase_return |
+| 进货 | 进货业务 | `payment` | 付款单 | live | **ok** | 是 | payment |
 | 进货 | 进货报表 | `supplier_recon` | 供应商对账 | live | **ok** |  |  |
 | 进货 | 进货报表 | `purchase_analysis` | 进货分析 | live | **ok** |  |  |
 | 进货 | 进货报表 | `po_exec` | 进货订单执行表 | live | **ok** |  |  |
 | 销售 | 销售业务 | `so` | 销售订单 | live | **ok** | 是 | so |
 | 销售 | 销售业务 | `outbound` | 销售单 | live | **ok** | 是 | outbound |
 | 销售 | 销售业务 | `sales_return` | 销售退货单 | live | **ok** | 是 | sales_return |
-| 销售 | 销售业务 | `return_rate` | 退换货率设置 | live | **ok** |  |  |
+| 销售 | 销售业务 | `receipt` | 收款单 | live | **ok** | 是 | receipt |
+| 销售 | 销售业务 | `return_rate` | 退换货设置 | live | **ok** |  |  |
 | 销售 | 销售报表 | `customer_recon` | 客户对账 | live | **ok** |  |  |
 | 销售 | 销售报表 | `sales_analysis` | 销售分析 | live | **ok** |  |  |
 | 销售 | 销售报表 | `so_exec` | 销售订单执行表 | live | **ok** |  |  |
 | 库存 | 库存业务 | `stock_transfer` | 移仓单 | live | **ok** | 是 | stock_transfer |
-| 库存 | 库存业务 | `asm_doc` | 拆装单 | live | **ok** | 是 | stock_adjust |
 | 库存 | 库存业务 | `stock_check` | 盘点单 | live | **ok** | 是 | stock_check |
 | 库存 | 库存业务 | `stock_adjust` | 库存调整单 | live | **ok** | 是 | stock_adjust |
 | 库存 | 库存业务 | `cost_adjust` | 成本调整单 | live | **ok** | 是 | stock_adjust |
@@ -65,13 +68,6 @@
 | 财务 | 财务业务 | `pre_receipt` | 预收款单 | soon | **soon** |  |  |
 | 财务 | 财务业务 | `pre_payment` | 预付款单 | soon | **soon** |  |  |
 | 财务 | 财务业务 | `writeoff` | 核销单 | soon | **soon** |  |  |
-| 财务 | 财务报表 | `r_balance` | 资产负债表 | live | **ok** |  |  |
-| 财务 | 财务报表 | `r_pl` | 利润表 | live | **ok** |  |  |
-| 财务 | 财务报表 | `r_cf` | 现金流量表 | live | **ok** |  |  |
-| 财务 | 财务报表 | `r_partner_stats` | 往来统计 | live | **ok** |  |  |
-| 财务 | 财务报表 | `r_overdue` | 超期应收应付查询 | live | **ok** |  |  |
-| 财务 | 财务报表 | `r_expense` | 费用报表 | live | **ok** |  |  |
-| 财务 | 财务报表 | `r_income` | 收入报表 | live | **ok** |  |  |
 | 财务 | 单据报表 | `doc_stats` | 单据综合统计 | live | **ok** |  |  |
 | 财务 | 单据报表 | `drafts` | 业务草稿 | live | **ok** |  |  |
 | 财务 | 单据报表 | `history` | 经营历程 | live | **ok** |  |  |

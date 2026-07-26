@@ -169,7 +169,7 @@ FULL_MENU: list[dict[str, Any]] = [
                     _i("sales_return", "销售退货单", status="live", can_new=True, doc_type="sales_return"),
                     # 对齐管家婆：销售飞出也有收款入口
                     _i("receipt", "收款单", status="live", can_new=True, doc_type="receipt"),
-                    _i("return_rate", "退换货率设置", status="live"),
+                    _i("return_rate", "退换货设置", status="live"),
                 ],
             ),
             _col(
@@ -244,15 +244,13 @@ FULL_MENU: list[dict[str, Any]] = [
                 ],
             ),
             # 对齐管家婆财务飞出：财务业务 | 单据报表（三大报表归「报表」导航）
+            # 管家婆财务飞出「单据报表」仅三项；超期/费用/收入归「报表」导航，避免习惯撕裂
             _col(
                 "单据报表",
                 [
                     _i("doc_stats", "单据综合统计", status="live"),
                     _i("drafts", "业务草稿", status="live"),
                     _i("history", "经营历程", status="live", module="history"),
-                    _i("r_overdue", "超期应收应付查询", status="live"),
-                    _i("r_expense", "费用报表", status="live"),
-                    _i("r_income", "收入报表", status="live"),
                 ],
             ),
         ],
@@ -512,23 +510,14 @@ FULL_MENU: list[dict[str, Any]] = [
             ),
         ],
     ),
-    # —— 智管扩展：必须在短信之后 ——
+    # —— 智管扩展：必须在短信之后（日常高频靠前，与手机 App 能力对齐）——
     _nav(
         "smart_divider",
         "智管",
         icon="──",
         kind="smart",
         status="live",
-        blurb="以下为泽众自研智能模块，挂在管家婆骨架后",
-    ),
-    _nav(
-        "smart_sales",
-        "销售作战",
-        icon="🎯",
-        kind="smart",
-        status="live",
-        blurb="三线态势 · 毛利 · 独立站",
-        module="sales",
+        blurb="泽众自研 · 网页与手机同功能",
     ),
     _nav(
         "smart_seal",
@@ -536,8 +525,17 @@ FULL_MENU: list[dict[str, Any]] = [
         icon="🖋️",
         kind="smart",
         status="live",
-        blurb="扫描 / 微信导入 / 公司章",
+        blurb="网页盖章 · 与手机 App 同章库",
         module="seal",
+    ),
+    _nav(
+        "smart_todo",
+        "我的待办",
+        icon="✅",
+        kind="smart",
+        status="live",
+        blurb="审批 · 催交 · 消息",
+        module="todo",
     ),
     _nav(
         "smart_report",
@@ -549,13 +547,13 @@ FULL_MENU: list[dict[str, Any]] = [
         module="report",
     ),
     _nav(
-        "smart_todo",
-        "我的待办",
-        icon="✅",
+        "smart_sales",
+        "销售作战",
+        icon="🎯",
         kind="smart",
         status="live",
-        blurb="审批 · 催交 · 提醒",
-        module="todo",
+        blurb="三线态势 · 毛利 · 独立站",
+        module="sales",
     ),
     _nav(
         "smart_payroll",
@@ -563,7 +561,7 @@ FULL_MENU: list[dict[str, Any]] = [
         icon="💵",
         kind="smart",
         status="live",
-        blurb="发薪建议 · 毛利封顶",
+        blurb="发薪建议 · 未汇报 · 风险",
         module="payroll",
     ),
     _nav(
@@ -572,7 +570,7 @@ FULL_MENU: list[dict[str, Any]] = [
         icon="🏦",
         kind="smart",
         status="live",
-        blurb="现金灯 · 发薪缺口",
+        blurb="六公司资金 · 发薪缺口",
         module="cash",
     ),
     _nav(
@@ -581,7 +579,7 @@ FULL_MENU: list[dict[str, Any]] = [
         icon="🎛️",
         kind="smart",
         status="live",
-        blurb="红黄绿灯 · 今日必决",
+        blurb="今日必决 · 红黄绿灯",
         module="command",
     ),
     _nav(
@@ -590,7 +588,7 @@ FULL_MENU: list[dict[str, Any]] = [
         icon="👥",
         kind="smart",
         status="live",
-        blurb="任职与备份风险",
+        blurb="岗位花名册 · 备份风险",
         module="org",
     ),
     # 菜单设置：渲染时钉在侧栏底部（对齐管家婆），不跟智管项混排

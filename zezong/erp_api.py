@@ -167,6 +167,7 @@ def handle_erp_get(
             "trend": d.get("trend") or [],
             "hot_products": d.get("hot_products") or [],
             "todos": d.get("todos") or {},
+            "widgets": store.overview_widgets(period=period),
             "hide_data": False,
             "user": user,
         }

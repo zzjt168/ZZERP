@@ -1,0 +1,19 @@
+泽众智管 ZZERP —— 开通电脑上传权限（约 1 分钟）
+
+1）用浏览器打开（需已登录 zzjt168）：
+   https://github.com/zzjt168/ZZERP/settings/keys
+
+2）点绿色按钮「添加部署密钥」或 Add deploy key
+
+3）标题填：MacStudio-ZZERP
+
+4）密钥框粘贴下面整行（电脑已复制到剪贴板，直接 Cmd+V）：
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM16PBqeXgu2h7ioW7b1kyCE2FQgfLIwMOaCM3YcLan3 zzerp-deploy@mac-studio
+
+5）勾选「允许写入」/ Allow write access
+
+6）点「添加密钥」保存
+
+7）回来跟我说：好了
+
+我就会把整套泽众智管代码推上 https://github.com/zzjt168/ZZERP
