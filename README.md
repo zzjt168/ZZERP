@@ -5,14 +5,61 @@
 公司智能工作台 + 进销存（对标管家婆 iShop）+ 合同盖章/扫描 + 人效薪酬等智管扩展。  
 **本仓库是代码权威源**：日常改代码 → 提交推送本库；本机运行目录与此同步。
 
-## 模块一览（都在本库）
+---
+
+## 丢 Mac 了？GitHub 能不能复现现有成果？
+
+**不能单靠 GitHub 完整复现。**
+
+| | GitHub 有没有 | 说明 |
+|--|---------------|------|
+| 程序源码、网页壳、菜单、盖章逻辑、手机工程 | **有** | clone 后可重新跑起来 |
+| 进销存数据库 `zezong_erp.db` | **没有** | 在本机「资料库」 |
+| 人效库 / 待办库 `zezong.db` · `zezong_oa.db` | **没有** | 同上 |
+| 公司真章、已盖章合同 | **没有**（库里只有界面用缩略章） | 在资料库 `_系统/印章/` |
+| `config.json`、登录密码、管家婆会话、独立站密钥 | **没有** | 故意不进库 |
+| 工作汇报 Excel、部门台账 | **没有** | 在资料库各子目录 |
+
+**完整复原最低标准 = GitHub 代码 + 资料库整目录备份。**
+
+本机资料库正本（约 1.5GB+，**未进 GitHub**）：
+
+```text
+/Users/admin/ai-hq/泽众人效管理系统/
+├── _系统/
+│   ├── zezong_erp.db          ← 进销存主库（最重要）
+│   ├── zezong.db              ← 人效指挥台
+│   ├── zezong_oa.db           ← 待办/审批
+│   ├── 印章/                  ← 真章 + 已盖章输出
+│   ├── gjp_web_session.local.json
+│   ├── zezong_login.local.json
+│   └── *.local.json           ← 各类密钥
+├── 工作汇报/
+├── 部门台账/
+└── …
+```
+
+本机运行配置（**未进 GitHub**）：
+
+```text
+/Users/admin/AI_Workspace/zezong-zhiguan/config.json
+```
+
+明细清单、丢机复原步骤 → **[`docs/DATA_NOT_ON_GITHUB.md`](docs/DATA_NOT_ON_GITHUB.md)**  
+代码远程约定 → [`docs/GITHUB_SSOT.md`](docs/GITHUB_SSOT.md)
+
+> 管家婆云端账号是另一套正本：丢 Mac ≠ 丢管家婆流水；但也 ≠ 自动拥有泽众本地库。两边都要各自有备份意识。
+
+---
+
+## 模块一览（都在本库 · 仅代码）
 
 | 区域 | 路径 / 入口 | 说明 |
 |------|-------------|------|
 | 进销存网页壳 | `zezong/static/gjp_web.html` · `:8765` | 管家婆同款左侧栏（商品～短信 + 智管区） |
 | 菜单 SSOT | `zezong/erp_menu.py` | 业务流程图飞出、live/soon |
 | 岗位分权 | `zezong/erp_rbac.py` · `docs/ERP_RBAC_FROM_GRASP.md` | 对齐管家婆操作员/岗位权限 |
-| 单据与库存 | `zezong/erp_store.py` · `zezong/erp_api.py` | 开单、过账、报表、档案 |
+| 单据与库存 | `zezong/erp_store.py` · `zezong/erp_api.py` | 开单、过账、报表、档案（数据在资料库 db） |
 | 吸收管家婆 | `zezong/gjp_*.py` · `zezong/absorb.py` | 导出/同步/探针 |
 | 合同盖章扫描 | `mobile/ios-seal/` · `mobile/harmony-seal/` | 手机盖章/扫描（源码；构建产物不进库） |
 | iOS 智管壳 | `mobile/ios-zezong/` | 手机工作台壳 |
@@ -33,15 +80,17 @@ PYTHONPATH=. python -m zezong.seal_mobile_server
 - 手机同 WiFi：`http://<本机IP>:8765/`
 - LaunchAgent 保活（可选）：`com.zezong.seal-mobile`
 
+生产数据路径请在 `config.json` 里把 `data_hub` / `database_path` 指到资料库（见上文），不要只靠仓库内空的 `./data_hub`。
+
 ## 配置与密钥
 
 - 提交：`config.example.json`（无密钥）
 - 本机：`config.json`（已 `.gitignore`，勿推）
 - `*.local.json` / 签名证书 / `.env`：**禁止进库**
 
-## 不推什么（防爆仓）
+## 不推什么（防爆仓 / 防泄密）
 
-`.venv/`、`tmp/`、`dist/`、`mobile/**/build/`、`docs/graspishop-shots/`、数据库 `*.db` —— 见 `.gitignore`。
+`.venv/`、`tmp/`、`dist/`、`mobile/**/build/`、`docs/graspishop-shots/`、**全部 `*.db`**、真章与已盖章文件、密钥 —— 见 `.gitignore` 与 [`docs/DATA_NOT_ON_GITHUB.md`](docs/DATA_NOT_ON_GITHUB.md)。
 
 ## 双 App 策略
 
