@@ -1,6 +1,6 @@
 # 泽众功能清单（对照管家婆侧栏）
 
-> 生成：2026-07-26T23:33:15 · `python -m zezong.sim_pollution catalog`
+> 生成：2026-07-27T21:28:51 · `python -m zezong.sim_pollution catalog`
 
 ## 给老板一句话
 

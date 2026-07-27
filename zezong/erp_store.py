@@ -2326,7 +2326,8 @@ class ErpStore:
         with self._conn() as con:
             rows = con.execute(
                 """
-                SELECT COALESCE(NULLIF(TRIM(l.sku), ''), l.product_name) AS k, SUM(l.qty) AS q
+                SELECT COALESCE(NULLIF(TRIM(l.sku), ''), l.product_name) AS k,
+                       SUM(l.qty) AS q, SUM(l.amount) AS a
                 FROM document_lines l
                 JOIN documents d ON d.id = l.document_id
                 WHERE d.doc_type = ?
@@ -2341,8 +2342,40 @@ class ErpStore:
                 """,
                 (target_type, order_no, order_no),
             ).fetchall()
-        # 只计正数量（红字对冲不占「已转量」）
-        return {str(r["k"]): float(r["q"] or 0) for r in rows if float(r["q"] or 0) > 1e-9}
+            ordered = con.execute(
+                """
+                SELECT COALESCE(NULLIF(TRIM(l.sku), ''), l.product_name) AS k,
+                       SUM(l.qty) AS q, SUM(l.amount) AS a
+                FROM document_lines l
+                JOIN documents d ON d.id=l.document_id
+                WHERE d.doc_no=? AND d.doc_type IN ('so','po')
+                GROUP BY k
+                """,
+                (order_no,),
+            ).fetchall()
+        order_by_key = {
+            str(r["k"]): (float(r["q"] or 0), float(r["a"] or 0))
+            for r in ordered
+        }
+        out: dict[str, float] = {}
+        for r in rows:
+            key = str(r["k"])
+            child_qty = float(r["q"] or 0)
+            child_amt = float(r["a"] or 0)
+            if child_qty <= 1e-9:
+                continue
+            order_qty, order_amt = order_by_key.get(key, (0.0, 0.0))
+            # 管家婆历史多单位脏标：订单记盘/箱数，正式单记基本件数，
+            # 但单位文字仍相同。只归一极端倍率，普通超收继续暴露。
+            if (
+                order_qty > 1e-9
+                and order_amt > 1e-9
+                and child_qty / order_qty >= 100
+                and 0 < child_amt / order_amt <= 10
+            ):
+                child_qty = order_qty * child_amt / order_amt
+            out[key] = child_qty
+        return out
 
     def compute_order_exec_state(self, doc: dict[str, Any]) -> str:
         """根据已转数量计算订单展示态：草稿 / 已过账 / 部分调用 / 已完成。"""
@@ -3998,7 +4031,8 @@ class ErpStore:
                     (bill_type, ono, ono),
                 ).fetchone()
                 oq = float(o["total_qty"] or 0)
-                fq = float(fulfilled["q"] or 0)
+                converted = self.order_converted_qty(str(ono or ""), target_type=bill_type)
+                fq = sum(converted.values())
                 pct = round(100.0 * fq / oq, 1) if oq > 0 else (100.0 if fq > 0 else 0.0)
                 doc = {
                     "id": o["id"],

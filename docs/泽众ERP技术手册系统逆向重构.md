@@ -7,7 +7,7 @@
 > **实现仓库**：`/Users/admin/AI_Workspace/zezong-zhiguan`（GitHub：`zzjt168/ZZERP`）  
 > **资料库（不进 Git）**：`config.json` → `data_hub`（本机：`/Users/admin/ai-hq/泽众人效管理系统/`）  
 > **维护节奏**：**每日维护**（有改动就当天写进本文；无改动也在当日结束前核对文首日期与 §7）  
-> **最近修订**：2026-07-27（UI 无感切换 sprint：概况/单据壳对齐管家婆、员工隐藏开发口径、42 测通过）
+> **最近修订**：2026-07-27（停租前进：replace_ready=50 复验 43/43 · 真人试用周 07-28 启动 · cutover_forward 日检）
 
 本文是**可执行技术手册**：战略路径来自底稿，细节以本仓库真实代码与当日落地为准。  
 「还不能停租」的尺子见 `docs/REPLACE_READY_GATE.md`。  
@@ -701,6 +701,18 @@ RPA 怕改版、秒级慢；协议层毫秒级、可批灌。405 时再用浏览
 | **登录** | `http://127.0.0.1:8765` 选好「我是谁」自动进入；账号见 `_系统/zezong_ai_agents.local.txt` |
 | **记账** | 单据 `created_by`、施工日志 `agent`、强度日报贡献分 — 一律 `AI·xxx` 真名 |
 | **禁止** | 借用 Codex/Cursor/老板真人账号顶替（日报失真） |
+
+### 2026-07-27 · 向停租前进（50→100）
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| **进度** | `replace_ready=50` 复验：**cutover_smoke 43/43 全绿** · capability_audit 开单/仓存 OK · 菜单 live 100% |
+| **已完成** | 代理人张永昊试用 **7/7 绿**；主库吸收覆盖率明细 **100%**；UI 无感切换 sprint 进行中 |
+| **下一关** | **真人一周**：`docs/CUTOVER_LIVE_WEEK.md` · 07-28 起 李荣/林凤娟/裴衣非 日常只走泽众 |
+| **日检** | `bash scripts/cutover_forward.sh` → `_系统/cutover_forward/latest_boss.txt` |
+| **双轨** | `dual_track_recon` 每日快照；填管家婆昨销/库存数后连跑 7 天误差为 0 |
+| **吸收** | 会话需 `JWTModelToken`；有效时 `cutover_forward.sh --absorb` 或 LaunchAgent 10:00/22:00 |
+| **未到 100** | 勿对外宣布停租；管家婆双开保险保留 |
 
 ---
 

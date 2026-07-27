@@ -1179,7 +1179,7 @@ table.gjp .gjp-row-acts .link-red:last-child { margin-right: 0; }
 }
 .sa-kpi-row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin: 0 0 14px;
 }

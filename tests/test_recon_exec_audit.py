@@ -92,6 +92,30 @@ def test_run_audit_sandbox_green(store: ErpStore):
     assert r["order_exec"]["ok"]
 
 
+def test_order_exec_normalizes_extreme_historical_unit_ratio(store: ErpStore):
+    order = store.create_document(
+        "po",
+        partner_name="多单位供应商",
+        lines=[{"sku": "MULTI-1", "product_name": "端子", "qty": 20, "price": 500}],
+        created_by="test",
+    )
+    store.confirm_document(int(order["id"]), user="test")
+    bill = store.create_document(
+        "inbound",
+        partner_name="多单位供应商",
+        ref_doc_no=order["doc_no"],
+        lines=[{"sku": "MULTI-1", "product_name": "端子", "qty": 200000, "price": 0.05}],
+        created_by="test",
+    )
+    store.confirm_document(int(bill["id"]), user="test")
+
+    converted = store.order_converted_qty(order["doc_no"], target_type="inbound")
+    assert converted["MULTI-1"] == 20
+    row = next(r for r in store.order_exec("po", limit=20) if r["doc_no"] == order["doc_no"])
+    assert row["fulfilled_qty"] == 20
+    assert row["exec_pct"] == 100.0
+
+
 def test_repair_draft_order_with_confirmed_bill(store: ErpStore):
     from zezong.recon_exec_audit import repair_draft_orders_with_bills
 
