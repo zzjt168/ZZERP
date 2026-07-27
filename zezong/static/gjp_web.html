@@ -2808,12 +2808,12 @@
           head.innerHTML = '<tr>' + [
             '商品编号','商品名称','品牌','规格','型号',
             '数量-整件散包','基本单位','基本数量','均价','实际销售金额(元)',
-            j.rows && j.rows[0] && j.rows[0].aux1_name ? (j.rows[0].aux1_name + '-销售数量') : '辅助单位1-销售数量',
-            j.rows && j.rows[0] && j.rows[0].aux1_name ? (j.rows[0].aux1_name + '-销售数量(向上取整)') : '辅助单位1-向上取整',
-            j.rows && j.rows[0] && j.rows[0].aux2_name ? (j.rows[0].aux2_name + '-销售数量') : '辅助单位2-销售数量',
-            j.rows && j.rows[0] && j.rows[0].aux2_name ? (j.rows[0].aux2_name + '-销售数量(向上取整)') : '辅助单位2-向上取整',
-            j.rows && j.rows[0] && j.rows[0].aux3_name ? (j.rows[0].aux3_name + '-销售数量') : '辅助单位3-销售数量',
-            j.rows && j.rows[0] && j.rows[0].aux3_name ? (j.rows[0].aux3_name + '-销售数量(向上取整)') : '辅助单位3-向上取整',
+            '辅助单位1-销售数量',
+            '辅助单位1-销售数量(向上取整)',
+            '辅助单位2-销售数量',
+            '辅助单位2-销售数量(向上取整)',
+            '辅助单位3-销售数量',
+            '辅助单位3-销售数量(向上取整)',
             '实际库存','可用库存','排名'
           ].map(h => '<th>' + h + '</th>').join('') + '</tr>';
           (j.rows || []).forEach((r) => {
