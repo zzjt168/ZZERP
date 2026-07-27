@@ -3530,8 +3530,13 @@
         if (kind === 'sales') {
           if (saTabs) {
             saTabs.style.display = '';
+            saTabs.innerHTML = `
+              <button type="button" data-sa-dim="overview">概况</button>
+              <button type="button" data-sa-dim="partner" class="on">按客户统计</button>
+              <button type="button" data-sa-dim="partner_category">按客户分类统计</button>
+              <button type="button" data-sa-dim="partner_product">按客户商品统计</button>`;
             saTabs.querySelectorAll('button').forEach((b) => {
-              b.classList.toggle('on', b.dataset.saDim === reportSaDim);
+              b.classList.toggle('on', b.dataset.saDim === (reportSaDim || 'partner'));
             });
           }
         } else if (saTabs) {
