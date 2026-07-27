@@ -1040,16 +1040,19 @@ def handle_erp_post(
             existing = store.get_document(doc_id)
             src = str(existing.get("doc_type") or "")
             mapping = {
-                "so": "sales_return",
-                "po": "purchase_return",
                 "outbound": "sales_return",
                 "inbound": "purchase_return",
             }
+            if src in {"so", "po"}:
+                return {
+                    "ok": False,
+                    "error": "订单是合同，不能直接退货。请先转进货单/销售单后再退。",
+                }
             target = mapping.get(src, "")
             if not target:
                 return {
                     "ok": False,
-                    "error": "退货只能从销售订单/销售单或进货订单/进货单开。开错单请用红冲。",
+                    "error": "退货只能从销售单或进货单开。开错单请用红冲。",
                 }
             denied = require_doc_write(user, target)
             if denied:

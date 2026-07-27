@@ -2688,20 +2688,24 @@ class ErpStore:
     ) -> dict[str, Any]:
         """退货：开独立退货单（销退入库 / 进退出库），不是红冲。
 
-        来源可以是：销售订单/进货订单，或已过账销售单/进货单。
+        来源只能是已过账销售单/进货单（订单是合同，禁止直接退）。
         状态机：草稿 →（可选立即）过账入库/出库。默认 post_now=True 方便仓库一键退货。
         """
         src = self.get_document(doc_id)
         mapping = {
-            "so": "sales_return",
-            "po": "purchase_return",
             "outbound": "sales_return",
             "inbound": "purchase_return",
         }
+        # 订单是合同/意向：不能直接退货；须先转销售单/进货单
+        if src.get("doc_type") in {"so", "po"}:
+            raise ValueError(
+                "进货订单/销售订单是合同，不能直接退货。"
+                "请先「转进货单/转销售单」入库出库后，再到进货单/销售单上点退货。"
+            )
         target = mapping.get(src["doc_type"])
         if not target:
             raise ValueError(
-                "退货只能从销售订单/销售单开销售退货，或从进货订单/进货单开进货退货。"
+                "退货只能从销售单开销售退货，或从进货单开进货退货。"
                 "开错单据请用「红冲」，不要用退货。"
             )
         if src.get("status") != "confirmed":

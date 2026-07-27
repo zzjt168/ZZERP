@@ -2812,12 +2812,14 @@
           const totInflow = timeRows.reduce((s, r) => s + (Number(r.inflow) || 0), 0);
           const totOutflow = timeRows.reduce((s, r) => s + (Number(r.outflow) || 0), 0);
           const totNet = totInflow - totOutflow;
+          const range = (j.date_from && j.date_to) ? (`${j.date_from} ~ ${j.date_to}`) : (j.period || period);
           kpis.style.display = '';
           kpis.innerHTML = `<div style="display:flex;gap:24px;flex-wrap:wrap">
-            <div class="sa-kpi"><div class="lab">本期流入</div><div class="val" style="color:#10b981">${money(totInflow)}</div><div class="sub">${periodLabelZh(usePeriod)}</div></div>
-            <div class="sa-kpi"><div class="lab">本期流出</div><div class="val" style="color:#ef4444">${money(totOutflow)}</div><div class="sub">${periodLabelZh(usePeriod)}</div></div>
+            <div class="sa-kpi"><div class="lab">本期流入</div><div class="val" style="color:#10b981">${money(totInflow)}</div><div class="sub">${periodLabelZh(period)}</div></div>
+            <div class="sa-kpi"><div class="lab">本期流出</div><div class="val" style="color:#ef4444">${money(totOutflow)}</div><div class="sub">${periodLabelZh(period)}</div></div>
             <div class="sa-kpi"><div class="lab">净流入</div><div class="val" style="color:${totNet>=0?'#10b981':'#ef4444'}">${money(totNet)}</div><div class="sub">流入 - 流出</div></div>
-          </div>`;
+          </div>
+          <div style="color:#64748b;font-size:13px;margin-top:4px">${j.note || ''} · ${range}</div>`;
           if (timeRows.length > 0 && $('reportChart')) {
             $('reportChart').style.display = '';
             // 显示按日排序的流入/流出/净流入走势（bar chart）
@@ -4004,6 +4006,101 @@
     if (!sideOpen) closeFlyout();
   }
 
+  function orderListPhase(r) {
+    const gs = String((r && r.gjp_state) || '').trim();
+    if (gs === '已完成' || gs === '全部调用') return 'done';
+    if (gs === '部分调用') return 'posted';
+    if (gs === '已过账') return 'posted';
+    if (gs === '草稿' || String((r && r.status) || '') === 'draft') return 'draft';
+    if (String((r && r.status) || '') === 'confirmed') return 'posted';
+    return 'draft';
+  }
+
+  function buildOrderOpsHtml(r, listType) {
+    const id = r.id;
+    const phase = orderListPhase(r);
+    const genLab = listType === 'po' ? '生成进货单' : '生成销售单';
+    const canGen = phase === 'posted' && r.can_convert !== false
+      && !['已完成', '全部调用'].includes(String(r.gjp_state || ''));
+    const canWrite = canWriteDocType(listType);
+    // 对齐管家婆：不同状态主按钮 + 更多菜单不同
+    let primary = '';
+    let moreItems = '';
+    if (phase === 'draft') {
+      // 图2：过账 · 编辑 · 更多(导出/打印/复制/删除/详情)
+      if (canWrite) {
+        primary += `<button type="button" class="link doc-post" data-id="${id}">过账</button>`;
+        primary += `<button type="button" class="link doc-edit" data-id="${id}">编辑</button>`;
+      }
+      moreItems = `
+        <button type="button" data-act="export" data-id="${id}">导出</button>
+        <button type="button" data-act="print" data-id="${id}">打印</button>
+        <button type="button" data-act="copy" data-id="${id}">复制单据</button>
+        ${canWrite ? `<button type="button" data-act="force-delete" data-id="${id}">删除</button>` : ''}
+        <button type="button" data-act="open" data-id="${id}">详情</button>`;
+    } else if (phase === 'posted') {
+      // 图4：生成进货单 · 打印 · 更多(导出/撤回/复制/强制删除/详情/强制完成)
+      if (canGen && canWriteDocType(listType === 'po' ? 'inbound' : 'outbound')) {
+        primary += `<button type="button" class="link doc-gen" data-id="${id}">${genLab}</button>`;
+      }
+      primary += `<button type="button" class="link doc-print" data-id="${id}">打印</button>`;
+      moreItems = `
+        <button type="button" data-act="export" data-id="${id}">导出</button>
+        ${canWrite ? `<button type="button" data-act="recall" data-id="${id}">撤回</button>` : ''}
+        <button type="button" data-act="copy" data-id="${id}">复制单据</button>
+        ${canWrite ? `<button type="button" data-act="force-delete" data-id="${id}">强制删除</button>` : ''}
+        <button type="button" data-act="open" data-id="${id}">详情</button>
+        ${canWrite ? `<button type="button" data-act="force-complete" data-id="${id}">强制完成</button>` : ''}`;
+    } else {
+      // 图3 已完成：打印 · 更多(导出/撤回/复制/强制删除/详情)
+      primary += `<button type="button" class="link doc-print" data-id="${id}">打印</button>`;
+      moreItems = `
+        <button type="button" data-act="export" data-id="${id}">导出</button>
+        ${canWrite ? `<button type="button" data-act="recall" data-id="${id}">撤回</button>` : ''}
+        <button type="button" data-act="copy" data-id="${id}">复制单据</button>
+        ${canWrite ? `<button type="button" data-act="force-delete" data-id="${id}">强制删除</button>` : ''}
+        <button type="button" data-act="open" data-id="${id}">详情</button>`;
+    }
+    return `<span class="doc-ops">
+      ${primary}
+      <span class="doc-more-wrap">
+        <button type="button" class="link doc-more-btn">更多</button>
+        <div class="doc-more-menu" hidden>${moreItems}</div>
+      </span>
+    </span>`;
+  }
+
+  async function fetchDocOrToast(id) {
+    const j = await api('/api/erp/docs/' + id);
+    if (!j.ok) { toast(j.error || '打不开', 'err'); return null; }
+    return j.doc || null;
+  }
+
+  async function exportOneDocCsv(id) {
+    const d = await fetchDocOrToast(id);
+    if (!d) return;
+    const lines = d.lines || [];
+    const head = ['单号', '类型', '状态', '日期', '往来', '仓库', '货号', '品名', '单位', '数量', '单价', '金额'];
+    const rows = lines.length ? lines.map((ln) => [
+      d.doc_no || '', (d.type_label || d.doc_type || '').split('（')[0],
+      statusText(d.status, d), d.doc_date || '', d.partner_name || '', d.warehouse || '',
+      ln.sku || '', ln.product_name || ln.name || '', ln.unit || '',
+      ln.qty || 0, ln.price || 0, ln.amount != null ? ln.amount : (Number(ln.qty || 0) * Number(ln.price || 0)),
+    ]) : [[
+      d.doc_no || '', (d.type_label || d.doc_type || '').split('（')[0],
+      statusText(d.status, d), d.doc_date || '', d.partner_name || '', d.warehouse || '',
+      '', '', '', d.total_qty || 0, '', d.total_amt || 0,
+    ]];
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = '\uFEFF' + [head, ...rows].map((r) => r.map(esc).join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = (d.doc_no || ('doc_' + id)) + '.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast('已导出 ' + (d.doc_no || id));
+  }
+
   function fmtDocsRows(rows, tbody, opts) {
     opts = opts || {};
     const fullOps = opts.fullOps === true; // 单据列表：勾选 + 生成/更多（首页「我的单据」仍用简版）
@@ -4015,28 +4112,11 @@
     }
     const listType = opts.docType || docsType || '';
     const isOrderList = fullOps && (listType === 'so' || listType === 'po');
-    const genLab = listType === 'po' ? '生成进货单' : (listType === 'so' ? '生成销售单' : '');
     rows.forEach((r, i) => {
       const tr = document.createElement('tr');
-      const canGen = isOrderList && r.can_convert && r.status === 'confirmed'
-        && !['已完成', '全部调用'].includes(String(r.gjp_state || ''));
       let opsHtml;
       if (isOrderList) {
-        opsHtml = `<span class="doc-ops">
-            ${canGen ? `<button type="button" class="link doc-gen" data-id="${r.id}">${genLab}</button>` : ''}
-            <button type="button" class="link doc-open" data-id="${r.id}">详情</button>
-            <button type="button" class="link doc-print" data-id="${r.id}">打印</button>
-            <span class="doc-more-wrap">
-              <button type="button" class="link doc-more-btn">更多</button>
-              <div class="doc-more-menu" hidden>
-                <button type="button" data-act="copy" data-id="${r.id}">复制草稿</button>
-                <button type="button" data-act="recall" data-id="${r.id}" ${r.status === 'confirmed' ? '' : 'disabled'}>弃审</button>
-                <button type="button" data-act="force-complete" data-id="${r.id}" ${(r.status === 'confirmed' && r.gjp_state !== '已完成') ? '' : 'disabled'}>强制完成</button>
-                <button type="button" data-act="force-delete" data-id="${r.id}">强制删除</button>
-                <button type="button" data-act="open" data-id="${r.id}">详情</button>
-              </div>
-            </span>
-          </span>`;
+        opsHtml = buildOrderOpsHtml(r, listType);
       } else {
         opsHtml = `<button type="button" class="link doc-open" data-id="${r.id}">查看</button>`;
       }
@@ -4061,6 +4141,49 @@
       b.onclick = () => openDocDetail(Number(b.dataset.id));
     });
     if (!fullOps) return;
+    tbody.querySelectorAll('.doc-post').forEach((b) => {
+      b.onclick = async () => {
+        const id = Number(b.dataset.id);
+        try {
+          if (!confirm('确认过账订单？只改订单状态，不会变动库存。')) {
+            toast('已取消');
+            return;
+          }
+          b.disabled = true;
+          const old = b.textContent;
+          b.textContent = '过账中…';
+          const j = await api('/api/erp/docs/confirm', { method: 'POST', body: JSON.stringify({ id }) });
+          if (!j.ok) {
+            toast(j.error || '过账失败', 'err');
+            b.disabled = false;
+            b.textContent = old;
+            return;
+          }
+          toast('已过账 ' + ((j.doc && j.doc.doc_no) || ''));
+          loadDocs();
+          refreshHome();
+        } catch (e) {
+          toast((e && e.message) || '过账失败', 'err');
+          b.disabled = false;
+          b.textContent = '过账';
+        }
+      };
+    });
+    tbody.querySelectorAll('.doc-edit').forEach((b) => {
+      b.onclick = async () => {
+        try {
+          const d = await fetchDocOrToast(Number(b.dataset.id));
+          if (!d) return;
+          if (d.status !== 'draft') {
+            toast('只有草稿可以编辑', 'err');
+            return;
+          }
+          await openDocEdit(d);
+        } catch (e) {
+          toast((e && e.message) || '打不开编辑', 'err');
+        }
+      };
+    });
     tbody.querySelectorAll('.doc-gen').forEach((b) => {
       b.onclick = async () => {
         try {
@@ -4094,9 +4217,19 @@
         e.stopPropagation();
         const id = Number(b.dataset.id);
         const act = b.dataset.act;
-        b.closest('.doc-more-menu').hidden = true;
+        const menu = b.closest('.doc-more-menu');
+        if (menu) menu.hidden = true;
         try {
           if (act === 'open') { openDocDetail(id); return; }
+          if (act === 'print') {
+            await openDocDetail(id);
+            setTimeout(() => window.print(), 400);
+            return;
+          }
+          if (act === 'export') {
+            await exportOneDocCsv(id);
+            return;
+          }
           if (act === 'copy') {
             const j = await api('/api/erp/docs/copy', { method: 'POST', body: JSON.stringify({ id }) });
             if (!j.ok) { toast(j.error || '复制失败', 'err'); return; }
@@ -4106,26 +4239,13 @@
             return;
           }
           if (act === 'recall') {
-            if (!confirm('弃审？将回到草稿，可修改后再过账。\n若已转出销售单/进货单，须先删除那些正式单。')) {
+            if (!confirm('撤回（弃审）？将回到草稿，可修改后再过账。\n若已转出销售单/进货单，须先删除那些正式单。')) {
               toast('已取消');
               return;
             }
             const j = await api('/api/erp/docs/recall', { method: 'POST', body: JSON.stringify({ id }) });
-            if (!j.ok) { toast(j.error || '弃审失败', 'err'); return; }
-            toast('已弃审为草稿');
-            loadDocs();
-            return;
-          }
-          if (act === 'return') {
-            toast('订单是合同，不能直接退货。请先转进货单/销售单后再退。', 'err');
-            return;
-          }
-          if (act === 'red') {
-            if (!confirm('红冲本单？\n会生成一张红字对冲单并过账，原单保留为「已红冲」。\n这不是退货：货若在客户手里，请用「退货」而不是红冲。')) return;
-            const j = await api('/api/erp/docs/red-storno', { method: 'POST', body: JSON.stringify({ id }) });
-            if (!j.ok) { toast(j.error || '红冲失败', 'err'); return; }
-            toast('已红冲 → ' + (j.red && j.red.doc_no));
-            openDocDetail(j.red.id);
+            if (!j.ok) { toast(j.error || '撤回失败', 'err'); return; }
+            toast('已撤回为草稿');
             loadDocs();
             return;
           }
@@ -4141,7 +4261,10 @@
             return;
           }
           if (act === 'force-delete') {
-            if (!confirm('强制删除？不可恢复。\n订单若已转正式单，须先删销售单/进货单。')) return;
+            if (!confirm('删除本订单？不可恢复。\n若已转正式单，须先删销售单/进货单。')) {
+              toast('已取消');
+              return;
+            }
             const j = await api('/api/erp/docs/force-delete', { method: 'POST', body: JSON.stringify({ id }) });
             if (!j.ok) { toast(j.error || '删除失败', 'err'); return; }
             toast('已删除');
@@ -8079,8 +8202,9 @@
       : '';
     const recallBtn = ((dtype === 'so' || dtype === 'po') && d.status === 'confirmed' && canWriteDocType(dtype))
       ? `<button type="button" class="btn-ghost" id="btnDocRecall" style="margin-left:8px">弃审</button>` : '';
-    const returnBtn = ((((dtype === 'so' || dtype === 'outbound') && canWriteDocType('sales_return'))
-      || ((dtype === 'po' || dtype === 'inbound') && canWriteDocType('purchase_return')))
+    // 退货只挂正式单（进货单/销售单）；订单是合同，不能直接退
+    const returnBtn = ((((dtype === 'outbound') && canWriteDocType('sales_return'))
+      || ((dtype === 'inbound') && canWriteDocType('purchase_return')))
       && d.status === 'confirmed'
       && !['已红冲', '红冲单'].includes(String(d.gjp_state || '')))
       ? `<button type="button" class="btn-ghost" id="btnDocReturn" style="margin-left:8px">退货</button>` : '';
@@ -8099,7 +8223,7 @@
       ? ''
       : `<tr><td colspan="10"><div class="empty">暂无明细 · 点「改单」补录，或顶栏「吸收管家婆」</div></td></tr>`;
     const orderFlowHint = (dtype === 'so' || dtype === 'po')
-      ? `<p style="color:#0f766e;font-size:13px;margin:8px 0">订单四态：<b>草稿 → 已过账 → 部分调用 → 已完成</b>（无「已作废」）。弃审/强制删除前须先删掉已转的销售单/进货单。客户真退货点「退货」；开错单不要用退货。</p>`
+      ? `<p style="color:#0f766e;font-size:13px;margin:8px 0">订单是<strong>合同/意向</strong>：草稿 → 已过账 → 部分调用 → 已完成。弃审/强制删除前须先删掉已转的销售单/进货单。真退货请到<strong>进货单/销售单</strong>上点「退货」。</p>`
       : '';
     const billHint = ['outbound','inbound','sales_return','purchase_return'].includes(dtype)
       ? `<p style="color:#0f766e;font-size:13px;margin:8px 0"><b>退货</b>＝客户/供应商真退货，开退货单入库/出库。<b>红冲</b>＝单据开错，生成红字对冲（原单+红字成对留痕），不是退货、也不是删除。</p>`
@@ -8204,12 +8328,29 @@
     const btnRecall = $('btnDocRecall');
     if (btnRecall) {
       btnRecall.onclick = async () => {
-        if (!confirm('弃审？回到草稿后可修改再过账。\n若已转销售单/进货单，须先删除那些正式单。')) return;
-        const j = await api('/api/erp/docs/recall', { method: 'POST', body: JSON.stringify({ id: d.id }) });
-        if (!j.ok) { toast(j.error || '弃审失败', 'err'); return; }
-        toast('已弃审为草稿');
-        openDocDetail(d.id);
-        refreshHome();
+        try {
+          if (!confirm('弃审？回到草稿后可修改再过账。\n若已转销售单/进货单，须先删除那些正式单。')) {
+            toast('已取消');
+            return;
+          }
+          btnRecall.disabled = true;
+          const oldLab = btnRecall.textContent;
+          btnRecall.textContent = '弃审中…';
+          const j = await api('/api/erp/docs/recall', { method: 'POST', body: JSON.stringify({ id: d.id }) });
+          if (!j.ok) {
+            toast(j.error || '弃审失败', 'err');
+            btnRecall.disabled = false;
+            btnRecall.textContent = oldLab;
+            return;
+          }
+          toast('已弃审为草稿');
+          openDocDetail(d.id);
+          refreshHome();
+        } catch (e) {
+          toast((e && e.message) || '弃审失败', 'err');
+          btnRecall.disabled = false;
+          btnRecall.textContent = '弃审';
+        }
       };
     }
     const btnReturn = $('btnDocReturn');
@@ -8247,12 +8388,29 @@
     const btnForce = $('btnDocForceDone');
     if (btnForce) {
       btnForce.onclick = async () => {
-        if (!confirm('强制完成？剩余未转数量将不再允许转单')) return;
-        const j = await api('/api/erp/docs/force-complete', { method: 'POST', body: JSON.stringify({ id: d.id }) });
-        if (!j.ok) { toast(j.error || '失败', 'err'); return; }
-        toast('已强制完成');
-        openDocDetail(d.id);
-        refreshHome();
+        try {
+          if (!confirm('强制完成？剩余未转数量将不再允许转单')) {
+            toast('已取消');
+            return;
+          }
+          btnForce.disabled = true;
+          const oldLab = btnForce.textContent;
+          btnForce.textContent = '处理中…';
+          const j = await api('/api/erp/docs/force-complete', { method: 'POST', body: JSON.stringify({ id: d.id }) });
+          if (!j.ok) {
+            toast(j.error || '失败', 'err');
+            btnForce.disabled = false;
+            btnForce.textContent = oldLab;
+            return;
+          }
+          toast('已强制完成');
+          openDocDetail(d.id);
+          refreshHome();
+        } catch (e) {
+          toast((e && e.message) || '强制完成失败', 'err');
+          btnForce.disabled = false;
+          btnForce.textContent = '强制完成';
+        }
       };
     }
     const btnCopy = $('btnDocCopy');
