@@ -3465,38 +3465,8 @@
           <div class="sa-kpi"><div class="lab">应收</div><div class="val">${money(amt)}</div><div class="sub">${periodLabelZh(usePeriod)}</div></div>
           <div class="sa-kpi sa-kpi--gross"><div class="lab">利润</div><div class="val">${money(gross)}</div><div class="sub">${periodLabelZh(usePeriod)}</div></div>
           <div class="sa-kpi"><div class="lab">销售笔数</div><div class="val">${Number(bills || 0).toLocaleString('zh-CN')}</div><div class="sub">退货 ${(k.return_count || 0)} 单</div></div>`;
-          // 客户分类排行侧栏
-          const hasCatRank = rank && (j.category_rows || []).length && (j.category_rows || []).some(r => Number(r.sales_amt || 0) > 0);
-          if (hasCatRank) {
-            if ($('reportSaLayout')) {
-              $('reportSaLayout').classList.remove('sa-layout--stack');
-              $('reportSaLayout').classList.add('sa-layout--split');
-            }
-            const catRanked = (j.category_rows || [])
-              .map(r => ({ name: r.name || r.category || '未分类', amt: Number(r.sales_amt || 0) }))
-              .filter(x => x.amt > 0)
-              .sort((a, b) => b.amt - a.amt)
-              .slice(0, 5);
-            if (catRanked.length) {
-              const maxAmt = Math.max(...catRanked.map(x => x.amt), 1);
-              rank.style.display = '';
-              rank.style.maxWidth = '260px';
-              rank.innerHTML = `<div class="card" style="margin-bottom:10px">
-                <div style="font-weight:600;font-size:13px;margin-bottom:6px">客户分类排行榜</div>
-                ${catRanked.map((x, i) => {
-                  const pct = Math.max(4, Math.round(x.amt / maxAmt * 100));
-                  return `<div class="sa-bar-row" style="margin-bottom:4px">
-                    <span class="sa-bar-i">${i + 1}</span>
-                    <div class="sa-bar-name" title="${x.name}">${x.name.slice(0, 12)}</div>
-                    <div class="sa-bar-track" style="flex:1;margin:0 6px"><div class="sa-bar-fill" style="width:${pct}%"></div></div>
-                    <div class="sa-bar-amt">${money(x.amt)}</div>
-                  </div>`;
-                }).join('')}
-              </div>`;
-            }
-          } else {
-            if (rank) rank.style.display = 'none';
-          }
+          // 概况页无需侧栏排行（数据需走维度查询），侧栏隐藏
+          if (rank) rank.style.display = 'none';
         } else {
           kpis.style.display = 'none';
           kpis.innerHTML = '';
