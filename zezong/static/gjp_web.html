@@ -709,11 +709,24 @@
           <input type="search" id="reportSaFilter" placeholder="筛选业务员/客户/商品…" style="display:none;max-width:200px" />
           <select id="reportPlSubject" style="display:none;max-width:120px" title="科目筛选"><option value="">科目</option></select>
           <label class="sa-check" id="reportPlHideZero" style="display:none"><input type="checkbox" id="reportPlHideZeroCb" /> 隐藏为0的项目行</label>
+          <div class="seg" id="reportDailyBiz" style="display:none" title="业务类型">
+            <button type="button" data-dbiz="" class="on">全部业务</button>
+            <button type="button" data-dbiz="wholesale">批发业务</button>
+            <button type="button" data-dbiz="retail">零售业务</button>
+          </div>
+          <div class="seg" id="reportDailyGran" style="display:none" title="统计粒度">
+            <button type="button" data-dgran="day" class="on">日</button>
+            <button type="button" data-dgran="week">周</button>
+            <button type="button" data-dgran="month">月</button>
+            <button type="button" data-dgran="quarter">季</button>
+            <button type="button" data-dgran="year">年</button>
+          </div>
           <button type="button" class="btn-ghost" id="btnReportRefresh">刷新</button>
         </div>
         <div id="reportSaTabs" class="sa-tabs" style="display:none">
           <button type="button" data-sa-dim="overview">概况</button>
           <button type="button" data-sa-dim="partner">客户</button>
+          <button type="button" data-sa-dim="partner_category">客户分类</button>
           <button type="button" data-sa-dim="salesperson" class="on">业务员</button>
           <button type="button" data-sa-dim="product">商品</button>
         </div>
@@ -2507,6 +2520,8 @@
     if ($('reportPlCharts')) $('reportPlCharts').style.display = 'none';
     if ($('reportPlSubject')) $('reportPlSubject').style.display = 'none';
     if ($('reportPlHideZero')) $('reportPlHideZero').style.display = 'none';
+    if ($('reportDailyBiz')) $('reportDailyBiz').style.display = 'none';
+    if ($('reportDailyGran')) $('reportDailyGran').style.display = 'none';
     head.innerHTML = '';
     tb.innerHTML = '<tr><td class="empty">加载中…</td></tr>';
     const isSa = reportMode === 'sales_analysis' || reportMode === 'purchase_analysis';
@@ -2776,41 +2791,117 @@
           });
           if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="5" class="empty">暂无数据</td></tr>';
         } else {
-          // 现金流量表：科目维默认；时间维可切换
+          // 现金流量表：科目维默认；时间维可切换 + 账户走势图 + 隐藏为0
           const cfView = (window._reportCfView === 'time') ? 'time' : 'account';
-          kpis.innerHTML += `<div style="margin-top:8px;display:flex;gap:8px">
+          // 账户走势图（使用 time_rows 数据）
+          const timeRows = j.time_rows || [];
+          if (timeRows.length > 0 && $('reportChart')) {
+            $('reportChart').style.display = '';
+            // 显示按日排序的流入/流出/净流入走势（bar chart）
+            const sorted = [...timeRows].sort((a, b) => (a.day || '').localeCompare(b.day || ''));
+            const inflowVals = sorted.map(r => Number(r.inflow || 0));
+            const outflowVals = sorted.map(r => Number(r.outflow || 0));
+            const labels = sorted.map(r => (r.day || '').slice(-5));
+            const w = 800, h = 200, padL = 50, padR = 24, padT = 20, padB = 28;
+            const maxV = Math.max(...inflowVals.concat(outflowVals), 1);
+            const minV = 0;
+            const span = maxV - minV || 1;
+            const n = sorted.length;
+            const gap = (w - padL - padR) / n;
+            const barW = Math.max(2, Math.min(14, gap * 0.55));
+            // 网格
+            const Y_STEPS = 4;
+            let gridHTML = '';
+            for (let i = 0; i <= Y_STEPS; i++) {
+              const y = padT + (h - padT - padB) * (i / Y_STEPS);
+              const val = maxV - (maxV - minV) * (i / Y_STEPS);
+              gridHTML += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${w-padR}" y2="${y.toFixed(1)}" stroke="#f1f5f9" stroke-width="1"/>\n`;
+              gridHTML += `<text x="${padL-6}" y="${(y+4).toFixed(1)}" fill="#94a3b8" font-size="11" text-anchor="end">${(val/10000).toFixed(1)}万</text>\n`;
+            }
+            let barsHTML = '';
+            for (let i = 0; i < n; i++) {
+              const ix = padL + i * gap;
+              // 流入 bar (green)
+              const ih = Math.max(1, (inflowVals[i] / span) * (h - padT - padB));
+              barsHTML += `<rect x="${(ix + gap * 0.05).toFixed(1)}" y="${(padT + h - padT - padB - ih).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, ih).toFixed(1)}" fill="#10b981" rx="1"/>\n`;
+              // 流出 bar (red)
+              const oh = Math.max(1, (outflowVals[i] / span) * (h - padT - padB));
+              barsHTML += `<rect x="${(ix + gap * 0.05 + barW + 2).toFixed(1)}" y="${(padT + h - padT - padB - oh).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, oh).toFixed(1)}" fill="#ef4444" rx="1"/>\n`;
+            }
+            // X轴标签
+            const labelStep = Math.max(1, Math.floor(n / 12));
+            let xLabels = '';
+            for (let i = 0; i < n; i += labelStep) {
+              const x = padL + i * gap + gap / 2;
+              xLabels += `<text x="${x.toFixed(1)}" y="${(h - 6).toFixed(1)}" fill="#64748b" font-size="10" text-anchor="middle">${labels[i]}</text>\n`;
+            }
+            // 图例
+            const legendHTML = `<text x="60" y="16" fill="#10b981" font-size="10">■ 流入</text><text x="110" y="16" fill="#ef4444" font-size="10">■ 流出</text>`;
+            $('reportChart').innerHTML = legendHTML + gridHTML + barsHTML + xLabels;
+          } else if ($('reportChart')) {
+            $('reportChart').style.display = 'none';
+          }
+
+          kpis.innerHTML += `<div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <button type="button" class="btn-ghost sa-mini ${cfView==='account'?'on':''}" id="btnCfViewAccount">按科目维度</button>
             <button type="button" class="btn-ghost sa-mini ${cfView==='time'?'on':''}" id="btnCfViewTime">按时间维度</button>
+            <label class="sa-check" style="margin-left:8px"><input type="checkbox" id="cfHideZeroCb" /> 隐藏为0的项目行</label>
           </div>`;
+
+          const renderCfTable = (rows, cols, formatRow) => {
+            let filtered = rows;
+            if ($('cfHideZeroCb') && $('cfHideZeroCb').checked) {
+              filtered = rows.filter(r => {
+                const vals = Object.values(r || {});
+                return vals.some(v => typeof v === 'number' && Math.abs(v) > 0.01);
+              });
+            }
+            head.innerHTML = cols;
+            tb.innerHTML = '';
+            filtered.forEach((r) => {
+              const tr = document.createElement('tr');
+              tr.innerHTML = formatRow(r);
+              tb.appendChild(tr);
+            });
+            if (!filtered.length) tb.innerHTML = '<tr><td colspan="8" class="empty">暂无数据</td></tr>';
+          };
+
           if (cfView === 'time') {
-            head.innerHTML = '<tr><th>日期</th><th style="text-align:right">资金流入(元)</th><th style="text-align:right">资金流出(元)</th><th style="text-align:right">资金净流入(元)</th></tr>';
-            (j.time_rows || []).forEach((r) => {
-              const tr = document.createElement('tr');
-              tr.innerHTML = `<td>${r.day || ''}</td>
-                <td style="text-align:right">${money(r.inflow)}</td>
-                <td style="text-align:right">${money(r.outflow)}</td>
-                <td style="text-align:right;font-weight:600">${money(r.net_inflow)}</td>`;
-              tb.appendChild(tr);
-            });
-            if (!(j.time_rows || []).length) tb.innerHTML = '<tr><td colspan="4" class="empty">暂无时间维数据</td></tr>';
+            renderCfTable(j.time_rows || [],
+              '<tr><th>日期</th><th style="text-align:right">资金流入(元)</th><th style="text-align:right">资金流出(元)</th><th style="text-align:right">资金净流入(元)</th></tr>',
+              (r) => `<td>${r.day || ''}</td><td style="text-align:right">${money(r.inflow)}</td><td style="text-align:right">${money(r.outflow)}</td><td style="text-align:right;font-weight:600">${money(r.net_inflow)}</td>`);
           } else {
-            head.innerHTML = '<tr><th>科目编号</th><th>科目名称</th><th style="text-align:right">期初(元)</th><th style="text-align:right">资金流入(元)</th><th style="text-align:right">资金流出(元)</th><th style="text-align:right">资金净流入(元)</th><th style="text-align:right">本期余额(元)</th><th>操作</th></tr>';
-            (j.rows || []).forEach((r) => {
-              const tr = document.createElement('tr');
-              tr.innerHTML = `<td>${r.acct_code || ''}</td><td>${r.acct_name || ''}</td>
-                <td style="text-align:right;color:#64748b">${money(r.opening)}</td>
-                <td style="text-align:right">${money(r.inflow)}</td>
-                <td style="text-align:right">${money(r.outflow)}</td>
-                <td style="text-align:right">${money(r.net_inflow)}</td>
-                <td style="text-align:right;font-weight:600">${money(r.balance)}</td>
-                <td><span style="color:#94a3b8">账本明细</span></td>`;
-              tb.appendChild(tr);
-            });
-            if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="8" class="empty">暂无科目数据</td></tr>';
+            renderCfTable(j.rows || [],
+              '<tr><th>科目编号</th><th>科目名称</th><th style="text-align:right">期初(元)</th><th style="text-align:right">资金流入(元)</th><th style="text-align:right">资金流出(元)</th><th style="text-align:right">资金净流入(元)</th><th style="text-align:right">本期余额(元)</th><th>操作</th></tr>',
+              (r) => `<td>${r.acct_code || ''}</td><td>${r.acct_name || ''}</td><td style="text-align:right;color:#64748b">${money(r.opening)}</td><td style="text-align:right">${money(r.inflow)}</td><td style="text-align:right">${money(r.outflow)}</td><td style="text-align:right">${money(r.net_inflow)}</td><td style="text-align:right;font-weight:600">${money(r.balance)}</td><td><span style="color:#94a3b8">账本明细</span></td>`);
           }
           const bindCf = () => {
             if ($('btnCfViewAccount')) $('btnCfViewAccount').onclick = () => { window._reportCfView = 'account'; loadReport().catch(()=>{}); };
             if ($('btnCfViewTime')) $('btnCfViewTime').onclick = () => { window._reportCfView = 'time'; loadReport().catch(()=>{}); };
+            if ($('cfHideZeroCb')) $('cfHideZeroCb').onchange = () => {
+              // Re-render table with current filter
+              const rows = cfView === 'time' ? (j.time_rows || []) : (j.rows || []);
+              const cols = cfView === 'time'
+                ? '<tr><th>日期</th><th style="text-align:right">资金流入(元)</th><th style="text-align:right">资金流出(元)</th><th style="text-align:right">资金净流入(元)</th></tr>'
+                : '<tr><th>科目编号</th><th>科目名称</th><th style="text-align:right">期初(元)</th><th style="text-align:right">资金流入(元)</th><th style="text-align:right">资金流出(元)</th><th style="text-align:right">资金净流入(元)</th><th style="text-align:right">本期余额(元)</th><th>操作</th></tr>';
+              const fmt = cfView === 'time'
+                ? (r) => `<td>${r.day || ''}</td><td style="text-align:right">${money(r.inflow)}</td><td style="text-align:right">${money(r.outflow)}</td><td style="text-align:right;font-weight:600">${money(r.net_inflow)}</td>`
+                : (r) => `<td>${r.acct_code || ''}</td><td>${r.acct_name || ''}</td><td style="text-align:right;color:#64748b">${money(r.opening)}</td><td style="text-align:right">${money(r.inflow)}</td><td style="text-align:right">${money(r.outflow)}</td><td style="text-align:right">${money(r.net_inflow)}</td><td style="text-align:right;font-weight:600">${money(r.balance)}</td><td><span style="color:#94a3b8">账本明细</span></td>`;
+              let filtered = rows;
+              if ($('cfHideZeroCb').checked) {
+                filtered = rows.filter(r => Object.values(r || {}).some(v => typeof v === 'number' && Math.abs(v) > 0.01));
+              }
+              const head = $('reportHead');
+              const tb = $('reportTable').querySelector('tbody');
+              head.innerHTML = cols;
+              tb.innerHTML = '';
+              filtered.forEach((r) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = fmt(r);
+                tb.appendChild(tr);
+              });
+              if (!filtered.length) tb.innerHTML = '<tr><td colspan="8" class="empty">暂无数据</td></tr>';
+            };
           };
           bindCf();
         }
@@ -2819,7 +2910,9 @@
       if (reportMode === 'r_sales_daily' || reportMode === 'r_sales_rank' || reportMode === 'r_sales_detail') {
         const kindMap = { r_sales_daily: 'daily', r_sales_rank: 'rank', r_sales_detail: 'detail' };
         const sk = kindMap[reportMode] || 'daily';
-        const j = await api('/api/erp/sales-report?kind=' + sk + '&period=' + encodeURIComponent(reportPeriod || period || 'month') + '&limit=500');
+        const dbiz = (window._dailyBiz || '');
+        const dgran = (window._dailyGran || 'day');
+        const j = await api('/api/erp/sales-report?kind=' + sk + '&period=' + encodeURIComponent(reportPeriod || period || 'month') + '&biz_type=' + encodeURIComponent(dbiz) + '&granularity=' + encodeURIComponent(dgran) + '&limit=500');
         if (!beginPaint()) return;
         if (!j.ok) { tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`; return; }
         $('reportTitle').textContent = j.title || titleMap[reportMode];
@@ -2827,12 +2920,32 @@
         const tot = j.totals || {};
         const range = (j.date_from && j.date_to) ? (`${j.date_from} ~ ${j.date_to}`) : '';
         if (sk === 'daily') {
+          // 显示 daily 专用控件
+          if ($('reportPeriodSeg')) $('reportPeriodSeg').style.display = '';
+          if ($('reportDailyBiz')) $('reportDailyBiz').style.display = '';
+          if ($('reportDailyGran')) $('reportDailyGran').style.display = '';
+          // 绑定切换按钮
+          if ($('reportDailyBiz')) {
+            Array.from($('reportDailyBiz').querySelectorAll('button')).forEach(b => {
+              b.className = (b.dataset.dbiz === dbiz) ? 'on' : '';
+              b.onclick = () => { window._dailyBiz = b.dataset.dbiz; loadReport().catch(()=>{}); };
+            });
+          }
+          if ($('reportDailyGran')) {
+            Array.from($('reportDailyGran').querySelectorAll('button')).forEach(b => {
+              b.className = (b.dataset.dgran === dgran) ? 'on' : '';
+              b.onclick = () => { window._dailyGran = b.dataset.dgran; loadReport().catch(()=>{}); };
+            });
+          }
+          // 管家婆式 KPI：实际销售金额/数量/毛利/应收/利润
+          const netQtyTotal = Number(tot.out_qty || 0) - Number(tot.ret_qty || 0);
           kpis.innerHTML = `<div style="display:flex;gap:22px;flex-wrap:wrap;align-items:center">
-            <div>实际销售 <strong>${money(tot.sales_amt)}</strong></div>
-            <div>成本 <strong>${money(tot.cost)}</strong></div>
+            <div>实际销售金额 <strong>${money(tot.sales_amt)}</strong></div>
+            <div>实际销售数量 <strong>${Number(netQtyTotal || 0).toLocaleString('zh-CN')}</strong></div>
             <div style="color:#0f766e">毛利 <strong>${money(tot.gross)}</strong></div>
-            <div style="color:#94a3b8;font-size:12px">${range}</div>
-          </div><div style="color:#64748b;font-size:13px;margin-top:6px">${j.note || ''}</div>`;
+            <div>应收 <strong>${money(tot.sales_amt)}</strong></div>
+            <div style="color:#0f766e">利润 <strong>${money(tot.gross)}</strong></div>
+          </div><div style="color:#64748b;font-size:13px;margin-top:6px">${j.note || ''} · ${range}</div>`;
           // 销售趋势图
           const dailyRows = j.rows || [];
           if (dailyRows.length > 0 && $('reportChart')) {
@@ -2841,7 +2954,8 @@
           } else if ($('reportChart')) {
             $('reportChart').style.display = 'none';
           }
-          head.innerHTML = '<tr><th>时间</th><th>实际销售数量</th><th>实际销售金额(元)</th><th>销售毛利(元)</th><th>应收(元)</th><th>出库单</th><th>销退</th></tr>';
+          // 管家婆式表格：时间|实际销售数量|实际销售金额(元)|销售毛利(元)|应收(元)|操作
+          head.innerHTML = '<tr><th>时间</th><th>实际销售数量</th><th>实际销售金额(元)</th><th>销售毛利(元)</th><th>应收(元)</th><th>操作</th></tr>';
           dailyRows.forEach((r) => {
             const tr = document.createElement('tr');
             const netQty = Number(r.out_qty || 0) - Number(r.ret_qty || 0);
@@ -2851,23 +2965,22 @@
               <td><strong>${money(r.sales_amt)}</strong></td>
               <td style="color:#0f766e">${money(r.gross_profit)}</td>
               <td>${money(ar)}</td>
-              <td>${r.out_cnt || 0}</td><td>${r.ret_cnt || 0}</td>`;
+              <td><span style="color:#3b82f6;cursor:pointer" title="查看详情">查看详情</span></td>`;
             tb.appendChild(tr);
           });
           if ((j.rows || []).length) {
             const tr = document.createElement('tr');
             tr.className = 'sa-total-row';
             const totNetQty = Number(tot.out_qty || 0) - Number(tot.ret_qty || 0);
-            const c1 = Number(tot.sales_count || 0) || (j.rows || []).reduce((s, r) => s + (r.out_cnt || 0) + (r.ret_cnt || 0), 0);
             tr.innerHTML = `<td>合计</td>
               <td class="num">${Number(totNetQty || 0).toLocaleString('zh-CN')}</td>
               <td class="num"><strong>${money(tot.sales_amt)}</strong></td>
-              <td class="num" style="color:#0f766e"><strong>${money(tot.gross || tot.gross_profit)}</strong></td>
+              <td class="num" style="color:#0f766e"><strong>${money(tot.gross)}</strong></td>
               <td class="num">${money(tot.sales_amt)}</td>
-              <td class="num">${tot.out_cnt || ''}</td><td class="num">${tot.ret_cnt || ''}</td>`;
+              <td class="num"></td>`;
             tb.appendChild(tr);
           }
-          if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="7" class="empty">本期暂无出库/销退</td></tr>';
+          if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="6" class="empty">本期暂无出库/销退</td></tr>';
         } else if (sk === 'rank') {
           kpis.innerHTML = `<div style="display:flex;gap:22px;flex-wrap:wrap">
             <div>销售额合计 <strong>${money(tot.sales_amt)}</strong></div>
@@ -3235,6 +3348,7 @@
           overview: { rank: '本期热销排行榜', table: '销售趋势明细' },
           salesperson: { rank: '业务员排行榜', table: '业务员销售明细' },
           partner: { rank: '客户排行榜', table: '客户销售明细' },
+          partner_category: { rank: '客户分类排行榜', table: '客户分类销售明细' },
           product: { rank: '商品排行榜', table: '商品销售明细' },
         };
         const titles = titleMap[dim] || { rank: '排行榜', table: '销售明细' };
@@ -3420,6 +3534,36 @@
             }
             if (!filtered.length) {
               tb.innerHTML = `<tr><td colspan="14" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
+            }
+          } else if (dim === 'partner_category') {
+            head.innerHTML = `<tr>
+                <th>#</th><th>客户分类</th><th class="num">销售笔数</th><th class="num">实际销售数量</th>
+                <th class="num">实际销售金额(元)</th><th class="num">销售金额(元)</th><th class="num">退货金额(元)</th>
+                <th class="num">销售数量</th><th class="num">退货数量</th><th class="num">销售毛利(元)</th><th>操作</th>
+              </tr>`;
+            tb.innerHTML = '';
+            pageRows.forEach((r, i) => {
+              const tr = document.createElement('tr');
+              const label = r.name || r.partner_category || '';
+              tr.innerHTML = `<td>${start + i + 1}</td><td>${nameBtn(label)}</td>
+                <td class="num">${r.sales_count || 0}</td><td class="num">${fmtQty(r.qty)}</td>
+                <td class="num">${money(r.sales_amt)}</td><td class="num">${money(r.out_amt)}</td><td class="num">${money(r.ret_amt)}</td>
+                <td class="num">${fmtQty(r.out_qty)}</td><td class="num">${fmtQty(r.ret_qty)}</td>
+                <td class="num">${fmtGross(r.gross_profit)}</td>
+                <td>${detailBtn(label)}</td>`;
+              tb.appendChild(tr);
+            });
+            if (tot && filtered.length) {
+              const tr = document.createElement('tr');
+              tr.className = 'sa-total-row';
+              tr.innerHTML = `<td></td><td>合计</td><td class="num">${tot.sales_count || 0}</td>
+                <td class="num">${fmtQty(tot.qty)}</td><td class="num">${money(tot.sales_amt)}</td>
+                <td class="num">${money(tot.out_amt)}</td><td class="num">${money(tot.ret_amt)}</td>
+                <td colspan="2"></td><td class="num">${fmtGross(tot.gross_profit)}</td><td></td>`;
+              tb.appendChild(tr);
+            }
+            if (!filtered.length) {
+              tb.innerHTML = `<tr><td colspan="11" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
             }
           } else {
             head.innerHTML = `<tr>

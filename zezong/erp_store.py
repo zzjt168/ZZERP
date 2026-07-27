@@ -3973,6 +3973,8 @@ class ErpStore:
             dim = "salesperson"
         if dim in {"customer", "客户"}:
             dim = "partner"
+        if dim in {"partner_category", "客户分类"}:
+            dim = "partner_category"
         if dim in {"goods", "sku", "商品"}:
             dim = "product"
 
@@ -4151,7 +4153,7 @@ class ErpStore:
             "date_from": d0,
             "date_to": d1,
         }
-        if dim in {"salesperson", "partner", "product"}:
+        if dim in {"salesperson", "partner", "partner_category", "product"}:
             out["rows"] = self._sales_analysis_dim_rows(dim, period)
             tot_amt = sum(float(r.get("sales_amt") or 0) for r in out["rows"])
             tot_cost = sum(float(r.get("sales_cost") or 0) for r in out["rows"])
@@ -4204,6 +4206,62 @@ class ErpStore:
         elif dim == "partner":
             key_sql = "COALESCE(NULLIF(TRIM(d.partner_name),''), '(未填往来)')"
             label = "partner_name"
+        elif dim == "partner_category":
+            # 客户分类汇总：按 partners.category 聚合
+            with self._conn() as con:
+                sql = f"""
+                SELECT COALESCE(NULLIF(TRIM(p.category),''), '(未分类)') AS dim_key,
+                       COUNT(DISTINCT CASE WHEN d.doc_type='outbound' THEN d.id END) AS sales_count,
+                       COALESCE(SUM(CASE WHEN d.doc_type='outbound' THEN d.total_qty ELSE 0 END),0) AS out_qty,
+                       COALESCE(SUM(CASE WHEN d.doc_type='sales_return' THEN d.total_qty ELSE 0 END),0) AS ret_qty,
+                       COALESCE(SUM(CASE WHEN d.doc_type='outbound' THEN d.total_qty
+                                         WHEN d.doc_type='sales_return' THEN -d.total_qty ELSE 0 END),0) AS qty,
+                       COALESCE(SUM(CASE WHEN d.doc_type='outbound' THEN d.total_amt ELSE 0 END),0) AS out_amt,
+                       COALESCE(SUM(CASE WHEN d.doc_type='sales_return' THEN d.total_amt ELSE 0 END),0) AS ret_amt,
+                       COALESCE(SUM(CASE WHEN d.doc_type='outbound' THEN d.cost_total ELSE 0 END),0) AS out_cost,
+                       COALESCE(SUM(CASE WHEN d.doc_type='sales_return' THEN d.cost_total ELSE 0 END),0) AS ret_cost
+                FROM documents d
+                LEFT JOIN partners p ON p.name=d.partner_name AND p.kind IN ('customer','both')
+                WHERE d.status='confirmed' AND d.doc_type IN ('outbound','sales_return'){date_sql}
+                GROUP BY 1
+                ORDER BY (out_amt - ret_amt) DESC
+                """
+                rows = con.execute(sql, args).fetchall()
+            total_amt = sum(
+                float(sales_pure_kpi(
+                    outbound_amt=float(r["out_amt"] or 0),
+                    sales_return_amt=float(r["ret_amt"] or 0),
+                    outbound_cost=float(r["out_cost"] or 0),
+                    sales_return_cost=float(r["ret_cost"] or 0),
+                )["sales_amt"])
+                for r in rows
+            ) or 1.0
+            out = []
+            for r in rows:
+                k = sales_pure_kpi(
+                    outbound_amt=float(r["out_amt"] or 0),
+                    sales_return_amt=float(r["ret_amt"] or 0),
+                    outbound_cost=float(r["out_cost"] or 0),
+                    sales_return_cost=float(r["ret_cost"] or 0),
+                )
+                amt = float(k["sales_amt"])
+                gross = float(k["gross_profit"])
+                out.append({
+                    "name": r["dim_key"],
+                    "partner_category": r["dim_key"],
+                    "sales_count": int(r["sales_count"] or 0),
+                    "qty": float(r["qty"] or 0),
+                    "out_qty": float(r["out_qty"] or 0),
+                    "ret_qty": float(r["ret_qty"] or 0),
+                    "out_amt": float(r["out_amt"] or 0),
+                    "ret_amt": float(r["ret_amt"] or 0),
+                    "sales_amt": amt,
+                    "sales_cost": float(k["sales_cost"]),
+                    "gross_profit": gross,
+                    "margin_pct": round(gross / amt * 100.0, 2) if abs(amt) > 0.005 else 0.0,
+                    "share_pct": round(100.0 * amt / total_amt, 2),
+                })
+            return out
         else:
             with self._conn() as con:
                 sql = f"""
@@ -4443,9 +4501,13 @@ class ErpStore:
         return out
 
     def sales_report(
-        self, kind: str = "daily", *, period: str = "month", limit: int = 500
+        self, kind: str = "daily", *, period: str = "month", limit: int = 500,
+        biz_type: str = "", granularity: str = "day",
     ) -> dict[str, Any]:
-        """销售类报表（对齐管家婆：日报 / 排行 / 明细，不再互相借用同一薄页）。"""
+        """销售类报表（对齐管家婆：日报 / 排行 / 明细，不再互相借用同一薄页）。
+        - biz_type: ""=全部, "wholesale"=批发, "retail"=零售
+        - granularity: "day"|"week"|"month"|"quarter"|"year" 聚合粒度
+        """
         kind = (kind or "daily").strip().lower()
         if kind in {"r_sales_daily", "day", "日报"}:
             kind = "daily"
@@ -4466,9 +4528,33 @@ class ErpStore:
                 if d0 and d1:
                     where += " AND d.doc_date>=? AND d.doc_date<=?"
                     args.extend([d0, d1])
+                # 批发/零售业务过滤（列不存在时跳过，保留全部数据）
+                biz_map = {"wholesale": "wholesale", "retail": "retail"}
+                has_biz_col = False
+                if biz_type in biz_map:
+                    try:
+                        con.execute("SELECT biz_type FROM documents LIMIT 0")
+                        has_biz_col = True
+                    except Exception:  # noqa: BLE001
+                        pass
+                if biz_type in biz_map and has_biz_col:
+                    where += " AND COALESCE(d.biz_type,'') = ?"
+                    args.append(biz_map[biz_type])
+                # 聚合粒度
+                gran = granularity or "day"
+                if gran == "week":
+                    day_expr = "STRFTIME('%Y-W%W', d.doc_date)"
+                elif gran == "month":
+                    day_expr = "STRFTIME('%Y-%m', d.doc_date)"
+                elif gran == "quarter":
+                    day_expr = "STRFTIME('%Y', d.doc_date) || '-Q' || CAST((CAST(STRFTIME('%m', d.doc_date) AS INTEGER)+2)/3 AS TEXT)"
+                elif gran == "year":
+                    day_expr = "STRFTIME('%Y', d.doc_date)"
+                else:
+                    day_expr = "d.doc_date"
                 rows = con.execute(
                     f"""
-                    SELECT d.doc_date AS day,
+                    SELECT {day_expr} AS day,
                            SUM(CASE WHEN d.doc_type='outbound' THEN 1 ELSE 0 END) AS out_cnt,
                            SUM(CASE WHEN d.doc_type='sales_return' THEN 1 ELSE 0 END) AS ret_cnt,
                            ROUND(SUM(CASE WHEN d.doc_type='outbound' THEN d.total_qty ELSE 0 END), 4) AS out_qty,
@@ -4479,8 +4565,8 @@ class ErpStore:
                            ROUND(SUM(CASE WHEN d.doc_type='sales_return' THEN d.cost_total ELSE 0 END), 2) AS ret_cost
                     FROM documents d
                     WHERE {where}
-                    GROUP BY d.doc_date
-                    ORDER BY d.doc_date DESC
+                    GROUP BY day
+                    ORDER BY day DESC
                     LIMIT ?
                     """,
                     (*args, limit),
@@ -4516,6 +4602,8 @@ class ErpStore:
                         "sales_amt": round(sales, 2),
                         "cost": round(cost, 2),
                         "gross_profit": round(gross, 2),
+                        "ar": round(sales, 2),  # 应收=实际销售金额
+                        "profit": round(gross, 2),  # 利润=毛利（暂不考虑费用分摊）
                     }
                 )
             return {
@@ -4523,6 +4611,8 @@ class ErpStore:
                 "kind": "daily",
                 "title": "销售日报",
                 "period": period,
+                "biz_type": biz_type or "",
+                "granularity": granularity or "day",
                 "date_from": d0,
                 "date_to": d1,
                 "note": f"{basis}。{SALES_PURE_FORMULA_ZH}",
@@ -4941,6 +5031,29 @@ class ErpStore:
                 + (" ⚠销售成本尚未同步，利润偏高，勿当正式决算。" if cost_missing else "")
                 + " 进销存口径，非完整会计准则总账利润表。"
             )
+            # 管家婆收入/支出占比分析：按业务分类拆分明细
+            income_items = [
+                {"label": "主营业务收入", "amt": round(sales_gross - sales_return, 2)},
+                {"label": "其他业务收入", "amt": round(other_in_amt, 2)},
+                {"label": "付款优惠", "amt": 0},
+                {"label": "营业外收入", "amt": round(other_income, 2)},
+                {"label": "商品类收入", "amt": 0},
+            ]
+            income_total = round(sum(x["amt"] for x in income_items), 2) or 1
+            for x in income_items:
+                x["pct"] = round(x["amt"] / income_total * 100, 2)
+            expense_items = [
+                {"label": "主营业务成本", "amt": round(cost, 2)},
+                {"label": "财务费用", "amt": round(expense, 2)},
+                {"label": "收款优惠", "amt": 0},
+                {"label": "积分支付", "amt": 0},
+                {"label": "储值赠送", "amt": 0},
+                {"label": "其他", "amt": 0},
+            ]
+            expense_total = round(sum(x["amt"] for x in expense_items), 2) or 1
+            for x in expense_items:
+                x["pct"] = round(x["amt"] / expense_total * 100, 2)
+
             return {
                 "ok": True,
                 "kind": "pl",
@@ -4955,6 +5068,8 @@ class ErpStore:
                 "cost_missing": cost_missing,
                 "basis": "confirmed_only",
                 "rows": rows,
+                "income_items": income_items,
+                "expense_items": expense_items,
                 "kpis": {
                     "profit": round(income_curr_add - expense_curr_add, 2),
                     "income": round(income_curr_add, 2),
