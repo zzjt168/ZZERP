@@ -39,6 +39,8 @@ PYTHONPATH=. python -m zezong.sim_pollution list
 
 `python -m zezong.cutover_smoke` → **全绿**（结束自动清污染）。
 
+2026-07-27 复核订单执行表 600 张：硬伤 0；历史多单位导致的 50 万/6.08 万假超转已按同 SKU 金额比例折回订单单位。仍保留 1 张真实超收警告 `JHDD2606020004`（4025→5025）供采购人工核查。
+
 ## 分数（诚实）
 
 | 维度 | 分 | 含义 |
