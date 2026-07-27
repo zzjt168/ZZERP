@@ -458,8 +458,26 @@
         </div>
       </section>
 
-      <!-- 业务员编辑弹窗（管家婆字段） -->
-      <div class="modal-mask" id="spEditMask" style="display:none" aria-hidden="true">
+      <!-- 单据分享给朋友（对齐管家婆） -->
+      <div class="modal-mask" id="docShareMask" style="display:none" aria-hidden="true">
+        <div class="modal-card doc-share-modal">
+          <div class="modal-hd">
+            <strong>分享给朋友</strong>
+            <button type="button" class="icon-btn" id="btnDocShareClose" aria-label="关闭">✕</button>
+          </div>
+          <p class="doc-share-tip">复制并粘贴链接到微信或钉钉的电脑端</p>
+          <div class="doc-share-link-box">
+            <div class="doc-share-link-lab">链接</div>
+            <div class="doc-share-link-text" id="docSharePreview">—</div>
+          </div>
+          <label class="doc-share-note-lab">
+            <textarea id="docShareNote" maxlength="50" rows="2" placeholder="我还想捎句话~"></textarea>
+            <span class="doc-share-count" id="docShareCount">0/50</span>
+          </label>
+          <button type="button" class="btn-share-copy" id="btnDocShareCopy">复制链接及内容</button>
+        </div>
+      </div>
+
         <div class="modal-card" style="width:min(520px,100%)">
           <div class="modal-hd">
             <strong id="spEditTitle">业务员</strong>
@@ -1027,7 +1045,10 @@
     });
     $('qsProduct').value = '';
     $('qsQty').value = '1';
-    if ($('qsUnit')) $('qsUnit').innerHTML = buildUnitOptions([{ unit_name: 'PCS', rate: 1, is_base: 1 }]);
+    // 保留当前单位下拉选项，方便连续添加同类商品；不清空为只有 PCS
+    if ($('qsUnit') && units && units.length) {
+      $('qsUnit').innerHTML = buildUnitOptions(units, unit);
+    }
     renderQsCart();
     toast('已加入 · ' + warehouse);
   }
@@ -3465,8 +3486,78 @@
           <div class="sa-kpi"><div class="lab">应收</div><div class="val">${money(amt)}</div><div class="sub">${periodLabelZh(usePeriod)}</div></div>
           <div class="sa-kpi sa-kpi--gross"><div class="lab">利润</div><div class="val">${money(gross)}</div><div class="sub">${periodLabelZh(usePeriod)}</div></div>
           <div class="sa-kpi"><div class="lab">销售笔数</div><div class="val">${Number(bills || 0).toLocaleString('zh-CN')}</div><div class="sub">退货 ${(k.return_count || 0)} 单</div></div>`;
-          // 概况页无需侧栏排行（数据需走维度查询），侧栏隐藏
-          if (rank) rank.style.display = 'none';
+          // 概况页客户分类排行侧栏（P2-2）：异步获取 partner_category 数据
+          if (rank) {
+            rank.style.display = '';
+            rank.innerHTML = '<div style="padding:12px;color:#94a3b8;font-size:12px">加载排行...</div>';
+            (async () => {
+              try {
+                const catJ = await api('/api/erp/analysis?kind=sales&period=' + encodeURIComponent(usePeriod) + '&dim=partner_category');
+                const catRows = (catJ && catJ.rows) ? catJ.rows : [];
+                if (!catRows.length) { if (rank) { rank.style.display = 'none'; rank.innerHTML = ''; } return; }
+                if (!rank) return;
+                reportSaRankMetric = reportSaRankMetric || 'sales_amt';
+                const metric = reportSaRankMetric;
+                const ranked = catRows
+                  .map((r) => ({ r, v: Number(metric === 'qty' ? (r.qty || 0) : (metric === 'gross_profit' ? (r.gross_profit || 0) : (r.sales_amt || 0))) }))
+                  .filter((x) => x.v > 0)
+                  .sort((a, b) => b.v - a.v)
+                  .slice(0, 5);
+                if (!ranked.length) { rank.style.display = 'none'; rank.innerHTML = ''; return; }
+                const maxV = Math.max(...ranked.map((x) => x.v), 1);
+                rank.innerHTML = `
+                  <div class="sa-rank-hd">
+                    <h4>客户分类排行榜</h4>
+                    <div class="sa-rank-metrics" id="reportSaRankMetrics">
+                      <button type="button" data-sa-metric="sales_amt" class="${metric === 'sales_amt' ? 'on' : ''}">实际销售金额</button>
+                      <button type="button" data-sa-metric="qty" class="${metric === 'qty' ? 'on' : ''}">实际销售数量</button>
+                      <button type="button" data-sa-metric="gross_profit" class="${metric === 'gross_profit' ? 'on' : ''}">销售毛利</button>
+                    </div>
+                  </div>
+                  ${ranked.map((x, i) => {
+                    const name = x.r.name || x.r.partner_category || '—';
+                    const pct = Math.max(4, Math.round(x.v / maxV * 100));
+                    const valStr = metric === 'qty'
+                      ? Number(x.v).toLocaleString('zh-CN', { maximumFractionDigits: 2 })
+                      : ('¥' + money(x.v));
+                    return '<div class="sa-bar-row">'
+                      + '<span class="sa-bar-i">' + (i + 1) + '</span>'
+                      + '<div class="sa-bar-name" title="' + name + '">' + name + '</div>'
+                      + '<div class="sa-bar-track"><div class="sa-bar-fill" style="width:' + pct + '%"></div></div>'
+                      + '<div class="sa-bar-amt">' + valStr + '</div>'
+                      + '</div>';
+                  }).join('')}`;
+                const metricsEl = rank.querySelector('#reportSaRankMetrics');
+                if (metricsEl) {
+                  metricsEl.onclick = (e) => {
+                    const b = e.target.closest('button[data-sa-metric]');
+                    if (!b) return;
+                    reportSaRankMetric = b.dataset.saMetric || 'sales_amt';
+                    // 重新渲染排行
+                    const m = reportSaRankMetric;
+                    const reRanked = catRows
+                      .map((r) => ({ r, v: Number(m === 'qty' ? (r.qty || 0) : (m === 'gross_profit' ? (r.gross_profit || 0) : (r.sales_amt || 0))) }))
+                      .filter((x) => x.v > 0)
+                      .sort((a, b) => b.v - a.v)
+                      .slice(0, 5);
+                    if (!reRanked.length || !rank) return;
+                    const max = Math.max(...reRanked.map((x) => x.v), 1);
+                    const bars = rank.querySelectorAll('.sa-bar-row');
+                    reRanked.forEach((x, i) => {
+                      const br = bars[i]; if (!br) return;
+                      const fill = br.querySelector('.sa-bar-fill'); if (fill) fill.style.width = Math.max(4, Math.round(x.v / max * 100)) + '%';
+                      const amtEl = br.querySelector('.sa-bar-amt'); if (amtEl) amtEl.textContent = m === 'qty' ? Number(x.v).toLocaleString('zh-CN', {maximumFractionDigits: 2}) : ('¥' + money(x.v));
+                    });
+                    if (rank) {
+                      rank.querySelectorAll('button[data-sa-metric]').forEach((btn) => {
+                        btn.classList.toggle('on', btn.dataset.saMetric === m);
+                      });
+                    }
+                  };
+                }
+              } catch (_) { if (rank) rank.style.display = 'none'; }
+            })();
+          }
         } else {
           kpis.style.display = 'none';
           kpis.innerHTML = '';
@@ -4081,54 +4172,124 @@
     const id = r.id;
     const phase = orderListPhase(r);
     const genLab = listType === 'po' ? '生成进货单' : '生成销售单';
-    const canGen = phase === 'posted' && r.can_convert !== false
-      && !['已完成', '全部调用'].includes(String(r.gjp_state || ''));
     const canWrite = canWriteDocType(listType);
-    // 对齐管家婆：不同状态主按钮 + 更多菜单不同
-    let primary = '';
+    // 管家婆铁律：操作栏固定 3 钮 —— [主1] [主2] [更多]
+    let btn1 = '';
+    let btn2 = '';
     let moreItems = '';
     if (phase === 'draft') {
-      // 图2：过账 · 编辑 · 更多(导出/打印/复制/删除/详情)
-      if (canWrite) {
-        primary += `<button type="button" class="link doc-post" data-id="${id}">过账</button>`;
-        primary += `<button type="button" class="link doc-edit" data-id="${id}">编辑</button>`;
-      }
+      // 图2：过账 · 编辑 · 更多（导出/打印/复制单据/删除/分享/详情）
+      btn1 = `<button type="button" class="link doc-post" data-id="${id}">过账</button>`;
+      btn2 = `<button type="button" class="link doc-edit" data-id="${id}">编辑</button>`;
       moreItems = `
         <button type="button" data-act="export" data-id="${id}">导出</button>
         <button type="button" data-act="print" data-id="${id}">打印</button>
         <button type="button" data-act="copy" data-id="${id}">复制单据</button>
-        ${canWrite ? `<button type="button" data-act="force-delete" data-id="${id}">删除</button>` : ''}
+        <button type="button" data-act="force-delete" data-id="${id}">删除</button>
+        <button type="button" data-act="share" data-id="${id}">分享</button>
         <button type="button" data-act="open" data-id="${id}">详情</button>`;
     } else if (phase === 'posted') {
-      // 图4：生成进货单 · 打印 · 更多(导出/撤回/复制/强制删除/详情/强制完成)
-      if (canGen && canWriteDocType(listType === 'po' ? 'inbound' : 'outbound')) {
-        primary += `<button type="button" class="link doc-gen" data-id="${id}">${genLab}</button>`;
-      }
-      primary += `<button type="button" class="link doc-print" data-id="${id}">打印</button>`;
+      // 图4：生成进货单 · 打印 · 更多（导出/分享/撤回/复制单据/强制删除/详情/强制完成）
+      btn1 = `<button type="button" class="link doc-gen" data-id="${id}">${genLab}</button>`;
+      btn2 = `<button type="button" class="link doc-print" data-id="${id}">打印</button>`;
       moreItems = `
         <button type="button" data-act="export" data-id="${id}">导出</button>
-        ${canWrite ? `<button type="button" data-act="recall" data-id="${id}">撤回</button>` : ''}
+        <button type="button" data-act="share" data-id="${id}">分享</button>
+        <button type="button" data-act="recall" data-id="${id}">撤回</button>
         <button type="button" data-act="copy" data-id="${id}">复制单据</button>
-        ${canWrite ? `<button type="button" data-act="force-delete" data-id="${id}">强制删除</button>` : ''}
+        <button type="button" data-act="force-delete" data-id="${id}">强制删除</button>
         <button type="button" data-act="open" data-id="${id}">详情</button>
-        ${canWrite ? `<button type="button" data-act="force-complete" data-id="${id}">强制完成</button>` : ''}`;
+        <button type="button" data-act="force-complete" data-id="${id}">强制完成</button>`;
     } else {
-      // 图3 已完成：打印 · 更多(导出/撤回/复制/强制删除/详情)
-      primary += `<button type="button" class="link doc-print" data-id="${id}">打印</button>`;
+      // 图3 已完成：打印 · 分享 · 更多（导出/撤回/复制单据/强制删除/详情）
+      btn1 = `<button type="button" class="link doc-print" data-id="${id}">打印</button>`;
+      btn2 = `<button type="button" class="link doc-share" data-id="${id}">分享</button>`;
       moreItems = `
         <button type="button" data-act="export" data-id="${id}">导出</button>
-        ${canWrite ? `<button type="button" data-act="recall" data-id="${id}">撤回</button>` : ''}
+        <button type="button" data-act="recall" data-id="${id}">撤回</button>
         <button type="button" data-act="copy" data-id="${id}">复制单据</button>
-        ${canWrite ? `<button type="button" data-act="force-delete" data-id="${id}">强制删除</button>` : ''}
+        <button type="button" data-act="force-delete" data-id="${id}">强制删除</button>
         <button type="button" data-act="open" data-id="${id}">详情</button>`;
     }
+    // 无写权限时仍显示三钮（对齐管家婆观感），点下去再提示
+    void canWrite;
     return `<span class="doc-ops">
-      ${primary}
+      ${btn1}${btn2}
       <span class="doc-more-wrap">
         <button type="button" class="link doc-more-btn">更多</button>
         <div class="doc-more-menu" hidden>${moreItems}</div>
       </span>
     </span>`;
+  }
+
+  let _docSharePayload = null; // { preview, url, brand }
+
+  function companyPlainName() {
+    const raw = (($('companyName') && $('companyName').textContent) || '').trim();
+    return raw.replace(/^公司名称[：:]\s*/, '') || '海南润邦电子有限公司';
+  }
+
+  function closeDocShareModal() {
+    const mask = $('docShareMask');
+    if (!mask) return;
+    mask.style.display = 'none';
+    mask.setAttribute('aria-hidden', 'true');
+    _docSharePayload = null;
+  }
+
+  function openDocShareModal(payload) {
+    _docSharePayload = payload;
+    const mask = $('docShareMask');
+    if (!mask) return;
+    $('docSharePreview').textContent = payload.preview || '—';
+    const note = $('docShareNote');
+    if (note) note.value = '';
+    if ($('docShareCount')) $('docShareCount').textContent = '0/50';
+    mask.style.display = 'flex';
+    mask.setAttribute('aria-hidden', 'false');
+  }
+
+  async function shareDocById(id) {
+    const base_url = location.origin;
+    const j = await api('/api/erp/docs/share', {
+      method: 'POST',
+      body: JSON.stringify({ id, base_url }),
+    });
+    if (!j.ok) {
+      toast(j.error || '分享失败', 'err');
+      return;
+    }
+    openDocShareModal({
+      preview: j.preview || '',
+      url: j.url || (base_url + '/share/' + (j.token || '')),
+      brand: j.brand || '泽众智管',
+      doc_no: j.doc_no || '',
+    });
+  }
+
+  async function copyDocShareContent() {
+    if (!_docSharePayload) { toast('请先打开分享', 'err'); return; }
+    const note = (($('docShareNote') && $('docShareNote').value) || '').trim().slice(0, 50);
+    let text = `${_docSharePayload.preview},${_docSharePayload.url}`;
+    if (note) text += ` 他还给你捎了句话：${note}`;
+    text += `【${_docSharePayload.brand || '泽众智管'}】`;
+    const btn = $('btnDocShareCopy');
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      toast('复制成功');
+    } catch (e) {
+      prompt('复制下面内容去分享：', text);
+      toast('请手动复制', 'err');
+    }
   }
 
   async function fetchDocOrToast(id) {
@@ -4264,6 +4425,9 @@
     tbody.querySelectorAll('.doc-print').forEach((b) => {
       b.onclick = () => openDocDetail(Number(b.dataset.id)).then(() => setTimeout(() => window.print(), 400));
     });
+    tbody.querySelectorAll('.doc-share').forEach((b) => {
+      b.onclick = () => shareDocById(Number(b.dataset.id)).catch((e) => toast(e.message || '分享失败', 'err'));
+    });
     tbody.querySelectorAll('.doc-more-btn').forEach((b) => {
       b.onclick = (e) => {
         e.stopPropagation();
@@ -4289,6 +4453,10 @@
           }
           if (act === 'export') {
             await exportOneDocCsv(id);
+            return;
+          }
+          if (act === 'share') {
+            await shareDocById(id);
             return;
           }
           if (act === 'copy') {
@@ -8535,6 +8703,19 @@
   // —— 事件 ——
   $('btnLogin').onclick = () => doLogin().catch((e) => { $('loginErr').textContent = e.message; });
   $('password').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnLogin').click(); });
+  if ($('btnDocShareClose')) $('btnDocShareClose').onclick = () => closeDocShareModal();
+  if ($('btnDocShareCopy')) $('btnDocShareCopy').onclick = () => copyDocShareContent().catch((e) => toast(e.message || '复制失败', 'err'));
+  if ($('docShareNote')) {
+    $('docShareNote').addEventListener('input', () => {
+      const n = ($('docShareNote').value || '').length;
+      if ($('docShareCount')) $('docShareCount').textContent = Math.min(n, 50) + '/50';
+    });
+  }
+  if ($('docShareMask')) {
+    $('docShareMask').addEventListener('click', (e) => {
+      if (e.target === $('docShareMask')) closeDocShareModal();
+    });
+  }
   $('btnLogout').onclick = () => logout();
   $('btnMenu').onclick = () => {
     if (!isPhoneShell()) return; // 大屏侧栏固定，不收起

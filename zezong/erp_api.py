@@ -1022,6 +1022,20 @@ def handle_erp_post(
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": str(e)}
 
+    if path == "/api/erp/docs/share":
+        try:
+            from .doc_share import create_doc_share
+
+            doc_id = int(body.get("id") or 0)
+            # 登录即可分享（只读链路）
+            store.get_document(doc_id)
+            base_url = str(body.get("base_url") or "").strip()
+            return create_doc_share(
+                store, doc_id, user=user, cfg=cfg, base_url=base_url
+            )
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
     if path == "/api/erp/docs/recall":
         try:
             doc_id = int(body.get("id") or 0)

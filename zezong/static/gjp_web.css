@@ -1505,6 +1505,30 @@ table.gjp .gjp-row-acts .link-red:last-child { margin-right: 0; }
   display: flex; justify-content: space-between; align-items: center;
   margin-bottom: 10px; border-bottom: 1px solid var(--gjp-line); padding-bottom: 8px;
 }
+
+/* 分享给朋友（对齐管家婆） */
+.doc-share-modal { width: min(420px, 92vw); max-width: 420px; padding: 16px 18px 18px; }
+.doc-share-tip { margin: 0 0 12px; color: #64748b; font-size: 13px; line-height: 1.5; }
+.doc-share-link-box {
+  background: #f3f4f6; border-radius: 6px; padding: 12px 14px; margin-bottom: 12px;
+}
+.doc-share-link-lab { font-size: 12px; color: #94a3b8; margin-bottom: 6px; }
+.doc-share-link-text { font-size: 14px; color: #1f2937; line-height: 1.55; word-break: break-all; }
+.doc-share-note-lab { display: block; position: relative; margin-bottom: 14px; }
+.doc-share-note-lab textarea {
+  width: 100%; border: 1px solid var(--gjp-line); border-radius: 6px;
+  padding: 10px 12px 24px; resize: vertical; min-height: 64px; font: inherit;
+}
+.doc-share-count {
+  position: absolute; right: 10px; bottom: 8px; font-size: 12px; color: #94a3b8;
+}
+.btn-share-copy {
+  display: inline-block; border: none; border-radius: 6px; cursor: pointer;
+  background: #e11d48; color: #fff; font-weight: 600; font-size: 15px;
+  padding: 11px 22px; min-width: 160px;
+}
+.btn-share-copy:disabled { opacity: 0.65; cursor: wait; }
+
 .post-perm-meta {
   display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px;
 }

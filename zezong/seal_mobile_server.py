@@ -95,9 +95,9 @@ class SealMobileHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
-    def _html(self, html: str) -> None:
+    def _html(self, html: str, code: int = 200) -> None:
         raw = html.encode("utf-8")
-        self.send_response(200)
+        self.send_response(int(code) or 200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
@@ -150,6 +150,35 @@ class SealMobileHandler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path in {"/", "/index.html", "/web", "/web/"}:
             self._html(load_index_html())
+            return
+        # 单据分享只读页（无需登录 · 对齐管家婆 nwx share）
+        if u.path.startswith("/share/"):
+            token = unquote(u.path[len("/share/") :].strip("/").split("/")[0])
+            try:
+                from .doc_share import get_share, share_page_html
+                from .erp_store import ErpStore
+
+                share = get_share(ErpStore(_cfg()), token)
+                if not share:
+                    self._html("<h1>分享链接无效或已失效</h1>", code=404)
+                    return
+                self._html(share_page_html(share))
+            except Exception as e:  # noqa: BLE001
+                self._html(f"<h1>分享页异常</h1><p>{e}</p>", code=500)
+            return
+        if u.path.startswith("/api/share/"):
+            token = unquote(u.path[len("/api/share/") :].strip("/").split("/")[0])
+            try:
+                from .doc_share import get_share
+                from .erp_store import ErpStore
+
+                share = get_share(ErpStore(_cfg()), token)
+                if not share:
+                    self._json(404, {"ok": False, "error": "分享链接无效或已失效"})
+                    return
+                self._json(200, {"ok": True, "share": share})
+            except Exception as e:  # noqa: BLE001
+                self._json(500, {"ok": False, "error": str(e)})
             return
         if u.path in {"/m", "/mobile", "/m/", "/seal", "/seal/"}:
             # /seal = 合同盖章独立 App 入口（同手机壳 + app=seal）
