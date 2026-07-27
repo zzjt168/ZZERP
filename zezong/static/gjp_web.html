@@ -3924,15 +3924,109 @@
         <td>${stock.toLocaleString('zh-CN')}</td>
         <td>${r.status_text || (Number(r.is_stop) ? '停用' : '启用')}</td>
         <td class="goods-ops">
-          <button type="button" data-edit="${r.id}">编辑</button>
-          <button type="button" data-more="${r.id}">更多</button>
+          <button type="button" class="link" data-edit="${r.id}">编辑</button>
+          <span class="goods-more-wrap">
+            <button type="button" class="link goods-more-btn" data-more="${r.id}">更多</button>
+            <div class="goods-more-menu" hidden>
+              <button type="button" data-act="copy" data-id="${r.id}">复制</button>
+              <button type="button" data-act="share" data-id="${r.id}">分享</button>
+              <button type="button" data-act="toggle-stop" data-id="${r.id}" data-stop="${Number(r.is_stop || 0)}">${Number(r.is_stop) ? '启用' : '停用'}</button>
+              <button type="button" data-act="detail" data-id="${r.id}">详情</button>
+              <button type="button" data-act="delete" data-id="${r.id}" class="danger">删除</button>
+            </div>
+          </span>
         </td>`;
       tb.appendChild(tr);
     });
     tb.querySelectorAll('[data-edit]').forEach((el) => {
       el.onclick = () => openGoodsEdit(Number(el.dataset.edit));
     });
+    tb.querySelectorAll('.goods-more-btn').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const menu = b.parentElement.querySelector('.goods-more-menu');
+        const wasOpen = menu && !menu.hidden;
+        document.querySelectorAll('.goods-more-menu').forEach((m) => { m.hidden = true; });
+        if (menu) menu.hidden = !!wasOpen;
+      };
+    });
+    tb.querySelectorAll('.goods-more-menu button').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const id = Number(b.dataset.id);
+        const act = b.dataset.act;
+        b.closest('.goods-more-menu').hidden = true;
+        goodsMoreAction(id, act, Number(b.dataset.stop || 0));
+      };
+    });
     renderGoodsPager();
+  }
+
+  async function goodsMoreAction(id, act, curStop) {
+    try {
+      if (act === 'detail' || act === 'edit') {
+        await openGoodsEdit(id);
+        return;
+      }
+      if (act === 'share') {
+        const j = await api('/api/erp/products/' + id);
+        const p = (j && j.product) || j || {};
+        const text = `${p.sku || ''} ${p.name || ''}`.trim();
+        try {
+          await navigator.clipboard.writeText(text);
+          toast('已复制货号品名，可粘贴分享');
+        } catch (_) {
+          prompt('复制以下内容分享：', text);
+        }
+        return;
+      }
+      if (act === 'toggle-stop') {
+        const j0 = await api('/api/erp/products/' + id);
+        if (!j0.ok && !j0.product && !j0.id) {
+          toast((j0 && j0.error) || '读商品失败', 'err');
+          return;
+        }
+        const p = j0.product || j0;
+        const next = curStop ? 0 : 1;
+        if (!curStop && !confirm(`停用商品「${p.name || p.sku}」？停用后默认列表不显示。`)) return;
+        const body = { ...p, id: Number(p.id || id), is_stop: next };
+        const j = await api('/api/erp/products', { method: 'POST', body: JSON.stringify(body) });
+        if (!j.ok) { toast(j.error || '保存失败', 'err'); return; }
+        toast(next ? '已停用' : '已启用');
+        loadGoods();
+        return;
+      }
+      if (act === 'copy') {
+        const j0 = await api('/api/erp/products/' + id);
+        const p = (j0 && j0.product) || j0;
+        if (!p || !(p.id || p.sku)) { toast((j0 && j0.error) || '读商品失败', 'err'); return; }
+        const copy = JSON.parse(JSON.stringify(p));
+        copy.id = 0;
+        copy.sku = String(p.sku || 'SKU') + '-COPY';
+        copy.name = String(p.name || '') + '（复制）';
+        copy.gjp_id = null;
+        copy.stock_qty = 0;
+        copy.is_stop = 0;
+        goodsEditDraft = copy;
+        ensureTab('goods_edit', '新增商品');
+        showTab('goods_edit');
+        renderGoodsEdit();
+        toast('已复制为新稿，改货号后保存');
+        return;
+      }
+      if (act === 'delete') {
+        if (!confirm('确定删除该商品？有库存或业务关联时将拒绝删除。')) return;
+        const j = await api('/api/erp/products/delete', {
+          method: 'POST',
+          body: JSON.stringify({ id }),
+        });
+        if (!j.ok) { toast(j.error || '删除失败', 'err'); return; }
+        toast('已删除');
+        loadGoods();
+      }
+    } catch (err) {
+      toast(err.message || '操作失败', 'err');
+    }
   }
 
   function emptyGoodsDraft() {
@@ -7564,7 +7658,7 @@
     };
   }
   document.addEventListener('click', () => {
-    document.querySelectorAll('.doc-more-menu').forEach((m) => { m.hidden = true; });
+    document.querySelectorAll('.doc-more-menu, .goods-more-menu').forEach((m) => { m.hidden = true; });
   });
   if ($('btnQuickSaleFocus')) $('btnQuickSaleFocus').onclick = () => {
     ensureTab('home', '我的工作台'); showTab('home');

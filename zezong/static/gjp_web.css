@@ -691,6 +691,20 @@ table.gjp .gjp-row-acts .link-red:last-child { margin-right: 0; }
 .doc-more-menu button:hover { background: #f1f5f9; }
 .doc-more-menu button:disabled { color: #94a3b8; cursor: default; }
 .doc-more-menu button:disabled:hover { background: none; }
+.goods-more-wrap { position: relative; display: inline-block; vertical-align: middle; }
+.goods-more-menu {
+  position: absolute; right: 0; top: 100%; z-index: 50;
+  min-width: 128px; background: #fff; border: 1px solid #e2e8f0;
+  border-radius: 6px; box-shadow: 0 8px 24px rgba(15,23,42,.12);
+  padding: 4px 0; margin-top: 4px;
+}
+.goods-more-menu[hidden] { display: none !important; }
+.goods-more-menu button {
+  display: block; width: 100%; text-align: left; border: none; background: none;
+  padding: 7px 12px; font-size: 0.82rem; color: #0f172a; cursor: pointer;
+}
+.goods-more-menu button:hover { background: #f1f5f9; }
+.goods-more-menu button.danger { color: #b91c1c; }
 .goods-layout { display: flex; gap: 12px; min-height: 420px; }
 .cat-side {
   width: 220px; flex-shrink: 0; background: #fff;

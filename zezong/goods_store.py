@@ -504,6 +504,34 @@ class GoodsStore:
                 )
         return self.get_product(pid)
 
+    def delete_product(self, product_id: int) -> dict[str, Any]:
+        """删除商品：有库存或单据引用则拒绝（对齐管家婆「有业务不能乱删」）。"""
+        pid = int(product_id)
+        with self._conn() as con:
+            row = con.execute("SELECT id, sku, name, COALESCE(stock_qty,0) AS stock_qty FROM products WHERE id=?", (pid,)).fetchone()
+            if not row:
+                raise KeyError(f"商品不存在: {pid}")
+            inv = con.execute(
+                "SELECT COALESCE(SUM(qty),0) AS q FROM inventory WHERE product_id=?",
+                (pid,),
+            ).fetchone()
+            stock = float(inv["q"] if inv else 0) or float(row["stock_qty"] or 0)
+            if abs(stock) > 0.0001:
+                raise ValueError(f"库存不为 0（{stock}），不能删除。可先停用。")
+            used = con.execute(
+                "SELECT COUNT(*) AS n FROM document_lines WHERE product_id=? OR sku=?",
+                (pid, str(row["sku"] or "")),
+            ).fetchone()
+            if int(used["n"] or 0) > 0:
+                raise ValueError("已有单据引用该商品，不能删除。可先停用。")
+            con.execute("DELETE FROM product_units WHERE product_id=?", (pid,))
+            con.execute("DELETE FROM product_prices WHERE product_id=?", (pid,))
+            con.execute("DELETE FROM product_bounds WHERE product_id=?", (pid,))
+            con.execute("DELETE FROM product_stock_wh WHERE product_id=?", (pid,))
+            con.execute("DELETE FROM inventory WHERE product_id=?", (pid,))
+            con.execute("DELETE FROM products WHERE id=?", (pid,))
+        return {"ok": True, "id": pid, "sku": row["sku"], "name": row["name"]}
+
     def get_product(self, product_id: int) -> dict[str, Any]:
         with self._conn() as con:
             row = con.execute("SELECT * FROM products WHERE id=?", (product_id,)).fetchone()

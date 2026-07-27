@@ -1312,6 +1312,18 @@ def handle_erp_post(
         except (ValueError, KeyError) as e:
             return {"ok": False, "error": str(e)}
 
+    if path == "/api/erp/products/delete":
+        from .erp_rbac import has_perm
+
+        if not (has_perm(user, "erp.products.write") or has_perm(user, "erp.archives.write")):
+            return {"ok": False, "error": "无商品建档权限", "need": "erp.products.write"}
+        try:
+            data = _goods(cfg).delete_product(int(body.get("id") or 0))
+            data["user"] = user
+            return data
+        except (ValueError, KeyError, TypeError) as e:
+            return {"ok": False, "error": str(e)}
+
     if path == "/api/erp/gjp/goods_categories":
         denied = require_perm(user, "erp.gjp.sync")
         if denied:
