@@ -241,6 +241,12 @@ class ErpStore:
         ):
             if col not in line_cols:
                 con.execute(f"ALTER TABLE document_lines ADD COLUMN {col} {decl}")
+        # 往来：客户分类名（对齐管家婆销售分析「客户分类」列）
+        partner_cols = {r[1] for r in con.execute("PRAGMA table_info(partners)").fetchall()}
+        if "category" not in partner_cols:
+            con.execute("ALTER TABLE partners ADD COLUMN category TEXT NOT NULL DEFAULT '未分类'")
+        if "class_id" not in partner_cols:
+            con.execute("ALTER TABLE partners ADD COLUMN class_id TEXT")
         # 库存仓维度移动加权成本
         inv_cols = {r[1] for r in con.execute("PRAGMA table_info(inventory)").fetchall()}
         if inv_cols and "avg_cost" not in inv_cols:
@@ -4295,9 +4301,16 @@ class ErpStore:
                         sp = "(未填)"
                     sp_receipt_map[sp] = sp_receipt_map.get(sp, 0.0) + s
         bal_map: dict[str, float] = {}
+        cat_map: dict[str, str] = {}
         if dim == "partner":
             for b in self.partner_balances("customer"):
                 bal_map[str(b.get("name") or "")] = float(b.get("balance") or 0)
+            with self._conn() as con:
+                for pr in con.execute(
+                    "SELECT name, COALESCE(NULLIF(TRIM(category),''), '未分类') AS cat "
+                    "FROM partners WHERE kind IN ('customer','both')"
+                ).fetchall():
+                    cat_map[str(pr["name"] or "")] = str(pr["cat"] or "未分类")
         out = []
         for r in rows:
             k = sales_pure_kpi(
@@ -4316,6 +4329,7 @@ class ErpStore:
             row = {
                 label: name,
                 "name": name,
+                "partner_category": cat_map.get(name, "未分类") if dim == "partner" else None,
                 "sales_count": int(r["sales_count"] or 0),
                 "qty": float(r["qty"] or 0),
                 "out_qty": float(r["out_qty"] or 0),
