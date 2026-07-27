@@ -33,7 +33,7 @@
 | P1 | 其他费用单 | **详情 100%**（`/apc/bill/feebill/detail`；科目+账户行；列表 report 待钉） |
 | P1 | 其他入/出库 | **已灌满 100%**（104+113）；详情 `otherinbill`/`otheroutbill` |
 | P2 | 移仓/盘点/调整 | **已灌满 100%**（10+2+12）；详情 `transbill` / `checkstockbill` / `stockadjustbill` |
-| P2 | 报表 | 菜单部分 live，数据待镜像 |
+| P2 | 报表 | **推进中** · 真路由+深挖见 `docs/GJP_1TO1_BATTLE_PLAN.md`；销售分析/日报列对齐管家婆 deep 表头 |
 
 ## 阶段二（后面做）：一键吸收管家婆新数据 → 公司应用
 

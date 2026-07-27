@@ -4180,6 +4180,8 @@ class ErpStore:
                         "name": r["product_name"],
                         "sales_count": int(r["sales_count"] or 0),
                         "qty": float(r["qty"] or 0),
+                        "out_amt": float(r["out_amt"] or 0),
+                        "ret_amt": float(r["ret_amt"] or 0),
                         "sales_amt": amt,
                         "sales_cost": float(k["sales_cost"]),
                         "gross_profit": gross,
@@ -4196,6 +4198,8 @@ class ErpStore:
             sql = f"""
             SELECT {key_sql} AS dim_key,
                    COUNT(CASE WHEN d.doc_type='outbound' THEN 1 END) AS sales_count,
+                   COALESCE(SUM(CASE WHEN d.doc_type='outbound' THEN d.total_qty ELSE 0 END),0) AS out_qty,
+                   COALESCE(SUM(CASE WHEN d.doc_type='sales_return' THEN d.total_qty ELSE 0 END),0) AS ret_qty,
                    COALESCE(SUM(CASE WHEN d.doc_type='outbound' THEN d.total_qty
                                      WHEN d.doc_type='sales_return' THEN -d.total_qty ELSE 0 END),0) AS qty,
                    COALESCE(SUM(CASE WHEN d.doc_type='outbound' THEN d.total_amt ELSE 0 END),0) AS out_amt,
@@ -4209,6 +4213,25 @@ class ErpStore:
             LIMIT 200
             """
             rows = con.execute(sql, args).fetchall()
+            # 期间回款（仅客户维度用）
+            receipt_map: dict[str, float] = {}
+            if dim == "partner":
+                rsql = (
+                    "SELECT COALESCE(NULLIF(TRIM(partner_name),''),'(未填往来)') AS n, "
+                    "COALESCE(SUM(total_amt),0) AS s FROM documents "
+                    "WHERE status='confirmed' AND doc_type='receipt'"
+                )
+                rargs: list[Any] = []
+                if d0 and d1:
+                    rsql += " AND doc_date>=? AND doc_date<=?"
+                    rargs.extend([d0, d1])
+                rsql += " GROUP BY 1"
+                for rr in con.execute(rsql, rargs).fetchall():
+                    receipt_map[str(rr["n"])] = float(rr["s"] or 0)
+        bal_map: dict[str, float] = {}
+        if dim == "partner":
+            for b in self.partner_balances("customer"):
+                bal_map[str(b.get("name") or "")] = float(b.get("balance") or 0)
         out = []
         for r in rows:
             k = sales_pure_kpi(
@@ -4219,19 +4242,25 @@ class ErpStore:
             )
             amt = float(k["sales_amt"])
             gross = float(k["gross_profit"])
-            out.append(
-                {
-                    label: r["dim_key"],
-                    "name": r["dim_key"],
-                    "sales_count": int(r["sales_count"] or 0),
-                    "qty": float(r["qty"] or 0),
-                    "sales_amt": amt,
-                    "sales_cost": float(k["sales_cost"]),
-                    "gross_profit": gross,
-                    "margin_pct": round(gross / amt * 100.0, 2) if abs(amt) > 0.005 else 0.0,
-                    "share_pct": 0.0,
-                }
-            )
+            name = str(r["dim_key"] or "")
+            row = {
+                label: name,
+                "name": name,
+                "sales_count": int(r["sales_count"] or 0),
+                "qty": float(r["qty"] or 0),
+                "out_qty": float(r["out_qty"] or 0),
+                "ret_qty": float(r["ret_qty"] or 0),
+                "out_amt": float(r["out_amt"] or 0),
+                "ret_amt": float(r["ret_amt"] or 0),
+                "sales_amt": amt,
+                "sales_cost": float(k["sales_cost"]),
+                "gross_profit": gross,
+                "margin_pct": round(gross / amt * 100.0, 2) if abs(amt) > 0.005 else 0.0,
+                "share_pct": 0.0,
+                "ar_balance": round(bal_map.get(name, 0.0), 2) if dim == "partner" else None,
+                "receipt_amt": round(receipt_map.get(name, 0.0), 2) if dim == "partner" else None,
+            }
+            out.append(row)
         total_amt = sum(float(x["sales_amt"]) for x in out) or 1.0
         for x in out:
             x["share_pct"] = round(100.0 * float(x["sales_amt"]) / total_amt, 2)

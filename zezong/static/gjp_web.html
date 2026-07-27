@@ -2697,17 +2697,22 @@
             <div>成本 <strong>${money(tot.cost)}</strong></div>
             <div style="color:#0f766e">毛利 <strong>${money(tot.gross)}</strong></div>
             <div style="color:#94a3b8;font-size:12px">${range}</div>
-          </div><div style="color:#64748b;font-size:13px;margin-top:6px">${j.note || ''}</div>`;
-          head.innerHTML = '<tr><th>日期</th><th>出库单</th><th>销退</th><th>出库数量</th><th>销退数量</th><th>出库金额</th><th>销退金额</th><th>实际销售</th><th>成本</th><th>毛利</th></tr>';
+          </div><div style="color:#64748b;font-size:13px;margin-top:6px">${j.note || ''} · 列对齐管家婆销售日报</div>`;
+          // 管家婆表头：时间 | 实际销售数量 | 实际销售金额 | 销售毛利 | 应收
+          head.innerHTML = '<tr><th>时间</th><th>实际销售数量</th><th>实际销售金额(元)</th><th>销售毛利(元)</th><th>应收(元)</th><th>出库单</th><th>销退</th></tr>';
           (j.rows || []).forEach((r) => {
             const tr = document.createElement('tr');
-            tr.innerHTML = `<td>${r.day || ''}</td><td>${r.out_cnt || 0}</td><td>${r.ret_cnt || 0}</td>
-              <td>${Number(r.out_qty || 0).toLocaleString('zh-CN')}</td><td>${Number(r.ret_qty || 0).toLocaleString('zh-CN')}</td>
-              <td>${money(r.out_amt)}</td><td>${money(r.ret_amt)}</td><td><strong>${money(r.sales_amt)}</strong></td>
-              <td>${money(r.cost)}</td><td style="color:#0f766e">${money(r.gross_profit)}</td>`;
+            const netQty = Number(r.out_qty || 0) - Number(r.ret_qty || 0);
+            const ar = r.ar != null ? r.ar : r.sales_amt; // 管家婆样例：应收≈当日实际销售
+            tr.innerHTML = `<td>${r.day || ''}</td>
+              <td>${Number(netQty || 0).toLocaleString('zh-CN')}</td>
+              <td><strong>${money(r.sales_amt)}</strong></td>
+              <td style="color:#0f766e">${money(r.gross_profit)}</td>
+              <td>${money(ar)}</td>
+              <td>${r.out_cnt || 0}</td><td>${r.ret_cnt || 0}</td>`;
             tb.appendChild(tr);
           });
-          if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="10" class="empty">本期暂无出库/销退</td></tr>';
+          if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="7" class="empty">本期暂无出库/销退</td></tr>';
         } else if (sk === 'rank') {
           kpis.innerHTML = `<div style="display:flex;gap:22px;flex-wrap:wrap">
             <div>销售额合计 <strong>${money(tot.sales_amt)}</strong></div>
@@ -2933,11 +2938,12 @@
               })
             : rows;
           if (dim === 'salesperson') {
-            head.innerHTML = '<tr><th>#</th><th>业务员</th><th>笔数</th><th>净数量</th><th>实际销售(元)</th><th>占比</th><th>销售成本(元)</th><th>销售毛利(元)</th><th>毛利率</th></tr>';
+            head.innerHTML = '<tr><th>#</th><th>业务员</th><th>笔数</th><th>实际销售数量</th><th>实际销售金额(元)</th><th>销售金额(元)</th><th>退货金额(元)</th><th>销售毛利(元)</th><th>占比</th></tr>';
           } else if (dim === 'partner') {
-            head.innerHTML = '<tr><th>#</th><th>客户</th><th>笔数</th><th>净数量</th><th>实际销售(元)</th><th>占比</th><th>销售成本(元)</th><th>销售毛利(元)</th><th>毛利率</th></tr>';
+            // 对齐管家婆 sell_analysis_deep 表头
+            head.innerHTML = '<tr><th>#</th><th>客户</th><th>笔数</th><th>实际销售数量</th><th>实际销售金额(元)</th><th>销售金额(元)</th><th>退货金额(元)</th><th>销售数量</th><th>退货数量</th><th>销售毛利(元)</th><th>应收(元)</th><th>销售回款(元)</th></tr>';
           } else {
-            head.innerHTML = '<tr><th>#</th><th>货号</th><th>商品</th><th>笔数</th><th>净数量</th><th>实际销售(元)</th><th>占比</th><th>销售成本(元)</th><th>销售毛利(元)</th><th>毛利率</th></tr>';
+            head.innerHTML = '<tr><th>#</th><th>货号</th><th>商品</th><th>笔数</th><th>实际销售数量</th><th>实际销售金额(元)</th><th>销售金额(元)</th><th>退货金额(元)</th><th>销售毛利(元)</th><th>占比</th></tr>';
           }
           tb.innerHTML = '';
           const fmtQty = (n) => {
@@ -2952,18 +2958,24 @@
           };
           filtered.forEach((r, i) => {
             const tr = document.createElement('tr');
-            const mPct = r.margin_pct != null ? Number(r.margin_pct).toFixed(2) + '%' : '—';
             const share = r.share_pct != null ? Number(r.share_pct).toFixed(1) + '%' : '—';
             if (dim === 'product') {
               tr.innerHTML = `<td>${i + 1}</td><td>${r.sku || ''}</td><td>${r.product_name || r.name || ''}</td>
                 <td>${r.sales_count || 0}</td><td>${fmtQty(r.qty)}</td>
-                <td>${money(r.sales_amt)}</td><td>${share}</td><td>${money(r.sales_cost)}</td>
-                <td>${fmtGross(r.gross_profit)}</td><td>${mPct}</td>`;
-            } else {
-              tr.innerHTML = `<td>${i + 1}</td><td>${r.name || r.salesperson || r.partner_name || ''}</td>
+                <td>${money(r.sales_amt)}</td><td>${money(r.out_amt)}</td><td>${money(r.ret_amt)}</td>
+                <td>${fmtGross(r.gross_profit)}</td><td>${share}</td>`;
+            } else if (dim === 'partner') {
+              tr.innerHTML = `<td>${i + 1}</td><td>${r.name || r.partner_name || ''}</td>
                 <td>${r.sales_count || 0}</td><td>${fmtQty(r.qty)}</td>
-                <td>${money(r.sales_amt)}</td><td>${share}</td><td>${money(r.sales_cost)}</td>
-                <td>${fmtGross(r.gross_profit)}</td><td>${mPct}</td>`;
+                <td>${money(r.sales_amt)}</td><td>${money(r.out_amt)}</td><td>${money(r.ret_amt)}</td>
+                <td>${fmtQty(r.out_qty)}</td><td>${fmtQty(r.ret_qty)}</td>
+                <td>${fmtGross(r.gross_profit)}</td>
+                <td>${money(r.ar_balance)}</td><td>${money(r.receipt_amt)}</td>`;
+            } else {
+              tr.innerHTML = `<td>${i + 1}</td><td>${r.name || r.salesperson || ''}</td>
+                <td>${r.sales_count || 0}</td><td>${fmtQty(r.qty)}</td>
+                <td>${money(r.sales_amt)}</td><td>${money(r.out_amt)}</td><td>${money(r.ret_amt)}</td>
+                <td>${fmtGross(r.gross_profit)}</td><td>${share}</td>`;
             }
             tb.appendChild(tr);
           });
@@ -2971,20 +2983,23 @@
             const tr = document.createElement('tr');
             tr.className = 'sa-total-row';
             if (dim === 'product') {
-              tr.innerHTML = `<td></td><td colspan="2">合计（筛选后 ${filtered.length} 行）</td><td>${tot.sales_count || 0}</td>
-                <td>${fmtQty(tot.qty)}</td><td>${money(tot.sales_amt)}</td><td>100%</td>
-                <td>${money(tot.sales_cost)}</td><td>${fmtGross(tot.gross_profit)}</td>
-                <td>${tot.margin_pct != null ? Number(tot.margin_pct).toFixed(2) + '%' : '—'}</td>`;
+              tr.innerHTML = `<td></td><td colspan="2">合计（${filtered.length} 行）</td><td>${tot.sales_count || 0}</td>
+                <td>${fmtQty(tot.qty)}</td><td>${money(tot.sales_amt)}</td><td colspan="2"></td>
+                <td>${fmtGross(tot.gross_profit)}</td><td>100%</td>`;
+            } else if (dim === 'partner') {
+              tr.innerHTML = `<td></td><td>合计（${filtered.length} 行）</td><td>${tot.sales_count || 0}</td>
+                <td>${fmtQty(tot.qty)}</td><td>${money(tot.sales_amt)}</td><td colspan="5"></td>
+                <td>${fmtGross(tot.gross_profit)}</td><td colspan="2"></td>`;
             } else {
-              tr.innerHTML = `<td></td><td>合计（筛选后 ${filtered.length} 行）</td><td>${tot.sales_count || 0}</td>
-                <td>${fmtQty(tot.qty)}</td><td>${money(tot.sales_amt)}</td><td>100%</td>
-                <td>${money(tot.sales_cost)}</td><td>${fmtGross(tot.gross_profit)}</td>
-                <td>${tot.margin_pct != null ? Number(tot.margin_pct).toFixed(2) + '%' : '—'}</td>`;
+              tr.innerHTML = `<td></td><td>合计（${filtered.length} 行）</td><td>${tot.sales_count || 0}</td>
+                <td>${fmtQty(tot.qty)}</td><td>${money(tot.sales_amt)}</td><td colspan="2"></td>
+                <td>${fmtGross(tot.gross_profit)}</td><td>100%</td>`;
             }
             tb.appendChild(tr);
           }
           if (!filtered.length) {
-            tb.innerHTML = `<tr><td colspan="10" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
+            const cols = dim === 'partner' ? 12 : 10;
+            tb.innerHTML = `<tr><td colspan="${cols}" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
           }
         };
 
