@@ -548,6 +548,21 @@ def titles_of(person_name: str | None) -> list[str]:
     return list(APPOINTMENTS.get(person_name, []))
 
 
+def _operator_primary_post(person_name: str | None) -> str:
+    """任职表未收录的新操作员，以操作员 SSOT 的所属角色兜底。"""
+    if not person_name:
+        return ""
+    try:
+        from .config import load_config
+        from .operators_store import OperatorsStore
+
+        op = OperatorsStore(cfg=load_config()).get_raw_by_name(str(person_name).strip())
+        post = str((op or {}).get("role_post") or "").strip()
+        return post if post in ERP_POSTS else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def posts_of(person_name: str | None) -> list[str]:
     """任职头衔 → ERP 岗位码（去重保序）。"""
     posts: list[str] = []
@@ -560,6 +575,11 @@ def posts_of(person_name: str | None) -> list[str]:
         posts.append("purchase_wh")
     if "warehouse" in posts and "purchase_mgr" in posts and "purchase_wh" not in posts:
         posts.append("purchase_wh")
+    # AI/新员工可能尚未写入旧任职表；操作员页配置必须立即生效。
+    if not posts:
+        primary = _operator_primary_post(person_name)
+        if primary:
+            posts.append(primary)
     if not posts:
         return ["security"]
     return posts

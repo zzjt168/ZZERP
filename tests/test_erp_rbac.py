@@ -8,6 +8,7 @@ from zezong.erp_rbac import (
     posts_of,
     require_doc_write,
 )
+import zezong.erp_rbac as erp_rbac
 
 
 def test_sales_lead_cannot_ship():
@@ -70,3 +71,9 @@ def test_admin_ops_no_operators():
 def test_finance_receipt():
     assert can_write_doc("裴衣非", "receipt")
     assert not can_write_doc("裴衣非", "outbound")
+
+
+def test_operator_role_fills_unlisted_person(monkeypatch):
+    monkeypatch.setattr(erp_rbac, "_operator_primary_post", lambda name: "owner" if name == "AI·测试" else "")
+    assert posts_of("AI·测试") == ["owner"]
+    assert can_write_doc("AI·测试", "outbound")

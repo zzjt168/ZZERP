@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <meta name="theme-color" content="#3b78e7"/>
 <title>进销存</title>
-<link rel="stylesheet" href="/static/gjp_web.css?v=20260727h"/>
+<link rel="stylesheet" href="/static/gjp_web.css?v=20260727i"/>
 <link rel="manifest" href="/static/manifest.webmanifest"/>
 </head>
 <body>
@@ -17,7 +17,7 @@
       <div class="logo">泽</div>
       <div>
         <h1>进销存</h1>
-        <p class="sub">移动优先 · 手机电脑数据同步</p>
+        <p class="sub">手机电脑数据实时同步</p>
       </div>
     </div>
     <label for="user">我是谁</label>
@@ -750,16 +750,20 @@
           </div>
         </div>
         <div class="toolbar docs-subbar" id="docsSubbar">
+          <button type="button" class="btn-ghost" id="btnDocsBatch">批量操作</button>
+          <button type="button" class="btn-ghost" id="btnDocsLogistics" style="display:none">打印物流单</button>
           <button type="button" class="btn-ghost" id="btnDocsPrintList" title="打印当前列表">打印列表</button>
           <button type="button" class="btn-ghost" id="btnDocsExportList" title="导出当前列表">导出列表</button>
           <button type="button" class="btn-red" id="btnDocsConvert" style="display:none">进货订单转进货单</button>
           <button type="button" class="btn-ghost" id="btnDocsRefresh">刷新</button>
+          <span class="docs-subbar-spacer"></span>
+          <button type="button" class="link docs-analysis-link" id="btnDocsSalesAnalysis" style="display:none">销售分析</button>
         </div>
         <div class="card" style="padding:0;overflow:hidden">
           <div class="table-wrap">
             <table class="gjp" id="docsTable">
               <thead>
-                <tr>
+                <tr id="docsTableHead">
                   <th style="width:36px"><input type="checkbox" id="docsCheckAll" title="全选"/></th>
                   <th>#</th><th>单号</th><th>类型</th><th>日期</th><th>往来</th>
                   <th>仓库</th><th>数量</th><th>金额</th><th>状态</th><th>操作</th>
@@ -1291,8 +1295,21 @@
   };
 
   function setCompanyLabel(name) {
-    const n = name || '公司应用';
-    $('companyName').textContent = n.startsWith('公司名称：') ? n : ('公司名称：' + n);
+    const raw = String(name || '公司应用').trim();
+    const short = raw.replace(/^公司名称：/, '') || raw;
+    $('companyName').textContent = '公司名称：' + short;
+    const sb = $('sideBrand');
+    if (sb) sb.textContent = short;
+    document.title = short + ' · 进销存';
+  }
+
+  /** 无感切换：员工只见管家婆同款壳，开发/停租口径仅老板可见 */
+  function applyNativeSkin() {
+    const devOnly = isBossOwner();
+    document.querySelectorAll('.gjp-dev-only').forEach((el) => {
+      el.style.display = devOnly ? '' : 'none';
+    });
+    if ($('btnAbsorb')) $('btnAbsorb').style.display = devOnly ? '' : 'none';
   }
 
   async function api(path, opt = {}) {
@@ -1395,6 +1412,7 @@
     // 顶栏右侧只显示使用员工姓名，不带岗位头衔
     $('who').textContent = user || '—';
     if ($('btnAbsorb')) $('btnAbsorb').style.display = isBossOwner() ? '' : 'none';
+    applyNativeSkin();
     if ($('btnNewGoods')) $('btnNewGoods').style.display = (hasErpPerm('erp.products.write') || hasErpPerm('erp.archives.write')) ? '' : 'none';
     await loadMenu();
     if (gen !== _enterGen) return;
@@ -1433,6 +1451,7 @@
       // 顶栏只显示姓名；岗位变化时同步吸收按钮可见性
       $('who').textContent = user || '—';
       if ($('btnAbsorb')) $('btnAbsorb').style.display = isBossOwner() ? '' : 'none';
+    applyNativeSkin();
     }
     setCompanyLabel(j.company || '公司应用');
     menuCache = menu.slice();
@@ -4375,6 +4394,7 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'tab' + (t.key === activeTab ? ' on' : '');
+      b.dataset.tabKey = t.key;
       const canClose = t.key !== 'home';
       b.innerHTML = `${t.title}${canClose ? '<span class="x" data-x="1">×</span>' : ''}`;
       b.onclick = (ev) => {
@@ -4384,8 +4404,46 @@
         }
         showTab(t.key);
       };
+      b.oncontextmenu = (ev) => {
+        ev.preventDefault();
+        openTabContextMenu(ev, t.key);
+      };
       el.appendChild(b);
     });
+  }
+
+  function openTabContextMenu(ev, key) {
+    let menu = document.getElementById('tabCtxMenu');
+    if (!menu) {
+      menu = document.createElement('div');
+      menu.id = 'tabCtxMenu';
+      menu.className = 'tab-ctx-menu';
+      menu.innerHTML = `
+        <button type="button" data-act="refresh">刷新当前页</button>
+        <button type="button" data-act="close">关闭当前页</button>
+        <button type="button" data-act="close-others">关闭其他页</button>
+        <button type="button" data-act="close-all">关闭所有页</button>`;
+      document.body.appendChild(menu);
+      menu.addEventListener('click', (e) => {
+        const act = e.target && e.target.dataset && e.target.dataset.act;
+        const k = menu.dataset.key;
+        if (!act || !k) return;
+        if (act === 'refresh') showTab(k);
+        else if (act === 'close') closeTab(k);
+        else if (act === 'close-others') {
+          openTabs.filter((t) => t.key !== 'home' && t.key !== k).forEach((t) => closeTab(t.key));
+        } else if (act === 'close-all') {
+          [...openTabs].forEach((t) => { if (t.key !== 'home') closeTab(t.key); });
+          showTab('home');
+        }
+        menu.style.display = 'none';
+      });
+      document.addEventListener('click', () => { menu.style.display = 'none'; });
+    }
+    menu.dataset.key = key;
+    menu.style.display = 'block';
+    menu.style.left = Math.min(ev.clientX, window.innerWidth - 160) + 'px';
+    menu.style.top = ev.clientY + 'px';
   }
 
   function closeTab(key) {
@@ -4553,6 +4611,56 @@
     </span>`;
   }
 
+  function billListPhase(r) {
+    const st = String((r && r.status) || '').trim();
+    if (st === 'void') return 'void';
+    if (st === 'confirmed' || st === 'posted') return 'posted';
+    return 'draft';
+  }
+
+  function buildBillOpsHtml(r, listType) {
+    const id = r.id;
+    const phase = billListPhase(r);
+    const canWrite = canWriteDocType(listType);
+    void canWrite;
+    let btn1 = '';
+    let btn2 = '';
+    let moreItems = '';
+    if (phase === 'draft') {
+      btn1 = `<button type="button" class="link doc-post" data-id="${id}">过账</button>`;
+      btn2 = `<button type="button" class="link doc-edit" data-id="${id}">编辑</button>`;
+      moreItems = `
+        <button type="button" data-act="export" data-id="${id}">导出</button>
+        <button type="button" data-act="print" data-id="${id}">打印</button>
+        <button type="button" data-act="copy" data-id="${id}">复制单据</button>
+        <button type="button" data-act="open" data-id="${id}">详情</button>`;
+    } else if (phase === 'posted') {
+      btn1 = `<button type="button" class="link doc-print" data-id="${id}">打印</button>`;
+      if (listType === 'outbound' && canWriteDocType('sales_return')) {
+        btn2 = `<button type="button" class="link doc-return" data-id="${id}">退货</button>`;
+      } else if (listType === 'inbound' && canWriteDocType('purchase_return')) {
+        btn2 = `<button type="button" class="link doc-return" data-id="${id}">退货</button>`;
+      } else {
+        btn2 = `<button type="button" class="link doc-open" data-id="${id}">详情</button>`;
+      }
+      moreItems = `
+        <button type="button" data-act="export" data-id="${id}">导出</button>
+        <button type="button" data-act="copy" data-id="${id}">复制单据</button>
+        <button type="button" data-act="open" data-id="${id}">详情</button>`;
+    } else {
+      btn1 = `<button type="button" class="link doc-print" data-id="${id}">打印</button>`;
+      btn2 = `<button type="button" class="link doc-open" data-id="${id}">详情</button>`;
+      moreItems = `<button type="button" data-act="export" data-id="${id}">导出</button>`;
+    }
+    return `<span class="doc-ops">
+      ${btn1}${btn2}
+      <span class="doc-more-wrap">
+        <button type="button" class="link doc-more-btn">更多</button>
+        <div class="doc-more-menu" hidden>${moreItems}</div>
+      </span>
+    </span>`;
+  }
+
   let _docSharePayload = null; // { preview, url, brand }
 
   function companyPlainName() {
@@ -4670,13 +4778,26 @@
       let opsHtml;
       if (isOrderList) {
         opsHtml = buildOrderOpsHtml(r, listType);
+      } else if (fullOps && listType) {
+        opsHtml = buildBillOpsHtml(r, listType);
       } else {
         opsHtml = `<button type="button" class="link doc-open" data-id="${r.id}">查看</button>`;
       }
       const checkTd = fullOps
         ? `<td><input type="checkbox" class="doc-check" data-id="${r.id}"/></td>`
         : '';
-      tr.innerHTML = `
+      tr.innerHTML = listType === 'outbound' ? `
+        ${checkTd}
+        <td>${i + 1}</td>
+        <td>${r.doc_no || ''}</td>
+        <td title="${escapeHtml(r.remark || '')}">${r.remark || ''}</td>
+        <td>${r.doc_date || ''}</td>
+        <td class="${statusCls(r.gjp_state || r.status)}">${statusText(r.status, r)}</td>
+        <td>${r.partner_name || ''}</td>
+        <td>${r.salesperson || r.created_by || ''}</td>
+        <td>${Number(r.total_qty || 0).toLocaleString('zh-CN')}</td>
+        <td>${money(r.total_amt)}</td>
+        <td>${opsHtml}</td>` : `
         ${checkTd}
         <td>${i + 1}</td>
         <td>${r.doc_no || ''}</td>
@@ -4694,11 +4815,18 @@
       b.onclick = () => openDocDetail(Number(b.dataset.id));
     });
     if (!fullOps) return;
+    tbody.querySelectorAll('.doc-return').forEach((b) => {
+      b.onclick = async () => {
+        const id = Number(b.dataset.id);
+        openDocDetail(id);
+      };
+    });
     tbody.querySelectorAll('.doc-post').forEach((b) => {
       b.onclick = async () => {
         const id = Number(b.dataset.id);
         try {
-          if (!confirm('确认过账订单？只改订单状态，不会变动库存。')) {
+          const isOrder = listType === 'so' || listType === 'po';
+          if (!confirm(isOrder ? '确认过账订单？只改订单状态，不会变动库存。' : '确认过账？将按规则变动库存或登记账务。')) {
             toast('已取消');
             return;
           }
@@ -6615,6 +6743,12 @@
     }
     syncDocsStatusChips();
     syncDocsAdvChrome();
+    const head = $('docsTableHead');
+    if (head) {
+      head.innerHTML = docsType === 'outbound'
+        ? '<th style="width:36px"><input type="checkbox" id="docsCheckAll" title="全选"/></th><th>#</th><th>单据编号</th><th>备注</th><th>业务日期</th><th>状态</th><th>客户</th><th>业务员</th><th>实际销售数量</th><th>实际销售金额</th><th>操作</th>'
+        : '<th style="width:36px"><input type="checkbox" id="docsCheckAll" title="全选"/></th><th>#</th><th>单号</th><th>类型</th><th>日期</th><th>往来</th><th>仓库</th><th>数量</th><th>金额</th><th>状态</th><th>操作</th>';
+    }
     // 同步当前页签上下文（状态筛选后仍保留）
     if (String(activeTab || '').startsWith('docs:') && tabCtx[activeTab]) {
       tabCtx[activeTab].status = docsStatus || '';
@@ -6665,7 +6799,14 @@
       }
     }
     const ca = $('docsCheckAll');
-    if (ca) ca.checked = false;
+    if (ca) {
+      ca.checked = false;
+      ca.onchange = () => {
+        document.querySelectorAll('#docsTable .doc-check').forEach((c) => { c.checked = ca.checked; });
+      };
+    }
+    if ($('btnDocsLogistics')) $('btnDocsLogistics').style.display = docsType === 'outbound' ? '' : 'none';
+    if ($('btnDocsSalesAnalysis')) $('btnDocsSalesAnalysis').style.display = ['so','outbound','sales_return'].includes(docsType) ? '' : 'none';
   }
 
   let dnProductCache = [];
@@ -8809,20 +8950,20 @@
     const sumAmt = (d.lines || []).reduce((s, ln) => s + Number(ln.amount != null ? ln.amount : (ln.qty || 0) * (ln.price || 0)), 0);
     const dtype = d.doc_type || '';
     const stockHint = (dtype === 'so' || dtype === 'po')
-      ? '本单为订单意向，不影响库存；确认后需转为销售单/进货单才动库存。'
-      : (dtype === 'outbound' ? '销售单过账出库，按明细仓库扣减库存。'
-        : (dtype === 'inbound' ? '进货单过账入库，按明细仓库增加库存。'
-          : (dtype === 'sales_return' ? '销售退货过账入库，增加库存。'
-            : (dtype === 'purchase_return' ? '进货退货过账出库，扣减库存。' : ''))));
+      ? '订单不影响库存，确认后转销售单/进货单才动库存。'
+      : (dtype === 'outbound' ? '销售单过账后按明细仓库扣减库存。'
+        : (dtype === 'inbound' ? '进货单过账后按明细仓库增加库存。'
+          : (dtype === 'sales_return' ? '销售退货过账后增加库存。'
+            : (dtype === 'purchase_return' ? '进货退货过账后扣减库存。' : ''))));
     const convertBtn = (dtype === 'so' && canWriteDocType('outbound') && d.can_convert !== false && d.status === 'confirmed' && (d.convert_remaining_qty == null || Number(d.convert_remaining_qty) > 0))
       ? `<button type="button" class="btn-red" id="btnSoToOut" style="margin-left:8px">销售订单转销售单${d.convert_remaining_qty != null ? '（剩'+d.convert_remaining_qty+'）' : ''}</button>`
       : ((dtype === 'po' && canWriteDocType('inbound') && d.can_convert !== false && d.status === 'confirmed' && (d.convert_remaining_qty == null || Number(d.convert_remaining_qty) > 0))
         ? `<button type="button" class="btn-red" id="btnPoToIn" style="margin-left:8px">进货订单转进货单${d.convert_remaining_qty != null ? '（剩'+d.convert_remaining_qty+'）' : ''}</button>` : '');
     const editBtn = (d.status === 'draft' && canWriteDocType(dtype))
-      ? `<button type="button" class="btn-ghost" id="btnDocEdit" style="margin-left:8px">改单</button>`
+      ? `<button type="button" class="btn-ghost" id="btnDocEdit">编辑</button>`
       : '';
     const confirmBtn = (d.status === 'draft' && canWriteDocType(dtype))
-      ? `<button type="button" class="btn-red" id="btnDocConfirm" style="margin-left:8px">${(dtype === 'so' || dtype === 'po') ? '过账订单' : '过账'}</button>`
+      ? `<button type="button" class="btn-red" id="btnDocConfirm">过账</button>`
       : '';
     const voidBtn = (d.status === 'draft' && canWriteDocType(dtype) && dtype !== 'so' && dtype !== 'po')
       ? `<button type="button" class="btn-ghost" id="btnDocVoid" style="margin-left:8px">作废</button>`
@@ -8854,22 +8995,22 @@
       ? '进货单价' : '折前单价';
     const emptyMsg = (d.lines || []).length
       ? ''
-      : `<tr><td colspan="10"><div class="empty">暂无明细 · 点「改单」补录，或顶栏「吸收管家婆」</div></td></tr>`;
-    const orderFlowHint = (dtype === 'so' || dtype === 'po')
-      ? `<p style="color:#0f766e;font-size:13px;margin:8px 0">订单是<strong>合同/意向</strong>：草稿 → 已过账 → 部分调用 → 已完成。弃审/强制删除前须先删掉已转的销售单/进货单。真退货请到<strong>进货单/销售单</strong>上点「退货」。</p>`
+      : `<tr><td colspan="10"><div class="empty">暂无明细${isBossOwner() ? ' · 点「编辑」补录，或顶栏「吸收管家婆」' : ' · 点「编辑」补录'}</div></td></tr>`;
+    const orderFlowHint = (dtype === 'so' || dtype === 'po') && isBossOwner()
+      ? `<p class="gjp-dev-only doc-hint">订单是<strong>合同/意向</strong>：草稿 → 已过账 → 部分调用 → 已完成。</p>`
       : '';
-    const billHint = ['outbound','inbound','sales_return','purchase_return'].includes(dtype)
-      ? `<p style="color:#0f766e;font-size:13px;margin:8px 0"><b>退货</b>＝客户/供应商真退货，开退货单入库/出库。<b>红冲</b>＝单据开错，生成红字对冲（原单+红字成对留痕），不是退货、也不是删除。</p>`
+    const billHint = ['outbound','inbound','sales_return','purchase_return'].includes(dtype) && isBossOwner()
+      ? `<p class="gjp-dev-only doc-hint"><b>退货</b>＝真退货；<b>红冲</b>＝开错对冲留痕。</p>`
       : '';
     const childHint = (dtype === 'so' || dtype === 'po') && Number(d.child_bill_count || 0) > 0
       ? `<p style="color:#b45309;font-size:13px">已转出正式单 ${d.child_bill_count} 张：${(d.child_bill_nos || []).join('、') || '—'}（房子还在，不能弃审/删订单）</p>`
       : '';
     $('docDetailBody').innerHTML = `
-      <div class="toolbar" style="margin-bottom:10px">
+      <div class="doc-action-bar">
         <span class="${statusCls(d.gjp_state || d.status)}">${statusText(d.status, d)}</span>
-        ${editBtn}${confirmBtn}${convertBtn}${returnBtn}${redBtn}${recallBtn}${forceDoneBtn}${copyBtn}${forceDelBtn}${voidBtn}
-        <button type="button" class="btn-ghost" id="btnDocPrint" style="margin-left:8px">打印</button>
-        <button type="button" class="btn-ghost" id="btnDocReload" style="margin-left:8px">刷新明细</button>
+        ${confirmBtn}${editBtn}${convertBtn}${returnBtn}${redBtn}${recallBtn}${forceDoneBtn}${copyBtn}${forceDelBtn}${voidBtn}
+        <button type="button" class="btn-ghost" id="btnDocPrint">打印</button>
+        <button type="button" class="btn-ghost" id="btnDocReload">刷新</button>
       </div>
       <div class="doc-meta" id="docPrintArea">
         <div><b>业务日期</b> ${d.doc_date || '—'}</div>
@@ -8881,11 +9022,11 @@
         <div><b>明细合计</b> ${money(sumAmt || d.total_amt)}</div>
         <div><b>备注</b> ${d.remark || '—'}</div>
       </div>
-      <p style="color:#64748b;font-size:12px;margin:8px 0">金额 = 数量 × 折后单价；折扣为系数（如 0.95 = 95 折）</p>
+      <p class="doc-hint-muted">金额 = 数量 × 折后单价；折扣为系数（如 0.95 = 95 折）</p>
       ${orderFlowHint}
       ${billHint}
       ${childHint}
-      ${stockHint ? `<p style="color:#b45309;font-size:13px">${stockHint}</p>` : ''}
+      ${stockHint ? `<p class="doc-hint-muted">${stockHint}</p>` : ''}
       <div class="table-wrap" style="margin-top:12px">
         <table class="gjp"><thead><tr><th>#</th><th>商品编号</th><th>商品名称</th><th>仓库</th><th>单位</th><th>数量</th><th>${priceHead}</th><th>折扣</th><th>折后单价</th><th>金额(元)</th></tr></thead>
         <tbody>${lines || emptyMsg}</tbody></table>
@@ -9153,6 +9294,58 @@
     document.querySelectorAll('#periodSeg button').forEach((x) => x.classList.toggle('on', x === b));
     refreshHome();
   };
+  if ($('ovPeriodSeg')) {
+    $('ovPeriodSeg').onclick = (e) => {
+      const b = e.target.closest('button[data-p]');
+      if (!b) return;
+      ovPeriod = b.dataset.p;
+      document.querySelectorAll('#ovPeriodSeg button').forEach((x) => x.classList.toggle('on', x === b));
+      refreshOverview();
+    };
+  }
+  if ($('ovSubTabs')) {
+    $('ovSubTabs').onclick = (e) => {
+      const b = e.target.closest('button[data-ov]');
+      if (!b) return;
+      document.querySelectorAll('#ovSubTabs button[data-ov]').forEach((x) => x.classList.toggle('on', x === b));
+      const ai = b.dataset.ov === 'ai';
+      if ($('ovPaneBiz')) $('ovPaneBiz').style.display = ai ? 'none' : '';
+      if ($('ovPaneAi')) $('ovPaneAi').style.display = ai ? '' : 'none';
+    };
+  }
+  if ($('ovTrendMetric')) {
+    $('ovTrendMetric').onclick = (e) => {
+      const b = e.target.closest('button[data-m]');
+      if (!b) return;
+      ovTrendMetric = b.dataset.m || 'profit';
+      document.querySelectorAll('#ovTrendMetric button').forEach((x) => x.classList.toggle('on', x === b));
+      if (ovCache) drawOvTrend(ovCache.trend_days || [], ovTrendMetric);
+    };
+  }
+  if ($('btnOvRefresh')) $('btnOvRefresh').onclick = () => refreshOverview();
+  if ($('btnOvCustom')) $('btnOvCustom').onclick = () => toast('自定义经营概况：与管家婆同款入口已挂好，卡片配置下一步接通。');
+  if ($('btnOvCashFlow')) $('btnOvCashFlow').onclick = () => openReportTab('r_cashflow', '现金流量表', 'cashflow');
+  if ($('ovArapSeg')) {
+    $('ovArapSeg').onclick = (e) => {
+      const b = e.target.closest('button[data-side]');
+      if (!b) return;
+      ovArapSide = b.dataset.side || 'ar';
+      document.querySelectorAll('#ovArapSeg button').forEach((x) => x.classList.toggle('on', x === b));
+      renderOvArap();
+    };
+  }
+  if ($('btnOvArapMore')) {
+    $('btnOvArapMore').onclick = () => {
+      if (ovArapSide === 'ap') {
+        openItem({ id: 'supplier_recon', title: '供应商对账', status: 'live' });
+      } else {
+        openItem({ id: 'customer_recon', title: '客户对账', status: 'live' });
+      }
+    };
+  }
+  if ($('tbMsg')) $('tbMsg').onclick = () => toast('消息中心：库存预警/复购异常下一步接通。');
+  if ($('tbCash')) $('tbCash').onclick = () => openReportTab('r_cashflow', '现金流量表', 'cashflow');
+  if ($('tbHelp')) $('tbHelp').onclick = () => openSmartModule({ module: 'onboard', title: '新手入门', id: 'svc_guide' });
   $('docsPeriodSeg').onclick = (e) => {
     const b = e.target.closest('button[data-p]');
     if (!b) return;
@@ -9262,6 +9455,22 @@
   });
   $('docsQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadDocs(); });
   $('btnDocsRefresh').onclick = () => loadDocs();
+  if ($('btnDocsBatch')) $('btnDocsBatch').onclick = () => {
+    const boxes = [...document.querySelectorAll('#docsTable .doc-check')];
+    const selectAll = boxes.some((c) => !c.checked);
+    boxes.forEach((c) => { c.checked = selectAll; });
+    const all = $('docsCheckAll');
+    if (all) all.checked = selectAll && boxes.length > 0;
+    toast(selectAll ? `已选中 ${boxes.length} 张单据` : '已取消选择');
+  };
+  if ($('btnDocsLogistics')) $('btnDocsLogistics').onclick = () => {
+    const selected = [...document.querySelectorAll('#docsTable .doc-check:checked')];
+    if (!selected.length) { toast('请先勾选要打印物流单的销售单', 'err'); return; }
+    selected.forEach((c, i) => setTimeout(() => openDocDetail(Number(c.dataset.id)).then(() => window.print()), i * 500));
+  };
+  if ($('btnDocsSalesAnalysis')) $('btnDocsSalesAnalysis').onclick = () => {
+    openItem({ id: 'sales_analysis', title: '销售分析', status: 'live' });
+  };
   if ($('btnDocsAdv')) $('btnDocsAdv').onclick = () => toggleDocsAdv();
   if ($('btnDocsAdvFilter')) $('btnDocsAdvFilter').onclick = () => loadDocs().catch((e) => toast(e.message || '筛选失败', 'err'));
   if ($('btnDocsAdvReset')) {

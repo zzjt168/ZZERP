@@ -234,6 +234,18 @@ class OperatorsStore:
                 return r
         return None
 
+    def get_raw_by_name(self, name: str) -> dict[str, Any] | None:
+        """按姓名读取原始操作员记录，供 RBAC 引导阶段使用，避免 public 字段递归。"""
+        n = str(name or "").strip()
+        rows = self.store.get_setting(SETTING_KEY, None)
+        if not isinstance(rows, list):
+            self.ensure_seeded()
+            rows = self.store.get_setting(SETTING_KEY, [])
+        for r in rows:
+            if isinstance(r, dict) and str(r.get("name") or "") == n:
+                return dict(r)
+        return None
+
     def resolve_login(self, raw: str) -> dict[str, Any] | None:
         """账号或姓名 → 启用中的操作员。"""
         u = str(raw or "").strip()
