@@ -705,6 +705,7 @@
             <button type="button" data-rp="year">本年</button>
             <button type="button" data-rp="all">全部</button>
           </div>
+          <span id="reportSaRange" class="sa-range" style="display:none"></span>
           <input type="search" id="reportSaFilter" placeholder="筛选业务员/客户/商品…" style="display:none;max-width:200px" />
           <button type="button" class="btn-ghost" id="btnReportRefresh">刷新</button>
         </div>
@@ -716,13 +717,21 @@
         </div>
         <p id="reportSaHint" class="sa-hint" style="display:none"></p>
         <div class="sa-kpi-row" id="reportKpis" style="display:none"></div>
-        <div class="sa-layout" id="reportSaLayout">
-          <div class="card sa-rank" id="reportRank" style="display:none"></div>
-          <div class="card sa-table-card" style="overflow:auto">
-            <table class="data" id="reportTable">
-              <thead id="reportHead"></thead>
-              <tbody></tbody>
-            </table>
+        <div class="sa-layout sa-layout--stack" id="reportSaLayout">
+          <div class="sa-rank" id="reportRank" style="display:none"></div>
+          <div class="sa-table-wrap">
+            <div class="sa-table-hd" id="reportSaTableHd" style="display:none">
+              <strong id="reportSaTableTitle">销售明细</strong>
+              <div class="sa-table-hd-acts">
+                <span id="reportSaTableCount" class="sa-muted"></span>
+              </div>
+            </div>
+            <div class="sa-table-card" style="overflow:auto">
+              <table class="data sa-table" id="reportTable">
+                <thead id="reportHead"></thead>
+                <tbody></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
@@ -829,7 +838,9 @@
   let reportPeriod = 'month'; // 销售/进货分析独立期间（默认本月）
   let reportSaDim = 'salesperson'; // 销售分析默认业务员（对齐管家婆高频用法）
   let reportSaFilterText = '';
+  let reportSaRankMetric = 'sales_amt'; // sales_amt | qty | gross_profit
   let _reportSaRowsCache = [];
+  let _reportSaTotalsCache = {};
   let reportBorrowed = false;
   let _reportLoadSeq = 0;
 
@@ -2462,12 +2473,17 @@
       }
     }
     if ($('reportSaHint')) $('reportSaHint').style.display = 'none';
+    if ($('reportSaRange')) $('reportSaRange').style.display = 'none';
+    if ($('reportSaTableHd')) $('reportSaTableHd').style.display = 'none';
     if ($('reportSaTabs') && reportMode !== 'sales_analysis') $('reportSaTabs').style.display = 'none';
     if ($('reportRank') && reportMode !== 'sales_analysis') {
       $('reportRank').style.display = 'none';
       $('reportRank').innerHTML = '';
     }
-    if ($('reportSaLayout')) $('reportSaLayout').classList.toggle('sa-layout--split', false);
+    if ($('reportSaLayout')) {
+      $('reportSaLayout').classList.remove('sa-layout--split');
+      $('reportSaLayout').classList.add('sa-layout--stack');
+    }
     const beginPaint = () => {
       if (!stillMine()) return false;
       tb.innerHTML = '';
@@ -2906,7 +2922,7 @@
           if (!(j.trend || []).length) tb.innerHTML = '<tr><td colspan="4" class="empty">暂无分析数据</td></tr>';
           return;
         }
-        // —— 销售分析（管家婆风格：期间 + KPI 卡 + 紧凑排行 + 明细表）——
+        // —— 销售分析（管家婆布局：期间日期 · KPI · 排行在上 · 明细全宽在下）——
         const tot = j.totals || {};
         const dim = j.dim || reportSaDim;
         const amt = tot.sales_amt != null ? tot.sales_amt : k.sales_amt;
@@ -2914,20 +2930,92 @@
         const gross = tot.gross_profit != null ? tot.gross_profit : k.gross_profit;
         const margin = tot.margin_pct != null ? tot.margin_pct : k.margin_pct;
         const bills = tot.sales_count != null ? tot.sales_count : (k.outbound_count || (k.counts || {}).outbound || 0);
-        const range = (j.date_from && j.date_to)
-          ? (`${j.date_from} ~ ${j.date_to}`)
+        const rangeText = (j.date_from && j.date_to)
+          ? (`${j.date_from} 至 ${j.date_to}`)
           : (usePeriod === 'all' ? '全部期间' : periodLabelZh(usePeriod));
+        if ($('reportSaRange')) {
+          $('reportSaRange').style.display = '';
+          $('reportSaRange').textContent = rangeText;
+        }
         if (hint) {
-          hint.style.display = '';
-          hint.textContent = `期间 ${range} · 纯销货口径（出库−销退，成本净退货；不含其他入/出库）`
-            + (k.cost_missing ? ' · ⚠部分单据成本为0' : '')
-            + ' · 退货使数量可为负属正常';
+          hint.style.display = 'none';
+          hint.textContent = '';
         }
         kpis.innerHTML = `
           <div class="sa-kpi"><div class="lab">实际销售</div><div class="val">${money(amt)}</div><div class="sub">${periodLabelZh(usePeriod)}</div></div>
           <div class="sa-kpi"><div class="lab">销售成本</div><div class="val">${money(cost)}</div><div class="sub">已净退货成本</div></div>
           <div class="sa-kpi sa-kpi--gross"><div class="lab">销售毛利</div><div class="val">${money(gross)}</div><div class="sub">毛利率 ${Number(margin || 0).toFixed(2)}%</div></div>
           <div class="sa-kpi"><div class="lab">销售笔数</div><div class="val">${Number(bills || 0).toLocaleString('zh-CN')}</div><div class="sub">退货 ${(k.return_count || 0)} 单</div></div>`;
+
+        const titleMap = {
+          overview: { rank: '本期热销排行榜', table: '销售趋势明细' },
+          salesperson: { rank: '业务员排行榜', table: '业务员销售明细' },
+          partner: { rank: '客户排行榜', table: '客户销售明细' },
+          product: { rank: '商品排行榜', table: '商品销售明细' },
+        };
+        const titles = titleMap[dim] || { rank: '排行榜', table: '销售明细' };
+        if ($('reportSaTableHd')) {
+          $('reportSaTableHd').style.display = '';
+          if ($('reportSaTableTitle')) $('reportSaTableTitle').textContent = titles.table;
+        }
+        if ($('reportSaLayout')) {
+          $('reportSaLayout').classList.remove('sa-layout--split');
+          $('reportSaLayout').classList.add('sa-layout--stack');
+        }
+
+        const metricVal = (r, m) => {
+          if (m === 'qty') return Number(r.qty || 0);
+          if (m === 'gross_profit') return Number(r.gross_profit || 0);
+          return Number(r.sales_amt || 0);
+        };
+        const fmtMetric = (v, m) => (m === 'qty'
+          ? Number(v || 0).toLocaleString('zh-CN', { maximumFractionDigits: 2 })
+          : money(v));
+
+        const paintSaRank = (rows) => {
+          if (!rank) return;
+          const metric = reportSaRankMetric || 'sales_amt';
+          const ranked = rows
+            .map((r) => ({ r, v: metricVal(r, metric) }))
+            .filter((x) => x.v > 0)
+            .sort((a, b) => b.v - a.v)
+            .slice(0, 5);
+          if (!ranked.length) {
+            rank.style.display = 'none';
+            rank.innerHTML = '';
+            return;
+          }
+          const maxV = Math.max(...ranked.map((x) => x.v), 1);
+          rank.style.display = '';
+          rank.innerHTML = `
+            <div class="sa-rank-hd">
+              <h4>${titles.rank}</h4>
+              <div class="sa-rank-metrics" id="reportSaRankMetrics">
+                <button type="button" data-sa-metric="sales_amt" class="${metric === 'sales_amt' ? 'on' : ''}">实际销售金额</button>
+                <button type="button" data-sa-metric="qty" class="${metric === 'qty' ? 'on' : ''}">实际销售数量</button>
+                <button type="button" data-sa-metric="gross_profit" class="${metric === 'gross_profit' ? 'on' : ''}">销售毛利</button>
+              </div>
+            </div>
+            ${ranked.map((x, i) => {
+              const name = x.r.name || x.r.salesperson || x.r.partner_name || x.r.product_name || x.r.sku || '—';
+              const pct = Math.max(4, Math.round(x.v / maxV * 100));
+              return `<div class="sa-bar-row">
+                <span class="sa-bar-i">${i + 1}</span>
+                <div class="sa-bar-name" title="${name}">${name}</div>
+                <div class="sa-bar-track"><div class="sa-bar-fill" style="width:${pct}%"></div></div>
+                <div class="sa-bar-amt">${fmtMetric(x.v, metric)}</div>
+              </div>`;
+            }).join('')}`;
+          const metricsEl = $('reportSaRankMetrics');
+          if (metricsEl) {
+            metricsEl.onclick = (e) => {
+              const b = e.target.closest('button[data-sa-metric]');
+              if (!b) return;
+              reportSaRankMetric = b.dataset.saMetric || 'sales_amt';
+              paintSaRank(_reportSaRowsCache);
+            };
+          }
+        };
 
         const paintSaTable = (rows) => {
           const q = (reportSaFilterText || '').trim().toLowerCase();
@@ -2937,13 +3025,15 @@
                 return blob.includes(q);
               })
             : rows;
+          if ($('reportSaTableCount')) {
+            $('reportSaTableCount').textContent = filtered.length ? `共 ${filtered.length} 条` : '';
+          }
           if (dim === 'salesperson') {
-            head.innerHTML = '<tr><th>#</th><th>业务员</th><th>笔数</th><th>实际销售数量</th><th>实际销售金额(元)</th><th>销售金额(元)</th><th>退货金额(元)</th><th>销售毛利(元)</th><th>占比</th></tr>';
+            head.innerHTML = '<tr><th>#</th><th>业务员</th><th>销售笔数</th><th>实际销售数量</th><th>实际销售金额(元)</th><th>销售金额(元)</th><th>退货金额(元)</th><th>销售毛利(元)</th><th>占比</th><th>操作</th></tr>';
           } else if (dim === 'partner') {
-            // 对齐管家婆 sell_analysis_deep 表头
-            head.innerHTML = '<tr><th>#</th><th>客户</th><th>笔数</th><th>实际销售数量</th><th>实际销售金额(元)</th><th>销售金额(元)</th><th>退货金额(元)</th><th>销售数量</th><th>退货数量</th><th>销售毛利(元)</th><th>应收(元)</th><th>销售回款(元)</th></tr>';
+            head.innerHTML = '<tr><th>#</th><th>客户</th><th>销售笔数</th><th>实际销售数量</th><th>实际销售金额(元)</th><th>销售金额(元)</th><th>退货金额(元)</th><th>销售数量</th><th>退货数量</th><th>销售毛利(元)</th><th>应收(元)</th><th>销售回款(元)</th><th>操作</th></tr>';
           } else {
-            head.innerHTML = '<tr><th>#</th><th>货号</th><th>商品</th><th>笔数</th><th>实际销售数量</th><th>实际销售金额(元)</th><th>销售金额(元)</th><th>退货金额(元)</th><th>销售毛利(元)</th><th>占比</th></tr>';
+            head.innerHTML = '<tr><th>#</th><th>货号</th><th>商品</th><th>销售笔数</th><th>实际销售数量</th><th>实际销售金额(元)</th><th>销售金额(元)</th><th>退货金额(元)</th><th>销售毛利(元)</th><th>占比</th><th>操作</th></tr>';
           }
           tb.innerHTML = '';
           const fmtQty = (n) => {
@@ -2956,26 +3046,29 @@
             const cls = v < 0 ? 'sa-neg' : 'sa-pos';
             return `<strong class="${cls}">${money(v)}</strong>`;
           };
+          const detailBtn = (label) =>
+            `<button type="button" class="sa-link" data-sa-detail="${String(label || '').replace(/"/g, '&quot;')}">查看详情</button>`;
           filtered.forEach((r, i) => {
             const tr = document.createElement('tr');
             const share = r.share_pct != null ? Number(r.share_pct).toFixed(1) + '%' : '—';
+            const label = r.name || r.salesperson || r.partner_name || r.product_name || r.sku || '';
             if (dim === 'product') {
               tr.innerHTML = `<td>${i + 1}</td><td>${r.sku || ''}</td><td>${r.product_name || r.name || ''}</td>
                 <td>${r.sales_count || 0}</td><td>${fmtQty(r.qty)}</td>
                 <td>${money(r.sales_amt)}</td><td>${money(r.out_amt)}</td><td>${money(r.ret_amt)}</td>
-                <td>${fmtGross(r.gross_profit)}</td><td>${share}</td>`;
+                <td>${fmtGross(r.gross_profit)}</td><td>${share}</td><td>${detailBtn(label)}</td>`;
             } else if (dim === 'partner') {
               tr.innerHTML = `<td>${i + 1}</td><td>${r.name || r.partner_name || ''}</td>
                 <td>${r.sales_count || 0}</td><td>${fmtQty(r.qty)}</td>
                 <td>${money(r.sales_amt)}</td><td>${money(r.out_amt)}</td><td>${money(r.ret_amt)}</td>
                 <td>${fmtQty(r.out_qty)}</td><td>${fmtQty(r.ret_qty)}</td>
                 <td>${fmtGross(r.gross_profit)}</td>
-                <td>${money(r.ar_balance)}</td><td>${money(r.receipt_amt)}</td>`;
+                <td>${money(r.ar_balance)}</td><td>${money(r.receipt_amt)}</td><td>${detailBtn(label)}</td>`;
             } else {
               tr.innerHTML = `<td>${i + 1}</td><td>${r.name || r.salesperson || ''}</td>
                 <td>${r.sales_count || 0}</td><td>${fmtQty(r.qty)}</td>
                 <td>${money(r.sales_amt)}</td><td>${money(r.out_amt)}</td><td>${money(r.ret_amt)}</td>
-                <td>${fmtGross(r.gross_profit)}</td><td>${share}</td>`;
+                <td>${fmtGross(r.gross_profit)}</td><td>${share}</td><td>${detailBtn(label)}</td>`;
             }
             tb.appendChild(tr);
           });
@@ -2983,61 +3076,50 @@
             const tr = document.createElement('tr');
             tr.className = 'sa-total-row';
             if (dim === 'product') {
-              tr.innerHTML = `<td></td><td colspan="2">合计（${filtered.length} 行）</td><td>${tot.sales_count || 0}</td>
+              tr.innerHTML = `<td></td><td colspan="2">合计</td><td>${tot.sales_count || 0}</td>
                 <td>${fmtQty(tot.qty)}</td><td>${money(tot.sales_amt)}</td><td colspan="2"></td>
-                <td>${fmtGross(tot.gross_profit)}</td><td>100%</td>`;
+                <td>${fmtGross(tot.gross_profit)}</td><td>100%</td><td></td>`;
             } else if (dim === 'partner') {
-              tr.innerHTML = `<td></td><td>合计（${filtered.length} 行）</td><td>${tot.sales_count || 0}</td>
+              tr.innerHTML = `<td></td><td>合计</td><td>${tot.sales_count || 0}</td>
                 <td>${fmtQty(tot.qty)}</td><td>${money(tot.sales_amt)}</td><td colspan="5"></td>
-                <td>${fmtGross(tot.gross_profit)}</td><td colspan="2"></td>`;
+                <td>${fmtGross(tot.gross_profit)}</td><td colspan="2"></td><td></td>`;
             } else {
-              tr.innerHTML = `<td></td><td>合计（${filtered.length} 行）</td><td>${tot.sales_count || 0}</td>
+              tr.innerHTML = `<td></td><td>合计</td><td>${tot.sales_count || 0}</td>
                 <td>${fmtQty(tot.qty)}</td><td>${money(tot.sales_amt)}</td><td colspan="2"></td>
-                <td>${fmtGross(tot.gross_profit)}</td><td>100%</td>`;
+                <td>${fmtGross(tot.gross_profit)}</td><td>100%</td><td></td>`;
             }
             tb.appendChild(tr);
           }
           if (!filtered.length) {
-            const cols = dim === 'partner' ? 12 : 10;
+            const cols = dim === 'partner' ? 13 : (dim === 'product' ? 11 : 10);
             tb.innerHTML = `<tr><td colspan="${cols}" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
           }
+          tb.onclick = (e) => {
+            const btn = e.target.closest('button[data-sa-detail]');
+            if (!btn) return;
+            const name = btn.getAttribute('data-sa-detail') || '';
+            if ($('reportSaFilter')) {
+              $('reportSaFilter').style.display = '';
+              $('reportSaFilter').value = name;
+              reportSaFilterText = name;
+              paintSaTable(_reportSaRowsCache);
+              toast('已按「' + name + '」筛选明细', 'ok');
+            }
+          };
         };
 
         let rows = j.rows || [];
         _reportSaRowsCache = rows;
+        _reportSaTotalsCache = tot;
 
-        // 排行：概况用 TOP 商品；维度用 TOP8，与表并排
-        if (rank) {
-          const rankRows = (dim === 'overview' ? rows : rows).filter((r) => Number(r.sales_amt || 0) > 0).slice(0, 8);
-          if (rankRows.length) {
-            rank.style.display = '';
-            const maxAmt = Math.max(...rankRows.map((r) => Number(r.sales_amt || 0)), 1);
-            const titleMap = {
-              overview: '本期热销 TOP',
-              salesperson: '业务员 TOP',
-              partner: '客户 TOP',
-              product: '商品 TOP',
-            };
-            rank.innerHTML = `<h4>${titleMap[dim] || '排行'} · 实际销售</h4>` + rankRows.map((r, i) => {
-              const name = r.name || r.salesperson || r.partner_name || r.product_name || r.sku || '—';
-              const pct = Math.max(3, Math.round(Number(r.sales_amt || 0) / maxAmt * 100));
-              return `<div class="sa-bar-row"><div class="sa-bar-name" title="${name}"><span class="sa-bar-i">${i + 1}</span>${name}</div>
-                <div class="sa-bar-track"><div class="sa-bar-fill" style="width:${pct}%"></div></div>
-                <div class="sa-bar-amt">${money(r.sales_amt)}</div></div>`;
-            }).join('');
-            if ($('reportSaLayout')) $('reportSaLayout').classList.add('sa-layout--split');
-          } else {
-            rank.style.display = 'none';
-            rank.innerHTML = '';
-            if ($('reportSaLayout')) $('reportSaLayout').classList.remove('sa-layout--split');
-          }
-        }
+        paintSaRank(rows);
 
         if (dim === 'overview') {
-          // 概况：日趋势（有期间）或月趋势 + 右侧热销
+          if ($('reportSaFilter')) $('reportSaFilter').style.display = 'none';
           const days = j.trend_days || [];
           const months = j.trend || [];
           if (days.length) {
+            if ($('reportSaTableCount')) $('reportSaTableCount').textContent = `共 ${days.length} 条`;
             head.innerHTML = '<tr><th>#</th><th>日期</th><th>实际销售</th><th>销售成本</th><th>销售毛利</th><th>毛利率</th></tr>';
             tb.innerHTML = '';
             days.slice().reverse().forEach((r, i) => {
@@ -3052,6 +3134,7 @@
               tb.appendChild(tr);
             });
           } else if (months.length) {
+            if ($('reportSaTableCount')) $('reportSaTableCount').textContent = `共 ${months.length} 条`;
             head.innerHTML = '<tr><th>#</th><th>月份</th><th>销售金额</th></tr>';
             tb.innerHTML = '';
             months.forEach((r, i) => {
