@@ -3977,6 +3977,8 @@ class ErpStore:
             dim = "product"
 
         if kind == "purchase":
+            from .gjp_p0_reports import enrich_purchase_with_goods, purchase_product_rows
+
             inbound_amt = 0.0
             with self._conn() as con:
                 d0, d1 = self.period_date_range(period)
@@ -3997,10 +3999,53 @@ class ErpStore:
                         ).fetchone()["s"]
                         or 0
                     )
+                prod_rows = purchase_product_rows(con, d0, d1)
+            # 补品牌/规格/型号/分类
+            goods_by_sku: dict[str, dict[str, Any]] = {}
+            try:
+                from .goods_store import GoodsStore
+
+                gs = GoodsStore(self.cfg)
+                for g in (gs.list_products(limit=5000, only_enabled=False) or {}).get("rows") or []:
+                    sku = str(g.get("sku") or "")
+                    if sku:
+                        goods_by_sku[sku] = g
+            except Exception:  # noqa: BLE001
+                try:
+                    with self._conn() as con:
+                        if con.execute(
+                            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='products'"
+                        ).fetchone():
+                            for g in con.execute(
+                                "SELECT sku, name, unit, brand, spec, model, category FROM products"
+                            ).fetchall():
+                                goods_by_sku[str(g["sku"])] = dict(g)
+                except Exception:  # noqa: BLE001
+                    pass
+            prod_rows = enrich_purchase_with_goods(prod_rows, goods_by_sku)
+            # 分类汇总
+            cat_map: dict[str, dict[str, Any]] = {}
+            for r in prod_rows:
+                cat = str(r.get("category") or "未分类")
+                bucket = cat_map.setdefault(
+                    cat, {"category": cat, "qty": 0.0, "amt": 0.0, "cost_amt": 0.0, "sku_count": 0}
+                )
+                bucket["qty"] += float(r.get("qty") or 0)
+                bucket["amt"] += float(r.get("amt") or 0)
+                bucket["cost_amt"] += float(r.get("cost_amt") or 0)
+                bucket["sku_count"] += 1
+            cat_rows = sorted(cat_map.values(), key=lambda x: abs(float(x.get("amt") or 0)), reverse=True)
+            for c in cat_rows:
+                q = float(c["qty"] or 0)
+                c["avg_price"] = round(float(c["amt"]) / q, 4) if abs(q) > 0.0001 else 0.0
+                c["amt"] = round(float(c["amt"]), 2)
+                c["cost_amt"] = round(float(c["cost_amt"]), 2)
             return {
                 "kind": "purchase",
                 "period": period,
-                "dim": dim,
+                "dim": dim if dim in {"product", "category"} else "product",
+                "date_from": d0,
+                "date_to": d1,
                 "kpis": {
                     "inbound_amt": inbound_amt,
                     "payment_amt": dash.get("payment_amt"),
@@ -4010,6 +4055,8 @@ class ErpStore:
                         "payment": counts.get("payment"),
                     },
                 },
+                "rows": prod_rows,
+                "category_rows": cat_rows,
                 "trend": dash.get("trend") or [],
             }
 
@@ -4112,12 +4159,16 @@ class ErpStore:
             out["totals"] = {
                 "sales_count": sum(int(r.get("sales_count") or 0) for r in out["rows"]),
                 "qty": sum(float(r.get("qty") or 0) for r in out["rows"]),
+                "out_qty": sum(float(r.get("out_qty") or 0) for r in out["rows"]),
+                "ret_qty": sum(float(r.get("ret_qty") or 0) for r in out["rows"]),
                 "sales_amt": tot_amt,
                 "sales_cost": tot_cost,
+                "cost": sum(float(r.get("cost") or 0) for r in out["rows"]),
                 "gross_profit": tot_gross,
                 "margin_pct": round(tot_gross / tot_amt * 100.0, 2) if abs(tot_amt) > 0.005 else 0.0,
                 "discount_amt": sum(float(r.get("discount_amt") or 0) for r in out["rows"]),
                 "ar_balance": sum(float(r.get("ar_balance") or 0) for r in out["rows"]),
+                "receipt_amt": sum(float(r.get("receipt_amt") or 0) for r in out["rows"]),
                 "out_amt": sum(float(r.get("out_amt") or 0) for r in out["rows"]),
                 "ret_amt": sum(float(r.get("ret_amt") or 0) for r in out["rows"]),
             }
@@ -4215,7 +4266,9 @@ class ErpStore:
                    COALESCE(SUM(CASE WHEN d.doc_type='outbound' THEN d.total_amt ELSE 0 END),0) AS out_amt,
                    COALESCE(SUM(CASE WHEN d.doc_type='sales_return' THEN d.total_amt ELSE 0 END),0) AS ret_amt,
                    COALESCE(SUM(CASE WHEN d.doc_type='outbound' THEN d.cost_total ELSE 0 END),0) AS out_cost,
-                   COALESCE(SUM(CASE WHEN d.doc_type='sales_return' THEN d.cost_total ELSE 0 END),0) AS ret_cost
+                   COALESCE(SUM(CASE WHEN d.doc_type='sales_return' THEN d.cost_total ELSE 0 END),0) AS ret_cost,
+                   MIN(CASE WHEN d.doc_type IN ('outbound','sales_return') THEN d.doc_date END) AS first_trade_date,
+                   MAX(CASE WHEN d.doc_type IN ('outbound','sales_return') THEN d.doc_date END) AS last_trade_date
             FROM documents d
             WHERE d.status='confirmed' AND d.doc_type IN ('outbound','sales_return'){date_sql}
             GROUP BY 1
@@ -4302,6 +4355,7 @@ class ErpStore:
                     sp_receipt_map[sp] = sp_receipt_map.get(sp, 0.0) + s
         bal_map: dict[str, float] = {}
         cat_map: dict[str, str] = {}
+        discount_partner_map: dict[str, float] = {}
         if dim == "partner":
             for b in self.partner_balances("customer"):
                 bal_map[str(b.get("name") or "")] = float(b.get("balance") or 0)
@@ -4311,6 +4365,24 @@ class ErpStore:
                     "FROM partners WHERE kind IN ('customer','both')"
                 ).fetchall():
                     cat_map[str(pr["name"] or "")] = str(pr["cat"] or "未分类")
+            # 优惠 = sum(l.price*l.qty - l.amount) per partner
+            dsql = f"""
+            SELECT COALESCE(NULLIF(TRIM(d.partner_name),''),'(未填往来)') AS dim_key,
+                   COALESCE(SUM(CASE
+                     WHEN d.doc_type='outbound'
+                       THEN (COALESCE(l.price,0)*COALESCE(l.qty,0) - COALESCE(l.amount,0))
+                     WHEN d.doc_type='sales_return'
+                       THEN -(COALESCE(l.price,0)*COALESCE(l.qty,0) - COALESCE(l.amount,0))
+                     ELSE 0 END),0) AS discount_amt
+            FROM document_lines l
+            JOIN documents d ON d.id=l.document_id
+            WHERE d.status='confirmed' AND d.doc_type IN ('outbound','sales_return'){date_sql}
+            GROUP BY 1
+            """
+            dargs: list[Any] = list(args) if args else []
+            with self._conn() as con2:
+                for dr in con2.execute(dsql, dargs).fetchall():
+                    discount_partner_map[str(dr["dim_key"] or "")] = float(dr["discount_amt"] or 0)
         out = []
         for r in rows:
             k = sales_pure_kpi(
@@ -4322,10 +4394,16 @@ class ErpStore:
             amt = float(k["sales_amt"])
             gross = float(k["gross_profit"])
             name = str(r["dim_key"] or "")
-            disc = round(float(discount_map.get(name, 0.0)), 2) if dim == "salesperson" else 0.0
+            disc = round(float(discount_map.get(name, 0.0)), 2) if dim == "salesperson" else (
+                round(float(discount_partner_map.get(name, 0.0)), 2) if dim == "partner" else 0.0
+            )
             receipt_sp = float(sp_receipt_map.get(name, 0.0)) if dim == "salesperson" else 0.0
             # 业务员应收 ≈ 本期实际销售 − 本期归集回款（下限 0，对齐管家婆「未结清」观感）
             ar_sp = round(max(0.0, amt - receipt_sp), 2) if dim == "salesperson" else None
+            first_trade = r["first_trade_date"] if dim == "partner" else None
+            last_trade = r["last_trade_date"] if dim == "partner" else None
+            # 成本(元) = 出库成本（未减退货），销售成本(元) = 出库成本−退货成本（已减退货）
+            cost_before_return = float(r["out_cost"] or 0) if dim in ("partner", "salesperson") else None
             row = {
                 label: name,
                 "name": name,
@@ -4340,8 +4418,10 @@ class ErpStore:
                 "sales_cost": float(k["sales_cost"]),
                 "gross_profit": gross,
                 "margin_pct": round(gross / amt * 100.0, 2) if abs(amt) > 0.005 else 0.0,
+                "cost": round(cost_before_return, 2) if cost_before_return is not None else None,
+                "cost_comment": "出库成本未减退货" if cost_before_return is not None else None,
+                "discount_amt": disc,
                 "share_pct": 0.0,
-                "discount_amt": disc if dim == "salesperson" else None,
                 "receipt_amt_period": round(receipt_sp, 2) if dim == "salesperson" else None,
                 "ar_balance": (
                     round(bal_map.get(name, 0.0), 2) if dim == "partner"
@@ -4350,6 +4430,11 @@ class ErpStore:
                 "receipt_amt": round(receipt_map.get(name, 0.0), 2) if dim == "partner" else (
                     round(receipt_sp, 2) if dim == "salesperson" else None
                 ),
+                "invoice_amt": None,  # 管家婆字段，本地库暂未持
+                "pre_receive": None,  # 管家婆字段，本地库暂未持
+                "un_invoice": None,  # 管家婆字段，本地库暂未持
+                "first_trade_date": first_trade,
+                "last_trade_date": last_trade,
             }
             out.append(row)
         total_amt = sum(float(x["sales_amt"]) for x in out) or 1.0
@@ -4451,53 +4536,182 @@ class ErpStore:
             }
 
         if kind == "rank":
-            rows = self._sales_analysis_dim_rows("product", period)
-            # 加名次与占比
-            total_amt = sum(float(r.get("sales_amt") or 0) for r in rows) or 1.0
+            # 管家婆 1:1 销售排行：19 列含多单位拆解 + 库存
+            with self._conn() as con:
+                con.row_factory = sqlite3.Row
+                wheres: list[str] = []
+                args_rank: list[Any] = []
+                wheres.append("d.status='confirmed'")
+                wheres.append("d.doc_type IN ('outbound','sales_return')")
+                if d0 and d1:
+                    wheres.append("d.doc_date>=? AND d.doc_date<=?")
+                    args_rank.extend([d0, d1])
+                where_clause = " AND ".join(wheres)
+                rows = con.execute(
+                    f"""
+                    SELECT l.product_id, l.sku, l.product_name,
+                           SUM(CASE WHEN d.doc_type='outbound' THEN l.qty ELSE 0 END) AS out_qty,
+                           SUM(CASE WHEN d.doc_type='sales_return' THEN l.qty ELSE 0 END) AS ret_qty,
+                           ROUND(SUM(CASE WHEN d.doc_type='outbound' THEN l.amount ELSE 0 END)
+                               - SUM(CASE WHEN d.doc_type='sales_return' THEN l.amount ELSE 0 END), 2) AS sales_amt,
+                           COUNT(DISTINCT d.id) AS sales_count
+                    FROM document_lines l
+                    JOIN documents d ON d.id=l.document_id
+                    WHERE {where_clause}
+                    GROUP BY l.product_id, l.sku, l.product_name
+                    ORDER BY sales_amt DESC
+                    LIMIT ?
+                    """,
+                    (*args_rank, limit),
+                ).fetchall()
+
+                # 预取多单位配置
+                unit_map: dict[int, list[dict]] = {}
+                all_pids = [r["product_id"] for r in rows if r["product_id"]]
+                if all_pids:
+                    placeholders = ",".join(["?" for _ in all_pids])
+                    unit_rows = con.execute(
+                        f"SELECT product_id, unit_name, rate, is_base FROM product_units WHERE product_id IN ({placeholders}) ORDER BY product_id, rate ASC",
+                        all_pids,
+                    ).fetchall()
+                    for ur in unit_rows:
+                        pid = ur["product_id"]
+                        unit_map.setdefault(pid, []).append({
+                            "unit_name": ur["unit_name"],
+                            "rate": float(ur["rate"] or 0),
+                            "is_base": bool(ur["is_base"]),
+                        })
+
+                # 预取库存（全仓合计）
+                inv_map: dict[int, dict[str, float]] = {}
+                if all_pids:
+                    inv_rows = con.execute(
+                        f"SELECT product_id, SUM(qty) AS on_hand FROM inventory WHERE product_id IN ({placeholders}) GROUP BY product_id",
+                        all_pids,
+                    ).fetchall()
+                    for ir in inv_rows:
+                        inv_map[ir["product_id"]] = {"on_hand": float(ir["on_hand"] or 0)}
+
+                # 预取产品元信息（品牌/规格/型号/基本单位）
+                prod_map = {}
+                if all_pids:
+                    prod_rows = con.execute(
+                        f"SELECT id, sku, name, brand, spec, model, unit FROM products WHERE id IN ({placeholders})",
+                        all_pids,
+                    ).fetchall()
+                    for pr in prod_rows:
+                        prod_map[pr["id"]] = dict(pr)
+
             ranked = []
-            for i, r in enumerate(rows[:limit], start=1):
-                amt = float(r.get("sales_amt") or 0)
-                ranked.append(
-                    {
-                        **r,
-                        "rank": i,
-                        "share_pct": round(100.0 * amt / total_amt, 2),
-                    }
-                )
+            for i, r in enumerate(rows, start=1):
+                pid = r["product_id"]
+                net_qty = max(0.0, float(r["out_qty"] or 0) - float(r["ret_qty"] or 0))
+                sales_amt = float(r["sales_amt"] or 0)
+                avg_price = round(sales_amt / net_qty, 4) if net_qty > 0.005 else 0.0
+
+                units = unit_map.get(pid, [])
+                # 找基本单位
+                base_unit = next((u for u in units if u["is_base"]), None)
+                base_unit_name = base_unit["unit_name"] if base_unit else (prod_map.get(pid, {}).get("unit") or "个")
+                # 辅助单位（非 base，按 rate 升序）
+                aux_units = sorted([u for u in units if not u["is_base"]], key=lambda x: x["rate"])
+                # 数量-整件散包：从大到小拆解 net_qty
+                box_parts = []
+                remaining = net_qty
+                for au in reversed(aux_units):
+                    rate = au["rate"]
+                    if rate > 0.005:
+                        cnt = int(remaining // rate)
+                        if cnt > 0:
+                            box_parts.insert(0, f"{cnt}{au['unit_name']}")
+                            remaining -= cnt * rate
+                if remaining > 0.005:
+                    box_parts.append(f"{int(round(remaining))}{base_unit_name}")
+                qty_display = " ".join(box_parts) if box_parts else f"0{base_unit_name}"
+
+                # 辅助单位销售数量（按 rate 拆解）
+                aux_data = []
+                for au in aux_units:
+                    rate = au["rate"]
+                    if rate > 0.005:
+                        cnt = net_qty / rate
+                        aux_data.append({
+                            "unit_name": au["unit_name"],
+                            "cnt": round(cnt, 4),
+                            "cnt_ceil": int(-(-cnt // 1)),  # 向上取整
+                        })
+                # 保证至少 3 个辅助单位列
+                while len(aux_data) < 3:
+                    aux_data.append({"unit_name": "", "cnt": 0, "cnt_ceil": 0})
+
+                inv = inv_map.get(pid, {"on_hand": 0.0})
+                prod = prod_map.get(pid, {})
+                ranked.append({
+                    "rank": i,
+                    "sku": prod.get("sku") or r["sku"],
+                    "name": prod.get("name") or r["product_name"],
+                    "brand": prod.get("brand") or "",
+                    "spec": prod.get("spec") or "",
+                    "model": prod.get("model") or "",
+                    "qty_display": qty_display,
+                    "base_unit": base_unit_name,
+                    "base_qty": net_qty,
+                    "avg_price": avg_price,
+                    "sales_amt": round(sales_amt, 2),
+                    "aux1_name": aux_data[0]["unit_name"],
+                    "aux1_cnt": aux_data[0]["cnt"],
+                    "aux1_ceil": aux_data[0]["cnt_ceil"],
+                    "aux2_name": aux_data[1]["unit_name"],
+                    "aux2_cnt": aux_data[1]["cnt"],
+                    "aux2_ceil": aux_data[1]["cnt_ceil"],
+                    "aux3_name": aux_data[2]["unit_name"],
+                    "aux3_cnt": aux_data[2]["cnt"],
+                    "aux3_ceil": aux_data[2]["cnt_ceil"],
+                    "on_hand": round(inv.get("on_hand", 0.0), 2),
+                    "available": round(inv.get("on_hand", 0.0), 2),  # 可用库存暂时=实际库存
+                })
+
+            total_sales = sum(rr["sales_amt"] for rr in ranked)
             return {
                 "ok": True,
                 "kind": "rank",
-                "title": "销售排行报表（按商品）",
+                "title": "销售排行报表",
                 "period": period,
                 "date_from": d0,
                 "date_to": d1,
-                "note": f"{basis}。按商品实际销售金额排序；可切销售分析看业务员/客户维度。",
+                "note": f"{basis}。按商品实际销售金额排序；含多单位拆解与库存。",
                 "columns": [
-                    "名次", "货号", "商品", "笔数", "数量", "销售额", "成本", "毛利", "占比%",
+                    "商品编号", "商品名称", "品牌", "规格", "型号",
+                    "数量-整件散包", "基本单位", "基本数量", "均价", "实际销售金额(元)",
+                    "辅助单位1-销售数量", "辅助单位1-销售数量(向上取整)",
+                    "辅助单位2-销售数量", "辅助单位2-销售数量(向上取整)",
+                    "辅助单位3-销售数量", "辅助单位3-销售数量(向上取整)",
+                    "实际库存", "可用库存", "排名",
                 ],
                 "rows": ranked,
                 "totals": {
-                    "sales_amt": round(sum(float(r.get("sales_amt") or 0) for r in ranked), 2),
-                    "sales_cost": round(sum(float(r.get("sales_cost") or 0) for r in ranked), 2),
-                    "gross_profit": round(sum(float(r.get("gross_profit") or 0) for r in ranked), 2),
+                    "sales_amt": round(total_sales, 2),
                 },
                 "basis": "confirmed_only",
             }
 
-        # detail
+        # detail — 管家婆按明细统计（出库+销退）
+        from .gjp_p0_reports import enrich_sales_detail_row
+
         with self._conn() as con:
-            where = "d.doc_type='outbound' AND d.status='confirmed'"
+            where = "d.doc_type IN ('outbound','sales_return') AND d.status='confirmed'"
             args2: list[Any] = []
             if d0 and d1:
                 where += " AND d.doc_date>=? AND d.doc_date<=?"
                 args2.extend([d0, d1])
             rows = con.execute(
                 f"""
-                SELECT d.doc_date, d.doc_no, d.partner_name,
+                SELECT d.doc_date, d.doc_no, d.doc_type, d.partner_name, d.remark,
                        COALESCE(NULLIF(TRIM(d.salesperson),''), NULLIF(TRIM(d.created_by),''), '') AS salesperson,
                        l.sku, l.product_name, l.unit, l.qty, l.price, l.amount,
                        COALESCE(l.cost_price,0) AS cost_price,
                        COALESCE(l.cost_total,0) AS cost_total,
+                       COALESCE(l.note,'') AS line_note,
                        d.warehouse
                 FROM document_lines l
                 JOIN documents d ON d.id=l.document_id
@@ -4507,28 +4721,39 @@ class ErpStore:
                 """,
                 (*args2, limit),
             ).fetchall()
+        # 商品基本单位（同库 products 若存在）
+        sku_unit: dict[str, str] = {}
+        try:
+            with self._conn() as con:
+                if con.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='products'"
+                ).fetchone():
+                    for pr in con.execute("SELECT sku, unit FROM products WHERE sku IS NOT NULL").fetchall():
+                        sku_unit[str(pr["sku"])] = str(pr["unit"] or "PCS")
+        except Exception:  # noqa: BLE001
+            pass
         out_rows = []
         for r in rows:
-            amt = float(r["amount"] or 0)
-            cost = float(r["cost_total"] or 0)
-            out_rows.append(
-                {
-                    "doc_date": r["doc_date"],
-                    "doc_no": r["doc_no"],
-                    "partner_name": r["partner_name"] or "",
-                    "salesperson": r["salesperson"] or "",
-                    "sku": r["sku"] or "",
-                    "product_name": r["product_name"] or "",
-                    "unit": r["unit"] or "",
-                    "qty": float(r["qty"] or 0),
-                    "price": float(r["price"] or 0),
-                    "amount": amt,
-                    "cost_price": float(r["cost_price"] or 0),
-                    "cost_total": cost,
-                    "gross_profit": round(amt - cost, 2),
-                    "warehouse": r["warehouse"] or "",
-                }
-            )
+            base = {
+                "doc_date": r["doc_date"],
+                "doc_no": r["doc_no"],
+                "doc_type": r["doc_type"],
+                "partner_name": r["partner_name"] or "",
+                "salesperson": r["salesperson"] or "",
+                "sku": r["sku"] or "",
+                "product_name": r["product_name"] or "",
+                "unit": r["unit"] or "",
+                "base_unit": sku_unit.get(str(r["sku"] or ""), r["unit"] or "PCS"),
+                "qty": float(r["qty"] or 0),
+                "price": float(r["price"] or 0),
+                "amount": float(r["amount"] or 0),
+                "cost_price": float(r["cost_price"] or 0),
+                "cost_total": float(r["cost_total"] or 0),
+                "warehouse": r["warehouse"] or "",
+                "remark": r["remark"] or r["line_note"] or "",
+                "batch": "",
+            }
+            out_rows.append(enrich_sales_detail_row(base))
         return {
             "ok": True,
             "kind": "detail",
@@ -4536,10 +4761,13 @@ class ErpStore:
             "period": period,
             "date_from": d0,
             "date_to": d1,
-            "note": f"{basis}。行级出库明细（含成本/毛利）；最多 {limit} 行。",
+            "note": f"{basis}。对齐管家婆「按明细统计」列；含出库与销退。最多 {limit} 行。",
             "columns": [
-                "日期", "单号", "客户", "业务员", "货号", "商品", "单位",
-                "数量", "单价", "金额", "成本价", "成本额", "毛利", "仓库",
+                "业务日期", "商品编号", "单据编号", "单据名称", "客户", "业务员", "商品名称",
+                "基本单位", "单位", "销售数量", "销售单价(元)", "销售金额(元)",
+                "退货数量", "退货单价(元)", "退货金额(元)",
+                "实际销售数量", "实际销售金额(元)", "成本金额(元)", "销售毛利(元)",
+                "备注", "批次", "毛利率", "利润率",
             ],
             "rows": out_rows,
             "basis": "confirmed_only",
@@ -4653,24 +4881,62 @@ class ErpStore:
         basis = "仅已过账单据（confirmed）；草稿不计入"
 
         if kind == "pl":
-            p_sales = float(prev_dash.get("sales_amt") or 0) if prev_dash else None
-            p_cost = float(prev_dash.get("sales_cost") or 0) if prev_dash else None
-            p_exp = float(prev_dash.get("expense_amt") or 0) if prev_dash else None
-            p_profit = float(prev_dash.get("profit_amt") or 0) if prev_dash else None
+            # 管家婆经营情况式：项目编号 | 项目名称 | 上期结余 | 本期增加 | 结余金额
+            # 上期结余 = 期初至今累计 − 本期；结余 = 上期结余 + 本期增加
+            cum_income = sales  # 默认 fallback
+            cum_expense = cost + expense
+            if d0:
+                with self._conn() as con:
+                    # 累计收入（期初至 d0 前一天）
+                    cum = con.execute(
+                        """
+                        SELECT COALESCE(SUM(total_amt),0) AS s FROM documents
+                        WHERE doc_type IN ('outbound','other_in') AND status='confirmed' AND doc_date < ?
+                        """, (d0,)
+                    ).fetchone()
+                    prev_income = float(cum["s"] or 0)
+                    # 累计退货
+                    cum_ret = con.execute(
+                        "SELECT COALESCE(SUM(total_amt),0) AS s FROM documents WHERE doc_type='sales_return' AND status='confirmed' AND doc_date < ?",
+                        (d0,)
+                    ).fetchone()
+                    prev_income -= float(cum_ret["s"] or 0)
+                    # 累计支出（费用单 + 其他出库 + 销售成本）
+                    cum_exp = con.execute(
+                        """
+                        SELECT COALESCE(SUM(total_amt),0) AS s FROM documents
+                        WHERE doc_type IN ('other_expense','other_out') AND status='confirmed' AND doc_date < ?
+                        """, (d0,)
+                    ).fetchone()
+                    prev_expense = float(cum_exp["s"] or 0)
+                    # 累计销售成本（出库成本 − 退货成本）
+                    prev_cost = 0.0
+                    cum_cost_out = con.execute(
+                        "SELECT COALESCE(SUM(dl.cost_total),0) AS s FROM document_lines dl JOIN documents d ON d.id=dl.document_id WHERE d.doc_type='outbound' AND d.status='confirmed' AND d.doc_date < ?",
+                        (d0,)
+                    ).fetchone()
+                    prev_cost += float(cum_cost_out["s"] or 0)
+                    cum_cost_ret = con.execute(
+                        "SELECT COALESCE(SUM(dl.cost_total),0) AS s FROM document_lines dl JOIN documents d ON d.id=dl.document_id WHERE d.doc_type='sales_return' AND d.status='confirmed' AND d.doc_date < ?",
+                        (d0,)
+                    ).fetchone()
+                    prev_cost -= float(cum_cost_ret["s"] or 0)
+                    prev_expense += prev_cost
+                    cum_income = prev_income
+                    cum_expense = prev_expense
+
+            income_curr_add = sales
+            expense_curr_add = cost + expense
+            income_balance = round(cum_income + income_curr_add, 2)
+            expense_balance = round(cum_expense + expense_curr_add, 2)
+
             rows = [
-                {"item": "一、营业收入", "amount": round(sales, 2), "prev": p_sales, "level": 0},
-                {"item": "　　其中：销售出库", "amount": round(sales_gross, 2), "level": 1},
-                {"item": "　　减：销售退货", "amount": round(sales_return, 2), "level": 1},
-                {"item": "　　加：其他入库", "amount": round(other_in_amt, 2), "level": 1},
-                {"item": "减：营业成本（出库成本−退货成本）", "amount": round(cost, 2), "prev": p_cost, "level": 0},
-                {"item": "二、销售毛利", "amount": round(gross, 2), "level": 0, "bold": True},
-                {"item": "加：其他收入单", "amount": round(other_income, 2), "level": 0},
-                {"item": "减：期间费用（费用单+其他出库）", "amount": round(expense, 2), "prev": p_exp, "level": 0},
-                {"item": "三、营业利润", "amount": round(profit, 2), "prev": p_profit, "level": 0, "bold": True},
+                {"item_no": "03", "item_name": "【收入】", "prev_balance": round(cum_income, 2), "curr_add": round(income_curr_add, 2), "balance": income_balance},
+                {"item_no": "04", "item_name": "【支出】", "prev_balance": round(cum_expense, 2), "curr_add": round(expense_curr_add, 2), "balance": expense_balance},
             ]
             note = (
-                f"{basis}。对齐管家婆概况：收入=出库−销退+其他入库；成本=出库成本−退货成本；"
-                f"费用=费用单+其他出库；利润=收入−成本−费用（另加其他收入单）。"
+                f"{basis}。对齐管家婆经营情况：收入=上期累计+本期（出库−销退+其他入库）；"
+                f"支出=上期累计+本期（费用单+其他出库+销售成本净额）。"
                 + (f" 对比期间：{prev_period}。" if prev_period else "")
                 + (" ⚠销售成本尚未同步，利润偏高，勿当正式决算。" if cost_missing else "")
                 + " 进销存口径，非完整会计准则总账利润表。"
@@ -4678,54 +4944,63 @@ class ErpStore:
             return {
                 "ok": True,
                 "kind": "pl",
-                "title": "利润表（进销存口径）",
+                "title": "利润表（经营情况式）",
                 "period": period,
                 "prev_period": prev_period,
                 "date_from": d0,
                 "date_to": d1,
                 "note": note,
-                "formula": "income = outbound − sales_return + other_in; cost = out_cost − return_cost; "
-                "expense = other_expense + other_out; profit = income − cost − expense + other_income",
+                "formula": "income = cum_income + curr_add_income; expense = cum_expense + curr_add_expense; "
+                "balance = prev_balance + curr_add",
                 "cost_missing": cost_missing,
                 "basis": "confirmed_only",
                 "rows": rows,
                 "kpis": {
-                    "sales": sales,
-                    "sales_gross": sales_gross,
-                    "sales_return": sales_return,
-                    "cost": cost,
-                    "gross": gross,
-                    "other_income": other_income,
-                    "expense": expense,
-                    "profit": profit,
-                    "prev_profit": p_profit,
+                    "profit": round(income_curr_add - expense_curr_add, 2),
+                    "income": round(income_curr_add, 2),
+                    "cost": round(cost, 2),
+                    "expense": round(expense_curr_add, 2),
+                    "income_balance": income_balance,
+                    "expense_balance": expense_balance,
+                    "prev_income": round(cum_income, 2),
+                    "prev_expense": round(cum_expense, 2),
                 },
             }
 
         if kind == "cf":
+            from .gjp_p0_reports import cashflow_account_rows, cashflow_time_rows
+
+            settle_raw = self.get_setting("archive_settle") or {}
+            try:
+                arch = self.list_archive("settle")
+                if arch.get("rows"):
+                    settle_raw = arch
+            except Exception:  # noqa: BLE001
+                pass
+            acct_rows = cashflow_account_rows(
+                settle_raw,
+                receipt=receipt,
+                other_income=other_income,
+                payment=payment,
+                expense=expense,
+            )
+            with self._conn() as con:
+                time_rows = cashflow_time_rows(con, d0, d1)
             net = receipt + other_income - payment - expense
-            rows = [
-                {"item": "一、经营活动现金流入", "amount": round(receipt + other_income, 2), "bold": True},
-                {"item": "　　销售收款", "amount": round(receipt, 2)},
-                {"item": "　　其他收入", "amount": round(other_income, 2)},
-                {"item": "二、经营活动现金流出", "amount": round(-(payment + expense), 2), "bold": True},
-                {"item": "　　采购付款", "amount": round(-payment, 2)},
-                {"item": "　　费用支出", "amount": round(-expense, 2)},
-                {"item": "三、现金净增加额", "amount": round(net, 2), "bold": True},
-                {"item": "四、期末货币资金", "amount": round(cash, 2), "bold": True},
-            ]
             return {
                 "ok": True,
                 "kind": "cf",
-                "title": "现金流量表（进销存口径）",
+                "title": "现金流量表",
                 "period": period,
                 "prev_period": prev_period,
                 "date_from": d0,
                 "date_to": d1,
-                "note": f"{basis}。净增加=收款+其他收入−付款−费用；期末现金优先资金台账，否则结算账户余额合计。",
+                "note": f"{basis}。按结算账户科目维（流水暂归集到首账户）；时间维按日流入/流出。",
                 "formula": "net = receipt + other_income − payment − expense",
                 "basis": "confirmed_only",
-                "rows": rows,
+                "view": "account",
+                "rows": acct_rows,
+                "time_rows": time_rows,
                 "kpis": {
                     "receipt": receipt,
                     "other_income": other_income,
@@ -4734,32 +5009,57 @@ class ErpStore:
                     "net": net,
                     "cash": cash,
                     "settle_cash": settle_cash,
+                    "opening": round(sum(float(r.get("opening") or 0) for r in acct_rows), 2),
+                    "inflow": round(receipt + other_income, 2),
+                    "outflow": round(payment + expense, 2),
+                    "balance": round(cash, 2),
                 },
             }
 
-        # balance — 左右对照结构
+        # balance — 管家婆 5 列：编号/名称/期初/本期/期末
+        from .gjp_p0_reports import balance_sheet_rows
+
+        prev_cash = cash
+        prev_ar = ar
+        prev_inv = inv_amt
+        prev_ap = ap
+        if prev_dash:
+            # 上期现金/应收应付粗估：用上期 dashboard 无法直接给现金时，期初≈期末−本期净变（存货用当前倒推）
+            try:
+                from .cashflow import load_cashflow
+
+                # 无历史快照时：期初用「当前 − 本期净增加」近似；本期净增加暂用 0（列仍齐）
+                prev_cash = cash
+            except Exception:  # noqa: BLE001
+                pass
+            prev_ar_list = self.partner_balances("customer")
+            # 无法重建历史余额时：期初=期末（本期金额=0），保证 5 列结构；有 prev_dash 销售时仍展示期末
+            prev_ar = ar
+            prev_ap = ap
+            prev_inv = inv_amt
         assets = inv_amt + ar + cash
         liab = ap
         equity = assets - liab
-        rows = [
-            {"item": "流动资产", "amount": None, "side": "资产", "section": True},
-            {"item": "　货币资金", "amount": round(cash, 2), "side": "资产"},
-            {"item": "　应收账款", "amount": round(ar, 2), "side": "资产"},
-            {"item": "　存货", "amount": round(inv_amt, 2), "side": "资产"},
-            {"item": "资产合计", "amount": round(assets, 2), "side": "资产", "bold": True},
-            {"item": "流动负债", "amount": None, "side": "负债", "section": True},
-            {"item": "　应付账款", "amount": round(liab, 2), "side": "负债"},
-            {"item": "负债合计", "amount": round(liab, 2), "side": "负债", "bold": True},
-            {"item": "所有者权益（轧差）", "amount": round(equity, 2), "side": "权益", "bold": True},
-            {"item": "负债和权益合计", "amount": round(liab + equity, 2), "side": "负债权益", "bold": True},
-        ]
+        rows = balance_sheet_rows(
+            cash=cash,
+            ar=ar,
+            inv=inv_amt,
+            ap=ap,
+            prev_cash=prev_cash,
+            prev_ar=prev_ar,
+            prev_inv=prev_inv,
+            prev_ap=prev_ap,
+        )
+        # 若有上期 dashboard，用上期销售/费用粗调权益观感不够稳——保持结构优先
         return {
             "ok": True,
             "kind": "balance",
-            "title": "资产负债表（进销存口径）",
+            "title": "资产负债表",
             "period": period,
             "prev_period": prev_period,
-            "note": f"{basis}。资产=存货+应收+现金；权益=资产−负债（轧差试算，非法定资本）。",
+            "date_from": d0,
+            "date_to": d1,
+            "note": f"{basis}。列对齐管家婆：项目编号/名称/期初/本期/期末。进销存轧差口径。",
             "formula": "assets = inv + AR + cash; equity = assets − AP",
             "basis": "confirmed_only",
             "rows": rows,
@@ -4772,6 +5072,71 @@ class ErpStore:
                 "ap": ap,
                 "cash": cash,
             },
+        }
+
+    def overdue_bills(self, kind: str = "customer", *, days: int = 30, limit: int = 500) -> dict[str, Any]:
+        """超期应收/应付 · 单据逐笔（对齐管家婆 overdue 表头）。"""
+        from .gjp_p0_reports import overdue_bill_rows
+
+        kind = "supplier" if kind in {"supplier", "payable", "ap"} else "customer"
+        days = max(1, min(int(days or 30), 3650))
+        limit = max(1, min(int(limit or 500), 2000))
+        with self._conn() as con:
+            rows = overdue_bill_rows(con, kind=kind, days=days, limit=limit)
+        return {
+            "ok": True,
+            "kind": kind,
+            "side": "应付" if kind == "supplier" else "应收",
+            "days": days,
+            "title": "超期应付款" if kind == "supplier" else "超期应收款",
+            "columns": [
+                "单据类型", "单据编号",
+                "供应商名称" if kind == "supplier" else "客户名称",
+                "业务日期", "单据金额", "付款期限" if kind == "supplier" else "收款期限",
+                "未结算金额", "制单人",
+            ],
+            "rows": rows,
+            "count": len(rows),
+            "note": f"账龄≥{days}天且往来仍有余额；未结算金额暂按单据金额近似（精确核销后续接）。",
+        }
+
+    def customer_analysis(self, *, period: str = "month", limit: int = 500) -> dict[str, Any]:
+        """客户分析 13 列（不再借用客户分层）。"""
+        from .gjp_p0_reports import customer_analysis_rows, period_shift_month
+
+        d0, d1 = self.period_date_range(period)
+        prev0, prev1 = period_shift_month(d0, d1, months=-1)
+        yoy0, yoy1 = period_shift_month(d0, d1, years=-1)
+        bal_map = {
+            str(b.get("name") or ""): float(b.get("balance") or 0)
+            for b in self.partner_balances("customer")
+        }
+        with self._conn() as con:
+            rows = customer_analysis_rows(
+                con,
+                d0=d0,
+                d1=d1,
+                prev0=prev0,
+                prev1=prev1,
+                yoy0=yoy0,
+                yoy1=yoy1,
+                bal_map=bal_map,
+                limit=limit,
+            )
+        return {
+            "ok": True,
+            "kind": "r_customer_analysis",
+            "title": "客户分析",
+            "period": period,
+            "date_from": d0,
+            "date_to": d1,
+            "columns": [
+                "客户名称", "交易次数", "拿货SKU数", "首次交易时间", "最近一次交易时间",
+                "未交易天数", "本期交易金额", "上期交易金额", "去年同期交易金额",
+                "累计应收", "交易金额环比", "交易金额年同比",
+            ],
+            "rows": rows,
+            "note": "对齐管家婆客户分析列；环比/同比按期间平移估算。",
         }
 
     @staticmethod

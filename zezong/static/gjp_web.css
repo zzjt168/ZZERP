@@ -1009,8 +1009,11 @@ table.gjp .gjp-row-acts .link-red:last-child { margin-right: 0; }
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 12px; color: #64748b; user-select: none;
 }
-.sa-mini {
-  padding: 3px 10px !important; font-size: 12px !important; height: auto !important;
+.sa-mini.on {
+  border-color: var(--gjp-accent) !important;
+  color: var(--gjp-accent) !important;
+  background: #fff1f2 !important;
+  font-weight: 600;
 }
 .sa-muted { font-size: 12px; color: #94a3b8; }
 .sa-table-card { margin: 0; border: none; border-radius: 0; box-shadow: none; padding: 0; }

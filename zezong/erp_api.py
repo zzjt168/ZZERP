@@ -228,18 +228,36 @@ def handle_erp_get(
     if path == "/api/erp/partner-aging":
         kind = _q1(query, "kind", "customer") or "customer"
         days = int(_q1(query, "days", "30") or 30)
+        view = (_q1(query, "view", "") or "").strip().lower()
+        if view in {"bill", "bills", "doc", "docs"}:
+            data = _store(cfg).overdue_bills(kind, days=days, limit=int(_q1(query, "limit", "500") or 500))
+            data["user"] = user
+            return data
         rows = _store(cfg).partner_aging(kind, overdue_days=days)
         overdue = [r for r in rows if r.get("overdue")]
         return {
             "ok": True,
-            "kind": "supplier" if kind == "supplier" else "customer",
-            "label": "逾期应付" if kind == "supplier" else "逾期应收",
+            "kind": kind,
             "days": days,
-            "rows": overdue or rows[:80],
-            "all_count": len(rows),
+            "rows": rows,
             "overdue_count": len(overdue),
+            "all_count": len(rows),
+            "label": "逾期应付" if kind == "supplier" else "逾期应收",
             "user": user,
         }
+
+    if path == "/api/erp/overdue-bills":
+        kind = _q1(query, "kind", "customer") or "customer"
+        days = int(_q1(query, "days", "30") or 30)
+        data = _store(cfg).overdue_bills(kind, days=days, limit=int(_q1(query, "limit", "500") or 500))
+        data["user"] = user
+        return data
+
+    if path == "/api/erp/customer-analysis":
+        period = _q1(query, "period", "month") or "month"
+        data = _store(cfg).customer_analysis(period=period, limit=int(_q1(query, "limit", "500") or 500))
+        data["user"] = user
+        return data
 
     if path == "/api/erp/biz-report":
         kind = _q1(query, "kind", "") or ""

@@ -1860,7 +1860,7 @@
       let mode = id;
       let borrowed = false;
       if (id === 'r_price_track') { mode = 'price_level'; borrowed = true; }
-      if (id === 'r_customer_analysis') { mode = 'r_tier'; borrowed = true; }
+      if (id === 'r_customer_analysis') { mode = 'r_customer_analysis'; borrowed = false; }
       if (id === 'r_dist_analysis') { mode = 'warehouse_summary'; borrowed = true; }
       if (id === 'r_profit_analysis') { mode = 'r_pl'; borrowed = true; }
       if (id === 'r_psi') { mode = 'doc_stats'; borrowed = true; }
@@ -2450,6 +2450,7 @@
       r_repurchase: '复购率统计',
       r_op_daily: '操作员日报',
       r_tier: '客户分层管理',
+      r_customer_analysis: '客户分析',
       r_income: '收入报表',
       r_partner_stats: '往来统计',
       r_acct_io_old: '账户收支分析(旧)',
@@ -2670,15 +2671,15 @@
         const range = (j.date_from && j.date_to) ? (`${j.date_from} ~ ${j.date_to}`) : (j.period || period);
         let kpiBits = '';
         if (kind === 'pl') {
-          kpiBits = `<div>营业收入 <strong>${money(k.sales)}</strong></div>
-            <div>毛利 <strong>${money(k.gross)}</strong></div>
-            <div style="color:#0f766e">营业利润 <strong>${money(k.profit)}</strong></div>
-            ${k.prev_profit != null ? `<div style="color:#64748b">上期利润 ${money(k.prev_profit)}</div>` : ''}`;
+          kpiBits = `<div style="color:#0f766e">利润 <strong>${money(k.profit)}</strong></div>
+            <div>收入 <strong>${money(k.income)}</strong></div>
+            <div>销售成本 <strong>${money(k.cost)}</strong></div>
+            <div>费用 <strong>${money(k.expense)}</strong></div>`;
         } else if (kind === 'cf') {
-          kpiBits = `<div>收款 <strong>${money(k.receipt)}</strong></div>
-            <div>付款 <strong>${money(k.payment)}</strong></div>
-            <div>净增加 <strong>${money(k.net)}</strong></div>
-            <div>期末现金 <strong>${money(k.cash)}</strong></div>`;
+          kpiBits = `<div>账户总余额 <strong>${money(k.balance != null ? k.balance : k.cash)}</strong></div>
+            <div>期初 <strong>${money(k.opening)}</strong></div>
+            <div>本期流入 <strong>${money(k.inflow != null ? k.inflow : k.receipt)}</strong></div>
+            <div>本期流出 <strong>${money(k.outflow != null ? k.outflow : (Number(k.payment||0)+Number(k.expense||0)))}</strong></div>`;
         } else {
           kpiBits = `<div>资产 <strong>${money(k.assets)}</strong></div>
             <div>负债 <strong>${money(k.liabilities)}</strong></div>
@@ -2687,32 +2688,70 @@
         }
         kpis.innerHTML = `<div style="display:flex;gap:22px;flex-wrap:wrap;margin-bottom:8px">${kpiBits}</div>
           <div style="color:#64748b;font-size:13px">${j.note || ''} · ${range}${j.cost_missing ? '<br/><span style="color:#b91c1c">成本未同步，利润勿作决算依据</span>' : ''}</div>`;
-        const hasPrev = (j.rows || []).some((r) => r.prev != null);
-        head.innerHTML = hasPrev
-          ? '<tr><th>项目</th><th style="text-align:right">本期</th><th style="text-align:right">上期</th><th style="text-align:right">增减</th></tr>'
-          : '<tr><th>项目</th><th style="text-align:right">金额</th></tr>';
-        (j.rows || []).forEach((r) => {
-          const tr = document.createElement('tr');
-          const bold = r.bold || String(r.item || '').includes('合计') || /^[一二三四五]、/.test(String(r.item || ''));
-          const section = r.section || r.amount == null;
-          const st = bold ? 'font-weight:600' : '';
-          if (section) {
-            tr.innerHTML = hasPrev
-              ? `<td colspan="4" style="background:#f8fafc;font-weight:600">${r.item || ''}</td>`
-              : `<td colspan="2" style="background:#f8fafc;font-weight:600">${r.item || ''}</td>`;
-          } else if (hasPrev) {
-            const prev = r.prev;
-            const delta = prev != null ? (Number(r.amount || 0) - Number(prev)) : null;
-            tr.innerHTML = `<td style="${st}">${r.item || ''}</td>
-              <td style="text-align:right;${st}">${money(r.amount)}</td>
-              <td style="text-align:right;color:#64748b">${prev != null ? money(prev) : '—'}</td>
-              <td style="text-align:right;color:${delta != null && delta < 0 ? '#b91c1c' : '#0f766e'}">${delta != null ? money(delta) : '—'}</td>`;
+        if (kind === 'pl') {
+          head.innerHTML = '<tr><th>项目编号</th><th>项目名称</th><th style="text-align:right">上期结余(元)</th><th style="text-align:right">本期增加(元)</th><th style="text-align:right">结余金额(元)</th></tr>';
+          (j.rows || []).forEach((r) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${r.item_no || ''}</td>
+              <td style="font-weight:600">${r.item_name || ''}</td>
+              <td style="text-align:right;color:#64748b">${money(r.prev_balance)}</td>
+              <td style="text-align:right">${money(r.curr_add)}</td>
+              <td style="text-align:right;font-weight:600">${money(r.balance)}</td>`;
+            tb.appendChild(tr);
+          });
+          if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="5" class="empty">暂无数据</td></tr>';
+        } else if (kind === 'balance') {
+          head.innerHTML = '<tr><th>项目编号</th><th>项目名称</th><th style="text-align:right">期初余额</th><th style="text-align:right">本期金额</th><th style="text-align:right">期末余额</th></tr>';
+          (j.rows || []).forEach((r) => {
+            const tr = document.createElement('tr');
+            const bold = r.bold || r.section ? 'font-weight:700' : '';
+            tr.innerHTML = `<td>${r.item_no || ''}</td>
+              <td style="${bold}">${r.item_name || r.item || ''}</td>
+              <td style="text-align:right;color:#64748b">${money(r.opening_balance)}</td>
+              <td style="text-align:right">${money(r.curr_amt)}</td>
+              <td style="text-align:right;${bold}">${money(r.closing_balance)}</td>`;
+            tb.appendChild(tr);
+          });
+          if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="5" class="empty">暂无数据</td></tr>';
+        } else {
+          // 现金流量表：科目维默认；时间维可切换
+          const cfView = (window._reportCfView === 'time') ? 'time' : 'account';
+          kpis.innerHTML += `<div style="margin-top:8px;display:flex;gap:8px">
+            <button type="button" class="btn-ghost sa-mini ${cfView==='account'?'on':''}" id="btnCfViewAccount">按科目维度</button>
+            <button type="button" class="btn-ghost sa-mini ${cfView==='time'?'on':''}" id="btnCfViewTime">按时间维度</button>
+          </div>`;
+          if (cfView === 'time') {
+            head.innerHTML = '<tr><th>日期</th><th style="text-align:right">资金流入(元)</th><th style="text-align:right">资金流出(元)</th><th style="text-align:right">资金净流入(元)</th></tr>';
+            (j.time_rows || []).forEach((r) => {
+              const tr = document.createElement('tr');
+              tr.innerHTML = `<td>${r.day || ''}</td>
+                <td style="text-align:right">${money(r.inflow)}</td>
+                <td style="text-align:right">${money(r.outflow)}</td>
+                <td style="text-align:right;font-weight:600">${money(r.net_inflow)}</td>`;
+              tb.appendChild(tr);
+            });
+            if (!(j.time_rows || []).length) tb.innerHTML = '<tr><td colspan="4" class="empty">暂无时间维数据</td></tr>';
           } else {
-            tr.innerHTML = `<td style="${st}">${r.item || ''}</td><td style="text-align:right;${st}">${money(r.amount)}</td>`;
+            head.innerHTML = '<tr><th>科目编号</th><th>科目名称</th><th style="text-align:right">期初(元)</th><th style="text-align:right">资金流入(元)</th><th style="text-align:right">资金流出(元)</th><th style="text-align:right">资金净流入(元)</th><th style="text-align:right">本期余额(元)</th><th>操作</th></tr>';
+            (j.rows || []).forEach((r) => {
+              const tr = document.createElement('tr');
+              tr.innerHTML = `<td>${r.acct_code || ''}</td><td>${r.acct_name || ''}</td>
+                <td style="text-align:right;color:#64748b">${money(r.opening)}</td>
+                <td style="text-align:right">${money(r.inflow)}</td>
+                <td style="text-align:right">${money(r.outflow)}</td>
+                <td style="text-align:right">${money(r.net_inflow)}</td>
+                <td style="text-align:right;font-weight:600">${money(r.balance)}</td>
+                <td><span style="color:#94a3b8">账本明细</span></td>`;
+              tb.appendChild(tr);
+            });
+            if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="8" class="empty">暂无科目数据</td></tr>';
           }
-          tb.appendChild(tr);
-        });
-        if (!(j.rows || []).length) tb.innerHTML = `<tr><td colspan="${hasPrev ? 4 : 2}" class="empty">暂无数据</td></tr>`;
+          const bindCf = () => {
+            if ($('btnCfViewAccount')) $('btnCfViewAccount').onclick = () => { window._reportCfView = 'account'; loadReport().catch(()=>{}); };
+            if ($('btnCfViewTime')) $('btnCfViewTime').onclick = () => { window._reportCfView = 'time'; loadReport().catch(()=>{}); };
+          };
+          bindCf();
+        }
         return;
       }
       if (reportMode === 'r_sales_daily' || reportMode === 'r_sales_rank' || reportMode === 'r_sales_detail') {
@@ -2746,36 +2785,82 @@
               <td>${r.out_cnt || 0}</td><td>${r.ret_cnt || 0}</td>`;
             tb.appendChild(tr);
           });
+          if ((j.rows || []).length) {
+            const tr = document.createElement('tr');
+            tr.className = 'sa-total-row';
+            const totNetQty = Number(tot.out_qty || 0) - Number(tot.ret_qty || 0);
+            const c1 = Number(tot.sales_count || 0) || (j.rows || []).reduce((s, r) => s + (r.out_cnt || 0) + (r.ret_cnt || 0), 0);
+            tr.innerHTML = `<td>合计</td>
+              <td class="num">${Number(totNetQty || 0).toLocaleString('zh-CN')}</td>
+              <td class="num"><strong>${money(tot.sales_amt)}</strong></td>
+              <td class="num" style="color:#0f766e"><strong>${money(tot.gross || tot.gross_profit)}</strong></td>
+              <td class="num">${money(tot.sales_amt)}</td>
+              <td class="num">${tot.out_cnt || ''}</td><td class="num">${tot.ret_cnt || ''}</td>`;
+            tb.appendChild(tr);
+          }
           if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="7" class="empty">本期暂无出库/销退</td></tr>';
         } else if (sk === 'rank') {
           kpis.innerHTML = `<div style="display:flex;gap:22px;flex-wrap:wrap">
             <div>销售额合计 <strong>${money(tot.sales_amt)}</strong></div>
-            <div>成本 <strong>${money(tot.sales_cost)}</strong></div>
-            <div style="color:#0f766e">毛利 <strong>${money(tot.gross_profit)}</strong></div>
             <div style="color:#94a3b8;font-size:12px">${range}</div>
           </div><div style="color:#64748b;font-size:13px;margin-top:6px">${j.note || ''}</div>`;
-          head.innerHTML = '<tr><th>名次</th><th>货号</th><th>商品</th><th>笔数</th><th>数量</th><th>销售额</th><th>成本</th><th>毛利</th><th>占比%</th></tr>';
+          // 管家婆 1:1 销售排行 19 列
+          head.innerHTML = '<tr>' + [
+            '商品编号','商品名称','品牌','规格','型号',
+            '数量-整件散包','基本单位','基本数量','均价','实际销售金额(元)',
+            j.rows && j.rows[0] && j.rows[0].aux1_name ? (j.rows[0].aux1_name + '-销售数量') : '辅助单位1-销售数量',
+            j.rows && j.rows[0] && j.rows[0].aux1_name ? (j.rows[0].aux1_name + '-销售数量(向上取整)') : '辅助单位1-向上取整',
+            j.rows && j.rows[0] && j.rows[0].aux2_name ? (j.rows[0].aux2_name + '-销售数量') : '辅助单位2-销售数量',
+            j.rows && j.rows[0] && j.rows[0].aux2_name ? (j.rows[0].aux2_name + '-销售数量(向上取整)') : '辅助单位2-向上取整',
+            j.rows && j.rows[0] && j.rows[0].aux3_name ? (j.rows[0].aux3_name + '-销售数量') : '辅助单位3-销售数量',
+            j.rows && j.rows[0] && j.rows[0].aux3_name ? (j.rows[0].aux3_name + '-销售数量(向上取整)') : '辅助单位3-向上取整',
+            '实际库存','可用库存','排名'
+          ].map(h => '<th>' + h + '</th>').join('') + '</tr>';
           (j.rows || []).forEach((r) => {
             const tr = document.createElement('tr');
-            tr.innerHTML = `<td>${r.rank || ''}</td><td>${r.sku || ''}</td><td>${r.product_name || r.name || ''}</td>
-              <td>${r.sales_count || 0}</td><td>${Number(r.qty || 0).toLocaleString('zh-CN')}</td>
-              <td>${money(r.sales_amt)}</td><td>${money(r.sales_cost)}</td><td><strong>${money(r.gross_profit)}</strong></td>
-              <td>${r.share_pct != null ? r.share_pct + '%' : '—'}</td>`;
+            const fmtAux = (n, ceil) => {
+              const v = Number(n || 0);
+              return v.toLocaleString('zh-CN', {maximumFractionDigits: 2});
+            };
+            tr.innerHTML = `<td>${r.sku || ''}</td>
+              <td>${r.name || ''}</td><td>${r.brand || ''}</td><td>${r.spec || ''}</td><td>${r.model || ''}</td>
+              <td>${r.qty_display || ''}</td><td>${r.base_unit || ''}</td>
+              <td class="num">${Number(r.base_qty || 0).toLocaleString('zh-CN', {maximumFractionDigits: 2})}</td>
+              <td class="num">${money(r.avg_price)}</td><td class="num"><strong>${money(r.sales_amt)}</strong></td>
+              <td class="num">${r.aux1_cnt != null ? fmtAux(r.aux1_cnt) : ''}</td>
+              <td class="num">${r.aux1_ceil != null ? r.aux1_ceil : ''}</td>
+              <td class="num">${r.aux2_cnt != null ? fmtAux(r.aux2_cnt) : ''}</td>
+              <td class="num">${r.aux2_ceil != null ? r.aux2_ceil : ''}</td>
+              <td class="num">${r.aux3_cnt != null ? fmtAux(r.aux3_cnt) : ''}</td>
+              <td class="num">${r.aux3_ceil != null ? r.aux3_ceil : ''}</td>
+              <td class="num">${Number(r.on_hand || 0).toLocaleString('zh-CN', {maximumFractionDigits: 2})}</td>
+              <td class="num">${Number(r.available || 0).toLocaleString('zh-CN', {maximumFractionDigits: 2})}</td>
+              <td>${r.rank || ''}</td>`;
             tb.appendChild(tr);
           });
-          if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="9" class="empty">暂无排行数据</td></tr>';
+          if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="19" class="empty">暂无排行数据</td></tr>';
         } else {
           kpis.innerHTML = `<div style="color:#64748b;font-size:13px">${j.note || ''} · ${range} · 共 ${(j.rows || []).length} 行</div>`;
-          head.innerHTML = '<tr><th>日期</th><th>单号</th><th>客户</th><th>业务员</th><th>货号</th><th>商品</th><th>数量</th><th>单价</th><th>金额</th><th>成本</th><th>毛利</th><th>仓库</th></tr>';
+          head.innerHTML = '<tr><th>业务日期</th><th>商品编号</th><th>单据编号</th><th>单据名称</th><th>客户</th><th>业务员</th><th>商品名称</th><th>基本单位</th><th>单位</th><th class="num">销售数量</th><th class="num">销售单价(元)</th><th class="num">销售金额(元)</th><th class="num">退货数量</th><th class="num">退货单价(元)</th><th class="num">退货金额(元)</th><th class="num">实际销售数量</th><th class="num">实际销售金额(元)</th><th class="num">成本金额(元)</th><th class="num">销售毛利(元)</th><th>备注</th><th>批次</th><th class="num">毛利率</th><th class="num">利润率</th></tr>';
           (j.rows || []).forEach((r) => {
             const tr = document.createElement('tr');
-            tr.innerHTML = `<td>${r.doc_date || ''}</td><td>${r.doc_no || ''}</td><td>${r.partner_name || ''}</td>
-              <td>${r.salesperson || ''}</td><td>${r.sku || ''}</td><td>${r.product_name || ''}</td>
-              <td>${Number(r.qty || 0).toLocaleString('zh-CN')}</td><td>${money(r.price)}</td><td>${money(r.amount)}</td>
-              <td>${money(r.cost_total)}</td><td style="color:#0f766e">${money(r.gross_profit)}</td><td>${r.warehouse || ''}</td>`;
+            const mp = r.margin_pct != null ? (Number(r.margin_pct).toFixed(2) + '%') : '—';
+            tr.innerHTML = `<td>${r.doc_date || ''}</td><td>${r.sku || ''}</td><td>${r.doc_no || ''}</td>
+              <td>${r.doc_type_name || ''}</td><td>${r.partner_name || ''}</td><td>${r.salesperson || ''}</td>
+              <td>${r.product_name || ''}</td><td>${r.base_unit || ''}</td><td>${r.unit || ''}</td>
+              <td class="num">${Number(r.sale_qty || 0).toLocaleString('zh-CN')}</td>
+              <td class="num">${money(r.sale_price)}</td><td class="num">${money(r.sale_amt)}</td>
+              <td class="num">${Number(r.ret_qty || 0).toLocaleString('zh-CN')}</td>
+              <td class="num">${money(r.ret_price)}</td><td class="num">${money(r.ret_amt)}</td>
+              <td class="num">${Number(r.actual_qty || 0).toLocaleString('zh-CN')}</td>
+              <td class="num"><strong>${money(r.actual_amt)}</strong></td>
+              <td class="num">${money(r.cost_total)}</td>
+              <td class="num" style="color:#0f766e">${money(r.gross_profit)}</td>
+              <td>${r.remark || ''}</td><td>${r.batch || ''}</td>
+              <td class="num">${mp}</td><td class="num">${mp}</td>`;
             tb.appendChild(tr);
           });
-          if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="12" class="empty">暂无销售明细</td></tr>';
+          if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="23" class="empty">暂无销售明细</td></tr>';
         }
         return;
       }
@@ -2824,29 +2909,60 @@
         return;
       }
       if (reportMode === 'overdue_arap') {
-        const jc = await api('/api/erp/partner-aging?kind=customer&days=30');
+        const side = (window._overdueSide === 'payable') ? 'payable' : 'receivable';
+        const kind = side === 'payable' ? 'supplier' : 'customer';
+        const j = await api('/api/erp/overdue-bills?kind=' + kind + '&days=30&limit=500');
         if (!beginPaint()) return;
-        const js = await api('/api/erp/partner-aging?kind=supplier&days=30');
-        if (!beginPaint()) return;
-        const rows = []
-          .concat((jc.rows || []).map((r) => ({ ...r, side: '应收' })))
-          .concat((js.rows || []).map((r) => ({ ...r, side: '应付' })));
         kpis.style.display = '';
-        kpis.innerHTML = `<div style="display:flex;gap:24px;flex-wrap:wrap">
-          <div>逾期应收 <strong>${jc.overdue_count || 0}</strong> 户</div>
-          <div>逾期应付 <strong>${js.overdue_count || 0}</strong> 户</div>
-          <div>账龄门槛 30 天</div>
+        kpis.innerHTML = `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn-ghost sa-mini ${side==='receivable'?'on':''}" id="btnOdRecv">应收款</button>
+          <button type="button" class="btn-ghost sa-mini ${side==='payable'?'on':''}" id="btnOdPay">应付款</button>
+          <div>逾期单据 <strong>${j.count || (j.rows || []).length || 0}</strong> 笔 · 账龄门槛 30 天</div>
+          <div style="color:#94a3b8;font-size:12px">${j.note || ''}</div>
         </div>`;
-        head.innerHTML = '<tr><th>#</th><th>类型</th><th>往来</th><th>余额</th><th>最近单据</th><th>账龄天</th><th>区间</th></tr>';
-        rows.forEach((r, i) => {
+        const partnerH = kind === 'supplier' ? '供应商名称' : '客户名称';
+        const dueH = kind === 'supplier' ? '付款期限' : '收款期限';
+        head.innerHTML = `<tr><th>单据类型</th><th>单据编号</th><th>${partnerH}</th><th>业务日期</th><th class="num">单据金额</th><th>${dueH}</th><th class="num">未结算金额</th><th>制单人</th></tr>`;
+        (j.rows || []).forEach((r) => {
           const tr = document.createElement('tr');
-          const overdue = r.overdue ? ' style="color:#b91c1c"' : '';
-          tr.innerHTML = `<td>${i + 1}</td><td>${r.side}</td><td>${r.name || ''}</td>
-            <td${overdue}><strong>${money(r.balance)}</strong></td>
-            <td>${r.last_bill_date || '—'}</td><td>${r.age_days || 0}</td><td>${r.bucket || ''}</td>`;
+          tr.innerHTML = `<td>${r.doc_type_name || r.doc_type || ''}</td><td>${r.doc_no || ''}</td>
+            <td>${r.partner_name || ''}</td><td>${r.doc_date || ''}</td>
+            <td class="num">${money(r.total_amt)}</td><td>${r.due_date || ''}</td>
+            <td class="num" style="color:#b91c1c"><strong>${money(r.unsettled_amt)}</strong></td>
+            <td>${r.created_by || ''}</td>`;
           tb.appendChild(tr);
         });
-        if (!rows.length) tb.innerHTML = '<tr><td colspan="7" class="empty">暂无超期往来</td></tr>';
+        if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="8" class="empty">暂无超期单据</td></tr>';
+        if ($('btnOdRecv')) $('btnOdRecv').onclick = () => { window._overdueSide = 'receivable'; loadReport().catch(()=>{}); };
+        if ($('btnOdPay')) $('btnOdPay').onclick = () => { window._overdueSide = 'payable'; loadReport().catch(()=>{}); };
+        return;
+      }
+      if (reportMode === 'r_customer_analysis') {
+        const usePeriod = reportPeriod || period || 'month';
+        if ($('reportPeriodSeg')) $('reportPeriodSeg').style.display = '';
+        syncReportPeriodSeg();
+        const j = await api('/api/erp/customer-analysis?period=' + encodeURIComponent(usePeriod) + '&limit=500');
+        if (!beginPaint()) return;
+        if (!j.ok) { tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`; return; }
+        $('reportTitle').textContent = j.title || '客户分析';
+        kpis.style.display = '';
+        kpis.innerHTML = `<div style="color:#64748b;font-size:13px">${j.note || ''} · ${(j.date_from && j.date_to) ? (j.date_from + ' ~ ' + j.date_to) : ''} · 共 ${(j.rows || []).length} 户</div>`;
+        head.innerHTML = '<tr><th>客户名称</th><th class="num">交易次数</th><th class="num">拿货SKU数</th><th>首次交易时间</th><th>最近一次交易时间</th><th class="num">未交易天数</th><th class="num">本期交易金额</th><th class="num">上期交易金额</th><th class="num">去年同期交易金额</th><th class="num">累计应收</th><th class="num">交易金额环比</th><th class="num">交易金额年同比</th></tr>';
+        (j.rows || []).forEach((r) => {
+          const tr = document.createElement('tr');
+          const mom = r.mom_pct != null ? (Number(r.mom_pct).toFixed(2) + '%') : '—';
+          const yoy = r.yoy_pct != null ? (Number(r.yoy_pct).toFixed(2) + '%') : '—';
+          tr.innerHTML = `<td>${r.name || ''}</td>
+            <td class="num">${r.trade_count || 0}</td><td class="num">${r.sku_count || 0}</td>
+            <td>${r.first_trade || ''}</td><td>${r.last_trade || ''}</td>
+            <td class="num">${r.idle_days === '' || r.idle_days == null ? '—' : r.idle_days}</td>
+            <td class="num"><strong>${money(r.curr_amt)}</strong></td>
+            <td class="num">${money(r.prev_amt)}</td><td class="num">${money(r.yoy_amt)}</td>
+            <td class="num">${money(r.ar_balance)}</td>
+            <td class="num">${mom}</td><td class="num">${yoy}</td>`;
+          tb.appendChild(tr);
+        });
+        if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="12" class="empty">暂无客户分析数据</td></tr>';
         return;
       }
       if (reportMode === 'customer_recon' || reportMode === 'supplier_recon') {
@@ -2924,20 +3040,49 @@
         if (kind === 'purchase') {
           if (rank) { rank.style.display = 'none'; rank.innerHTML = ''; }
           if (hint) hint.style.display = 'none';
-          kpis.innerHTML = `<div style="display:flex;gap:24px;flex-wrap:wrap">
+          const paDim = (window._purchaseSaDim === 'category') ? 'category' : 'product';
+          kpis.innerHTML = `<div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center">
             <div>进货金额 <strong>${money(k.inbound_amt)}</strong></div>
             <div>付款 <strong>${money(k.payment_amt)}</strong></div>
             <div>进货订单 ${(k.counts || {}).po || 0} · 进货单 ${(k.counts || {}).inbound || 0}</div>
             <div style="color:#94a3b8;font-size:12px">${periodLabelZh(usePeriod)}</div>
+            <div style="margin-left:auto;display:flex;gap:6px">
+              <button type="button" class="btn-ghost sa-mini ${paDim==='product'?'on':''}" id="btnPaDimProduct">商品</button>
+              <button type="button" class="btn-ghost sa-mini ${paDim==='category'?'on':''}" id="btnPaDimCat">商品分类</button>
+            </div>
           </div>`;
-          head.innerHTML = '<tr><th>#</th><th>月份</th><th>进货金额</th><th>备注</th></tr>';
-          tb.innerHTML = '';
-          (j.trend || []).forEach((r, i) => {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `<td>${i + 1}</td><td>${r.ym || r.month || r.label || ''}</td><td>${money(r.amt != null ? r.amt : r.sales_amt)}</td><td></td>`;
-            tb.appendChild(tr);
-          });
-          if (!(j.trend || []).length) tb.innerHTML = '<tr><td colspan="4" class="empty">暂无分析数据</td></tr>';
+          if (paDim === 'category') {
+            head.innerHTML = '<tr><th>#</th><th>商品分类</th><th class="num">SKU数</th><th class="num">实际进货数量</th><th class="num">实际进货金额(元)</th><th class="num">成本金额(元)</th><th class="num">进货均价(元)</th></tr>';
+            tb.innerHTML = '';
+            (j.category_rows || []).forEach((r, i) => {
+              const tr = document.createElement('tr');
+              tr.innerHTML = `<td>${i + 1}</td><td>${r.category || '未分类'}</td>
+                <td class="num">${r.sku_count || 0}</td>
+                <td class="num">${Number(r.qty || 0).toLocaleString('zh-CN')}</td>
+                <td class="num"><strong>${money(r.amt)}</strong></td>
+                <td class="num">${money(r.cost_amt)}</td>
+                <td class="num">${money(r.avg_price)}</td>`;
+              tb.appendChild(tr);
+            });
+            if (!(j.category_rows || []).length) tb.innerHTML = '<tr><td colspan="7" class="empty">暂无分类数据</td></tr>';
+          } else {
+            head.innerHTML = '<tr><th>#</th><th>商品分类</th><th>商品编号</th><th>商品名称</th><th>品牌</th><th>规格</th><th>型号</th><th>基本单位</th><th class="num">实际进货数量</th><th class="num">实际进货金额(元)</th><th class="num">成本金额(元)</th><th class="num">进货均价(元)</th></tr>';
+            tb.innerHTML = '';
+            (j.rows || []).forEach((r, i) => {
+              const tr = document.createElement('tr');
+              tr.innerHTML = `<td>${i + 1}</td><td>${r.category || '未分类'}</td><td>${r.sku || ''}</td>
+                <td>${r.product_name || ''}</td><td>${r.brand || ''}</td><td>${r.spec || ''}</td><td>${r.model || ''}</td>
+                <td>${r.unit || ''}</td>
+                <td class="num">${Number(r.qty || 0).toLocaleString('zh-CN')}</td>
+                <td class="num"><strong>${money(r.amt)}</strong></td>
+                <td class="num">${money(r.cost_amt)}</td>
+                <td class="num">${money(r.avg_price)}</td>`;
+              tb.appendChild(tr);
+            });
+            if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="12" class="empty">暂无进货商品明细</td></tr>';
+          }
+          if ($('btnPaDimProduct')) $('btnPaDimProduct').onclick = () => { window._purchaseSaDim = 'product'; loadReport().catch(()=>{}); };
+          if ($('btnPaDimCat')) $('btnPaDimCat').onclick = () => { window._purchaseSaDim = 'category'; loadReport().catch(()=>{}); };
           return;
         }
         // —— 销售分析（管家婆布局：期间日期 · KPI · 排行在上 · 明细全宽在下）——
@@ -3125,8 +3270,9 @@
               tb.innerHTML = `<tr><td colspan="9" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
             }
           } else if (dim === 'partner') {
+            // 管家婆 1:1 客户维表头（对拍 sell_analysis_deep.md）
             head.innerHTML = `<tr>
-                <th>#</th><th>客户分类</th><th>客户</th><th class="num">销售笔数</th><th class="num">实际销售数量</th>
+                <th>#</th><th>客户分类</th><th>客户名称</th><th class="num">销售笔数</th><th class="num">实际销售数量</th>
                 <th class="num">实际销售金额(元)</th><th class="num">销售金额(元)</th><th class="num">退货金额(元)</th>
                 <th class="num">销售数量</th><th class="num">退货数量</th><th class="num">销售毛利(元)</th>
                 <th class="num">应收(元)</th><th class="num">销售回款(元)</th><th>操作</th>
@@ -3155,7 +3301,7 @@
                 <td class="num">${fmtQty(tot.qty)}</td><td class="num">${money(tot.sales_amt)}</td>
                 <td class="num">${money(tot.out_amt)}</td><td class="num">${money(tot.ret_amt)}</td>
                 <td colspan="2"></td><td class="num">${fmtGross(tot.gross_profit)}</td>
-                <td class="num">${money(tot.ar_balance)}</td><td class="num">${money(tot.receipt_amt != null ? tot.receipt_amt : '')}</td><td></td>`;
+                <td class="num">${money(tot.ar_balance)}</td><td class="num">${money(tot.receipt_amt)}</td><td></td>`;
               tb.appendChild(tr);
             }
             if (!filtered.length) {
