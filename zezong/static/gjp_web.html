@@ -2759,12 +2759,12 @@
     if ($('reportSaRange')) $('reportSaRange').style.display = 'none';
     if ($('reportSaTableHd')) $('reportSaTableHd').style.display = 'none';
     if ($('reportSaPager')) $('reportSaPager').style.display = 'none';
-    if ($('reportSaTabs') && reportMode !== 'sales_analysis') $('reportSaTabs').style.display = 'none';
-    if ($('reportRank') && reportMode !== 'sales_analysis') {
+    if ($('reportSaTabs') && reportMode !== 'sales_analysis' && reportMode !== 'purchase_analysis') $('reportSaTabs').style.display = 'none';
+    if ($('reportRank') && reportMode !== 'sales_analysis' && reportMode !== 'purchase_analysis') {
       $('reportRank').style.display = 'none';
       $('reportRank').innerHTML = '';
     }
-    if ($('reportSaLayout')) {
+    if ($('reportSaLayout') && reportMode !== 'purchase_analysis') {
       $('reportSaLayout').classList.remove('sa-layout--split');
       $('reportSaLayout').classList.add('sa-layout--stack');
     }
