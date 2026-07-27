@@ -3512,7 +3512,7 @@
           $('reportSaTableHd').style.display = '';
           if ($('reportSaTableTitle')) $('reportSaTableTitle').textContent = titles.table;
         }
-        if ($('reportSaLayout')) {
+        if ($('reportSaLayout') && dim !== 'overview') {
           $('reportSaLayout').classList.remove('sa-layout--split');
           $('reportSaLayout').classList.add('sa-layout--stack');
         }
@@ -3800,7 +3800,7 @@
         _reportSaRowsCache = rows;
         _reportSaTotalsCache = tot;
 
-        paintSaRank(rows);
+        if (dim !== 'overview') paintSaRank(rows);
 
         if (dim === 'overview') {
           if ($('reportSaFilter')) $('reportSaFilter').style.display = 'none';
