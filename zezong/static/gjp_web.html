@@ -2791,18 +2791,22 @@
           head.innerHTML = '<tr><th>项目编号</th><th>项目名称</th><th style="text-align:right">上期结余(元)</th><th style="text-align:right">本期增加(元)</th><th style="text-align:right">结余金额(元)</th></tr>';
           renderPlRows(rows, head, tb);
         } else if (kind === 'balance') {
+          const bRows = j.rows || [];
+          const subjects = [...new Set(bRows.map(r => r.item_name || '').filter(Boolean))];
+          if ($('reportPlSubject')) {
+            $('reportPlSubject').style.display = '';
+            $('reportPlSubject').innerHTML = '<option value="">科目</option>' + subjects.map(s => `<option value="${s}">${s}</option>`).join('');
+            $('reportPlSubject').onchange = () => { filterBsTable(bRows, head, tb); };
+          }
+          if ($('reportPlHideZero')) {
+            $('reportPlHideZero').style.display = '';
+            if ($('reportPlHideZeroCb')) {
+              $('reportPlHideZeroCb').checked = false;
+              $('reportPlHideZeroCb').onchange = () => { filterBsTable(bRows, head, tb); };
+            }
+          }
           head.innerHTML = '<tr><th>项目编号</th><th>项目名称</th><th style="text-align:right">期初余额</th><th style="text-align:right">本期金额</th><th style="text-align:right">期末余额</th></tr>';
-          (j.rows || []).forEach((r) => {
-            const tr = document.createElement('tr');
-            const bold = r.bold || r.section ? 'font-weight:700' : '';
-            tr.innerHTML = `<td>${r.item_no || ''}</td>
-              <td style="${bold}">${r.item_name || r.item || ''}</td>
-              <td style="text-align:right;color:#64748b">${money(r.opening_balance)}</td>
-              <td style="text-align:right">${money(r.curr_amt)}</td>
-              <td style="text-align:right;${bold}">${money(r.closing_balance)}</td>`;
-            tb.appendChild(tr);
-          });
-          if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="5" class="empty">暂无数据</td></tr>';
+          renderBsRows(bRows, head, tb);
         } else {
           // 现金流量表：科目维默认；时间维可切换 + 账户走势图 + 隐藏为0
           const cfView = (window._reportCfView === 'time') ? 'time' : 'account';
@@ -4532,6 +4536,36 @@
 
   function filterPlTable(rows, head, tb) {
     renderPlRows(rows, head, tb);
+  }
+
+  function renderBsRows(rows, head, tb) {
+    head.innerHTML = '<tr><th>项目编号</th><th>项目名称</th><th style="text-align:right">期初余额</th><th style="text-align:right">本期金额</th><th style="text-align:right">期末余额</th></tr>';
+    tb.innerHTML = '';
+    let filtered = rows;
+    const subj = $('reportPlSubject');
+    if (subj && subj.value) {
+      filtered = filtered.filter(r => (r.item_name || '') === subj.value);
+    }
+    if ($('reportPlHideZeroCb') && $('reportPlHideZeroCb').checked) {
+      filtered = filtered.filter(r => {
+        return Math.abs(Number(r.opening_balance || 0)) > 0.01 || Math.abs(Number(r.curr_amt || 0)) > 0.01 || Math.abs(Number(r.closing_balance || 0)) > 0.01;
+      });
+    }
+    filtered.forEach((r) => {
+      const tr = document.createElement('tr');
+      const bold = r.bold || r.section ? 'font-weight:700' : '';
+      tr.innerHTML = `<td>${r.item_no || ''}</td>
+        <td style="${bold}">${r.item_name || r.item || ''}</td>
+        <td style="text-align:right;color:#64748b">${money(r.opening_balance)}</td>
+        <td style="text-align:right">${money(r.curr_amt)}</td>
+        <td style="text-align:right;${bold}">${money(r.closing_balance)}</td>`;
+      tb.appendChild(tr);
+    });
+    if (!filtered.length) tb.innerHTML = '<tr><td colspan="5" class="empty">暂无数据</td></tr>';
+  }
+
+  function filterBsTable(rows, head, tb) {
+    renderBsRows(rows, head, tb);
   }
 
   function renderOvArap() {
