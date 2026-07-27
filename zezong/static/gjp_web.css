@@ -66,6 +66,7 @@ a { color: inherit; text-decoration: none; }
   background: var(--gjp-accent); color: #fff; font-weight: 600;
 }
 .login-card .err { color: var(--gjp-red); font-size: 0.85rem; margin-top: 10px; min-height: 1.2em; }
+.login-busy { color: var(--gjp-muted); font-size: 0.85rem; margin-top: 14px; text-align: center; }
 
 /* —— 主壳 —— */
 .app { display: none; height: 100vh; height: 100dvh; }
@@ -860,6 +861,42 @@ table.gjp .gjp-row-acts .link-red:last-child { margin-right: 0; }
   color: #1677ff;
   cursor: pointer;
   padding: 5px 10px;
+}
+.docs-template-link {
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  padding: 5px 2px;
+  font-size: 12px;
+}
+.docs-pager {
+  min-height: 42px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--gjp-line);
+  background: #fff;
+  color: #64748b;
+  font-size: 13px;
+}
+.docs-pager select {
+  height: 30px;
+  border: 1px solid var(--gjp-line);
+  border-radius: 3px;
+  background: #fff;
+}
+#docsTable .docs-total-row td {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  height: 38px;
+  background: #fff8e8;
+  border-top: 1px solid #f5d58b;
+  color: #8a5a00;
+  font-weight: 600;
 }
 #docsTable th {
   white-space: nowrap;

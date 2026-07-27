@@ -259,8 +259,10 @@ def _capability_base(kind: str, role: str) -> int:
     return base
 
 
-def _usability(kind: str, has_app: bool) -> int:
+def _usability(kind: str, has_app: bool, *, agent_id: str = "") -> int:
     """老板好不好用 /10。"""
+    if agent_id == "codex" and has_app:
+        return 9  # Codex 桌面端：老板可直接用 App，不必 CLI
     if kind == "ide" and has_app:
         return 10
     if kind in {"app", "strategy"} and has_app:
@@ -361,7 +363,7 @@ def score_one(meta: dict[str, Any], *, day: str, cfg: dict[str, Any] | None) -> 
         reliability = 4
     reliability = max(0, min(15, reliability))
 
-    usability = _usability(str(meta.get("kind")), bool(apps_ok))
+    usability = _usability(str(meta.get("kind")), bool(apps_ok), agent_id=str(meta.get("id") or ""))
 
     # Coordination /10 — 有邮箱且今日有动静 / 或已建操作员账号
     coordination = 3

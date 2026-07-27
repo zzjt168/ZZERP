@@ -1,0 +1,825 @@
+# 泽众 ERP 技术手册 · 系统逆向重构
+
+> **地位**：公司**应用技术指南唯一本源（SSOT）**——泽众智管 / 管家婆吸收 / 停租口径 / 开放 API / 压力测试结论 / 功能数量，都以本文为准。  
+> **维护文件（Git SSOT）**：仓库内 `docs/泽众ERP技术手册系统逆向重构.md`（本机绝对路径：`/Users/admin/AI_Workspace/zezong-zhiguan/docs/泽众ERP技术手册系统逆向重构.md`）  
+> **资料库同步副本（不进 Git）**：`/Users/admin/ai-hq/泽众人效管理系统/_系统/泽众ERP技术手册系统逆向重构.md`（每日维护后必须 `cp` 对齐）  
+> **来源底稿**：微信《ERP系统逆向重构与技术实现手册.docx》（2026-07-26）  
+> **实现仓库**：`/Users/admin/AI_Workspace/zezong-zhiguan`（GitHub：`zzjt168/ZZERP`）  
+> **资料库（不进 Git）**：`config.json` → `data_hub`（本机：`/Users/admin/ai-hq/泽众人效管理系统/`）  
+> **维护节奏**：**每日维护**（有改动就当天写进本文；无改动也在当日结束前核对文首日期与 §7）  
+> **最近修订**：2026-07-27（UI 无感切换 sprint：概况/单据壳对齐管家婆、员工隐藏开发口径、42 测通过）
+
+本文是**可执行技术手册**：战略路径来自底稿，细节以本仓库真实代码与当日落地为准。  
+「还不能停租」的尺子见 `docs/REPLACE_READY_GATE.md`。  
+专题文档（压力测试、Open API、停租门槛等）是**分册**，不得另起第二份「总手册」与本文打架。  
+分册数字与本文冲突时：**以本文 + 当日 `sim_pollution catalog` 刷新结果为准**，并回头改分册。
+
+---
+
+## 0. 一页纸复盘（核心洞察 · 给老板/新人）
+
+> 公司内部 ERP 技术复盘摘要。细节见后文章节；本页只钉**背景、亮点、避坑**，避免口头传说漂移。
+
+### 0.1 项目背景（清晰三条）
+
+| 项 | 口径 |
+|----|------|
+| **痛点** | 管家婆 iShop 是封闭 SaaS，官方不卖断完整 API，数据所有权与自家系统脱节 |
+| **策略** | 逆向协议层 → 自建 **泽众智管（ZZERP）** → 顶栏「吸收管家婆」由老板节奏逐步切换 |
+| **里程碑** | `replace_ready=50`（门槛 1–5 自动化全绿）→ 真人试用 ≥7 天无致命翻车 → `replace_ready=100` 才建议正式停租 |
+
+### 0.2 技术亮点
+
+| 模块 | 方案 | 亮点 |
+|------|------|------|
+| **协议逆向** | 直连 HTTP + CDP 页内 `fetch` | 绕过网关 **405**；复用浏览器登录态（`JWTModelToken` + `esn`） |
+| **多单位** | 品名解析 `/R` `/D` `/X`（盘/包/箱） | 自动拆包装单位；库存与成本一律按「个 / PCS（个）」 |
+| **库存公式** | 实际 − 订单占用 = 可用 | 对齐管家婆可销口径，降低超卖 |
+| **概况四卡** | `zezong/gjp_kpi.py` | 偷师 BusinessRealTimeSurvey：收入含其他入库、成本净退货、费用=费用科目+其他出库；**列表合计≠首页卡片** |
+| **红冲** | 生成负数单 + 原单保留 | 禁止物理删账；业财一体 |
+| **Open API** | `/api/erp/*` | 给人效 / 盖章 / 司令台等自家系统调用 |
+
+### 0.3 避坑清单（强制记住）
+
+| # | 坑 | 正确做法 |
+|---|----|----------|
+| 1 | **405 ≠ 封 IP** | 多为缺浏览器会话头 / 非浏览器指纹；先换 CDP 页内 fetch、核对 `gjp_web_session.local.json`，**勿盲换出口 IP** |
+| 2 | **侧栏 150 ≠「上万功能」** | 对外只报 catalog 主口径：**约 150 个飞出叶子已接通**；勿夸大 |
+| 3 | **Token 无刷新接口** | 泽众服务重启 → 全员重新登录；管家婆网页会话过期 → 微信重登再吸收 |
+| 4 | **分类 `TRIAL-*` / `SIM-*` 是测试污染** | **不是**管家婆生产分类；侧栏出现怪分类 → `PYTHONPATH=. python -m zezong.sim_pollution purge`（已含分类清理） |
+| 5 | **API token 必须用 `JWTModelToken`** | `sessionStorage.loginInfo` 里的 `jwtToken` 会列表空回；扫码后以 `JWTModelToken` 写入会话 |
+| 6 | **详情同步勿把已过账降成草稿** | 缺 `StateText` 时曾误标草稿 → 销售分析本月变负、成本为 0；吸收路径已禁止降级，详见 §3.1.1 / `gjp_bill_sync` |
+| 7 | **概况 KPI ≠ 销售单列表合计** | `SaleBillPC.costtotal` 未净退货；费用单勿把 `AdditionalList`（现金）加进金额；详见 `docs/gjp-learning/OVERVIEW_KPI_SSOT.md` |
+
+### 0.4 管家婆概况算法（一句话）
+
+**概况四卡** = 经营全景（含其他入/出库、退货冲成本）；**销售分析** = 纯销货。完整公式、对拍样本、运维排查见 **§3.5**。
+
+展开见：§1 战略、§2 协议与 405、§3 业务逻辑（含 §3.5 概况 KPI）、§5 运维、§6 FAQ、`REPLACE_READY_GATE.md`。
+
+---
+
+## 1. 项目概述与战略路径
+
+### 1.1 目标
+
+原系统为 **管家婆 iShop SaaS**（`web.graspishop.com` / `*.graspishop.com`），官方不愿把完整 API 卖断给我们。泽众路径：
+
+1. **协议层偷师**：抓登录态与业务接口，把主数据 + 单据灌进本地库。  
+2. **自建 ERP**：泽众智管（ZZERP）自带开放 API，给人效 / 盖章 / 司令台调用。  
+3. **完全替代**：团队无感切换后，停点「吸收管家婆」，日常只开泽众。
+
+### 1.2 三阶段（底稿 + 现状）
+
+| 阶段 | 目标 | 当前口径（2026-07-26） |
+|------|------|------------------------|
+| **逻辑复制** | 菜单、单据、库存、分类、权限尽量对齐管家婆 | 侧栏飞出叶子 **150** 已接通（live）；经营历程倒推 + 库存/商品吸收已跑通主路径 |
+| **优化超越** | 性能、自家 API、手机/Mac/网页一套壳 | `docs/OPEN_API.md` 已通；三端同壳迭代中 |
+| **完全替代** | 停租管家婆 | **尚未正式停租**：`replace_ready≈50`（门槛 1–5 自动化全绿，等人试一周）；须老板确认「真人一周无翻车」→ **100** |
+
+### 1.2.1 功能数量口径（防打架 · 强制）
+
+历史上曾出现 **87 / 135 / 150** 三种写法，根因是「不同脚本、不同时点」的快照被当成同一指标。
+
+| 指标 | 权威来源 | 2026-07-26 当日 | 含义 |
+|------|----------|-----------------|------|
+| **侧栏飞出叶子（主口径）** | `PYTHONPATH=. python -m zezong.sim_pollution catalog` → `docs/FEATURE_CATALOG.md` | **150** live / 0 soon | `FULL_MENU` 各导航飞出层 `items[]` 叶子数 |
+| 原子检查点预算 | 同上 catalog | ≈**130** | 深测拆开的检查点，**不是**「上万功能」 |
+| 可「＋新增」开单入口 | 同上 catalog | **44** | 带 `can_new` 的叶子 |
+| 菜单闭环审计 ok | `scripts/menu_closure_audit.py` → `docs/MENU_CLOSURE_AUDIT.md` | 历史快照曾写 **135** | 闭环分级审计；**数量以 catalog 为准**，审计文只谈「是否假 live」 |
+
+**对外 / 对老板只报主口径**：侧栏约 **150** 个入口已接通；细测再啃约 **130** 个原子点。  
+改菜单后必须重跑 catalog，并同步改本文 §1.2 与 `CAPABILITY_TRUTH.md`。
+
+### 1.3 老板节奏（近三日定稿）
+
+> 🔴 **2026-07-27 张总下令（写进手机 / MEMORY）**：下个月**停止租用管家婆**，全部过渡到自研泽众ERP。  
+> **先 1:1 复制精髓（架构·样式·交互·口径）→ 团队无感切换 → 熟悉后再升级。**  
+> 现阶段禁止自创交互；每个页面须浏览器对拍管家婆，未到 100% 不算完成。
+
+- **第一步 = 完全一样**：单据与状态能覆盖进泽众；页面布局与管家婆一致。  
+- **「吸收管家婆」按钮**：只能 **老板岗** 点，节奏由老板把握；某一天全员无感切换后不再点。  
+- **顶栏右侧**：只显示员工姓名（如「张正博」），不带岗位。  
+- **终局**：自己的 ERP + 正式 API；不再绑死管家婆。
+
+### 1.4 重要事实：没有「官方开发手册」
+
+**管家婆 iShop 从未对外公开 API 接口文档或技术开发手册。**  
+它是封闭 SaaS，核心逻辑与数据结构保密。网上所谓「教程」多为：
+
+- 最终用户操作指南（如何开单 / 盘点）→ 对逆向帮助有限  
+- 第三方插件商（聚水潭、万里牛等）对接说明 → 易误导，不是 iShop 私有协议真相  
+
+因此策略不是「找官方手册」，而是：**把 Cursor / 泽众代码当成「写了系统但没写文档的离职员工」**——用提问、压力测试、对照通用 ERP 规范，逼出逻辑，写进本白皮书。
+
+#### 三类更有价值的替代信息源
+
+| # | 来源 | 用法 |
+|---|------|------|
+| 1 | **通用 ERP 业务逻辑** | 核对库存（实际/可用/占用）、移动加权成本、单据状态机、红冲≠删除 |
+| 2 | **国内 ERP JSON 字段规律** | 抓包应出现 BillID/单据号、Partner、Qty/Price/Discount、Status…；若是 `field1/field2` 则可能是缓存壳 |
+| 3 | **压力测试（图灵题）** | 负库存 / 红冲 / 多单位 —— 用真库跑通并写报告 |
+
+#### 通用逻辑核对（摘要 · 与代码对齐）
+
+完整公式见 `docs/ERP_CALC_口径.md`。泽众当前常用可销口径：
+
+```
+实际库存 on_hand     = inventory.qty
+订单占用 reserved    = max(0, 已过账销订数量 − 已按订单号转出的已过账销售出库数量)
+可用库存 available   = 实际 − 订单占用
+```
+
+- **草稿不占可用、不进实际**；**已确认销订占可用**；正式出库减实际并释放占用。  
+- **成本**：仓维度 `inventory.avg_cost`（移动加权）；进货入库重算；出库过账写 `cost_price` / `cost_total`。  
+- **状态机**：草稿（不动账）→ 过账（扣库存/记往来）→ 部分执行 → 结案；**红冲**生成负数单抵消，禁止物理删账。  
+
+#### 已跑压力测试（结论内联 · 详情分册）
+
+详见 **`docs/ERP_LOGIC_PRESSURE_TEST_2026-07-26.md`**（2026-07-26 实跑 + 架构补充）：
+
+1. 负库存过账 → **拦截**  
+2. 红冲（未收款）→ **红字新单 + 原单保留 + 库存回滚**  
+3. 多单位 → **开单入口中间件强制 ×rate**（不改 `_move_stock`）  
+4. 并发超卖（库存=1 / 8 进程）→ **1 成功 7 拦；库存不为负**（SQLite `isolation_level=IMMEDIATE` 写锁，`zezong/erp_store.py`）  
+5. 业财：已收款再红冲 → **默认拦截**；`auto_red_cash=True` 时先红冲收付款再冲本单（实现：`ErpStore.red_storno(..., auto_red_cash=)`，**不是** `gjp_one_click.py`）  
+6. 性能口径：过账/红冲样例均 ≪ 2s  
+
+脚本：`scripts/erp_arch_pressure_supplement.py` · JSON：`docs/_pressure_arch_supplement.json`
+
+### 1.5 停租量化（与闸门一致）
+
+脚本分 `replace_ready`（见 `docs/REPLACE_READY_GATE.md`）：
+
+| 分 | 含义 |
+|----|------|
+| **0** | 门槛 1–5 未全绿 |
+| **50** | 门槛 1–5 **自动化全绿**，进入「等人试一周」 |
+| **100** | 第 6 条人工确认：至少 1 人连续 7 天只开泽众、无致命差错后，才建议停租 |
+
+**「自动化约 50」= 分数 50，不是 50%、不是 50 单/天。**  
+建议老板确认真人周时额外盯：连续 7 天无不可解释库存金额差、无紧急被迫回开管家婆开单。
+
+---
+
+## 2. 核心技术方案：协议层逆向与本地服务
+
+### 2.1 协议层逆向（非纯 RPA）
+
+区别于只靠点 UI 的 RPA：直接分析管家婆 H5 / 报表 Network，复用浏览器登录态，向 `graspishop` 网关发合法 JSON。
+
+| 通道 | 模块 | 说明 |
+|------|------|------|
+| 直连 HTTP | `zezong/gjp_web_client.py` · `gjp_live_pull.py` | 列表/详情灌库；本机 urllib / 非浏览器指纹易被网关 **405** |
+| 浏览器页内 fetch | `zezong/gjp_browser_sync.py` | CDP 页内 `fetch`（带页面 Cookie / 同源头），绕过 405 |
+| 经营历程倒推 | `docs/ERP_REVERSE_FROM_LEDGER.md` | 全量历程 ≈ 业务事件总账 |
+| 一键吸收 | `zezong/gjp_one_click.py` · `absorb.py` | 顶栏「吸收管家婆」 |
+
+接口笔记：`zezong/gjp_api_sync.md` · 公式：`docs/gjp-learning/FORMULA_SSOT.md`。
+
+### 2.2 本机服务（网关 + ERP 壳）
+
+- **统一入口**：`http://127.0.0.1:8765/`（`zezong.seal_mobile_server`）  
+- **电脑 / 手机同 WiFi**：`http://<本机IP>:8765/`（IP 以当日局域网为准，勿写死过期地址）  
+- **职责**：进销存网页壳 + 开放 API + 盖章/扫描相关接口 + 管家婆会话复用  
+- **仓库根**：开发机默认 `/Users/admin/AI_Workspace/zezong-zhiguan`；克隆后用相对路径 `docs/…`、`PYTHONPATH=.`，资料库路径读 `config.json` 的 `data_hub`
+
+> 底稿写的「纯代理网关 5–60ms」是目标架构描述；当前落地是 **泽众自有 ERP 服务**，同时挂管家婆吸收通道。日志严禁明文 Token/密码。
+
+### 2.3 风控与高可用（已落地要点）
+
+| 机制 | 做法 |
+|------|------|
+| **405 降级** | 直连失败 → **立刻**改 CDP / 页内 fetch（`gjp_browser_sync`）。405 **≠** 一定封 IP：多为非浏览器环境 / 缺会话头被网关拒；**勿盲换出口 IP**，先换通道、确认 `gjp_web_session.local.json` 仍有效 |
+| **登录态复用** | `_系统/gjp_web_session.local.json`；微信扫码后由脚本续用 |
+| **限流** | 灌库分页 + pending 限额；高峰勿暴力打满（必要时页间短间隔） |
+| **污染隔离** | 测试数据打 `[ZEZONG_SIM]` / `SIM-` 或试用 `[ZEZONG_TRIAL]` / `TRIAL-`，可一键硬删 |
+
+```bash
+PYTHONPATH=. python -m zezong.sim_pollution list
+PYTHONPATH=. python -m zezong.sim_pollution purge
+```
+
+---
+
+## 3. 核心业务逻辑规范
+
+### 3.1 库存
+
+- **实际库存**：`inventory.qty`（已入库且未出库），**一律按基本单位「个」(PCS)**。  
+- **可用库存**：`实际 − 订单占用`（见 §1.4；占用主要来自已过账销售订单未发量）。  
+- **过账才动真库存**；草稿不扣实际、不占可用。  
+- **负库存拦截**（2026-07-26 试用挖坑已修）：库存不够禁止出库过账。  
+- **默认仓**：快速开单按「库存最多仓」选仓，避免货在鄂州却扣默认仓。  
+- **并发**：出库过账走 IMMEDIATE 写锁，避免超卖。  
+- 批次 / 加权平均：对齐 `docs/ERP_CALC_口径.md` 与公式 SSOT；与管家婆分差可用期初调整平账。  
+- **成本**：元/**个**（对齐管家婆「成本价 … 元/PCS」）；禁止把箱价/盘价写进 `products.cost`。
+
+### 3.1.1 多单位（端子 / 胶壳 · 品名解析 SSOT）
+
+管家婆「单位信息」是权威；品名里的 `/R` `/D` `/X` 是可解析提示。泽众写入 `product_units`，开单入口 `_normalize_qty_to_base` 折成个再扣库。
+
+| 品类 | 品名片段 | 管家婆单位信息 | 箱/中包装/个 |
+|------|----------|----------------|--------------|
+| 端子 | `13K/R 52K/X` | 1盘=13000个，1箱=52000个 | **1 / 4 / 52000** |
+| 端子 | `6500/R 26K/X` | 1盘=6500，1箱=26000 | **1 / 4 / 26000** |
+| 胶壳 | `100/D 1200/X`（如 **174262-2**） | **1包=100个，1箱=1200个** | **1 / 12 / 1200** |
+| 胶壳 | `1500/X` | 1箱=1500个 | **1 / — / 1500** |
+| 胶壳 | `450/D 2700/X` | 1包=450，1箱=2700 | **1 / 6 / 2700** |
+
+硬规则：
+
+1. **`/R` → 盘**；**`/D` → 包**（管家婆辅助单位名是「包」，不是「袋」）；**`/X` → 箱**。  
+2. `K` 后缀 ×1000（`13K`=13000）。  
+3. 比例第三位永远是**每箱个数**（X）。  
+4. 回填：`PYTHONPATH=. python -m zezong.pack_unit_backfill --apply --force --fix-cost`  
+5. 验收：`tests/test_pack_unit_parse.py`（含 174262-2 与管家婆详情对拍）。
+
+### 3.2 单据状态机（泽众实现口径）
+
+主路径：草稿 → 过账（确认）→ 可作废回滚。  
+单号字头对齐管家婆（见经营历程倒推）：
+
+| 字头 | 含义 |
+|------|------|
+| XSDD / XSD | 销售订单 / 销售单（出库） |
+| JHDD / JHD | 进货订单 / 进货单（入库） |
+| XSTH / JHTD | 销售退货 / 进货退货 |
+| SKD / FKD | 收款 / 付款 |
+| QTRK / QTCK / YCD / PDD / KCTZ | 其它入出 / 移仓 / 盘点 / 调整 |
+
+红冲：账务抵消；退货：物理回库 + 应收冲减——勿混用。
+
+权限：仓管才能出入库过账；销售多半开销订——故意分岗，见 `docs/ERP_RBAC_FROM_GRASP.md`。
+
+### 3.3 商品分类（管家婆真源）
+
+分类以管家婆为准，本地表 `product_categories`。**正式分类清单**（2026-07-26 老板核对）：
+
+```
+端子类 → TE / JAE / MOLEX / 国产
+胶壳类
+义仓备灾储备类
+住宅用品
+线材类 · 线束类
+提成加项 · 提成减项
+辅材类 → 包装箱 / 标签碳带墨盒 / 盘子盘面 / 盘环 / 胶带；胶水
+防水塞类 · 名酒类 · 烟草类 · 水果类
+百货类 → 绣花
+办公用品类 · 电商箱子 · 电商选品
+未分类
+绣花成品类 · 绣花辅材类 · 包装成品类 · 包装辅料类
+绣花/刺绣图案 · 帽子辅材类 · 帽子成品类
+```
+
+**「未分类」**：管家婆侧存在的兜底桶，仅用于导入/暂挂；正式商品应尽快归入业务类，避免报表与提成统计脏数据。  
+**坑（已修）**：试用深测会建 `TRIAL-分类-YYYYMMDD-…`；旧清理只删单据/商品、**不删分类**。  
+已修：`sim_pollution.purge_pollution` / `purge_pollution_categories` 同步清 `SIM-`/`TRIAL-` 分类。  
+**坑（已修 · 分类点选过滤）**：库里「未分类」常为 `id=0, parent_id=0`。前端建树若对 `id=0` 再取 `parent_id=0` 的子列表，会把全部根分类当子孙并自引用，侧栏可炸到数十万节点，点击后主线程卡死、列表仍显示全库。对齐管家婆：点叶子只看该叶（如 TE→6），点父类含子类（端子类→143）；`id=0` 禁止再展开根列表。筛选参数：`category` + `category_id`。
+
+### 3.4 财务期初
+
+- 应收 / 应付：按未结销售 / 采购汇总。  
+- 库存期初：库存快照 → 期初入库（或 Excel 吸收，见近三日「实时库存0.xlsx」）。  
+- 现金银行：资金模块期末作期初。  
+细节：`docs/OPENING_AND_COST_ACCEPTANCE.md`。
+
+### 3.5 经营概况四卡（管家婆偷师 · 运维必读）
+
+> **目的**：把 2026-07 本月与管家婆截图对拍学到的算法，固化成公司应用口径，避免后人又拿「销售单列表合计」当首页。  
+> **代码 SSOT**：`zezong/gjp_kpi.py`  
+> **分册**：`docs/gjp-learning/OVERVIEW_KPI_SSOT.md` · `docs/ERP_CALC_口径.md` §3 · `docs/gjp-learning/FORMULA_SSOT.md`  
+> **回归**：`tests/test_gjp_kpi.py`
+
+#### 3.5.1 管家婆值得学的六点（优点 / 计算方法）
+
+| # | 优点 / 方法 | 运维含义 | 泽众怎么落地 |
+|---|-------------|----------|--------------|
+| 1 | **列表合计 ≠ 概况卡片** | `SaleBillPC` 列表的 `costtotal` 是「未净退货」的销货成本；管家婆首页 `CostTotal` 会再冲回退货成本 | 概况只走 `overview_kpi`；**禁止**把销售单列表合计贴到首页四卡 |
+| 2 | **复式分录只计损益侧** | 费用单里 `FeeDetailList`=费用科目，`AdditionalList`=现金/银行（付钱账户），金额相同不能加两次 | 吸收：`gjp_bill_sync` 账户行 `amount=0`；抬头用详情 `Total` / FeeDetail 合计 |
+| 3 | **首页是经营全景** | 其他入库进「收入」、其他出库进「费用」（如混料调整），不是狭义「销售收入」 | 概况：`+other_in`、`+other_out` |
+| 4 | **退货双向冲回** | 退货既减销售额，也减销售成本；详情 API 常把退货 `CostTotal` 置 0，概况仍按内部成本净额 | 成本=`出库成本−退货成本`；缺成本用 `estimate_return_line_cost`（SKU 历史出库成本率×退货额） |
+| 5 | **只认已过账** | 草稿不进四卡 | `documents.status='confirmed'` |
+| 6 | **利润恒等式极简** | `利润 = 收入 − 销售成本 − 费用`（四卡不含「其他收入单」） | 同构；利润表可另行列「其他收入单」 |
+
+#### 3.5.2 两套口径（不要混）
+
+| 场景 | 口径名 | 公式要点 | 代码 |
+|------|--------|----------|------|
+| 首页概况四卡、利润表主卡、环比/日趋势 | **经营全景** | 收入含其他入库；费用含其他出库；成本净退货 | `gjp_kpi.overview_kpi` ← `ErpStore.dashboard` |
+| 销售分析（业务员/客户/商品）、销售日报 | **纯销货** | 实际销售=出库−销退（**不含**其他入/出库）；成本仍净退货 | `gjp_kpi.sales_pure_kpi` |
+
+口诀：**「实际销售」≠「概况收入」**。混料入库会抬概况收入，但不应出现在商品销售排行。
+
+#### 3.5.3 概况四卡公式（强制）
+
+```
+收入     = Σ已过账销售出库 − Σ已过账销售退货 + Σ已过账其他入库
+销售成本 = Σ已过账销售出库.cost_total − Σ已过账销售退货.cost_total
+费用     = Σ已过账其他费用单(仅 FeeDetail/头 Total) + Σ已过账其他出库
+利润     = 收入 − 销售成本 − 费用
+```
+
+界面提示：概况页灰字会显示 `kpi_formula`（接口 `/api/erp/overview` → `kpi.kpi_formula`）。
+
+#### 3.5.4 2026-07 本月对拍样本（海南润邦 · 可回归）
+
+管家婆截图 / `BusinessRealTimeSurvey` 口径：
+
+| 卡 | 管家婆 | 拆解 |
+|----|--------|------|
+| 收入 | **2,489,549.17** | 销净 2,488,809.17 + 其他入库 `QTRK2607110001`（混料）**740** |
+| 销售成本 | **1,887,572.11** | 销售单成本合计 1,943,782.16 − 退货成本冲回 **56,210.05** |
+| 费用 | **5,600** | 费用科目 5,040（`FYD` 40+5000）+ 其他出库 `QTCK2607110001`（混料）**560** |
+| 利润 | **596,377.06** | 收入 − 成本 − 费用 |
+
+泽众对齐后：四卡应与上表一致。销退详情常无 `CostTotal` 时先按 SKU 历史成本率估算，再按「销售单成本 − 管家婆概况成本」对当期销退成本做一次比例校准（本月已校准至差 < 0.02）。服务改代码后须重启 `com.zezong.seal-mobile`（或 `launchctl kickstart -k gui/$UID/com.zezong.seal-mobile`），浏览器 **Cmd+Shift+R**。
+
+验算（不连库）：
+
+```bash
+cd /Users/admin/AI_Workspace/zezong-zhiguan && source .venv/bin/activate
+PYTHONPATH=. python -m pytest tests/test_gjp_kpi.py -q
+```
+
+#### 3.5.5 费用单吸收铁律（运维）
+
+```
+单据金额 = FeeDetailList 合计 = 详情字段 Total
+AdditionalList（现金/银行）→ 仅展示「用哪边钱付」，禁止计入 total_amt / KPI
+```
+
+若发现费用 KPI 约为管家婆的 **2 倍**：多半是历史双计。处理：
+
+1. 确认代码已是「账户行 amount=0」版本；  
+2. 对该费用单重新吸收详情，或手工把 `documents.total_amt` 改为详情 `Total`；  
+3. 刷新概况（Cmd+Shift+R）。
+
+#### 3.5.6 退货成本补数（运维）
+
+管家婆销退详情经常 `CostTotal=0`，但概况仍冲成本。泽众：
+
+| 时机 | 动作 |
+|------|------|
+| 吸收销退详情 | `apply_bill_detail` 自动 `estimate_return_line_cost` |
+| 历史单缺成本 | 见下方命令 `backfill_sales_return_costs` |
+| 对拍仍差一点 | 属管家婆内部成本未暴露；先核收入/费用是否已对齐，再查销退行是否仍有 `cost_total=0` |
+
+```bash
+cd /Users/admin/AI_Workspace/zezong-zhiguan && source .venv/bin/activate
+PYTHONPATH=. python - <<'PY'
+from zezong.config import load_config
+from zezong.erp_store import ErpStore
+store = ErpStore(load_config())
+print(store.backfill_sales_return_costs(date_from="2026-07-01", date_to="2026-07-31", force=True))
+d = store.dashboard(period="month")
+for k in ("sales_amt", "sales_cost", "expense_amt", "profit_amt", "kpi_formula"):
+    print(k, d.get(k))
+PY
+```
+
+#### 3.5.7 运维对照表（KPI 对不上时）
+
+| 现象 | 先查 |
+|------|------|
+| 收入比管家婆少一截（常见几百～几千） | 当期是否有 **其他入库** 未进概况；是否误用「纯销货」当概况 |
+| 费用约为管家婆 2 倍 | 费用单是否把 **现金账户行** 加进了金额（§3.5.5） |
+| 费用比管家婆少一截 | 是否漏计 **其他出库**（报损/混料出库） |
+| 成本比管家婆高一截（常见数万） | 是否只加总了销售单成本、**未减退货成本**；销退 `cost_total` 是否仍为 0 |
+| 本月销售/利润为负、成本为 0 | 大量出库被标成草稿 → 见避坑 #6；查 `status` / 重新吸收详情 |
+| 销售分析与概况收入不一致 | **正常**：分析是纯销货，概况含其他入库 |
+
+#### 3.5.8 销售分析页（统计软实力 · 对齐管家婆）
+
+| 项 | 要求 |
+|----|------|
+| **默认期间** | **本月**（独立 `reportPeriod`，不再强制「全部」） |
+| **期间切换** | 页内：今日 / 本周 / 本月 / 本季 / 本年 / 全部 |
+| **维度** | 概况 · 客户 · 业务员（默认）· 商品 |
+| **KPI 卡** | 实际销售 / 销售成本 / 销售毛利（含毛利率）/ 销售笔数 |
+| **布局** | **竖排对齐管家婆**：期间旁日期；维度页**不堆 KPI 四卡**；排行在上（红条 TOP5 + 指标切换）；明细全宽：表头筛选、导出/打印、分页、数字右齐、蓝链姓名；业务员列=笔数/数量/金额/毛利/**应收**/**折扣**/操作 |
+| **客户维表头（1:1）** | 笔数 / 实际销售数量 / 实际销售金额 / **销售金额** / **退货金额** / 销售数量 / 退货数量 / 销售毛利 / **应收** / **销售回款**（对拍 `sell_analysis_deep.md`） |
+| **销售日报表头（1:1）** | 时间 / 实际销售数量 / 实际销售金额 / 销售毛利 / 应收（对拍 `sell_daily_deep.md`） |
+| **口径** | `sales_pure_kpi`（出库−销退，成本净退货）；与 §3.5.2 一致 |
+| **代码** | `static/gjp_web.html` 报表区 · `ErpStore.analysis_summary` · CSS `.sa-*` |
+| **作战计划** | `docs/GJP_1TO1_BATTLE_PLAN.md`（总指挥；QClaw 挖页 / Cursor 落码） |
+
+打开销售分析若仍见「全部」巨额：强制刷新（Cmd+Shift+R）；确认顶栏期间段为「本月」。
+
+### 3.6 商品列表操作列（对齐管家婆）
+
+| 项 | 要求 |
+|----|------|
+| **编辑** | 打开编辑页（原已通） |
+| **更多** | 下拉：**复制 / 分享 / 停用·启用 / 详情 / 删除**（与管家婆同序） |
+| **复制** | 打开新增稿，货号加 `-COPY`，改后保存 |
+| **分享** | 复制「货号+品名」到剪贴板（网店分享后续接） |
+| **停用** | `is_stop=1`；默认「仅启用」列表不再显示 |
+| **删除** | 库存≠0 或有单据引用 → 拒绝，提示先停用；`POST /api/erp/products/delete` |
+| **代码** | `gjp_web.html` `goodsMoreAction` · CSS `.goods-more-*` · `GoodsStore.delete_product` |
+
+差距根因（2026-07-27）：列表只渲染了「更多」按钮，**未绑点击与下拉菜单**（单据列表的 `.doc-more-*` 已有，商品未复用）。
+
+---
+
+## 4. 数据迁移与接口规范
+
+### 4.1 迁移 / 吸收
+
+| 内容 | 做法 |
+|------|------|
+| 主数据 | 商品 / 客户 / 供应商 / 仓库 / 分类 / 员工权限 |
+| 历史单据 | 经营历程 + 列表/详情 pending 灌库（优先缺口大的销售单） |
+| 库存 Excel | 老板导出 → 泽众吸收（近三日：约 1100 行 → ~970 商品 / ~287 万） |
+| 字段映射 | 管家婆 `gjp_bill_id` 等进本地单据；见 `gjp_bill_sync` |
+
+覆盖率：`GET /api/erp/gjp/coverage`
+
+### 4.2 开放 API（自家 ERP）
+
+Base：`http://127.0.0.1:8765`（或 `http://<本机IP>:8765`）  
+鉴权：`POST /api/login` → 响应 `token` → 后续请求头 `X-Zezong-Token: <token>`
+
+**Token 诚实口径（勿臆造刷新接口）**：
+
+- Token 存在 **进程内** `SealMobileHandler.sessions`（内存字典），**无** `/api/token/refresh`。  
+- **服务重启 / 进程退出 → Token 全部失效**，需重新 `POST /api/login`。  
+- 当前**无固定「30 天过期」**；以进程生命周期为准。  
+- `<a>` / `<img>` 无法带自定义头时可用 `?token=`（仅已登录场景）。
+
+常用：
+
+| 方法 | 路径 |
+|------|------|
+| GET | `/api/erp/products` · `/api/erp/product-categories` |
+| GET | `/api/erp/partners` · `/api/erp/docs` · `/api/erp/inventory` |
+| GET | `/api/erp/overview` · `/api/erp/gjp/coverage` |
+| POST | `/api/erp/gjp/live_sync`（吸收相关） |
+| POST | `/api/erp/sim/purge`（仅老板 · 清测试污染） |
+| POST | `/api/erp/docs/red-storno`（可带 `"auto_red_cash": true`） |
+
+完整契约：`docs/OPEN_API.md`。
+
+---
+
+## 5. 运维、备份、回退与故障排查
+
+### 5.1 故障排查
+
+| 现象 | 处理 |
+|------|------|
+| Token / 泽众登录失效 | 服务是否重启过 → 重新 `POST /api/login` |
+| 管家婆会话失效 | 微信重新登录管家婆网页 → 刷新 `gjp_web_session.local.json` → 再跑吸收 |
+| HTTP 405 | 改走 CDP / `gjp_browser_sync`，勿盲换 IP（见 §2.3） |
+| 手机无商品 | 确认访问本机 `:8765` 且同库；验证见下 |
+| 侧栏怪分类 `TRIAL-…` | `python -m zezong.sim_pollution purge`（已含分类清理） |
+| 服务掉线 | `bash scripts/install_seal_mobile_daemon.sh`（LaunchAgent 保活） |
+| 丢 Mac | 代码看 GitHub；**库/章/密钥必须有资料库备份** → `docs/DATA_NOT_ON_GITHUB.md` |
+| 概况 KPI 与管家婆对不上 | 按 §3.5.7 对照表查：其他入/出库、费用双计、退货成本、草稿误标 |
+| 费用约为管家婆 2 倍 | §3.5.5：账户行误计入；重吸费用详情 |
+| 成本偏高一大截 | §3.5.6：销退 `cost_total` 是否为 0；跑 `backfill_sales_return_costs` |
+
+**同库连通快速验证**（资料库主库）：
+
+```bash
+sqlite3 "/Users/admin/ai-hq/泽众人效管理系统/_系统/zezong_erp.db" \
+  "SELECT COUNT(*) AS products FROM products;"
+```
+
+手机与电脑看到的商品数应一致；不一致先查是否连错 IP / 起了第二份空库。
+
+日志脱敏：禁止 Token、密码、Cookie 明文落盘进 Git。
+
+### 5.2 备份（每日建议）
+
+GitHub **不**含生产库。最低备份：
+
+```bash
+HUB="/Users/admin/ai-hq/泽众人效管理系统"
+STAMP=$(date +%Y%m%d)
+mkdir -p "$HUB/_系统/backups"
+cp -a "$HUB/_系统/zezong_erp.db" "$HUB/_系统/backups/zezong_erp.$STAMP.db"
+# 可选：整包资料库（库+章+密钥）打到外置盘 / 云盘冷备 —— 详见 DATA_NOT_ON_GITHUB.md
+```
+
+丢机复原清单：`docs/DATA_NOT_ON_GITHUB.md`。
+
+### 5.3 回退（停租前 / 翻车时）
+
+- **未到 `replace_ready=100`**：日常仍可开管家婆；泽众故障 → 回管家婆开单，再择机吸收。  
+- **吸收按钮仅老板**：避免误覆盖。  
+- **测试污染**：只 purge `SIM-`/`TRIAL-`，勿手删生产单据。  
+- 可执行停租操作：`docs/CUTOVER_EXECUTABLE.md` · 冒烟：`python -m zezong.cutover_smoke`
+
+---
+
+## 6. FAQ
+
+**Q1：为什么协议逆向而不是纯 RPA？**  
+RPA 怕改版、秒级慢；协议层毫秒级、可批灌。405 时再用浏览器通道补刀。
+
+**Q2：库存为何不在「审核」扣、而在过账扣？**  
+审核是业务确认；货未必已出。过账扣实际库存，账实更贴。
+
+**Q3：405 等于封 IP 吗？**  
+不一定。多为非浏览器环境拦截；切页内 fetch 即可。
+
+**Q4：迁移后金额差几分钱？**  
+浮点 / 加权平均差异常见；期初调整单平账。
+
+**Q5：现在能停管家婆吗？**  
+**还不能正式停。** 见 `REPLACE_READY_GATE.md`：`replace_ready≈50` + 真人一周 → 100。
+
+**Q6：功能是不是「上万个」？**  
+不是。侧栏飞出叶子约 **150**（以当日 `FEATURE_CATALOG.md` 为准）；深测原子点约 **130**。旧文「87 / 135」是过期快照，已作废混用。
+
+**Q7：有 Token 刷新接口吗？**  
+没有。重新登录即可；服务重启后旧 Token 全部失效。
+
+**Q8：概况收入和销售分析「实际销售」为什么对不上？**  
+**正常。** 概况是经营全景（含其他入库等）；销售分析是纯销货（出库−销退）。见 §3.5.2。
+
+**Q9：费用怎么比管家婆多一倍？**  
+费用单把「现金账户」和「费用科目」加了两次。正确只计科目侧。见 §3.5.5；重新吸收该费用单详情。
+
+**Q10：销售成本和管家婆差几千～几万？**  
+先确认是否已 **减退货成本**（§3.5.3）；再跑销退成本回填（§3.5.6）。管家婆退货详情常不给成本，估算与内部账可残留千元级差。
+
+---
+
+## 7. 近三日对话沉淀（2026-07-24 → 07-27）
+
+按老板原话与落地结果归档，便于手册续写。
+
+### 2026-07-24 · 倒推 + 吸收 + 壳
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| 经营历程 = 流水总账 | 拉全量历程倒推单据字头、主数据、链路 → `ERP_REVERSE_FROM_LEDGER.md` |
+| 商品分类 / 布局 / 库存查询导出 | 对照管家婆截图补商品页与分类树 |
+| `实时库存0.xlsx` 录入 | 吸收进泽众库；商品页应可见 ~970 SKU |
+| 清除历史测试脏数据 | 走 sim 污染标清理 |
+| 盖章「按王小刚来盖」 | 印章链路按样张对齐 |
+| 微信记录过一遍 | 资料库密度化（工作汇报 / 台账） |
+| 手机无商品 | 查同库连通；推进三端同壳 |
+
+### 2026-07-25 · 双轨取代 + UI 统一
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| 视频拆解管家婆 | `GJP_VIDEO_*` · 分段复刻网页端 |
+| Mac / 手机 / 网页一套壳 | 侧栏行为统一；Mac 默认可显侧栏，点内容区可收 |
+| 100% 复制 + 自有 API | 策略文：`GJP_REPLACE_STRATEGY.md` / `REPLACE_GJP_STRATEGY.md` |
+| 可停租尺子 | `REPLACE_READY_GATE.md`；长跑 `marathon_6h` |
+| 偷师 + 自建双轨 | 覆盖率 API + pending 灌明细 |
+
+### 2026-07-26 · 试用、吸收按钮、分类污染、手册 SSOT 加固
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| 模拟 / 代理人试用 | 负库存拦截、待过账口径、默认仓、权限人话提示；`TRIAL_SIM_FINDINGS.md` |
+| 张永昊试用一周 | `trial_week`：帐号保留、测试单可清；自动化试用绿 ≠ 正式停租 |
+| 「吸收管家婆」 | 全量覆盖单据+状态；**仅老板可点**；右侧姓名不带岗 |
+| 商品分类 `TRIAL-*` | 非管家婆；purge 已含分类清理 |
+| **无官方 API 手册** | 不浪费时间找；用通用 ERP 核对 + 压力测试写白皮书 → §1.4 · `ERP_LOGIC_PRESSURE_TEST_2026-07-26.md` |
+| 能力真相 | `CAPABILITY_TRUTH.md`：仍不可正式停租 |
+| 架构级压力补测 | 并发防超卖 / 业财红冲闸门 / 多单位开单中间件 / 性能口径 → 压力测试报告已升格 |
+| **本手册 = 公司应用技术指南 SSOT** | 每日维护；Git 本源 + `_系统/` 同步副本；Agent 会话默认先读本文 |
+| **修口径打架** | 功能数以 catalog=**150** 为准；`replace_ready=50` 释义；库存公式 / Token / 405 / 备份回退写入本文 |
+
+### 2026-07-27 · 外部 GitHub「ssm-ishop」名称撞车
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| https://github.com/userkdg/ssm-ishop | **不是管家婆**。SSM 教学 B2C（`tb_item`/`tb_order` 淘淘系），Tomcat7/Redis SSO 实训仓 |
+| 对公司应用 | **无直接用处**；不迁 Java 栈、不并入业务代码、不当协议真相 |
+| 已下载 | **完整 clone**：`/Users/admin/AI_Workspace/refs/ssm-ishop`；摘录：`docs/refs/ssm-ishop/` |
+| 裁决分册 | `docs/refs/SSM_ISHOP_GITHUB_VERDICT.md`；可对照笔记：订单时间戳拆分、头/明细/收货三分表（泽众已有等价结构） |
+
+### 2026-07-27 · 停租倒计时 3 天 · 吸收冲刺
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| 目标 | 3 天内把管家婆该吸收的尽量灌进泽众主库，再谈停租 |
+| **本轮已跑通** | 会话修好后 `cutover_3day_absorb.sh`：**主单据明细覆盖率 100%**（进销退货/收付款/费用/其它出入库） |
+| 主库快照（约） | 商品 ~2855 · 往来 ~913 · 单据 ~32524 · 明细 ~49403 · 库存行 ~3033 |
+| 与管家婆对齐 | 销售出库最新到 **2026-07-24**（接口侧亦无更新单）；收款最新 **2025-11-24**（接口如实，非漏吸） |
+| 库存调整 | 12 单头已齐；约 7 单详情接口回空/解析失败，不影响主路径 |
+| 备份 | `_系统/backups/zezong_erp.pre_cutover_*.db` + 每日 `zezong_erp.daily_*.db` |
+| 自动任务 | LaunchAgent `com.zezong.cutover3day.absorb` 每天 **10:00 / 22:00**；`gjp-auto-sync` 冲刺期已卸避免抢库 |
+| 会话 | CDP 读 `sessionStorage.loginInfo` → 必须落盘 **`JWTModelToken`**（`jwtToken` 会 RetCode -1）；`auth_from_cdp` 已按此修 |
+| 注意 | 跳过慢 Excel；**勿开** `do_refresh_states=True`（全量订单状态刷新易 98% CPU 卡死） |
+
+### 2026-07-27 · 本机 AI = 公司 IT 部（操作员账号）
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| 口径 | **Cursor 总指挥**；其余协助；一律先挂 **老板/CEO（owner）**，正规后再收权 |
+| 名册（11） | Cursor · Codex · QClaw · OpenClaw · Marvis · WorkBuddy · Hermes · Claude · Kodee · ChatGPT · oMLX |
+| 账号 | `agent-*` / 姓名 `AI·*`；施工日志 + 操作员页 |
+| **每日评比** | `python -m zezong.ai_daily_score` · 每晚 21:00 LaunchAgent `com.zezong.ai-daily-score` · 报告 `_系统/ai_daily_scores/latest.md` |
+| **调度** | `python scripts/ai_dispatch.py` · 任务包 `mailbox/inbox/{workbuddy,marvis,...}/` · 客观产出探测 `zezong/agent_activity.py`（日志/交付物/浏览器会话） |
+| 计分 | 在线15 + 能力30 + 今日贡献30 + 稳定15 + 好用10 + 协同10 = 100 |
+| 口令 | 首次/重置开通时为每个 AI 账号生成独立随机口令，仅写 `_系统/zezong_ai_agents.local.txt`（`0600`，勿进 Git）；禁止可猜默认口令 |
+| WorkBuddy | 沃克：今日产出 `GJP_PARITY_GAP_AUDIT.md` + `DEEP_COMPARE_REPORT.md`（10 页 deep 对拍）；后续回归审计 |
+| Marvis | 浏览器自动化：泽众/管家婆页面截图取证；定时任务（如 GitHub AI 热榜）；计入客观产出探测 |
+
+### 2026-07-27 · Codex 参与集成收尾
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| P0 报表兼容 | 新版销售排行、利润表、现金流、资产负债表保留旧 API 字段；旧库缺 `product_units` 或商品增强列时降级展示，不再 500 |
+| 排行口径 | 补回 `share_pct`，单商品样本占比为 100%；多单位/库存 19 列继续保留 |
+| 岗位回归 | 测试按当前任职表：周加余为采购经理；饶小川现为财务部，不再错误授予采购开单权限 |
+| AI 账号安全 | 移除仓库内固定 AI 明文默认口令；开通脚本用 `secrets.token_urlsafe(18)` 独立生成并只落本地资料库 |
+| 超期应收应付 | 原实现把“未结算金额”直接等于原单全额，回款后仍可能误报；已改为按往来方 **FIFO（最早单据优先）** 抵扣退货/收付款，并覆盖部分回款与结清回归 |
+| 停租冒烟 | 2026-07-27 20:22 实跑 **43/43 全绿**；沙箱 33/33，污染数据自动清除；备份 `zezong_erp.pre_codex_cutover_20260727_202222.db` |
+| 网页实机 | 以 `AI·Codex` 登录运行中 `:8765`，概况四卡、本月数据、报表飞出菜单、超期应收应付 8 列与 FIFO 提示均正常，浏览器控制台 0 error/warn |
+| 验证 | `compileall`、前端 JavaScript `node --check`、`pytest -q`（**41 passed**）、`GET /api/health`（`ok=true`） |
+
+### 2026-07-27 · 一页纸复盘写入手册 + 销售分析修复
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| **§0 一页纸复盘** | 背景 / 技术亮点表 / 避坑清单（405、150 口径、Token、`TRIAL-*`、`JWTModelToken`、勿降级已过账）写入本文文首 |
+| 销售分析失真 | 大量出库被误标草稿 → 本月 KPI 变负、成本 0；根因在详情缺状态文案时降级 |
+| 单据重建 | 先备份 → 清空单据 → 经营历程重建（confirmed）→ 备份回填明细成本 → Google 会话续吸 7 月单 |
+| 本月对拍（初） | 收入差约 740；成本/费用口径未齐 |
+
+### 2026-07-27 · 概况四卡偷师落地（运维口径定稿）
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| **根因拆解** | 收入差=其他入库 740；费用差=费用双计+漏其他出库 560；成本差=未净退货成本 |
+| **偷师六点** | 列表≠概况 / 费用复式只计科目 / 概况含其他入出库 / 退货双向冲回 / 仅过账 / 利润恒等式 → 写入 **§3.5** |
+| **代码** | `zezong/gjp_kpi.py`；`dashboard` / 销售分析 / 日报 / 费用吸收统一口径；`tests/test_gjp_kpi.py` |
+| **分册** | `docs/gjp-learning/OVERVIEW_KPI_SSOT.md` · 更新 `FORMULA_SSOT.md` / `ERP_CALC_口径.md` / `calc_ssot.json` |
+| **对拍结果** | 四卡与管家婆本月截图一致（服务重启后生效） |
+
+### 2026-07-27 · 销售分析统计软实力
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| 问题 | 打开分析强制 `period=all` → 显示上亿；页内无期间段；布局松散 |
+| 定稿 | 默认**本月**；顶栏期间段；四 KPI 卡 + 左 TOP/右表；占比/毛利率；负值标红 |
+| 口径 | 纯销货 `sales_pure_kpi`（与概况四卡分离）→ §3.5.8 |
+
+### 2026-07-27 · 管家婆 1:1 总攻 + 工具链 + 商品「更多」
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| **crawl4ai / Mano-P** | QClaw 已验通；Cursor 接 MCP + skill；安装记录 `install-crawl4ai-manop_2026-07-27.md` |
+| **Vue 路由全表** | CDP 读出 **341** 条；可爬 172；钉死销售分析/日报/排行/明细/利润表等真路径 → `gjp_routes_vue_all.json` |
+| **报表深挖** | `*_deep.md` 含真表头与样例行；作战计划 `docs/GJP_1TO1_BATTLE_PLAN.md` |
+| **销售分析/日报列** | 按管家婆 deep 表头补销售金额/退货/应收/回款等 → 推 `ZZERP` |
+| **商品「更多」无反应** | 根因：只画了按钮未绑下拉；已复用单据「更多」模式，菜单=复制/分享/停用/详情/删除 → **§3.6** |
+| **删除 API** | `POST /api/erp/products/delete`；有库存或单据引用则拒绝 |
+| **销售分析长得不像** | 功能齐但左右分栏+蓝条；已改竖排：排行在上/明细在下、红条、斑马纹、排行指标切换、查看详情 → **§3.5.8** |
+| **明细表仍不够像** | 业务员列改 1:1（应收/折扣）；去销售金额·退货·占比噪音；表头筛选/导出/打印/分页；维度页隐藏 KPI 四卡 |
+| **分工** | Cursor 落码推 GitHub；QClaw 继续 W4 深挖剩余报表（mailbox 已下单） |
+
+### 2026-07-27 · UI 无感切换 sprint（金额已对、壳层对齐）
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| **目标** | 单据金额已与管家婆对拍；员工切换 `:8765` 与 graspishop **布局/样式/按钮** 无感 |
+| **全局壳** | 标题/登录改「进销存」；顶栏消息/资金/帮助；页签白底蓝下划线；侧栏深色品牌随公司名 |
+| **员工视角** | `applyNativeSkin()`：开发口径（parityHint、吸收按钮、订单/退货长提示）**仅老板可见** |
+| **经营概况** | `#panelOverview`：概况｜智能分析、期间段、四 KPI、趋势图、账户分布、应收应付排行；接线刷新/自定义/对账明细 |
+| **单据列表** | 销售/进货订单沿用「过账·编辑·更多」；**正式单**（销售单/进货单等）补齐同款三钮 |
+| **单据详情** | 操作栏改「过账→编辑→…→打印→刷新」；文案改管家婆用语（过账/编辑） |
+| **验证** | `node --check` 内联 JS · `pytest -q` **42 passed** · 改壳后重启 `com.zezong.seal-mobile` + 浏览器强刷 |
+| **后续** | WorkBuddy/Marvis 截图回归；P1 报表体验（走势图/KPI 卡）稳定后再逐步升级 |
+
+---
+
+## 8. 关键命令速查
+
+```bash
+cd /Users/admin/AI_Workspace/zezong-zhiguan
+source .venv/bin/activate
+
+# 起服务
+PYTHONPATH=. python -m zezong.seal_mobile_server
+
+# 吸收 / 覆盖率
+PYTHONPATH=. python -m zezong.gjp_web_client --from-pull
+PYTHONPATH=. python -m zezong.gjp_web_client --pending --kinds outbound --limit 500
+
+# 功能清单（改菜单后必跑 · 刷新 FEATURE_CATALOG.md）
+PYTHONPATH=. python -m zezong.sim_pollution catalog
+
+# 污染
+PYTHONPATH=. python -m zezong.sim_pollution deep      # 默认测完清
+PYTHONPATH=. python -m zezong.sim_pollution list
+PYTHONPATH=. python -m zezong.sim_pollution purge
+
+# 停租冒烟
+PYTHONPATH=. python -m zezong.cutover_smoke
+
+# 概况四卡算法回归（§3.5）
+PYTHONPATH=. python -m pytest tests/test_gjp_kpi.py -q
+
+# 本月 KPI 快照 / 销退成本回填（§3.5.6）
+PYTHONPATH=. python - <<'PY'
+from zezong.config import load_config
+from zezong.erp_store import ErpStore
+s = ErpStore(load_config())
+print(s.backfill_sales_return_costs(date_from="2026-07-01", date_to="2026-07-31", force=False))
+d = s.dashboard(period="month")
+print({k: d.get(k) for k in ("sales_amt","sales_cost","expense_amt","profit_amt","kpi_formula")})
+PY
+
+# 手册 → 资料库副本（每日维护收尾）
+cp docs/泽众ERP技术手册系统逆向重构.md \
+   /Users/admin/ai-hq/泽众人效管理系统/_系统/泽众ERP技术手册系统逆向重构.md
+
+# 主库日备份（建议）
+HUB="/Users/admin/ai-hq/泽众人效管理系统"
+mkdir -p "$HUB/_系统/backups"
+cp -a "$HUB/_系统/zezong_erp.db" "$HUB/_系统/backups/zezong_erp.$(date +%Y%m%d).db"
+```
+
+---
+
+## 9. 相关文档索引（分册 · 非第二总手册）
+
+| 文档 | 用途 |
+|------|------|
+| `README.md` | 仓库总览 / 资料库边界 / 指向本 SSOT |
+| `docs/REPLACE_READY_GATE.md` | 停租门槛与 `replace_ready` 分数 |
+| `docs/CUTOVER_EXECUTABLE.md` | 停租可执行操作 |
+| `docs/CAPABILITY_TRUTH.md` | 能力诚实口径（须跟本文数字） |
+| `docs/FEATURE_CATALOG.md` | 侧栏叶子清单（catalog 生成） |
+| `docs/MENU_CLOSURE_AUDIT.md` | 菜单闭环分级（假 live 排查） |
+| `docs/ERP_REVERSE_FROM_LEDGER.md` | 经营历程倒推 |
+| `docs/OPEN_API.md` | 开放 API |
+| `docs/ERP_CALC_口径.md` | 实际/可用/成本 / **概况四卡公式** |
+| `docs/OPENING_AND_COST_ACCEPTANCE.md` | 期初与成本验收 |
+| `docs/GJP_REPLACE_STRATEGY.md` · `REPLACE_GJP_STRATEGY.md` | 双轨取代 |
+| `docs/TRIAL_SIM_FINDINGS.md` | 试用挖坑 |
+| `docs/DATA_NOT_ON_GITHUB.md` | 丢机复原 / 备份边界 |
+| `docs/ERP_LOGIC_PRESSURE_TEST_2026-07-26.md` | 压力测试实报 |
+| `docs/refs/SSM_ISHOP_GITHUB_VERDICT.md` | 外部仓 ssm-ishop 裁决（≠管家婆，勿迁栈） |
+| `docs/ERP_RBAC_FROM_GRASP.md` | 分岗权限 |
+| `zezong/gjp_api_sync.md` | 管家婆接口表 |
+| `docs/gjp-learning/FORMULA_SSOT.md` | 行金额 / 概况公式对照 |
+| `docs/gjp-learning/OVERVIEW_KPI_SSOT.md` | **概况四卡偷师全文**（与本文 §3.5 同主题分册） |
+| `docs/gjp-learning/calc_ssot.json` | 2026-07 对拍数字快照 |
+| `zezong/gjp_kpi.py` | 概况 / 纯销货 KPI 实现 |
+
+---
+
+## 10. 维护约定（每日 · 强制）
+
+### 10.1 地位
+
+- 本文 = **公司应用技术指南 SSOT**（泽众智管 / ZZERP）。  
+- 路径：`docs/泽众ERP技术手册系统逆向重构.md`（仓库）↔ `_系统/泽众ERP技术手册系统逆向重构.md`（资料库副本）。  
+- **禁止**再新建「总手册 v2 / 逆向说明终版」等平行总文档；专题只做分册并在 §9 挂链。  
+- 仓库 `.cursorrules`、`README.md`、AI-HQ L2 指针 `53-zezong-erp-handbook-ssot.md` 均指向本文。
+
+### 10.2 每日清单（Agent / 人）
+
+1. **有业务或代码改动的当天**：改完代码/测完 → **先改本文**（口径、命令、陷阱、§7 当日行）→ 再改专题 doc。  
+2. **改文首「最近修订」日期**；重大结论写入对应章节，勿只留聊天记录。  
+3. **菜单有变**：先 `python -m zezong.sim_pollution catalog`，再改本文 §1.2 / `CAPABILITY_TRUTH.md`。  
+4. **同步资料库副本**：
+   ```bash
+   cp /Users/admin/AI_Workspace/zezong-zhiguan/docs/泽众ERP技术手册系统逆向重构.md \
+      /Users/admin/ai-hq/泽众人效管理系统/_系统/泽众ERP技术手册系统逆向重构.md
+   ```
+5. **无改动日**：快速扫 §1.2 阶段口径、§1.5 停租、§5 备份、§8 命令是否仍真；有漂移就改。  
+6. **测完必 purge**（含分类）；试用 `--keep` 后必须补清。  
+7. **密钥与会话**只在 `_系统/*.local.json`，永不进 GitHub / 永不写进本文正文。  
+8. **建议**：主库日备份（§5.2）。
+
+### 10.3 写入优先级
+
+| 变化类型 | 必须更新 |
+|----------|----------|
+| 战略 / 停租 / 吸收权限 | 本文 §1 + `REPLACE_READY_GATE.md` |
+| 库存 / 红冲 / 业财 / 多单位逻辑 | 本文 §1.4–§3 + 压力测试报告 |
+| **概况 / 销售分析 KPI 口径** | 本文 **§3.5** + `gjp_kpi.py` + `OVERVIEW_KPI_SSOT.md` + `ERP_CALC_口径.md` |
+| 菜单叶子数量 | catalog → 本文 §1.2.1 + `FEATURE_CATALOG.md` + `CAPABILITY_TRUTH.md` |
+| 新命令 / 新端口 / 新脚本 | 本文 §8 |
+| 老板原话定案 | 本文 §7 当日表 |
+
+### 10.4 其它
+
+1. **老板微信丢来的 docx** → 吸收进本文结构；勿另起多份总手册。  
+2. 修订后可选：OrbStack / RAGFlow 开机后，按 L2 指针 `53-zezong-erp-handbook-ssot.md` ingest。  
+3. 提交信息建议带 `docs:` 前缀；分册与本文同日改完再 commit，避免「仓里两套数」。
+
+---
+
+*底稿版权说明：微信版《ERP系统逆向重构与技术实现手册》为战略/规范提纲；本 Markdown 为泽众智管落地维护版（公司应用技术指南 SSOT，每日维护）。*
+### 2026-07-27 · Codex 销售单工作面 1:1 收口
+
+| 项 | 结果 |
+|---|---|
+| 权限链 | 修复操作员页 `role_post` 与 RBAC 脱节；旧任职表未登记的新员工/AI 按操作员角色兜底，`AI·Codex` 已从 `security` 恢复为 `owner` |
+| 销售单布局 | 对齐管家婆列序：单据编号、备注、业务日期、状态、客户、业务员、实际销售数量、实际销售金额、操作 |
+| 工具栏 | 对齐批量操作、打印物流单、打印列表、导出列表、刷新、销售分析；全部连接现有真实能力，不放假按钮 |
+| 实机验证 | `AI·Codex` 登录 `:8765`，销售菜单与销售单列表真实数据加载正常；首行 `XSD2607240001` 的备注、客户、业务员、数量、金额与行操作正确呈现 |
+| 自动验证 | 全量 `pytest` **42 passed**；JS `node --check` 通过；`/api/health` 返回 ok |

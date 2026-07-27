@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <meta name="theme-color" content="#3b78e7"/>
 <title>进销存</title>
-<link rel="stylesheet" href="/static/gjp_web.css?v=20260727i"/>
+<link rel="stylesheet" href="/static/gjp_web.css?v=20260727j"/>
 <link rel="manifest" href="/static/manifest.webmanifest"/>
 </head>
 <body>
@@ -26,7 +26,8 @@
       <label for="password">密码</label>
       <input id="password" type="password" autocomplete="current-password"/>
     </div>
-    <button type="button" class="btn-primary" id="btnLogin">进入公司应用</button>
+    <div class="login-busy" id="loginBusy" hidden>正在进入…</div>
+    <button type="button" class="btn-primary" id="btnLogin" hidden tabindex="-1">进入公司应用</button>
     <div class="err" id="loginErr"></div>
   </div>
 </div>
@@ -646,6 +647,9 @@
         <div class="toolbar docs-toolbar-main" id="docsToolbarMain">
           <strong id="docsTitle">单据</strong>
           <button type="button" class="btn-red" id="btnNewDoc" style="display:none">＋ 新增</button>
+          <button type="button" class="btn-ghost" id="btnDocsImport" style="display:none">单据导入</button>
+          <button type="button" class="link docs-template-link" id="btnDocsTemplate" style="display:none">下载模板</button>
+          <input type="file" id="docsImportFile" accept=".csv,text/csv" hidden/>
           <div class="status-chips" id="docsStatusChips" aria-label="状态筛选">
             <!-- 非订单：状态芯片；订单：状态进高级查询 -->
           </div>
@@ -770,7 +774,19 @@
                 </tr>
               </thead>
               <tbody></tbody>
+              <tfoot id="docsTableFoot"></tfoot>
             </table>
+          </div>
+          <div class="docs-pager" id="docsPager">
+            <span id="docsPagerTotal">共 0 条</span>
+            <button type="button" class="btn-ghost" id="btnDocsPrev">上一页</button>
+            <span id="docsPagerPage">1 / 1</span>
+            <button type="button" class="btn-ghost" id="btnDocsNext">下一页</button>
+            <select id="docsPageSize" aria-label="每页条数">
+              <option value="20">20 条/页</option>
+              <option value="50" selected>50 条/页</option>
+              <option value="100">100 条/页</option>
+            </select>
           </div>
         </div>
       </section>
@@ -1002,6 +1018,9 @@
   let docsAdvOpen = false;
   let docsTag = ''; // 业务标签：[调价]/[拆装]/[成本调整]/[分量盘点]
   let docsBizLabel = ''; // 开单标题覆盖（调价单/拆装单等）
+  let docsRowsCache = [];
+  let docsPage = 1;
+  let docsPageSize = 50;
   let openTabs = [{ key: 'home', title: '我的工作台' }];
   let activeTab = 'home';
   /** 多页签状态：docs:so / report:r_pl / partners:customer … 避免互相冲掉 */
@@ -1353,6 +1372,9 @@
     if (!soft) $('loginErr').textContent = '';
   }
 
+  let requirePassword = false;
+  let _loginBusy = false;
+
   async function loadUsers() {
     const j = await api('/api/users');
     const sel = $('user');
@@ -1377,8 +1399,37 @@
       const hit = [...sel.options].find((o) => o.textContent.includes(user) || o.value === user);
       if (hit) sel.value = hit.value;
     }
+    requirePassword = !!j.require_password;
     const pwdBox = $('pwdBox');
-    if (pwdBox) pwdBox.style.display = j.require_password ? '' : 'none';
+    if (pwdBox) pwdBox.style.display = requirePassword ? '' : 'none';
+  }
+
+  function setLoginBusy(on) {
+    _loginBusy = !!on;
+    const el = $('loginBusy');
+    const sel = $('user');
+    if (el) el.hidden = !on;
+    if (sel) sel.disabled = on;
+    if ($('password')) $('password').disabled = on;
+  }
+
+  async function tryAutoLoginFromPick() {
+    if (_loginBusy) return;
+    if (token && user && $('app').classList.contains('on')) return;
+    const u = ($('user') && $('user').value) || '';
+    if (!u) return;
+    if (requirePassword && !(($('password') && $('password').value) || '').trim()) {
+      if ($('password')) $('password').focus();
+      return;
+    }
+    setLoginBusy(true);
+    try {
+      await doLogin();
+    } catch (e) {
+      $('loginErr').textContent = (e && e.message) || '登录失败';
+    } finally {
+      setLoginBusy(false);
+    }
   }
 
   async function doLogin() {
@@ -3556,16 +3607,7 @@
                 </div>`;
               }).join('') : '<div style="color:#94a3b8;font-size:12px">暂无排行数据</div>'}
             </div>`;
-          kpis.innerHTML = `<div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center">
-            <div>进货金额 <strong>${money(k.inbound_amt)}</strong></div>
-            <div>付款 <strong>${money(k.payment_amt)}</strong></div>
-            <div>进货订单 ${(k.counts || {}).po || 0} · 进货单 ${(k.counts || {}).inbound || 0}</div>
-            <div style="color:#94a3b8;font-size:12px">${periodLabelZh(usePeriod)}</div>
-            <div style="margin-left:auto;display:flex;gap:6px">
-              <button type="button" class="btn-ghost sa-mini ${paDim==='product'?'on':''}" id="btnPaDimProduct">商品</button>
-              <button type="button" class="btn-ghost sa-mini ${paDim==='category'?'on':''}" id="btnPaDimCat">商品分类</button>
-            </div>
-          </div>`;
+          // 进货分析表格渲染
           if (paDim === 'category') {
             head.innerHTML = '<tr><th>#</th><th>商品分类</th><th class="num">SKU数</th><th class="num">实际进货数量</th><th class="num">实际进货金额(元)</th><th class="num">成本金额(元)</th><th class="num">进货均价(元)</th></tr>';
             tb.innerHTML = '';
@@ -4654,16 +4696,22 @@
         <button type="button" data-act="copy" data-id="${id}">复制单据</button>
         <button type="button" data-act="open" data-id="${id}">详情</button>`;
     } else if (phase === 'posted') {
-      btn1 = `<button type="button" class="link doc-print" data-id="${id}">打印</button>`;
-      if (listType === 'outbound' && canWriteDocType('sales_return')) {
-        btn2 = `<button type="button" class="link doc-return" data-id="${id}">退货</button>`;
+      if (listType === 'outbound' && canWriteDocType('receipt')) {
+        btn1 = `<button type="button" class="link doc-receipt" data-id="${id}">收款</button>`;
+        btn2 = `<button type="button" class="link doc-print" data-id="${id}">打印</button>`;
+      } else if (listType === 'outbound' && canWriteDocType('sales_return')) {
+        btn1 = `<button type="button" class="link doc-return" data-id="${id}">退货</button>`;
+        btn2 = `<button type="button" class="link doc-print" data-id="${id}">打印</button>`;
       } else if (listType === 'inbound' && canWriteDocType('purchase_return')) {
+        btn1 = `<button type="button" class="link doc-print" data-id="${id}">打印</button>`;
         btn2 = `<button type="button" class="link doc-return" data-id="${id}">退货</button>`;
       } else {
+        btn1 = `<button type="button" class="link doc-print" data-id="${id}">打印</button>`;
         btn2 = `<button type="button" class="link doc-open" data-id="${id}">详情</button>`;
       }
       moreItems = `
         <button type="button" data-act="export" data-id="${id}">导出</button>
+        ${listType === 'outbound' && canWriteDocType('sales_return') ? `<button type="button" data-act="return" data-id="${id}">退货</button>` : ''}
         <button type="button" data-act="copy" data-id="${id}">复制单据</button>
         <button type="button" data-act="open" data-id="${id}">详情</button>`;
     } else {
@@ -4756,6 +4804,22 @@
     return j.doc || null;
   }
 
+  async function openReceiptFromSalesBill(id) {
+    const d = await fetchDocOrToast(id);
+    if (!d) return;
+    if (String(d.doc_type || '') !== 'outbound') {
+      toast('只有销售单可以直接收款', 'err');
+      return;
+    }
+    await openNewDoc('receipt');
+    $('dnPartner').value = d.partner_name || '';
+    $('dnNote').value = `销售单收款 ${d.doc_no || ''}`.trim();
+    const price = $('dnLines').querySelector('.dn-price');
+    if (price) price.value = Number(d.total_amt || 0).toFixed(2);
+    await refreshDnBalanceHint();
+    toast('已带入客户和本单金额，请核对后保存/过账');
+  }
+
   async function exportOneDocCsv(id) {
     const d = await fetchDocOrToast(id);
     if (!d) return;
@@ -4807,7 +4871,7 @@
         : '';
       tr.innerHTML = listType === 'outbound' ? `
         ${checkTd}
-        <td>${i + 1}</td>
+        <td>${i + 1 + Number(opts.offset || 0)}</td>
         <td>${r.doc_no || ''}</td>
         <td>${r.remark || ''}</td>
         <td>${r.doc_date || ''}</td>
@@ -4818,7 +4882,7 @@
         <td>${money(r.total_amt)}</td>
         <td>${opsHtml}</td>` : `
         ${checkTd}
-        <td>${i + 1}</td>
+        <td>${i + 1 + Number(opts.offset || 0)}</td>
         <td>${r.doc_no || ''}</td>
         <td>${(r.type_label || r.doc_type || '').split('（')[0]}</td>
         <td>${r.doc_date || ''}</td>
@@ -4903,6 +4967,9 @@
     tbody.querySelectorAll('.doc-print').forEach((b) => {
       b.onclick = () => openDocDetail(Number(b.dataset.id)).then(() => setTimeout(() => window.print(), 400));
     });
+    tbody.querySelectorAll('.doc-receipt').forEach((b) => {
+      b.onclick = () => openReceiptFromSalesBill(Number(b.dataset.id)).catch((e) => toast(e.message || '收款联动失败', 'err'));
+    });
     tbody.querySelectorAll('.doc-share').forEach((b) => {
       b.onclick = () => shareDocById(Number(b.dataset.id)).catch((e) => toast(e.message || '分享失败', 'err'));
     });
@@ -4935,6 +5002,10 @@
           }
           if (act === 'share') {
             await shareDocById(id);
+            return;
+          }
+          if (act === 'return') {
+            await openDocDetail(id);
             return;
           }
           if (act === 'copy') {
@@ -6750,6 +6821,34 @@
     }
   }
 
+  function renderDocsPage() {
+    const total = docsRowsCache.length;
+    const pages = Math.max(1, Math.ceil(total / docsPageSize));
+    docsPage = Math.max(1, Math.min(docsPage, pages));
+    const start = (docsPage - 1) * docsPageSize;
+    const pageRows = docsRowsCache.slice(start, start + docsPageSize);
+    fmtDocsRows(pageRows, $('docsTable').querySelector('tbody'), { fullOps: true, docType: docsType, offset: start });
+    const qty = docsRowsCache.reduce((sum, r) => sum + Number(r.total_qty || 0), 0);
+    const amt = docsRowsCache.reduce((sum, r) => sum + Number(r.total_amt || 0), 0);
+    const foot = $('docsTableFoot');
+    if (foot) {
+      foot.innerHTML = docsType === 'outbound'
+        ? `<tr class="docs-total-row"><td></td><td colspan="7">合计（当前筛选 ${total} 张）</td><td>${qty.toLocaleString('zh-CN')}</td><td>${money(amt)}</td><td></td></tr>`
+        : `<tr class="docs-total-row"><td></td><td colspan="6">合计（当前筛选 ${total} 张）</td><td>${qty.toLocaleString('zh-CN')}</td><td>${money(amt)}</td><td colspan="2"></td></tr>`;
+    }
+    if ($('docsPagerTotal')) $('docsPagerTotal').textContent = `共 ${total} 条`;
+    if ($('docsPagerPage')) $('docsPagerPage').textContent = `${docsPage} / ${pages}`;
+    if ($('btnDocsPrev')) $('btnDocsPrev').disabled = docsPage <= 1;
+    if ($('btnDocsNext')) $('btnDocsNext').disabled = docsPage >= pages;
+    const ca = $('docsCheckAll');
+    if (ca) {
+      ca.checked = false;
+      ca.onchange = () => {
+        document.querySelectorAll('#docsTable .doc-check').forEach((c) => { c.checked = ca.checked; });
+      };
+    }
+  }
+
   async function loadDocs() {
     $('docsTitle').textContent = docsLabel;
     const canNewType = ['po','inbound','so','outbound','sales_return','purchase_return','receipt','payment','other_expense','other_income','voucher','transfer','acct_adjust','other_in','other_out','stock_adjust','stock_transfer','stock_check'].includes(docsType);
@@ -6759,6 +6858,8 @@
       bn.style.display = show ? '' : 'none';
       const nm = docsBizLabel || (DOC_NEW_LABELS[docsType] || docsLabel || '单据');
       bn.textContent = '＋ 新增' + String(nm).replace(/列表$|统计$/g, '');
+      if ($('btnDocsImport')) $('btnDocsImport').style.display = show ? '' : 'none';
+      if ($('btnDocsTemplate')) $('btnDocsTemplate').style.display = show ? '' : 'none';
     }
     syncDocsStatusChips();
     syncDocsAdvChrome();
@@ -6777,7 +6878,8 @@
     const q = $('docsQ').value.trim();
     const orderLike = isOrderDocsList();
     const adv = orderLike ? readDocsAdvFilters() : null;
-    let url = '/api/erp/docs?limit=' + (orderLike ? '500' : '200');
+    // 本地账套规模允许一次取 2000 张后前端丝滑分页；避免“只显示前 500 张”造成漏单错觉。
+    let url = '/api/erp/docs?limit=2000';
     if (docsType) url += '&type=' + encodeURIComponent(docsType);
     // 订单高级查询多状态在前端筛；单状态/非订单仍走 API
     if (!orderLike && docsStatus) url += '&status=' + encodeURIComponent(docsStatus);
@@ -6807,7 +6909,9 @@
       );
     }
     if (adv) rows = filterDocsByAdv(rows, adv);
-    fmtDocsRows(rows, $('docsTable').querySelector('tbody'), { fullOps: true, docType: docsType });
+    docsRowsCache = rows;
+    docsPage = 1;
+    renderDocsPage();
     const cv = $('btnDocsConvert');
     if (cv) {
       if (docsType === 'po' || docsType === 'so') {
@@ -6816,13 +6920,6 @@
       } else {
         cv.style.display = 'none';
       }
-    }
-    const ca = $('docsCheckAll');
-    if (ca) {
-      ca.checked = false;
-      ca.onchange = () => {
-        document.querySelectorAll('#docsTable .doc-check').forEach((c) => { c.checked = ca.checked; });
-      };
     }
     if ($('btnDocsLogistics')) $('btnDocsLogistics').style.display = docsType === 'outbound' ? '' : 'none';
     if ($('btnDocsSalesAnalysis')) $('btnDocsSalesAnalysis').style.display = ['so','outbound','sales_return'].includes(docsType) ? '' : 'none';
@@ -9235,8 +9332,19 @@
   }
 
   // —— 事件 ——
-  $('btnLogin').onclick = () => doLogin().catch((e) => { $('loginErr').textContent = e.message; });
-  $('password').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnLogin').click(); });
+  $('user').addEventListener('change', () => {
+    $('loginErr').textContent = '';
+    tryAutoLoginFromPick();
+  });
+  if ($('btnLogin')) {
+    $('btnLogin').onclick = () => tryAutoLoginFromPick().catch((e) => { $('loginErr').textContent = e.message; });
+  }
+  if ($('password')) {
+    $('password').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') tryAutoLoginFromPick();
+    });
+    $('password').addEventListener('change', () => tryAutoLoginFromPick());
+  }
   if ($('btnDocShareClose')) $('btnDocShareClose').onclick = () => closeDocShareModal();
   if ($('btnDocShareCopy')) $('btnDocShareCopy').onclick = () => copyDocShareContent().catch((e) => toast(e.message || '复制失败', 'err'));
   if ($('docShareNote')) {
@@ -9516,6 +9624,95 @@
     });
   }
   if ($('btnNewDoc')) $('btnNewDoc').onclick = () => openNewDoc(docsType);
+  function parseCsvRows(text) {
+    const rows = [];
+    let row = [], field = '', quoted = false;
+    const src = String(text || '').replace(/^\uFEFF/, '');
+    for (let i = 0; i < src.length; i += 1) {
+      const ch = src[i];
+      if (quoted) {
+        if (ch === '"' && src[i + 1] === '"') { field += '"'; i += 1; }
+        else if (ch === '"') quoted = false;
+        else field += ch;
+      } else if (ch === '"') quoted = true;
+      else if (ch === ',') { row.push(field.trim()); field = ''; }
+      else if (ch === '\n') { row.push(field.trim()); if (row.some(Boolean)) rows.push(row); row = []; field = ''; }
+      else if (ch !== '\r') field += ch;
+    }
+    row.push(field.trim());
+    if (row.some(Boolean)) rows.push(row);
+    return rows;
+  }
+  async function importDocsCsv(file) {
+    if (!file || !docsType || !canWriteDocType(docsType)) return;
+    const matrix = parseCsvRows(await file.text());
+    if (matrix.length < 2) throw new Error('CSV 至少需要表头和一行数据');
+    const headers = matrix[0].map((x) => String(x || '').trim());
+    const idx = (...names) => headers.findIndex((h) => names.includes(h));
+    const col = {
+      no: idx('单号', '导入单号'), partner: idx('往来', '往来单位', '客户', '供应商'),
+      wh: idx('仓库', '出库仓库', '入库仓库'), note: idx('备注', '单据备注'),
+      sku: idx('货号', '商品编号', 'SKU'), name: idx('品名', '商品名称'),
+      qty: idx('数量'), price: idx('单价', '金额', '收款金额', '付款金额'),
+    };
+    if (col.partner < 0 || col.price < 0) throw new Error('缺少必填列：客户/供应商（或往来单位）、单价/金额');
+    const cashish = ['receipt','payment','other_expense','other_income','voucher','transfer','acct_adjust'].includes(docsType);
+    if (!cashish && (col.qty < 0 || (col.sku < 0 && col.name < 0))) {
+      throw new Error('商品单据还需要货号/品名、数量列');
+    }
+    const groups = new Map();
+    matrix.slice(1).forEach((r, n) => {
+      const partner = String(r[col.partner] || '').trim();
+      if (!partner) return;
+      const key = col.no >= 0 && r[col.no] ? String(r[col.no]).trim() : [partner, r[col.wh] || '', r[col.note] || ''].join('|');
+      if (!groups.has(key)) groups.set(key, { partner, warehouse: col.wh >= 0 ? r[col.wh] : '', note: col.note >= 0 ? r[col.note] : '', lines: [], amount: 0, row: n + 2 });
+      const g = groups.get(key);
+      const amount = Number(r[col.price] || 0);
+      if (cashish) g.amount += amount;
+      else g.lines.push({ sku: col.sku >= 0 ? r[col.sku] : '', product_name: col.name >= 0 ? r[col.name] : '', qty: Number(r[col.qty] || 0), price: amount, warehouse: col.wh >= 0 ? r[col.wh] : '' });
+    });
+    if (!groups.size) throw new Error('没有可导入的数据行');
+    if (!confirm(`将导入 ${groups.size} 张${docsLabel || '单据'}为草稿，确认继续？`)) return;
+    let ok = 0;
+    const errors = [];
+    for (const [key, g] of groups) {
+      const body = cashish
+        ? { type: docsType, partner: g.partner, amount: g.amount, note: g.note || `CSV导入 ${key}` }
+        : { type: docsType, partner: g.partner, warehouse: g.warehouse || '默认仓', note: g.note || `CSV导入 ${key}`, lines: g.lines };
+      const result = await api('/api/erp/docs', { method: 'POST', body: JSON.stringify(body) });
+      if (result.ok) ok += 1;
+      else errors.push(`${key}: ${result.error || '失败'}`);
+    }
+    await loadDocs();
+    if (errors.length) throw new Error(`成功 ${ok} 张，失败 ${errors.length} 张：${errors.slice(0, 3).join('；')}`);
+    toast(`成功导入 ${ok} 张草稿`);
+  }
+  if ($('btnDocsImport')) $('btnDocsImport').onclick = () => $('docsImportFile').click();
+  if ($('btnDocsTemplate')) $('btnDocsTemplate').onclick = () => {
+    const cashish = ['receipt','payment','other_expense','other_income','voucher','transfer','acct_adjust'].includes(docsType);
+    const rows = cashish
+      ? [['导入单号','往来单位','备注','金额'],['SK-001','示例客户','示例：请删除本行后填写', '1000.00']]
+      : [['导入单号','往来单位','仓库','备注','货号','品名','数量','单价'],['DJ-001','示例客户','默认仓','示例：同单号多行自动合并','SKU-001','示例商品','1','100.00']];
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = '\uFEFF' + rows.map((r) => r.map(esc).join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `${docsType || 'docs'}_导入模板.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast('模板已生成；删除示例行后填写');
+  };
+  if ($('docsImportFile')) $('docsImportFile').onchange = () => {
+    const file = $('docsImportFile').files && $('docsImportFile').files[0];
+    importDocsCsv(file).catch((e) => toast(e.message || '导入失败', 'err')).finally(() => { $('docsImportFile').value = ''; });
+  };
+  if ($('btnDocsPrev')) $('btnDocsPrev').onclick = () => { docsPage -= 1; renderDocsPage(); };
+  if ($('btnDocsNext')) $('btnDocsNext').onclick = () => { docsPage += 1; renderDocsPage(); };
+  if ($('docsPageSize')) $('docsPageSize').onchange = () => {
+    docsPageSize = Number($('docsPageSize').value || 50);
+    docsPage = 1;
+    renderDocsPage();
+  };
   if ($('btnDocNewBack')) $('btnDocNewBack').onclick = () => { showTab('docs'); loadDocs(); };
   if ($('btnDnAddLine')) $('btnDnAddLine').onclick = () => dnAddLine();
   if ($('btnDnSave')) $('btnDnSave').onclick = () => submitNewDoc(false).catch((e) => alert(e.message));
@@ -9769,6 +9966,8 @@
         logout(true);
       }
     }
+    const saved = localStorage.getItem(USER_KEY);
+    if (saved && $('user') && $('user').value) tryAutoLoginFromPick();
   })();
 
   // iShop 类实时：首页每 30 秒轻刷新（有登录态时）

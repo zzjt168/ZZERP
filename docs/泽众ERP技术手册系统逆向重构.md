@@ -618,7 +618,8 @@ RPA 怕改版、秒级慢；协议层毫秒级、可批灌。405 时再用浏览
 | 名册（11） | Cursor · Codex · QClaw · OpenClaw · Marvis · WorkBuddy · Hermes · Claude · Kodee · ChatGPT · oMLX |
 | 账号 | `agent-*` / 姓名 `AI·*`；施工日志 + 操作员页 |
 | **每日评比** | `python -m zezong.ai_daily_score` · 每晚 21:00 LaunchAgent `com.zezong.ai-daily-score` · 报告 `_系统/ai_daily_scores/latest.md` |
-| **调度** | `python scripts/ai_dispatch.py` · 任务包 `mailbox/inbox/{workbuddy,marvis,...}/` · 客观产出探测 `zezong/agent_activity.py`（日志/交付物/浏览器会话） |
+| **调度** | `python scripts/ai_dispatch.py` · `--broadcast-accounts` 全员 ZZERP 自用账号铁律 · 任务包 `mailbox/inbox/{agent}/` · 客观产出 `zezong/agent_activity.py` |
+| **定成果** | **铁律（2026-07-27）**：进 `:8765` / 改 `zezong-zhiguan` 必用各自 `agent-*` / `AI·*`；禁止混用 Codex/Cursor/老板账号；单据 `created_by` + 施工日志 + 强度日报按真名记账 |
 | 计分 | 在线15 + 能力30 + 今日贡献30 + 稳定15 + 好用10 + 协同10 = 100 |
 | 口令 | 首次/重置开通时为每个 AI 账号生成独立随机口令，仅写 `_系统/zezong_ai_agents.local.txt`（`0600`，勿进 Git）；禁止可猜默认口令 |
 | WorkBuddy | 沃克：今日产出 `GJP_PARITY_GAP_AUDIT.md` + `DEEP_COMPARE_REPORT.md`（10 页 deep 对拍）；后续回归审计 |
@@ -690,6 +691,16 @@ RPA 怕改版、秒级慢；协议层毫秒级、可批灌。405 时再用浏览
 | **单据详情** | 操作栏改「过账→编辑→…→打印→刷新」；文案改管家婆用语（过账/编辑） |
 | **验证** | `node --check` 内联 JS · `pytest -q` **42 passed** · 改壳后重启 `com.zezong.seal-mobile` + 浏览器强刷 |
 | **后续** | WorkBuddy/Marvis 截图回归；P1 报表体验（走势图/KPI 卡）稳定后再逐步升级 |
+
+### 2026-07-27 · 全员账号铁律（定成果）
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| **老板要求** | 各 AI 进 ZZERP 修改时必须用**各自账号**，便于定谁干了啥 |
+| **广播** | `python scripts/ai_dispatch.py --broadcast-accounts` → 11 人 mailbox `*_zzerp-own-account.md` |
+| **登录** | `http://127.0.0.1:8765` 选好「我是谁」自动进入；账号见 `_系统/zezong_ai_agents.local.txt` |
+| **记账** | 单据 `created_by`、施工日志 `agent`、强度日报贡献分 — 一律 `AI·xxx` 真名 |
+| **禁止** | 借用 Codex/Cursor/老板真人账号顶替（日报失真） |
 
 ---
 
@@ -823,3 +834,24 @@ cp -a "$HUB/_系统/zezong_erp.db" "$HUB/_系统/backups/zezong_erp.$(date +%Y%m
 | 工具栏 | 对齐批量操作、打印物流单、打印列表、导出列表、刷新、销售分析；全部连接现有真实能力，不放假按钮 |
 | 实机验证 | `AI·Codex` 登录 `:8765`，销售菜单与销售单列表真实数据加载正常；首行 `XSD2607240001` 的备注、客户、业务员、数量、金额与行操作正确呈现 |
 | 自动验证 | 全量 `pytest` **42 passed**；JS `node --check` 通过；`/api/health` 返回 ok |
+
+### 2026-07-27 · Codex 第二轮：销售收款与 CSV 单据导入
+
+| 项 | 结果 |
+|---|---|
+| 销售单收款 | 已实现管家婆同款“收款｜打印｜更多”；收款自动带入客户、销售单金额和来源单号，只预填不自动过账 |
+| 岗位适配 | 财务/老板显示收款；无财务权限但有销退权限的仓库仍显示退货；退货也保留在“更多” |
+| 单据导入 | 新增真实 CSV 草稿导入，按导入单号合并明细，导入前确认，逐单调用权限与业务校验，失败明确报单号 |
+| 安全边界 | 导入只生成草稿；收款必须人工核对后保存/过账；本轮浏览器验证未向正式账套写单 |
+| 回归 | JS 语法检查通过；全量测试 42/42；销售单浏览器实机显示“单据导入”和“收款｜打印｜更多” |
+
+### 2026-07-27 · Codex 第三轮：列表合计、分页、导入模板
+
+| 项 | 结果 |
+|---|---|
+| 列表合计 | 单据列表底部固定显示当前筛选张数、数量、金额合计 |
+| 分页 | 支持 20/50/100 条每页、上下页、总条数；真实销售单从第 1 页翻到第 2 页，序号 50→51 连续 |
+| 历史数据 | 单次读取上限 500→2000，降低历史单据漏显风险 |
+| 导入闭环 | 商品类与资金类分别提供 CSV 下载模板，表头与现有导入校验完全一致 |
+| 实机观测 | 销售单筛选共 500 张时显示 1/10 页、合计数量 72,324、合计金额 3,971,126.23；翻页正常，控制台 0 error/warning |
+| 验证 | JS 检查通过；全量测试 42/42；停租冒烟 43/43；模拟污染全部清除；健康检查正常 |

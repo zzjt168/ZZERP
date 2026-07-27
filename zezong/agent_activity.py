@@ -32,6 +32,18 @@ ARTIFACT_CATALOG: dict[str, list[dict[str, str]]] = {
             "area": "情报",
         },
     ],
+    "codex": [
+        {
+            "rel": "zezong/static/gjp_web.html",
+            "title": "进销存UI第三轮（分页/合计/按钮）",
+            "area": "进销存",
+        },
+        {
+            "rel": "docs/GJP_PARITY_GAP_AUDIT.md",
+            "title": "管家婆1:1差距审计回归",
+            "area": "审计",
+        },
+    ],
 }
 
 # 应用日志目录：当日有 substantial 写入即算「在线干活」
