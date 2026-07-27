@@ -2808,6 +2808,16 @@
           const cfView = (window._reportCfView === 'time') ? 'time' : 'account';
           // 账户走势图（使用 time_rows 数据）
           const timeRows = j.time_rows || [];
+          // KPI 卡片：本期流入/流出/净流入
+          const totInflow = timeRows.reduce((s, r) => s + (Number(r.inflow) || 0), 0);
+          const totOutflow = timeRows.reduce((s, r) => s + (Number(r.outflow) || 0), 0);
+          const totNet = totInflow - totOutflow;
+          kpis.style.display = '';
+          kpis.innerHTML = `<div style="display:flex;gap:24px;flex-wrap:wrap">
+            <div class="sa-kpi"><div class="lab">本期流入</div><div class="val" style="color:#10b981">${money(totInflow)}</div><div class="sub">${periodLabelZh(usePeriod)}</div></div>
+            <div class="sa-kpi"><div class="lab">本期流出</div><div class="val" style="color:#ef4444">${money(totOutflow)}</div><div class="sub">${periodLabelZh(usePeriod)}</div></div>
+            <div class="sa-kpi"><div class="lab">净流入</div><div class="val" style="color:${totNet>=0?'#10b981':'#ef4444'}">${money(totNet)}</div><div class="sub">流入 - 流出</div></div>
+          </div>`;
           if (timeRows.length > 0 && $('reportChart')) {
             $('reportChart').style.display = '';
             // 显示按日排序的流入/流出/净流入走势（bar chart）
@@ -4021,7 +4031,6 @@
               <div class="doc-more-menu" hidden>
                 <button type="button" data-act="copy" data-id="${r.id}">复制草稿</button>
                 <button type="button" data-act="recall" data-id="${r.id}" ${r.status === 'confirmed' ? '' : 'disabled'}>弃审</button>
-                <button type="button" data-act="return" data-id="${r.id}" ${r.status === 'confirmed' ? '' : 'disabled'}>退货</button>
                 <button type="button" data-act="force-complete" data-id="${r.id}" ${(r.status === 'confirmed' && r.gjp_state !== '已完成') ? '' : 'disabled'}>强制完成</button>
                 <button type="button" data-act="force-delete" data-id="${r.id}">强制删除</button>
                 <button type="button" data-act="open" data-id="${r.id}">详情</button>
@@ -4097,7 +4106,10 @@
             return;
           }
           if (act === 'recall') {
-            if (!confirm('弃审？将回到草稿，可修改后再过账。\n若已转出销售单/进货单，须先删除那些正式单。')) return;
+            if (!confirm('弃审？将回到草稿，可修改后再过账。\n若已转出销售单/进货单，须先删除那些正式单。')) {
+              toast('已取消');
+              return;
+            }
             const j = await api('/api/erp/docs/recall', { method: 'POST', body: JSON.stringify({ id }) });
             if (!j.ok) { toast(j.error || '弃审失败', 'err'); return; }
             toast('已弃审为草稿');
@@ -4105,18 +4117,7 @@
             return;
           }
           if (act === 'return') {
-            const j0 = await api('/api/erp/docs/' + id);
-            if (!j0.ok) { toast(j0.error || '打不开', 'err'); return; }
-            const qtys = await promptReturnOrder(j0.doc || {});
-            if (qtys == null) return;
-            const j = await api('/api/erp/docs/return-from-order', {
-              method: 'POST',
-              body: JSON.stringify({ id, convert_qtys: Object.keys(qtys).length ? qtys : undefined }),
-            });
-            if (!j.ok) { toast(j.error || '退货失败', 'err'); return; }
-            toast('退货单已过账 ' + (j.doc && j.doc.doc_no) + ' · 货物已入库/出库');
-            openDocDetail(j.doc.id);
-            loadDocs();
+            toast('订单是合同，不能直接退货。请先转进货单/销售单后再退。', 'err');
             return;
           }
           if (act === 'red') {
@@ -4129,7 +4130,10 @@
             return;
           }
           if (act === 'force-complete') {
-            if (!confirm('强制完成？剩余未转数量将不再允许转单')) return;
+            if (!confirm('强制完成？剩余未转数量将不再允许转单')) {
+              toast('已取消');
+              return;
+            }
             const j = await api('/api/erp/docs/force-complete', { method: 'POST', body: JSON.stringify({ id }) });
             if (!j.ok) { toast(j.error || '失败', 'err'); return; }
             toast('已强制完成');
