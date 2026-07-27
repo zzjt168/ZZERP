@@ -713,10 +713,34 @@ class GoodsStore:
                     ORDER BY p.sku LIMIT ? OFFSET ?""",
                 [*args_p, limit, offset],
             ).fetchall()
+        # 批量补齐多单位（开单下拉用）
+        pids: list[int] = []
+        for r in rows:
+            try:
+                pid = int(r["id"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            pids.append(pid)
+        unit_map: dict[int, list[dict[str, Any]]] = {}
+        if pids:
+            with self._conn() as con:
+                placeholders = ",".join("?" * len(pids))
+                urows = con.execute(
+                    f"""SELECT product_id, unit_name, rate, is_base
+                        FROM product_units
+                        WHERE product_id IN ({placeholders})
+                        ORDER BY product_id, is_base DESC, rate""",
+                    pids,
+                ).fetchall()
+            for ur in urows:
+                unit_map.setdefault(int(ur["product_id"]), []).append(
+                    {"unit_name": ur["unit_name"], "rate": float(ur["rate"] or 1), "is_base": int(ur["is_base"] or 0)}
+                )
         items = []
         for r in rows:
             d = dict(r)
             d["status_text"] = "停用" if int(d.get("is_stop") or 0) else "启用"
+            d["units"] = unit_map.get(int(r["id"]), [])
             items.append(d)
         return {"total": int(total), "stock_sum": float(stock_sum or 0), "rows": items}
 

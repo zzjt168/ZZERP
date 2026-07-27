@@ -1,0 +1,63 @@
+{
+  "tag": "SIM-ARCH",
+  "tests": {
+    "concurrent_oversell": {
+      "setup": "stock=1, 8 processes confirm qty=1",
+      "ok_confirms": 1,
+      "failed_confirms": 7,
+      "qty_after": 0.0,
+      "elapsed_ms": 173.8,
+      "per_call_ms": [
+        1.7,
+        1.9,
+        2.5,
+        5.3,
+        5.6,
+        11.9,
+        12.1,
+        25.1
+      ],
+      "calls_over_2s": 0,
+      "rss_mb": 30.42,
+      "oversell": false,
+      "verdict": "PASS防超卖",
+      "sample_errors": [
+        "库存不足，无法过账：SIM-ARCH-RACE @ 默认仓 过账后将为 -1；SIM-ARCH-RACE 各仓均无库存",
+        "库存不足，无法过账：SIM-ARCH-RACE @ 默认仓 过账后将为 -1；SIM-ARCH-RACE 各仓均无库存",
+        "库存不足，无法过账：SIM-ARCH-RACE @ 默认仓 过账后将为 -1；SIM-ARCH-RACE 各仓均无库存"
+      ]
+    },
+    "finance_linkage": {
+      "scenario": "outbound+receipt(ref) → red_storno",
+      "outbound": "XSD2607260082",
+      "receipt": "SKD2607260016",
+      "default_block": true,
+      "default_error": "本单已有已过账收付款（SKD2607260016），请先红冲收付款，或使用 auto_red_cash 联动红冲后再冲本单",
+      "default_latency_ms": 18.9,
+      "receipt_still_confirmed_when_blocked": true,
+      "auto_red_cash_ok": true,
+      "auto_error": null,
+      "auto_latency_ms": 41.1,
+      "outbound_gjp_after_auto": "已红冲",
+      "receipt_gjp_after_auto": "已红冲",
+      "confirm_outbound_ms": 1.5,
+      "verdict": "PASS业财闸门+联动"
+    },
+    "multi_unit_middleware": {
+      "approach": "create_document 入口 _normalize_qty_to_base，不改 _move_stock",
+      "input": {
+        "qty": 1,
+        "unit": "盘",
+        "rate": 6000
+      },
+      "stored_line_qty": 6000.0,
+      "stored_line_unit": "个",
+      "note": "[单位换算 盘×6000→个]",
+      "stock_after": 0.0,
+      "expected_stock": 0,
+      "latency_ms": 4.9,
+      "verdict": "PASS中间件换算"
+    }
+  },
+  "ts": "2026-07-26 23:17:41"
+}

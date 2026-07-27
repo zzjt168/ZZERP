@@ -345,7 +345,9 @@ def handle_erp_get(
         kind = _q1(query, "kind", "daily") or "daily"
         period = _q1(query, "period", "month") or "month"
         limit = int(_q1(query, "limit", "500") or 500)
-        data = _store(cfg).sales_report(kind, period=period, limit=limit)
+        biz_type = _q1(query, "biz_type", "") or ""
+        granularity = _q1(query, "granularity", "day") or "day"
+        data = _store(cfg).sales_report(kind, period=period, limit=limit, biz_type=biz_type, granularity=granularity)
         data["user"] = user
         return data
 
@@ -846,6 +848,7 @@ def handle_erp_post(
                             "qty": float(ln.get("qty") or 0),
                             "book_qty": float(ln.get("book_qty") or 0),
                             "price": float(ln.get("price") or 0),
+                            "unit": str(ln.get("unit") or "").strip() or "PCS",
                             "warehouse": str(ln.get("warehouse") or "").strip(),
                             "note": str(ln.get("note") or ""),
                         }

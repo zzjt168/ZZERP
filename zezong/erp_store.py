@@ -63,6 +63,8 @@ CASH_DOC_TYPES = {
     "opening_ar",
     "opening_ap",
 }
+# 订单类：明细保留成交单位（箱/盘），对齐管家婆；转进货单/销售单时再折基本单位扣库
+ORDER_KEEP_UNIT_TYPES = {"po", "so"}
 # 过账时动现金流（核销只对账、不动现金）
 CASHFLOW_DOC_TYPES = {"receipt", "payment", "pre_receipt", "pre_payment", "acct_adjust", "other_income"}
 
@@ -610,9 +612,9 @@ class ErpStore:
         with self._conn() as con:
             exist = con.execute("SELECT id, cost, price FROM products WHERE sku=?", (sku,)).fetchone()
             if exist:
-                # 已有档案：禁止用 0 覆盖成本/售价（开销订曾把成本写成 0，毛利全毁）
-                sets = ["name=?", "unit=?"]
-                vals: list[Any] = [name, unit]
+                # 已有档案：禁止用 0 覆盖成本/售价；禁止用开单成交单位覆盖档案基本单位
+                sets = ["name=?"]
+                vals: list[Any] = [name]
                 if float(cost) > 0:
                     sets.append("cost=?")
                     vals.append(float(cost))
@@ -1063,8 +1065,13 @@ class ErpStore:
                     pname, sku = "款项", "CASH"
             unit_raw = str(ln.get("unit") or "PCS")
             note_extra = ""
-            # 库存类单据：API/Store 入口换算辅助单位→基本单位（不动 _move_stock）
-            if doc_type not in cash_types and not allow_negative_qty:
+            # 库存类正式单：入口换算辅助单位→基本单位（不动 _move_stock）
+            # 订单（po/so）保留箱/盘等成交单位，转单入库/出库时再折算
+            if (
+                doc_type not in cash_types
+                and doc_type not in ORDER_KEEP_UNIT_TYPES
+                and not allow_negative_qty
+            ):
                 qty_n, unit_n, price_n, tag = self._normalize_qty_to_base(sku, unit_raw, qty, amt)
                 if tag:
                     qty = qty_n
@@ -1075,12 +1082,20 @@ class ErpStore:
                         amt = qty * price
             pid = None
             if doc_type not in cash_types and pname:
+                # 订单带包装价时勿回写档案成本/售价（避免箱价写进元/个）
+                write_cost = (
+                    price
+                    if doc_type in {"inbound", "opening_stock", "other_in"}
+                    and doc_type not in ORDER_KEEP_UNIT_TYPES
+                    else 0
+                )
+                write_price = price if doc_type in {"outbound"} else 0
                 pid = self.upsert_product(
                     sku,
                     pname,
                     unit_raw,
-                    cost=price if doc_type in {"po", "inbound", "opening_stock", "other_in"} else 0,
-                    price=price if doc_type in {"so", "outbound"} else 0,
+                    cost=write_cost,
+                    price=write_price,
                 )
             total_qty += qty
             total_amt += amt
@@ -1997,12 +2012,13 @@ class ErpStore:
         管家婆吸收：allow_confirmed=True，或当前无明细时允许首填。
         """
         with self._conn() as con:
-            doc = con.execute("SELECT id, status FROM documents WHERE doc_no=?", (doc_no,)).fetchone()
+            doc = con.execute("SELECT id, status, doc_type FROM documents WHERE doc_no=?", (doc_no,)).fetchone()
             if not doc:
                 raise KeyError(f"单据不存在: {doc_no}")
             if str(doc["status"] or "") == "void":
                 raise ValueError("已作废单据不能改明细")
             doc_id = int(doc["id"])
+            doc_type = str(doc["doc_type"] or "")
             line_n = con.execute(
                 "SELECT COUNT(*) AS c FROM document_lines WHERE document_id=?", (doc_id,)
             ).fetchone()["c"]
@@ -2027,15 +2043,29 @@ class ErpStore:
             ctot = float(ln.get("cost_total") if ln.get("cost_total") is not None else qty * cprice)
             pname = str(ln.get("product_name") or ln.get("name") or "").strip() or "商品"
             sku = str(ln.get("sku") or pname).strip()
+            unit_raw = str(ln.get("unit") or "PCS")
+            # 正式库存单：改单/替换明细时换算辅助单位→基本单位；订单保留成交单位
+            if doc_type not in CASH_DOC_TYPES and doc_type not in ORDER_KEEP_UNIT_TYPES:
+                qty_in = qty
+                qty_n, unit_n, price_n, tag = self._normalize_qty_to_base(sku, unit_raw, qty, amt)
+                if tag:
+                    ratio = qty_n / qty_in if abs(qty_in) > 1e-12 else 1
+                    qty = qty_n
+                    unit_raw = unit_n
+                    dprice = price_n
+                    price = price_n
+                    cprice = cprice / ratio if abs(ratio) > 1e-12 and abs(ratio - 1) > 1e-12 else cprice
+                    ctot = qty * cprice
+                    amt = qty * dprice
             pid = self.upsert_product(
-                sku, pname, str(ln.get("unit") or "PCS"), cost=cprice or 0, price=dprice or price or 0
+                sku, pname, unit_raw, cost=cprice or 0, price=dprice or price or 0
             )
             prepared.append(
                 {
                     "product_id": pid,
                     "sku": sku,
                     "product_name": pname,
-                    "unit": str(ln.get("unit") or "PCS"),
+                    "unit": unit_raw,
                     "qty": qty,
                     "book_qty": float(ln.get("book_qty") or 0),
                     "price": price,
@@ -3977,6 +4007,8 @@ class ErpStore:
             dim = "partner_category"
         if dim in {"goods", "sku", "商品"}:
             dim = "product"
+        if dim in {"partner_product", "客户商品", "按客户商品统计"}:
+            dim = "partner_product"
 
         if kind == "purchase":
             from .gjp_p0_reports import enrich_purchase_with_goods, purchase_product_rows
@@ -4153,7 +4185,7 @@ class ErpStore:
             "date_from": d0,
             "date_to": d1,
         }
-        if dim in {"salesperson", "partner", "partner_category", "product"}:
+        if dim in {"salesperson", "partner", "partner_category", "product", "partner_product"}:
             out["rows"] = self._sales_analysis_dim_rows(dim, period)
             tot_amt = sum(float(r.get("sales_amt") or 0) for r in out["rows"])
             tot_cost = sum(float(r.get("sales_cost") or 0) for r in out["rows"])
@@ -4261,6 +4293,61 @@ class ErpStore:
                     "margin_pct": round(gross / amt * 100.0, 2) if abs(amt) > 0.005 else 0.0,
                     "share_pct": round(100.0 * amt / total_amt, 2),
                 })
+            return out
+        elif dim == "partner_product":
+            with self._conn() as con:
+                sql = f"""
+                SELECT COALESCE(NULLIF(TRIM(d.partner_name),''), '(未填往来)') AS partner_name,
+                       COALESCE(NULLIF(TRIM(p.category),''), '未分类') AS partner_category,
+                       COALESCE(NULLIF(TRIM(l.sku),''), '(无货号)') AS sku,
+                       MAX(COALESCE(NULLIF(TRIM(l.product_name),''), l.sku, '(未填)')) AS product_name,
+                       COUNT(DISTINCT CASE WHEN d.doc_type='outbound' THEN d.id END) AS sales_count,
+                       COALESCE(SUM(CASE WHEN d.doc_type='outbound' THEN l.qty
+                                         WHEN d.doc_type='sales_return' THEN -l.qty ELSE 0 END),0) AS qty,
+                       COALESCE(SUM(CASE WHEN d.doc_type='outbound' THEN l.amount ELSE 0 END),0) AS out_amt,
+                       COALESCE(SUM(CASE WHEN d.doc_type='sales_return' THEN l.amount ELSE 0 END),0) AS ret_amt,
+                       COALESCE(SUM(CASE WHEN d.doc_type='outbound' THEN l.cost_total ELSE 0 END),0) AS out_cost,
+                       COALESCE(SUM(CASE WHEN d.doc_type='sales_return' THEN l.cost_total ELSE 0 END),0) AS ret_cost
+                FROM document_lines l
+                JOIN documents d ON d.id=l.document_id
+                LEFT JOIN partners p ON p.name=d.partner_name AND p.kind IN ('customer','both')
+                WHERE d.status='confirmed' AND d.doc_type IN ('outbound','sales_return'){date_sql}
+                GROUP BY 1, 2, 3
+                ORDER BY (out_amt - ret_amt) DESC
+                LIMIT 200
+                """
+                rows = con.execute(sql, args).fetchall()
+            out = []
+            for r in rows:
+                k = sales_pure_kpi(
+                    outbound_amt=float(r["out_amt"] or 0),
+                    sales_return_amt=float(r["ret_amt"] or 0),
+                    outbound_cost=float(r["out_cost"] or 0),
+                    sales_return_cost=float(r["ret_cost"] or 0),
+                )
+                amt = float(k["sales_amt"])
+                gross = float(k["gross_profit"])
+                out.append(
+                    {
+                        "partner_name": r["partner_name"],
+                        "partner_category": r["partner_category"],
+                        "sku": r["sku"],
+                        "product_name": r["product_name"],
+                        "name": f"{r['partner_name']} · {r['product_name']}",
+                        "sales_count": int(r["sales_count"] or 0),
+                        "qty": float(r["qty"] or 0),
+                        "out_amt": float(r["out_amt"] or 0),
+                        "ret_amt": float(r["ret_amt"] or 0),
+                        "sales_amt": amt,
+                        "sales_cost": float(k["sales_cost"]),
+                        "gross_profit": gross,
+                        "margin_pct": round(gross / amt * 100.0, 2) if abs(amt) > 0.005 else 0.0,
+                        "share_pct": 0.0,
+                    }
+                )
+            total_amt = sum(float(x["sales_amt"]) for x in out) or 1.0
+            for x in out:
+                x["share_pct"] = round(100.0 * float(x["sales_amt"]) / total_amt, 2)
             return out
         else:
             with self._conn() as con:

@@ -139,11 +139,12 @@
             <input id="qsProduct" list="qsProductList" placeholder="搜货号/品名，回车加入" style="flex:1.4"/>
             <datalist id="qsProductList"></datalist>
             <input id="qsQty" type="number" step="0.01" value="1" style="width:72px" title="数量"/>
+            <select id="qsUnit" style="min-width:64px" title="单位"></select>
             <button type="button" class="btn-ghost" id="btnQsAdd">加入</button>
           </div>
           <div class="table-wrap" style="margin-top:10px">
             <table class="gjp" id="qsCart">
-              <thead><tr><th>货号</th><th>品名</th><th>数量</th><th>单价</th><th>小计</th><th></th></tr></thead>
+              <thead><tr><th>货号</th><th>品名</th><th>单位</th><th>数量</th><th>单价</th><th>小计</th><th></th></tr></thead>
               <tbody></tbody>
             </table>
           </div>
@@ -644,7 +645,7 @@
           <button type="button" class="btn-ghost" id="btnDocNewBack">‹ 返回</button>
           <strong id="docNewTitle">开单</strong>
         </div>
-        <div class="card" style="max-width:720px">
+        <div class="card" style="max-width:1100px">
           <div class="ge-grid" style="grid-template-columns:120px 1fr">
             <label>单据类型</label>
             <input id="dnTypeLab" readonly/>
@@ -671,7 +672,7 @@
           <h4 style="margin:16px 0 8px">明细</h4>
           <div class="table-wrap">
             <table class="gjp" id="dnLines">
-              <thead><tr><th>货号</th><th>品名</th><th>数量</th><th>单价</th><th></th></tr></thead>
+              <thead><tr><th>货号</th><th>品名</th><th>仓库</th><th>单位</th><th>数量</th><th>单价</th><th></th></tr></thead>
               <tbody></tbody>
             </table>
           </div>
@@ -724,11 +725,9 @@
           <button type="button" class="btn-ghost" id="btnReportRefresh">刷新</button>
         </div>
         <div id="reportSaTabs" class="sa-tabs" style="display:none">
-          <button type="button" data-sa-dim="overview">概况</button>
-          <button type="button" data-sa-dim="partner">客户</button>
-          <button type="button" data-sa-dim="partner_category">客户分类</button>
-          <button type="button" data-sa-dim="salesperson" class="on">业务员</button>
-          <button type="button" data-sa-dim="product">商品</button>
+          <button type="button" data-sa-dim="partner" class="on">按客户统计</button>
+          <button type="button" data-sa-dim="partner_category">按客户分类统计</button>
+          <button type="button" data-sa-dim="partner_product">按客户商品统计</button>
         </div>
         <p id="reportSaHint" class="sa-hint" style="display:none"></p>
         <div class="sa-kpi-row" id="reportKpis" style="display:none"></div>
@@ -886,7 +885,7 @@
   let goodsCatsCache = [];
   let reportMode = ''; // customer_recon | supplier_recon | sales_analysis | purchase_analysis | so_exec | po_exec
   let reportPeriod = 'month'; // 销售/进货分析独立期间（默认本月）
-  let reportSaDim = 'salesperson'; // 销售分析默认业务员（对齐管家婆高频用法）
+  let reportSaDim = 'partner'; // 销售分析默认按客户统计（对齐管家婆）
   let reportSaFilterText = '';
   let reportSaRankMetric = 'sales_amt'; // sales_amt | qty | gross_profit
   let reportSaPage = 1;
@@ -958,8 +957,11 @@
     qsCart.forEach((ln, i) => {
       const amt = Number(ln.qty) * Number(ln.price);
       total += amt;
+      const units = ln.units || [{ unit_name: ln.unit || 'PCS', rate: 1, is_base: 1 }];
+      const unitOpts = buildUnitOptions(units, ln.unit);
       const tr = document.createElement('tr');
       tr.innerHTML = `<td>${ln.sku}</td><td>${ln.product_name}</td>
+        <td><select class="qs-unit" data-i="${i}" style="min-width:64px">${unitOpts}</select></td>
         <td><input type="number" step="0.01" value="${ln.qty}" data-i="${i}" class="qs-qty" style="width:70px"/></td>
         <td>${money(ln.price)}</td><td>${money(amt)}</td>
         <td><button type="button" class="link-muted" data-del="${i}">删</button></td>`;
@@ -967,6 +969,9 @@
       tr.querySelector('.qs-qty').onchange = (ev) => {
         qsCart[i].qty = Number(ev.target.value || 0);
         renderQsCart();
+      };
+      tr.querySelector('.qs-unit').onchange = (ev) => {
+        qsCart[i].unit = ev.target.value || 'PCS';
       };
       tb.appendChild(tr);
     });
@@ -1004,6 +1009,10 @@
       } catch (_) { /* ignore */ }
     }
     warehouse = warehouse || '默认仓';
+    const baseUnit = hit.unit || '个';
+    const units = hit.units && hit.units.length ? hit.units : [{ unit_name: baseUnit, rate: 1, is_base: 1 }];
+    const kind = (window.__qsKind === 'po') ? 'po' : 'so';
+    const unit = suggestBillUnit(hit, kind);
     const exist = qsCart.find((x) => x.sku === sku && x.warehouse === warehouse);
     if (exist) exist.qty = Number(exist.qty) + qty;
     else qsCart.push({
@@ -1012,9 +1021,12 @@
       qty,
       price: Number(hit.price || 0),
       warehouse,
+      unit,
+      units,
     });
     $('qsProduct').value = '';
     $('qsQty').value = '1';
+    if ($('qsUnit')) $('qsUnit').innerHTML = buildUnitOptions([{ unit_name: 'PCS', rate: 1, is_base: 1 }]);
     renderQsCart();
     toast('已加入 · ' + warehouse);
   }
@@ -1043,6 +1055,7 @@
         product_name: l.product_name,
         qty: Number(l.qty),
         price: Number(l.price),
+        unit: l.unit || 'PCS',
         warehouse: l.warehouse || warehouse,
       })),
     };
@@ -1976,7 +1989,7 @@
       // 销售/进货分析：独立期间，默认本月（对齐管家婆；勿再强制全部）
       if (mode === 'sales_analysis' || mode === 'purchase_analysis' || id === 'sales_analysis' || id === 'purchase_analysis') {
         reportPeriod = 'month';
-        reportSaDim = (mode === 'sales_analysis' || id === 'sales_analysis') ? 'salesperson' : reportSaDim;
+        reportSaDim = (mode === 'sales_analysis' || id === 'sales_analysis') ? 'partner' : reportSaDim;
         syncReportPeriodSeg();
       }
       openReportTab(id, it.title || id, mode, borrowed);
@@ -3265,9 +3278,49 @@
         kpis.style.display = '';
         kpis.className = kind === 'sales' ? 'sa-kpi-row' : 'card';
         if (kind === 'purchase') {
-          if (rank) { rank.style.display = 'none'; rank.innerHTML = ''; }
+          if (rank) { rank.style.display = ''; }
           if (hint) hint.style.display = 'none';
+          if ($('reportSaLayout')) {
+            $('reportSaLayout').classList.remove('sa-layout--stack');
+            $('reportSaLayout').classList.add('sa-layout--split');
+          }
           const paDim = (window._purchaseSaDim === 'category') ? 'category' : 'product';
+          const paMetric = window._purchaseSaMetric || 'amt';
+          const metricLabel = paMetric === 'amt' ? '实际进货金额' : (paMetric === 'qty' ? '实际进货数量' : '进货均价');
+          const allRows = paDim === 'category' ? (j.category_rows || []) : (j.rows || []);
+          const ranked = allRows
+            .map((r) => ({ r, v: Number(r[paMetric] || 0) }))
+            .filter((x) => x.v > 0)
+            .sort((a, b) => b.v - a.v)
+            .slice(0, 5);
+          const maxV = Math.max(...ranked.map((x) => x.v), 1);
+          rank.style.maxWidth = '260px';
+          rank.style.display = ranked.length ? '' : 'none';
+          rank.innerHTML = `
+            <div class="card" style="margin-bottom:10px">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+                <div style="font-weight:600;font-size:13px">${paDim === 'category' ? '商品分类排行榜' : '商品排行榜'}</div>
+                <div class="sa-rank-metrics" id="reportPaRankMetrics" style="display:flex;gap:4px">
+                  <button type="button" data-pa-metric="amt" class="btn-ghost sa-mini ${paMetric==='amt'?'on':''}" style="font-size:10px;padding:2px 6px">金额</button>
+                  <button type="button" data-pa-metric="qty" class="btn-ghost sa-mini ${paMetric==='qty'?'on':''}" style="font-size:10px;padding:2px 6px">数量</button>
+                  <button type="button" data-pa-metric="avg_price" class="btn-ghost sa-mini ${paMetric==='avg_price'?'on':''}" style="font-size:10px;padding:2px 6px">均价</button>
+                </div>
+              </div>
+              <div style="font-size:10px;color:#94a3b8;margin-bottom:6px">${metricLabel}</div>
+              ${ranked.length ? ranked.map((x, i) => {
+                const pct = Math.max(4, Math.round(x.v / maxV * 100));
+                const name = (x.r.product_name || x.r.name || x.r.sku || x.r.category || '—').slice(0, 16);
+                const valStr = paMetric === 'qty'
+                  ? Number(x.v).toLocaleString('zh-CN', {maximumFractionDigits: 2})
+                  : money(x.v);
+                return `<div class="sa-bar-row" style="margin-bottom:4px">
+                  <span class="sa-bar-i">${i + 1}</span>
+                  <div class="sa-bar-name" title="${name}">${name}</div>
+                  <div class="sa-bar-track" style="flex:1;margin:0 6px"><div class="sa-bar-fill" style="width:${pct}%"></div></div>
+                  <div class="sa-bar-amt">${valStr}</div>
+                </div>`;
+              }).join('') : '<div style="color:#94a3b8;font-size:12px">暂无排行数据</div>'}
+            </div>`;
           kpis.innerHTML = `<div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center">
             <div>进货金额 <strong>${money(k.inbound_amt)}</strong></div>
             <div>付款 <strong>${money(k.payment_amt)}</strong></div>
@@ -3310,6 +3363,15 @@
           }
           if ($('btnPaDimProduct')) $('btnPaDimProduct').onclick = () => { window._purchaseSaDim = 'product'; loadReport().catch(()=>{}); };
           if ($('btnPaDimCat')) $('btnPaDimCat').onclick = () => { window._purchaseSaDim = 'category'; loadReport().catch(()=>{}); };
+          const paMetricsEl = $('reportPaRankMetrics');
+          if (paMetricsEl) {
+            paMetricsEl.onclick = (e) => {
+              const b = e.target.closest('button[data-pa-metric]');
+              if (!b) return;
+              window._purchaseSaMetric = b.dataset.paMetric;
+              loadReport().catch(()=>{});
+            };
+          }
           return;
         }
         // —— 销售分析（管家婆布局：期间日期 · KPI · 排行在上 · 明细全宽在下）——
@@ -3345,11 +3407,9 @@
         }
 
         const titleMap = {
-          overview: { rank: '本期热销排行榜', table: '销售趋势明细' },
-          salesperson: { rank: '业务员排行榜', table: '业务员销售明细' },
-          partner: { rank: '客户排行榜', table: '客户销售明细' },
+          partner: { rank: '客户销量排行榜', table: '客户销售明细' },
           partner_category: { rank: '客户分类排行榜', table: '客户分类销售明细' },
-          product: { rank: '商品排行榜', table: '商品销售明细' },
+          partner_product: { rank: '客户商品排行榜', table: '客户商品销售明细' },
         };
         const titles = titleMap[dim] || { rank: '排行榜', table: '销售明细' };
         if ($('reportSaTableHd')) {
@@ -3565,37 +3625,50 @@
             if (!filtered.length) {
               tb.innerHTML = `<tr><td colspan="11" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
             }
-          } else {
+          } else if (dim === 'partner_product') {
+            // 管家婆 1:1 按客户商品统计（客户×商品交叉展开）
             head.innerHTML = `<tr>
-                <th>#</th><th>货号</th><th>商品</th><th class="num">销售笔数</th><th class="num">实际销售数量</th>
-                <th class="num">实际销售金额(元)</th><th class="num">销售毛利(元)</th><th class="num">占比</th><th>操作</th>
+                <th>#</th><th>客户分类</th><th>客户名称</th><th>货号</th><th>商品名称</th>
+                <th class="num">销售笔数</th><th class="num">实际销售数量</th>
+                <th class="num">实际销售金额(元)</th><th class="num">销售毛利(元)</th>
+                <th class="num">占比</th><th>操作</th>
               </tr>
               <tr class="sa-col-filter">
-                <th></th><th colspan="2"><input type="search" id="saColFilterName" placeholder="" value="${filterEsc}" /></th>
-                <th colspan="6"></th>
+                <th></th><th></th>
+                <th><input type="search" id="saColFilterName" placeholder="" value="${filterEsc}" /></th>
+                <th colspan="3"></th><th></th><th></th><th></th><th></th><th></th>
               </tr>`;
             tb.innerHTML = '';
             pageRows.forEach((r, i) => {
               const tr = document.createElement('tr');
               const share = r.share_pct != null ? Number(r.share_pct).toFixed(1) + '%' : '—';
-              const label = r.name || r.product_name || r.sku || '';
-              tr.innerHTML = `<td>${start + i + 1}</td><td>${r.sku || ''}</td><td>${nameBtn(label)}</td>
-                <td class="num">${r.sales_count || 0}</td><td class="num">${fmtQty(r.qty)}</td>
+              const label = r.name || r.partner_name || '';
+              tr.innerHTML = `<td>${start + i + 1}</td>
+                <td>${r.partner_category || '未分类'}</td>
+                <td class="sa-name-wrap">${r.partner_name || '—'}</td>
+                <td>${r.sku || ''}</td>
+                <td>${nameBtn(r.product_name || '')}</td>
+                <td class="num">${r.sales_count || 0}</td>
+                <td class="num">${fmtQty(r.qty)}</td>
                 <td class="num">${money(r.sales_amt)}</td>
-                <td class="num">${fmtGross(r.gross_profit)}</td><td class="num">${share}</td>
+                <td class="num">${fmtGross(r.gross_profit)}</td>
+                <td class="num">${share}</td>
                 <td>${detailBtn(label)}</td>`;
               tb.appendChild(tr);
             });
             if (tot && filtered.length) {
               const tr = document.createElement('tr');
               tr.className = 'sa-total-row';
-              tr.innerHTML = `<td></td><td colspan="2">合计</td><td class="num">${tot.sales_count || 0}</td>
-                <td class="num">${fmtQty(tot.qty)}</td><td class="num">${money(tot.sales_amt)}</td>
-                <td class="num">${fmtGross(tot.gross_profit)}</td><td class="num">100%</td><td></td>`;
+              tr.innerHTML = `<td></td><td colspan="4">合计</td>
+                <td class="num">${tot.sales_count || 0}</td>
+                <td class="num">${fmtQty(tot.qty)}</td>
+                <td class="num">${money(tot.sales_amt)}</td>
+                <td class="num">${fmtGross(tot.gross_profit)}</td>
+                <td class="num">100%</td><td></td>`;
               tb.appendChild(tr);
             }
             if (!filtered.length) {
-              tb.innerHTML = `<tr><td colspan="9" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
+              tb.innerHTML = `<tr><td colspan="11" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
             }
           }
 
@@ -3671,7 +3744,9 @@
         if ($('reportSaFilter')) {
           $('reportSaFilter').style.display = '';
           $('reportSaFilter').placeholder = dim === 'partner' ? '筛选客户…'
-            : (dim === 'product' ? '筛选货号/商品…' : '筛选业务员…');
+            : (dim === 'partner_category' ? '筛选客户分类…'
+            : (dim === 'partner_product' ? '筛选客户/商品…'
+            : (dim === 'product' ? '筛选货号/商品…' : '筛选业务员…')));
         }
         paintSaTable(rows);
         return;
@@ -5907,10 +5982,78 @@
       || null;
   }
 
+  function pickDnProductUnits(sku, name) {
+    const s = (sku || '').trim();
+    const n = (name || '').trim();
+    const hit = dnProductCache.find((p) => p.sku === s || p.name === s || p.sku === n || p.name === n)
+      || dnProductCache.find((p) => (s && (p.sku || '').includes(s)) || (n && (p.name || '').includes(n)));
+    if (!hit) return null;
+    const base = hit.unit || '个';
+    const units = hit.units && hit.units.length ? hit.units : [{ unit_name: base, rate: 1, is_base: 1 }];
+    return { base, units, hit };
+  }
+
+  /** 档案价明显是箱/盘价时，默认带出包装单位（端子进货常按箱） */
+  function suggestBillUnit(hit, dtype) {
+    if (!hit) return '个';
+    const units = (hit.units && hit.units.length)
+      ? hit.units
+      : [{ unit_name: hit.unit || '个', rate: 1, is_base: 1 }];
+    const names = units.map((u) => String(u.unit_name || ''));
+    const base = units.find((u) => Number(u.is_base)) || units[0];
+    const box = units.find((u) => /箱/.test(String(u.unit_name || '')));
+    const mid = units.find((u) => /盘|包/.test(String(u.unit_name || '')));
+    const purchase = ['po', 'inbound', 'purchase_return'].includes(dtype);
+    const ref = purchase
+      ? Number(hit.cost || hit.price || 0)
+      : Number(hit.price || hit.trade_price || hit.cost || 0);
+    if (box && Number(box.rate) > 1.01 && ref > 10) {
+      const pieceEst = ref / Number(box.rate);
+      if (pieceEst < 5) return String(box.unit_name);
+    }
+    if (mid && Number(mid.rate) > 1.01 && ref > 10) {
+      const pieceEst = ref / Number(mid.rate);
+      if (pieceEst < 5) return String(mid.unit_name);
+    }
+    // 档案基本单位若写成 PCS，优先展示「个」
+    const bu = String((base && base.unit_name) || hit.unit || '个');
+    if (/^pcs$/i.test(bu) && names.includes('个')) return '个';
+    return bu;
+  }
+
+  async function fetchDnProductUnits(sku) {
+    const s = (sku || '').trim();
+    if (!s) return null;
+    try {
+      const j = await api('/api/erp/search?q=' + encodeURIComponent(s));
+      const rows = j.products || [];
+      const hit = rows.find((p) => p.sku === s || p.name === s) || rows[0];
+      if (hit && hit.units) {
+        dnProductCache = dnProductCache.filter((p) => p.sku !== hit.sku).concat([hit]);
+        return { base: hit.unit || '个', units: hit.units, hit };
+      }
+    } catch (_) { /* ignore */ }
+    return null;
+  }
+
+  function buildUnitOptions(units, selected) {
+    const sel = (selected || '').trim() || '';
+    const list = (units || []).length ? units : [{ unit_name: '个', rate: 1, is_base: 1 }];
+    const seen = new Set();
+    return list.map((u) => {
+      const un = u.unit_name || u.name || '个';
+      if (seen.has(un)) return '';
+      seen.add(un);
+      const isSel = (sel && un === sel) ? ' selected' : '';
+      return `<option value="${un}"${isSel}>${un}</option>`;
+    }).join('');
+  }
+
   function wireDnLineInputs(tr) {
     const skuEl = tr.querySelector('.dn-sku');
     const nameEl = tr.querySelector('.dn-name');
     const priceEl = tr.querySelector('.dn-price');
+    const unitEl = tr.querySelector('.dn-unit');
     const dtype = ($('dnTypeLab') && $('dnTypeLab').dataset.type) || '';
     const applyHit = (hit) => {
       if (!hit) return;
@@ -5921,7 +6064,33 @@
         const p = purchase ? Number(hit.cost || hit.price || 0) : Number(hit.price || hit.trade_price || 0);
         if (p > 0) priceEl.value = String(p);
       }
+      if (unitEl) {
+        const units = hit.units && hit.units.length
+          ? hit.units
+          : [{ unit_name: hit.unit || '个', rate: 1, is_base: 1 }];
+        const prefer = suggestBillUnit(hit, dtype);
+        unitEl.innerHTML = buildUnitOptions(units, prefer);
+        unitEl.value = prefer;
+        unitEl.dataset.prevUnit = prefer;
+        unitEl.dataset.units = JSON.stringify(units);
+      }
     };
+    if (unitEl && !unitEl._wiredScale) {
+      unitEl._wiredScale = true;
+      unitEl.addEventListener('change', () => {
+        let units = [];
+        try { units = JSON.parse(unitEl.dataset.units || '[]'); } catch (_) { units = []; }
+        const prev = unitEl.dataset.prevUnit || unitEl.value;
+        const next = unitEl.value;
+        const r0 = Number((units.find((u) => u.unit_name === prev) || {}).rate || 1);
+        const r1 = Number((units.find((u) => u.unit_name === next) || {}).rate || 1);
+        if (priceEl && r0 > 0 && Math.abs(r1 - r0) > 1e-9) {
+          const p0 = Number(priceEl.value || 0);
+          if (p0 > 0) priceEl.value = String(Math.round(p0 * (r1 / r0) * 10000) / 10000);
+        }
+        unitEl.dataset.prevUnit = next;
+      });
+    }
     let timer = null;
     const searchFill = async (raw, preferSku) => {
       const q = (raw || '').trim();
@@ -5972,16 +6141,46 @@
       return `<option value="${w}"${sel}>${w}</option>`;
     }).join('');
     const whCol = cashish ? '' : `<td><select class="dn-wh" style="min-width:100px">${whOpts}</select></td>`;
+    const unitInfo = pickDnProductUnits(r.sku, r.name || r.product_name);
+    const preferUnit = r.unit
+      || (unitInfo && unitInfo.hit ? suggestBillUnit(unitInfo.hit, dtype) : null)
+      || (unitInfo ? unitInfo.base : '个');
+    const unitOpts = buildUnitOptions(unitInfo ? unitInfo.units : null, preferUnit);
+    const unitCol = cashish ? '' : `<td><select class="dn-unit" style="min-width:72px" title="单位">${unitOpts}</select></td>`;
     tr.innerHTML = `
       <td><input class="dn-sku" list="dnSkuList" value="${r.sku || ''}" placeholder="${cashish ? '科目/摘要' : '点选或输入货号'}" style="width:100%" autocomplete="off"/></td>
       <td><input class="dn-name" list="dnNameList" value="${r.name || r.product_name || ''}" placeholder="${cashish ? '说明' : '点选或输入品名'}" style="width:100%" autocomplete="off"/></td>
       ${whCol}
+      ${unitCol}
       ${bookCol}
       <td><input class="dn-qty" type="number" step="0.01" value="${r.qty != null ? r.qty : 1}" style="width:80px"/></td>
       <td><input class="dn-price" type="number" step="0.01" value="${r.price != null ? r.price : 0}" style="width:90px"/></td>
       <td><button type="button" class="link-muted dn-del">删</button></td>`;
     tr.querySelector('.dn-del').onclick = () => tr.remove();
-    if (!cashish) wireDnLineInputs(tr);
+    if (!cashish) {
+      wireDnLineInputs(tr);
+      const unitEl = tr.querySelector('.dn-unit');
+      if (unitEl) {
+        unitEl.dataset.prevUnit = unitEl.value;
+        if (unitInfo && unitInfo.units) unitEl.dataset.units = JSON.stringify(unitInfo.units);
+        // 改单回填：异步补齐多单位下拉
+        if (r.sku && (!unitInfo || !unitInfo.units || unitInfo.units.length < 2)) {
+          (async () => {
+            try {
+              await loadDnProducts(r.sku);
+              const info = pickDnProductUnits(r.sku, r.name || r.product_name);
+              if (info) {
+                const prefer = r.unit || suggestBillUnit(info.hit, dtype);
+                unitEl.innerHTML = buildUnitOptions(info.units, prefer);
+                unitEl.value = prefer;
+                unitEl.dataset.units = JSON.stringify(info.units);
+                unitEl.dataset.prevUnit = prefer;
+              }
+            } catch (_) { /* ignore */ }
+          })();
+        }
+      }
+    }
     tb.appendChild(tr);
   }
 
@@ -6029,11 +6228,11 @@
     const head = $('dnLines').querySelector('thead tr');
     const cashishHdr = ['receipt','payment','other_expense','other_income','voucher','transfer','acct_adjust'].includes(dtype);
     if (dtype === 'stock_check') {
-      head.innerHTML = '<th>货号</th><th>品名</th><th>仓库</th><th>账面</th><th>实盘</th><th>单价</th><th></th>';
+      head.innerHTML = '<th>货号</th><th>品名</th><th>仓库</th><th>单位</th><th>账面</th><th>实盘</th><th>单价</th><th></th>';
     } else if (cashishHdr) {
       head.innerHTML = '<th>货号</th><th>品名</th><th>数量</th><th>单价</th><th></th>';
     } else {
-      head.innerHTML = '<th>货号</th><th>品名</th><th>仓库</th><th>数量</th><th>单价</th><th></th>';
+      head.innerHTML = '<th>货号</th><th>品名</th><th>仓库</th><th>单位</th><th>数量</th><th>单价</th><th></th>';
     }
     $('dnLines').querySelector('tbody').innerHTML = '';
     const cashish = cashishHdr;
@@ -6122,12 +6321,14 @@
         const name = tr.querySelector('.dn-name').value.trim() || sku;
         const qty = Number(tr.querySelector('.dn-qty').value || 0);
         const price = Number(tr.querySelector('.dn-price').value || 0);
+        const unitEl = tr.querySelector('.dn-unit');
+        const unit = unitEl ? (unitEl.value || 'PCS') : 'PCS';
         const bookEl = tr.querySelector('.dn-book');
         const book_qty = bookEl ? Number(bookEl.value || 0) : 0;
         const whEl = tr.querySelector('.dn-wh');
         const lineWh = whEl ? (whEl.value || warehouse) : warehouse;
         if (!name || qty <= 0) return;
-        lines.push({ sku: sku || name, product_name: name, qty, price, book_qty, warehouse: lineWh });
+        lines.push({ sku: sku || name, product_name: name, qty, price, unit, book_qty, warehouse: lineWh });
       });
       if (!lines.length) { alert('请至少一行有效明细'); return; }
       body = { type: dtype, partner, warehouse, note, lines };
@@ -6176,6 +6377,7 @@
         name: ln.product_name || ln.name,
         qty: ln.qty,
         price: ln.price,
+        unit: ln.unit,
         book_qty: ln.book_qty,
         warehouse: ln.warehouse || d.warehouse || '默认仓',
       }));
@@ -8381,6 +8583,31 @@
 
   if ($('btnQsAdd')) $('btnQsAdd').onclick = () => qsAddFromInput().catch((e) => toast(e.message, 'err'));
   if ($('btnQsDraft')) $('btnQsDraft').onclick = () => qsSubmit().catch((e) => toast(e.message, 'err'));
+  if ($('qsProduct')) {
+    let qsTimer = null;
+    const updateQsUnit = async () => {
+      const q = ($('qsProduct').value || '').trim();
+      if (!q) return;
+      let hit = qsProductCache.find((p) => p.sku === q || p.name === q);
+      if (!hit) {
+        try {
+          const j = await api('/api/erp/search?q=' + encodeURIComponent(q));
+          const rows = j.products || [];
+          hit = rows.find((p) => p.sku === q || p.name === q) || rows[0];
+          if (hit) qsProductCache = qsProductCache.filter((p) => p.sku !== hit.sku).concat([hit]);
+        } catch (_) { /* ignore */ }
+      }
+      if (hit && $('qsUnit')) {
+        const base = hit.unit || 'PCS';
+        const units = hit.units && hit.units.length ? hit.units : [{ unit_name: base, rate: 1, is_base: 1 }];
+        $('qsUnit').innerHTML = buildUnitOptions(units, base);
+      }
+    };
+    $('qsProduct').addEventListener('input', () => { clearTimeout(qsTimer); qsTimer = setTimeout(updateQsUnit, 220); });
+    $('qsProduct').addEventListener('change', updateQsUnit);
+    $('qsProduct').addEventListener('blur', updateQsUnit);
+    $('qsProduct').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); updateQsUnit().then(() => qsAddFromInput()); } });
+  }
   if ($('qsKindSeg')) {
     window.__qsKind = 'so';
     syncQsKindUi();
