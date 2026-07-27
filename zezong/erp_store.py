@@ -4070,6 +4070,9 @@ class ErpStore:
             from .gjp_p0_reports import enrich_purchase_with_goods, purchase_product_rows
 
             inbound_amt = 0.0
+            inbound_qty = 0.0
+            ret_amt = 0.0
+            bill_count = 0
             with self._conn() as con:
                 d0, d1 = self.period_date_range(period)
                 if d0 and d1:
@@ -4081,6 +4084,24 @@ class ErpStore:
                         ).fetchone()["s"]
                         or 0
                     )
+                    qty_row = con.execute(
+                        "SELECT COALESCE(SUM(qty),0) q FROM document_lines dl JOIN documents d ON d.id=dl.doc_id "
+                        "WHERE d.doc_type='inbound' AND d.status!='void' AND d.doc_date>=? AND d.doc_date<=?",
+                        (d0, d1),
+                    ).fetchone()
+                    if qty_row: inbound_qty = float(qty_row["q"] or 0)
+                    ret_row = con.execute(
+                        "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
+                        "WHERE doc_type='purchase_return' AND status!='void' AND doc_date>=? AND doc_date<=?",
+                        (d0, d1),
+                    ).fetchone()
+                    if ret_row: ret_amt = float(ret_row["s"] or 0)
+                    bill_row = con.execute(
+                        "SELECT COUNT(*) c FROM documents "
+                        "WHERE doc_type='inbound' AND status!='void' AND doc_date>=? AND doc_date<=?",
+                        (d0, d1),
+                    ).fetchone()
+                    if bill_row: bill_count = int(bill_row["c"] or 0)
                 else:
                     inbound_amt = float(
                         con.execute(
@@ -4089,6 +4110,21 @@ class ErpStore:
                         ).fetchone()["s"]
                         or 0
                     )
+                    qty_row = con.execute(
+                        "SELECT COALESCE(SUM(qty),0) q FROM document_lines dl JOIN documents d ON d.id=dl.doc_id "
+                        "WHERE d.doc_type='inbound' AND d.status!='void'"
+                    ).fetchone()
+                    if qty_row: inbound_qty = float(qty_row["q"] or 0)
+                    ret_row = con.execute(
+                        "SELECT COALESCE(SUM(total_amt),0) s FROM documents "
+                        "WHERE doc_type='purchase_return' AND status!='void'"
+                    ).fetchone()
+                    if ret_row: ret_amt = float(ret_row["s"] or 0)
+                    bill_row = con.execute(
+                        "SELECT COUNT(*) c FROM documents "
+                        "WHERE doc_type='inbound' AND status!='void'"
+                    ).fetchone()
+                    if bill_row: bill_count = int(bill_row["c"] or 0)
                 prod_rows = purchase_product_rows(con, d0, d1)
             # 补品牌/规格/型号/分类
             goods_by_sku: dict[str, dict[str, Any]] = {}
@@ -4137,6 +4173,10 @@ class ErpStore:
                 "date_from": d0,
                 "date_to": d1,
                 "kpis": {
+                    "amt": inbound_amt,
+                    "qty": inbound_qty,
+                    "ret_amt": ret_amt,
+                    "bills": bill_count,
                     "inbound_amt": inbound_amt,
                     "payment_amt": dash.get("payment_amt"),
                     "counts": {

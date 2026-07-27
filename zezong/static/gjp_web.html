@@ -3484,7 +3484,17 @@
             });
           }
         } else if (saTabs) {
-          saTabs.style.display = 'none';
+          // 进货分析：显示自己的维度 Tab
+          saTabs.style.display = '';
+          saTabs.innerHTML = `
+            <button type="button" data-sa-dim="product" class="${(window._purchaseSaDim !== 'category') ? 'on' : ''}">按商品统计</button>
+            <button type="button" data-sa-dim="category" class="${(window._purchaseSaDim === 'category') ? 'on' : ''}">按商品分类统计</button>
+          `;
+          setTimeout(() => {
+            saTabs.querySelectorAll('button').forEach((b) => {
+              b.onclick = () => { window._purchaseSaDim = b.dataset.saDim; loadReport().catch(()=>{}); };
+            });
+          }, 10);
         }
         const usePeriod = reportPeriod || 'month';
         const dimQ = kind === 'sales' ? ('&dim=' + encodeURIComponent(reportSaDim || 'salesperson')) : '';
@@ -3494,6 +3504,15 @@
         kpis.style.display = '';
         kpis.className = kind === 'sales' ? 'sa-kpi-row' : 'card';
         if (kind === 'purchase') {
+          // 进货分析 KPI 卡片
+          const pk = j.kpis || {};
+          const purAmt = Number(pk.amt || 0), purQty = Number(pk.qty || 0), purRet = Number(pk.ret_amt || 0), purBills = Number(pk.bills || 0);
+          kpis.className = 'sa-kpi-row';
+          kpis.innerHTML = `
+            <div class="sa-kpi"><div class="lab">实际进货金额</div><div class="val">${money(purAmt)}</div><div class="sub">${periodLabelZh(usePeriod)}</div></div>
+            <div class="sa-kpi"><div class="lab">实际进货数量</div><div class="val">${Number(purQty).toLocaleString('zh-CN')}</div><div class="sub">${periodLabelZh(usePeriod)}</div></div>
+            <div class="sa-kpi"><div class="lab">退货金额</div><div class="val">${money(purRet)}</div><div class="sub">${periodLabelZh(usePeriod)}</div></div>
+            <div class="sa-kpi"><div class="lab">进货笔数</div><div class="val">${Number(purBills).toLocaleString('zh-CN')}</div><div class="sub">${periodLabelZh(usePeriod)}</div></div>`;
           if (rank) { rank.style.display = ''; }
           if (hint) hint.style.display = 'none';
           if ($('reportSaLayout')) {
@@ -4790,7 +4809,7 @@
         ${checkTd}
         <td>${i + 1}</td>
         <td>${r.doc_no || ''}</td>
-        <td title="${escapeHtml(r.remark || '')}">${r.remark || ''}</td>
+        <td>${r.remark || ''}</td>
         <td>${r.doc_date || ''}</td>
         <td class="${statusCls(r.gjp_state || r.status)}">${statusText(r.status, r)}</td>
         <td>${r.partner_name || ''}</td>
