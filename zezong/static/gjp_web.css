@@ -1199,11 +1199,19 @@ table.gjp .gjp-row-acts .link-red:last-child { margin-right: 0; }
 .sa-kpi .sub { margin-top: 2px; font-size: 11px; color: #94a3b8; }
 .sa-kpi--gross .val { color: #0f766e; }
 .sa-layout,
-.sa-layout--stack,
-.sa-layout--split {
+.sa-layout--stack {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+.sa-layout--split {
+  display: grid;
+  grid-template-columns: 1fr 260px;
+  gap: 16px;
+  align-items: start;
+}
+.sa-layout--split .sa-rank {
+  order: 1;
 }
 .sa-rank {
   background: #fff; border: 1px solid #eef2f7; border-radius: 4px;
