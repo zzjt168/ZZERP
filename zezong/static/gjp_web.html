@@ -3147,26 +3147,48 @@
         const kind = side === 'payable' ? 'supplier' : 'customer';
         const j = await api('/api/erp/overdue-bills?kind=' + kind + '&days=30&limit=500');
         if (!beginPaint()) return;
-        kpis.style.display = '';
-        kpis.innerHTML = `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
-          <button type="button" class="btn-ghost sa-mini ${side==='receivable'?'on':''}" id="btnOdRecv">应收款</button>
-          <button type="button" class="btn-ghost sa-mini ${side==='payable'?'on':''}" id="btnOdPay">应付款</button>
-          <div>逾期单据 <strong>${j.count || (j.rows || []).length || 0}</strong> 笔 · 账龄门槛 30 天</div>
-          <div style="color:#94a3b8;font-size:12px">${j.note || ''}</div>
-        </div>`;
+        // 筛选控件：按名称搜索 + 隐藏零值未结算
+        const odRows = j.rows || [];
+        const odPartners = [...new Set(odRows.map(r => r.partner_name || '').filter(Boolean))];
+        if ($('reportPlSubject')) {
+          $('reportPlSubject').style.display = '';
+          $('reportPlSubject').innerHTML = '<option value="">全部' + (kind === 'supplier' ? '供应商' : '客户') + '</option>' + odPartners.map(s => `<option value="${s}">${s}</option>`).join('');
+          $('reportPlSubject').onchange = () => { paintOverdue(); };
+        }
+        if ($('reportPlHideZero')) $('reportPlHideZero').style.display = '';
+        const odHideZero = $('reportPlHideZeroCb');
+        if (odHideZero) { odHideZero.checked = false; odHideZero.onchange = () => { paintOverdue(); }; }
+        window._odData = odRows;
         const partnerH = kind === 'supplier' ? '供应商名称' : '客户名称';
         const dueH = kind === 'supplier' ? '付款期限' : '收款期限';
-        head.innerHTML = `<tr><th>单据类型</th><th>单据编号</th><th>${partnerH}</th><th>业务日期</th><th class="num">单据金额</th><th>${dueH}</th><th class="num">未结算金额</th><th>制单人</th></tr>`;
-        (j.rows || []).forEach((r) => {
-          const tr = document.createElement('tr');
-          tr.innerHTML = `<td>${r.doc_type_name || r.doc_type || ''}</td><td>${r.doc_no || ''}</td>
-            <td>${r.partner_name || ''}</td><td>${r.doc_date || ''}</td>
-            <td class="num">${money(r.total_amt)}</td><td>${r.due_date || ''}</td>
-            <td class="num" style="color:#b91c1c"><strong>${money(r.unsettled_amt)}</strong></td>
-            <td>${r.created_by || ''}</td>`;
-          tb.appendChild(tr);
-        });
-        if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="8" class="empty">暂无超期单据</td></tr>';
+        const paintOverdue = () => {
+          if (!stillMine()) return;
+          let f = window._odData || [];
+          const partner = $('reportPlSubject') ? $('reportPlSubject').value : '';
+          if (partner) f = f.filter(r => r.partner_name === partner);
+          if (odHideZero && odHideZero.checked) f = f.filter(r => (r.unsettled_amt || 0) > 0.01);
+          kpis.style.display = '';
+          const totalUnsettled = f.reduce((s, r) => s + (r.unsettled_amt || 0), 0);
+          kpis.innerHTML = `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+            <button type="button" class="btn-ghost sa-mini ${side==='receivable'?'on':''}" id="btnOdRecv">应收款</button>
+            <button type="button" class="btn-ghost sa-mini ${side==='payable'?'on':''}" id="btnOdPay">应付款</button>
+            <div>逾期单据 <strong>${f.length}</strong> 笔 · 未结算 <strong style="color:#b91c1c">${money(totalUnsettled)}</strong></div>
+            <div style="color:#94a3b8;font-size:12px">${j.note || ''}</div>
+          </div>`;
+          head.innerHTML = `<tr><th>单据类型</th><th>单据编号</th><th>${partnerH}</th><th>业务日期</th><th class="num">单据金额</th><th>${dueH}</th><th class="num">未结算金额</th><th>制单人</th></tr>`;
+          tb.innerHTML = '';
+          f.forEach((r) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${r.doc_type_name || r.doc_type || ''}</td><td>${r.doc_no || ''}</td>
+              <td>${r.partner_name || ''}</td><td>${r.doc_date || ''}</td>
+              <td class="num">${money(r.total_amt)}</td><td>${r.due_date || ''}</td>
+              <td class="num" style="color:#b91c1c"><strong>${money(r.unsettled_amt)}</strong></td>
+              <td>${r.created_by || ''}</td>`;
+            tb.appendChild(tr);
+          });
+          if (!f.length) tb.innerHTML = '<tr><td colspan="8" class="empty">暂无匹配的超期单据</td></tr>';
+        };
+        paintOverdue();
         if ($('btnOdRecv')) $('btnOdRecv').onclick = () => { window._overdueSide = 'receivable'; loadReport().catch(()=>{}); };
         if ($('btnOdPay')) $('btnOdPay').onclick = () => { window._overdueSide = 'payable'; loadReport().catch(()=>{}); };
         return;
@@ -3179,25 +3201,47 @@
         if (!beginPaint()) return;
         if (!j.ok) { tb.innerHTML = `<tr><td class="empty">${j.error || '加载失败'}</td></tr>`; return; }
         $('reportTitle').textContent = j.title || '客户分析';
-        kpis.style.display = '';
-        kpis.innerHTML = `<div style="color:#64748b;font-size:13px">${j.note || ''} · ${(j.date_from && j.date_to) ? (j.date_from + ' ~ ' + j.date_to) : ''} · 共 ${(j.rows || []).length} 户</div>`;
-        head.innerHTML = '<tr><th>客户名称</th><th class="num">交易次数</th><th class="num">拿货SKU数</th><th>首次交易时间</th><th>最近一次交易时间</th><th class="num">未交易天数</th><th class="num">本期交易金额</th><th class="num">上期交易金额</th><th class="num">去年同期交易金额</th><th class="num">累计应收</th><th class="num">交易金额环比</th><th class="num">交易金额年同比</th></tr>';
-        (j.rows || []).forEach((r) => {
-          const tr = document.createElement('tr');
-          const mom = r.mom_pct != null ? (Number(r.mom_pct).toFixed(2) + '%') : '—';
-          const yoy = r.yoy_pct != null ? (Number(r.yoy_pct).toFixed(2) + '%') : '—';
-          tr.innerHTML = `<td>${r.name || ''}</td>
-            <td class="num">${r.trade_count || 0}</td><td class="num">${r.sku_count || 0}</td>
-            <td>${r.first_trade || ''}</td><td>${r.last_trade || ''}</td>
-            <td class="num">${r.idle_days === '' || r.idle_days == null ? '—' : r.idle_days}</td>
-            <td class="num"><strong>${money(r.curr_amt)}</strong></td>
-            <td class="num">${money(r.prev_amt)}</td><td class="num">${money(r.yoy_amt)}</td>
-            <td class="num">${money(r.ar_balance)}</td>
-            <td class="num">${mom}</td><td class="num">${yoy}</td>`;
-          tb.appendChild(tr);
-        });
-        if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="12" class="empty">暂无客户分析数据</td></tr>';
-        return;
+        // 筛选控件：分类 + 搜索 + 隐藏零值
+        const cats = [...new Set((j.rows || []).map(r => r.category || '未分类').filter(Boolean))];
+        if ($('reportPlSubject')) {
+          $('reportPlSubject').style.display = '';
+          $('reportPlSubject').innerHTML = '<option value="">全部客户分类</option>' + cats.map(s => `<option value="${s}">${s}</option>`).join('');
+          $('reportPlSubject').onchange = () => { paintCa(); };
+        }
+        if ($('reportPlHideZero')) $('reportPlHideZero').style.display = '';
+        const hideZero = $('reportPlHideZeroCb');
+        if (hideZero) { hideZero.checked = false; hideZero.onchange = () => { paintCa(); }; }
+        let caRows = [];
+        let caCache = (j.rows || []);
+        window._caPaint = null;
+        const paintCa = () => {
+          if (!stillMine()) return;
+          let f = caCache;
+          const cat = $('reportPlSubject') ? $('reportPlSubject').value : '';
+          if (cat) f = f.filter(r => (r.category || '未分类') === cat);
+          if (hideZero && hideZero.checked) f = f.filter(r => (r.curr_amt || 0) > 0.01);
+          caRows = f;
+          kpis.innerHTML = `<div style="color:#64748b;font-size:13px">${j.note || ''} · ${(j.date_from && j.date_to) ? (j.date_from + ' ~ ' + j.date_to) : ''} · 共 ${f.length} 户</div>`;
+          head.innerHTML = '<tr><th>客户名称</th><th class="num">交易次数</th><th class="num">拿货SKU数</th><th>首次交易时间</th><th>最近一次交易时间</th><th class="num">未交易天数</th><th class="num">本期交易金额</th><th class="num">上期交易金额</th><th class="num">去年同期交易金额</th><th class="num">累计应收</th><th class="num">交易金额环比</th><th class="num">交易金额年同比</th></tr>';
+          tb.innerHTML = '';
+          f.forEach((r) => {
+            const tr = document.createElement('tr');
+            const mom = r.mom_pct != null ? (Number(r.mom_pct).toFixed(2) + '%') : '—';
+            const yoy = r.yoy_pct != null ? (Number(r.yoy_pct).toFixed(2) + '%') : '—';
+            tr.innerHTML = `<td>${r.name || ''}${r.category ? '<br/><span style="font-size:11px;color:#94a3b8">'+r.category+'</span>' : ''}</td>
+              <td class="num">${r.trade_count || 0}</td><td class="num">${r.sku_count || 0}</td>
+              <td>${r.first_trade || ''}</td><td>${r.last_trade || ''}</td>
+              <td class="num">${r.idle_days === '' || r.idle_days == null ? '—' : r.idle_days}</td>
+              <td class="num"><strong>${money(r.curr_amt)}</strong></td>
+              <td class="num">${money(r.prev_amt)}</td><td class="num">${money(r.yoy_amt)}</td>
+              <td class="num">${money(r.ar_balance)}</td>
+              <td class="num">${mom}</td><td class="num">${yoy}</td>`;
+            tb.appendChild(tr);
+          });
+          if (!f.length) tb.innerHTML = '<tr><td colspan="13" class="empty">暂无匹配的客户记录</td></tr>';
+        };
+        window._caPaint = paintCa;
+        paintCa();
       }
       if (reportMode === 'customer_recon' || reportMode === 'supplier_recon') {
         const kind = reportMode === 'supplier_recon' ? 'supplier' : 'customer';
