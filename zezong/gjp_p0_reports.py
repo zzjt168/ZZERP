@@ -71,6 +71,7 @@ def balance_sheet_rows(
         return {
             "item_no": no,
             "item_name": name,
+            "item": name.strip("【】　"),
             "opening_balance": round(opening, 2),
             "curr_amt": curr,
             "closing_balance": round(closing, 2),
@@ -120,6 +121,7 @@ def cashflow_account_rows(
             {
                 "acct_code": a.get("code") or "—",
                 "acct_name": a.get("name") or "—",
+                "item": a.get("name") or "—",
                 "opening": round(opening, 2),
                 "inflow": round(inflow, 2),
                 "outflow": round(outflow, 2),
@@ -127,6 +129,19 @@ def cashflow_account_rows(
                 "balance": round(closing, 2),
             }
         )
+    rows.append(
+        {
+            "acct_code": "H",
+            "acct_name": "现金净增加额",
+            "item": "现金净增加额",
+            "opening": round(sum(_f(r.get("opening")) for r in rows), 2),
+            "inflow": round(inflow_total, 2),
+            "outflow": round(outflow_total, 2),
+            "net_inflow": round(inflow_total - outflow_total, 2),
+            "balance": round(sum(_f(r.get("balance")) for r in rows), 2),
+            "bold": True,
+        }
+    )
     return rows
 
 
@@ -223,49 +238,53 @@ def overdue_bill_rows(
     days: int = 30,
     limit: int = 500,
 ) -> list[dict[str, Any]]:
-    """超期按单据：未全额核销的进/销货单（近似：有余额往来的历史单据按账龄筛）。
+    """超期按单据：按往来方 FIFO 抵扣退货/收付款后的未结余额。
 
-    简化口径：已过账单据金额视为未结算（未做精确核销分配）；账龄=今天−业务日。
+    本地尚无逐单核销关系时，采用国内 ERP 常见的“最早单据优先”规则；至少不会
+    把已回款客户继续显示成原单全额欠款。账龄=今天−业务日。
     """
     kind = "supplier" if kind in {"supplier", "payable", "ap"} else "customer"
     if kind == "customer":
-        types = ("outbound", "sales_return")
+        debit_types = ("opening_ar", "outbound")
+        credit_types = ("sales_return", "receipt")
         partner_label = "客户名称"
     else:
-        types = ("inbound", "purchase_return")
+        debit_types = ("opening_ap", "inbound")
+        credit_types = ("purchase_return", "payment")
         partner_label = "供应商名称"
     today = date.today()
-    ph = ",".join("?" * len(types))
+    ph = ",".join("?" * len(debit_types))
     rows = con.execute(
         f"""
         SELECT doc_type, doc_no, partner_name, doc_date, total_amt, created_by, salesperson
         FROM documents
         WHERE status='confirmed' AND doc_type IN ({ph})
           AND partner_name IS NOT NULL AND TRIM(partner_name) != ''
-        ORDER BY doc_date ASC
-        LIMIT ?
+        ORDER BY partner_name ASC, doc_date ASC, id ASC
         """,
-        (*types, max(limit * 3, 1500)),
+        debit_types,
     ).fetchall()
-    # 往来当前余额：只保留仍有余额的往来，再筛其单据
-    bal_sql = """
-        SELECT partner_name AS n,
-               COALESCE(SUM(CASE WHEN doc_type IN ({plus}) THEN total_amt
-                                 WHEN doc_type IN ({minus}) THEN -total_amt ELSE 0 END),0) AS bal
+    credit_ph = ",".join("?" * len(credit_types))
+    credit_rows = con.execute(
+        f"""
+        SELECT partner_name AS n, COALESCE(SUM(ABS(total_amt)),0) AS credit
         FROM documents
-        WHERE status='confirmed' AND partner_name IS NOT NULL AND TRIM(partner_name)!=''
+        WHERE status='confirmed' AND doc_type IN ({credit_ph})
+          AND partner_name IS NOT NULL AND TRIM(partner_name)!=''
         GROUP BY partner_name
-        HAVING ABS(bal) >= 0.01
-    """
-    if kind == "customer":
-        bal_sql = bal_sql.format(plus="'outbound','opening_ar'", minus="'sales_return','receipt'")
-    else:
-        bal_sql = bal_sql.format(plus="'inbound','opening_ap'", minus="'purchase_return','payment'")
-    bal_map = {str(r["n"]): _f(r["bal"]) for r in con.execute(bal_sql).fetchall()}
+        """,
+        credit_types,
+    ).fetchall()
+    credits = {str(r["n"]): _f(r["credit"]) for r in credit_rows}
     out: list[dict[str, Any]] = []
     for r in rows:
         pname = str(r["partner_name"] or "")
-        if pname not in bal_map:
+        amt = abs(_f(r["total_amt"]))
+        credit = max(0.0, credits.get(pname, 0.0))
+        applied = min(amt, credit)
+        unsettled = max(0.0, amt - applied)
+        credits[pname] = max(0.0, credit - applied)
+        if unsettled < 0.005:
             continue
         try:
             d = datetime.strptime(str(r["doc_date"])[:10], "%Y-%m-%d").date()
@@ -274,10 +293,7 @@ def overdue_bill_rows(
         age = (today - d).days
         if age < int(days or 30):
             continue
-        amt = _f(r["total_amt"])
         dtype = str(r["doc_type"])
-        # 退货单金额取绝对值展示未结算感
-        unsettled = abs(amt)
         due = (d + timedelta(days=int(days or 30))).isoformat()
         out.append(
             {
@@ -287,7 +303,7 @@ def overdue_bill_rows(
                 "partner_name": pname,
                 "partner_label": partner_label,
                 "doc_date": str(r["doc_date"])[:10],
-                "total_amt": round(amt, 2),
+                "total_amt": round(abs(_f(r["total_amt"])), 2),
                 "due_date": due,
                 "unsettled_amt": round(unsettled, 2),
                 "created_by": r["created_by"] or r["salesperson"] or "",

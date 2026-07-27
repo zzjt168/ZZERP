@@ -104,3 +104,47 @@ def test_period_last_month_range():
     assert d0 == "2026-06-01" and d1 == "2026-06-30"
     d0, d1 = ErpStore.period_date_range("last_week", today=date(2026, 7, 27))  # Mon
     assert d0 == "2026-07-20" and d1 == "2026-07-26"
+
+
+def test_overdue_receivable_uses_fifo_settlement(store: ErpStore):
+    import_opening(
+        store,
+        opening_date="2026-01-01",
+        batch="overdue",
+        stock=[{"sku": "OD1", "name": "账龄货", "warehouse": "默认仓", "qty": 10, "cost": 5}],
+        ar=[],
+        ap=[],
+    )
+    sale = store.create_document(
+        "outbound",
+        partner_name="账龄客户",
+        doc_date="2026-01-02",
+        warehouse="默认仓",
+        lines=[{"sku": "OD1", "product_name": "账龄货", "qty": 2, "price": 150}],
+        created_by="销售",
+    )
+    store.confirm_document(int(sale["id"]), user="仓库")
+    receipt = store.create_document(
+        "receipt",
+        partner_name="账龄客户",
+        doc_date="2026-01-10",
+        total_amt_override=120,
+        created_by="财务",
+    )
+    store.confirm_document(int(receipt["id"]), user="财务")
+
+    overdue = store.overdue_bills("customer", days=30)
+    row = next(r for r in overdue["rows"] if r["doc_no"] == sale["doc_no"])
+    assert row["total_amt"] == 300
+    assert row["unsettled_amt"] == 180
+
+    final_receipt = store.create_document(
+        "receipt",
+        partner_name="账龄客户",
+        doc_date="2026-01-11",
+        total_amt_override=180,
+        created_by="财务",
+    )
+    store.confirm_document(int(final_receipt["id"]), user="财务")
+    settled = store.overdue_bills("customer", days=30)
+    assert all(r["doc_no"] != sale["doc_no"] for r in settled["rows"])

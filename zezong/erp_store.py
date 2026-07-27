@@ -1335,6 +1335,11 @@ class ErpStore:
         d1: str | None = None,
         status: str | None = None,
         doc_types: list[str] | None = None,
+        partner: str | None = None,
+        warehouse: str | None = None,
+        salesperson: str | None = None,
+        product: str | None = None,
+        remark: str | None = None,
     ) -> list[dict[str, Any]]:
         with self._conn() as con:
             clauses: list[str] = []
@@ -1395,16 +1400,63 @@ class ErpStore:
             if d0 and d1:
                 clauses.append("doc_date>=? AND doc_date<=?")
                 params.extend([d0, d1])
+            elif d0:
+                clauses.append("doc_date>=?")
+                params.append(d0)
+            elif d1:
+                clauses.append("doc_date<=?")
+                params.append(d1)
+            if partner:
+                clauses.append("IFNULL(partner_name,'') LIKE ?")
+                params.append(f"%{str(partner).strip()}%")
+            if warehouse:
+                clauses.append("IFNULL(warehouse,'') LIKE ?")
+                params.append(f"%{str(warehouse).strip()}%")
+            if salesperson:
+                clauses.append(
+                    "(IFNULL(salesperson,'') LIKE ? OR IFNULL(created_by,'') LIKE ?)"
+                )
+                sp = f"%{str(salesperson).strip()}%"
+                params.extend([sp, sp])
+            if remark:
+                clauses.append("IFNULL(remark,'') LIKE ?")
+                params.append(f"%{str(remark).strip()}%")
+            if product:
+                clauses.append(
+                    """id IN (
+                      SELECT document_id FROM document_lines
+                      WHERE IFNULL(product_name,'') LIKE ?
+                         OR IFNULL(sku,'') LIKE ?
+                         OR IFNULL(note,'') LIKE ?
+                    )"""
+                )
+                p = f"%{str(product).strip()}%"
+                params.extend([p, p, p])
             where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
             params.append(limit)
             rows = con.execute(
                 f"SELECT * FROM documents{where} ORDER BY doc_date DESC, id DESC LIMIT ?",
                 params,
             ).fetchall()
+            # 列表轻量商品提示（高级查询/顶栏搜用）
+            hints: dict[int, str] = {}
+            ids = [int(r["id"]) for r in rows]
+            if ids:
+                ph = ",".join("?" for _ in ids)
+                for lr in con.execute(
+                    f"""SELECT document_id,
+                               GROUP_CONCAT(IFNULL(sku,'') || ' ' || IFNULL(product_name,''), ' | ') AS hint
+                        FROM document_lines
+                        WHERE document_id IN ({ph})
+                        GROUP BY document_id""",
+                    ids,
+                ).fetchall():
+                    hints[int(lr["document_id"])] = str(lr["hint"] or "")
         out = []
         for r in rows:
             d = dict(r)
             d["type_label"] = DOC_TYPES.get(d["doc_type"], d["doc_type"])
+            d["product_hint"] = hints.get(int(d["id"]), "")
             # 列表轻量标记：能否「生成进货单/销售单」（精确剩余量在详情/转单时再算）
             if d.get("doc_type") in {"so", "po"} and d.get("status") != "void":
                 gs = str(d.get("gjp_state") or "").strip()
@@ -4751,10 +4803,17 @@ class ErpStore:
                 all_pids = [r["product_id"] for r in rows if r["product_id"]]
                 if all_pids:
                     placeholders = ",".join(["?" for _ in all_pids])
-                    unit_rows = con.execute(
-                        f"SELECT product_id, unit_name, rate, is_base FROM product_units WHERE product_id IN ({placeholders}) ORDER BY product_id, rate ASC",
-                        all_pids,
-                    ).fetchall()
+                    # product_units 属商品增强表；旧库/最小测试库可能尚未建表。
+                    # 排行仍应可用，此时退化为 products.unit 基本单位展示。
+                    try:
+                        unit_rows = con.execute(
+                            f"SELECT product_id, unit_name, rate, is_base FROM product_units WHERE product_id IN ({placeholders}) ORDER BY product_id, rate ASC",
+                            all_pids,
+                        ).fetchall()
+                    except sqlite3.OperationalError as exc:
+                        if "no such table: product_units" not in str(exc):
+                            raise
+                        unit_rows = []
                     for ur in unit_rows:
                         pid = ur["product_id"]
                         unit_map.setdefault(pid, []).append({
@@ -4776,8 +4835,14 @@ class ErpStore:
                 # 预取产品元信息（品牌/规格/型号/基本单位）
                 prod_map = {}
                 if all_pids:
+                    product_cols = {
+                        str(x["name"])
+                        for x in con.execute("PRAGMA table_info(products)").fetchall()
+                    }
+                    optional = [c for c in ("brand", "spec", "model", "unit") if c in product_cols]
+                    select_cols = ", ".join(["id", "sku", "name", *optional])
                     prod_rows = con.execute(
-                        f"SELECT id, sku, name, brand, spec, model, unit FROM products WHERE id IN ({placeholders})",
+                        f"SELECT {select_cols} FROM products WHERE id IN ({placeholders})",
                         all_pids,
                     ).fetchall()
                     for pr in prod_rows:
@@ -4853,6 +4918,12 @@ class ErpStore:
                 })
 
             total_sales = sum(rr["sales_amt"] for rr in ranked)
+            for rr in ranked:
+                rr["share_pct"] = (
+                    round(float(rr["sales_amt"]) / total_sales * 100.0, 2)
+                    if abs(total_sales) > 0.005
+                    else 0.0
+                )
             return {
                 "ok": True,
                 "kind": "rank",
@@ -5112,8 +5183,10 @@ class ErpStore:
             expense_balance = round(cum_expense + expense_curr_add, 2)
 
             rows = [
-                {"item_no": "03", "item_name": "【收入】", "prev_balance": round(cum_income, 2), "curr_add": round(income_curr_add, 2), "balance": income_balance},
-                {"item_no": "04", "item_name": "【支出】", "prev_balance": round(cum_expense, 2), "curr_add": round(expense_curr_add, 2), "balance": expense_balance},
+                {"item_no": "03", "item_name": "【收入】", "item": "营业收入", "prev_balance": round(cum_income, 2), "curr_add": round(income_curr_add, 2), "balance": income_balance},
+                {"item_no": "04", "item_name": "【支出】", "item": "营业成本及费用", "prev_balance": round(cum_expense, 2), "curr_add": round(expense_curr_add, 2), "balance": expense_balance},
+                {"item_no": "05", "item_name": "销售毛利", "item": "销售毛利", "prev_balance": 0.0, "curr_add": round(gross, 2), "balance": round(gross, 2)},
+                {"item_no": "06", "item_name": "营业利润", "item": "营业利润", "prev_balance": 0.0, "curr_add": round(profit, 2), "balance": round(profit, 2)},
             ]
             note = (
                 f"{basis}。对齐管家婆经营情况：收入=上期累计+本期（出库−销退+其他入库）；"
@@ -5162,6 +5235,9 @@ class ErpStore:
                 "income_items": income_items,
                 "expense_items": expense_items,
                 "kpis": {
+                    # 兼容旧 API 消费方；经营情况式页面继续使用 income/profit。
+                    "sales": round(sales, 2),
+                    "gross": round(gross, 2),
                     "profit": round(income_curr_add - expense_curr_add, 2),
                     "income": round(income_curr_add, 2),
                     "cost": round(cost, 2),
@@ -5303,7 +5379,7 @@ class ErpStore:
             ],
             "rows": rows,
             "count": len(rows),
-            "note": f"账龄≥{days}天且往来仍有余额；未结算金额暂按单据金额近似（精确核销后续接）。",
+            "note": f"账龄≥{days}天且仍有余额；无逐单核销关系时，退货/收付款按往来方 FIFO（最早单据优先）抵扣。",
         }
 
     def customer_analysis(self, *, period: str = "month", limit: int = 500) -> dict[str, Any]:

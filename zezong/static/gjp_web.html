@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-<meta name="theme-color" content="#e11d48"/>
-<title>泽众智管 · 进销存</title>
-<link rel="stylesheet" href="/static/gjp_web.css?v=20260727e"/>
+<meta name="theme-color" content="#3b78e7"/>
+<title>进销存</title>
+<link rel="stylesheet" href="/static/gjp_web.css?v=20260727h"/>
 <link rel="manifest" href="/static/manifest.webmanifest"/>
 </head>
 <body>
@@ -16,8 +16,8 @@
     <div class="brand">
       <div class="logo">泽</div>
       <div>
-        <h1>泽众智管</h1>
-        <p class="sub">移动优先 · 对标管家婆 iShop</p>
+        <h1>进销存</h1>
+        <p class="sub">移动优先 · 手机电脑数据同步</p>
       </div>
     </div>
     <label for="user">我是谁</label>
@@ -36,17 +36,22 @@
   <header class="topbar">
     <button type="button" class="menu-btn" id="btnMenu" title="菜单（仅手机）">☰</button>
     <div class="company" id="companyName">—</div>
-    <div class="search"><input id="globalQ" type="search" placeholder="搜单号 / 品名 / 客户 · 回车" autocomplete="off"/></div>
-    <div id="globalHits" class="global-hits" style="display:none"></div>
+    <div class="search"><input id="globalQ" type="search" placeholder="搜索" autocomplete="off"/></div>
+    <div class="global-hits" id="globalHits" style="display:none"></div>
     <div class="spacer"></div>
-    <button type="button" class="btn-absorb" id="btnAbsorb" title="仅老板：把管家婆全部单据与状态覆盖进泽众（切换节奏由你把握）">吸收管家婆</button>
+    <div class="topbar-icons" aria-label="快捷入口">
+      <button type="button" class="tb-ico" id="tbMsg" title="消息">消息</button>
+      <button type="button" class="tb-ico" id="tbCash" title="资金周转">资金</button>
+      <button type="button" class="tb-ico" id="tbHelp" title="新手入门">帮助</button>
+    </div>
+    <button type="button" class="btn-absorb" id="btnAbsorb" title="仅老板：把管家婆全部单据与状态覆盖进本地库">吸收管家婆</button>
     <span class="user" id="who">—</span>
     <button type="button" class="icon-btn" id="btnLogout" title="切换账号">⎋</button>
   </header>
 
   <div class="app-body" id="appBody">
     <aside class="side" id="side">
-      <div class="side-brand">泽众智管 · 进销存</div>
+      <div class="side-brand" id="sideBrand">进销存</div>
       <nav class="side-nav" id="sideNav"></nav>
       <div class="side-foot" id="sideFoot"></div>
     </aside>
@@ -117,12 +122,12 @@
             <div class="kpi orange"><div class="lab">费用</div><div class="val" id="kpiExpense">—</div><div class="sub">月环比 — · 年同比 —</div></div>
             <div class="kpi red"><div class="lab">利润</div><div class="val" id="kpiProfit">—</div><div class="sub">月环比 — · 年同比 —</div></div>
           </div>
-        <p id="parityHint" style="margin:10px 0 0;font-size:12px;color:#64748b">能力真相：加载中…</p>
+        <p id="parityHint" class="gjp-dev-only" style="margin:10px 0 0;font-size:12px;color:#64748b;display:none">能力真相：加载中…</p>
         <div id="lowStockBanner" class="low-stock-banner" style="display:none"></div>
         </div>
 
-        <!-- iShop 风格：快速开单（仅订单草稿；正式出入库走订单转单） -->
-        <div class="card" id="quickSaleCard">
+        <!-- 对齐管家婆首页：无「快速开单」自创区，开单从侧栏飞出「+ 新增」 -->
+        <div class="card gjp-native-hide" id="quickSaleCard" hidden>
           <div class="kpi-bar">
             <h3 style="margin:0">快速开单 · 像点外卖</h3>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -189,6 +194,7 @@
         <div class="page-subtabs" id="ovSubTabs">
           <button type="button" class="on" data-ov="biz">概况</button>
           <button type="button" data-ov="ai">智能分析</button>
+          <button type="button" class="link-muted gjp-ov-custom" id="btnOvCustom" title="自定义经营概况">自定义经营概况</button>
           <span class="page-subtabs-meta" id="ovUpdatedAt"></span>
           <button type="button" class="link-muted" id="btnOvRefresh" title="刷新">刷新</button>
         </div>
@@ -213,7 +219,7 @@
               <div class="kpi green"><div class="lab" id="ovLabCost">本月销售成本</div><div class="val" id="ovKpiCost">—</div><div class="sub" id="ovMomCost">月环比 —</div></div>
               <div class="kpi orange"><div class="lab" id="ovLabExpense">本月费用</div><div class="val" id="ovKpiExpense">—</div><div class="sub" id="ovMomExpense">月环比 —</div></div>
             </div>
-            <p id="ovParityHint" style="margin:10px 0 0;font-size:12px;color:#64748b"></p>
+            <p id="ovParityHint" class="gjp-dev-only" style="margin:10px 0 0;font-size:12px;color:#64748b;display:none"></p>
           </div>
 
           <div class="card">
@@ -432,6 +438,12 @@
           <button type="button" class="btn-blue" id="btnAddPost">＋ 添加新岗位</button>
           <button type="button" class="btn-ghost" id="btnOpsRefresh">刷新</button>
         </div>
+        <div class="card" id="aiAgentsBox" style="margin:10px 0;padding:12px">
+          <div style="font-weight:600;margin-bottom:6px">AI 管理员（本机服务账号）</div>
+          <div id="aiAgentsList" class="muted" style="font-size:13px">加载中…</div>
+          <div style="font-weight:600;margin:12px 0 6px">AI 施工日志（谁修了什么）</div>
+          <div id="aiWorklogList" style="max-height:240px;overflow:auto;font-size:13px"></div>
+        </div>
         <div class="ops-cards" id="opsCards"></div>
       </section>
 
@@ -478,10 +490,12 @@
         </div>
       </div>
 
-        <div class="modal-card" style="width:min(520px,100%)">
+      <!-- 业务员编辑弹窗（居中遮罩，默认隐藏） -->
+      <div class="modal-mask" id="spEditMask" style="display:none" aria-hidden="true">
+        <div class="modal-card sp-edit-modal">
           <div class="modal-hd">
             <strong id="spEditTitle">业务员</strong>
-            <button type="button" class="icon-btn" id="btnSpEditClose">✕</button>
+            <button type="button" class="icon-btn" id="btnSpEditClose" aria-label="关闭">✕</button>
           </div>
           <div class="sp-edit-grid">
             <label>编号 <input id="spCode" maxlength="32" placeholder="如 001"/></label>
@@ -497,7 +511,7 @@
             <label>ID卡 <input id="spIdCard" maxlength="64" placeholder="未绑定可留空"/></label>
           </div>
           <input type="hidden" id="spEditId"/>
-          <div class="toolbar" style="justify-content:flex-end;margin-top:14px;gap:8px">
+          <div class="modal-ft">
             <button type="button" class="btn-ghost" id="btnSpEditCancel">取消</button>
             <button type="button" class="btn-blue" id="btnSpEditSave">保存</button>
           </div>
@@ -629,13 +643,113 @@
 
       <!-- 单据列表 -->
       <section class="panel panel-fill-list" id="panelDocs" data-key="docs">
-        <div class="toolbar">
+        <div class="toolbar docs-toolbar-main" id="docsToolbarMain">
           <strong id="docsTitle">单据</strong>
           <button type="button" class="btn-red" id="btnNewDoc" style="display:none">＋ 新增</button>
           <div class="status-chips" id="docsStatusChips" aria-label="状态筛选">
-            <!-- 由 syncDocsStatusChips 按单据类型渲染管家婆同款选项卡 -->
+            <!-- 非订单：状态芯片；订单：状态进高级查询 -->
           </div>
-          <input type="search" id="docsQ" placeholder="搜单号 / 往来"/>
+          <input type="search" id="docsQ" placeholder="输入单号/客户/仓库/单据备注/商品备注…"/>
+          <button type="button" class="btn-adv-query" id="btnDocsAdv" style="display:none" title="展开/收起高级查询" aria-expanded="false">
+            <span id="btnDocsAdvLabel">高级查询</span>
+            <span class="adv-tri" id="btnDocsAdvTri" aria-hidden="true">▼</span>
+          </button>
+        </div>
+        <!-- 管家婆：销售/进货订单 · 高级查询面板（默认收起） -->
+        <div class="docs-adv-panel" id="docsAdvPanel" hidden>
+          <div class="docs-adv-row">
+            <label>业务日期</label>
+            <div class="docs-adv-dates" data-adv-date="biz">
+              <input type="date" id="advBizD0"/><span>至</span><input type="date" id="advBizD1"/>
+              <div class="docs-adv-quick" data-for="biz">
+                <button type="button" data-q="all">全部</button>
+                <button type="button" data-q="today">今天</button>
+                <button type="button" data-q="yesterday">昨天</button>
+                <button type="button" data-q="week">本周</button>
+                <button type="button" data-q="month">本月</button>
+                <button type="button" data-q="quarter">本季</button>
+                <button type="button" data-q="year">本年</button>
+              </div>
+            </div>
+          </div>
+          <div class="docs-adv-row">
+            <label>过账日期</label>
+            <div class="docs-adv-dates" data-adv-date="post">
+              <input type="date" id="advPostD0"/><span>至</span><input type="date" id="advPostD1"/>
+              <div class="docs-adv-quick" data-for="post">
+                <button type="button" data-q="all">全部</button>
+                <button type="button" data-q="today">今天</button>
+                <button type="button" data-q="yesterday">昨天</button>
+                <button type="button" data-q="week">本周</button>
+                <button type="button" data-q="month">本月</button>
+                <button type="button" data-q="quarter">本季</button>
+                <button type="button" data-q="year">本年</button>
+              </div>
+            </div>
+          </div>
+          <div class="docs-adv-row">
+            <label>最后修改日期</label>
+            <div class="docs-adv-dates" data-adv-date="mod">
+              <input type="date" id="advModD0"/><span>至</span><input type="date" id="advModD1"/>
+              <div class="docs-adv-quick" data-for="mod">
+                <button type="button" data-q="all">全部</button>
+                <button type="button" data-q="today">今天</button>
+                <button type="button" data-q="yesterday">昨天</button>
+                <button type="button" data-q="week">本周</button>
+                <button type="button" data-q="month">本月</button>
+                <button type="button" data-q="quarter">本季</button>
+                <button type="button" data-q="year">本年</button>
+              </div>
+            </div>
+          </div>
+          <div class="docs-adv-row">
+            <label>制单日期</label>
+            <div class="docs-adv-dates" data-adv-date="make">
+              <input type="date" id="advMakeD0"/><span>至</span><input type="date" id="advMakeD1"/>
+              <div class="docs-adv-quick" data-for="make">
+                <button type="button" data-q="all">全部</button>
+                <button type="button" data-q="today">今天</button>
+                <button type="button" data-q="yesterday">昨天</button>
+                <button type="button" data-q="week">本周</button>
+                <button type="button" data-q="month">本月</button>
+                <button type="button" data-q="quarter">本季</button>
+                <button type="button" data-q="year">本年</button>
+              </div>
+            </div>
+          </div>
+          <div class="docs-adv-grid">
+            <label id="advPartnerLab">客户</label>
+            <input type="text" id="advPartner" placeholder="客户名称" autocomplete="off"/>
+            <label id="advWhLab">出库仓库</label>
+            <input type="text" id="advWarehouse" placeholder="仓库" list="advWhList" autocomplete="off"/>
+            <datalist id="advWhList"></datalist>
+            <label>商品</label>
+            <input type="text" id="advProduct" placeholder="货号/品名" autocomplete="off"/>
+            <label>业务员</label>
+            <input type="text" id="advSalesperson" placeholder="业务员" autocomplete="off"/>
+            <label>商品备注</label>
+            <input type="text" id="advProductRemark" placeholder="商品备注" autocomplete="off"/>
+            <label>单据备注</label>
+            <input type="text" id="advRemark" placeholder="单据备注" autocomplete="off"/>
+          </div>
+          <div class="docs-adv-checks">
+            <span class="docs-adv-check-lab">单据状态</span>
+            <label><input type="checkbox" name="advSt" value="draft"/> 草稿</label>
+            <label><input type="checkbox" name="advSt" value="confirmed"/> 已过账</label>
+            <label><input type="checkbox" name="advSt" value="partial"/> 部分调用</label>
+            <label><input type="checkbox" name="advSt" value="done"/> 已完成</label>
+          </div>
+          <div class="docs-adv-checks">
+            <span class="docs-adv-check-lab">单据来源</span>
+            <label><input type="checkbox" name="advSrc" value="manual" checked/> 手工开单</label>
+            <label><input type="checkbox" name="advSrc" value="mall" checked/> 微商城下单</label>
+          </div>
+          <div class="docs-adv-actions">
+            <button type="button" class="btn-red" id="btnDocsAdvFilter">筛选</button>
+            <button type="button" class="btn-ghost" id="btnDocsAdvReset">重置</button>
+          </div>
+        </div>
+        <div class="toolbar docs-subbar" id="docsSubbar">
           <button type="button" class="btn-ghost" id="btnDocsPrintList" title="打印当前列表">打印列表</button>
           <button type="button" class="btn-ghost" id="btnDocsExportList" title="导出当前列表">导出列表</button>
           <button type="button" class="btn-red" id="btnDocsConvert" style="display:none">进货订单转进货单</button>
@@ -881,6 +995,7 @@
   let docsType = '';
   let docsStatus = '';
   let docsLabel = '全部单据';
+  let docsAdvOpen = false;
   let docsTag = ''; // 业务标签：[调价]/[拆装]/[成本调整]/[分量盘点]
   let docsBizLabel = ''; // 开单标题覆盖（调价单/拆装单等）
   let openTabs = [{ key: 'home', title: '我的工作台' }];
@@ -4012,20 +4127,236 @@
   function syncDocsStatusChips() {
     const box = $('docsStatusChips');
     if (!box) return;
-    const st = docsStatus || '';
-    // 订单四态：草稿 → 已过账 → 部分调用 → 已完成（对齐管家婆高级查询）
     const orderLike = ['so', 'po'].includes(docsType);
-    const chips = orderLike
-      ? [
-          ['', '全部'], ['draft', '草稿'], ['confirmed', '已过账'],
-          ['partial', '部分调用'], ['done', '已完成'],
-        ]
-      : [
-          ['', '全部'], ['draft', '草稿'], ['confirmed', '已过账'], ['void', '已作废'],
-        ];
+    // 订单：状态进高级查询面板；其它单据仍用顶栏芯片
+    if (orderLike) {
+      box.style.display = 'none';
+      box.innerHTML = '';
+      return;
+    }
+    box.style.display = '';
+    const st = docsStatus || '';
+    const chips = [
+      ['', '全部'], ['draft', '草稿'], ['confirmed', '已过账'], ['void', '已作废'],
+    ];
     box.innerHTML = chips.map(([v, lab]) =>
       `<button type="button" class="chip${(v || '') === st ? ' on' : ''}" data-st="${v}">${lab}</button>`
     ).join('');
+  }
+
+  function isOrderDocsList() {
+    return docsType === 'so' || docsType === 'po';
+  }
+
+  function syncDocsAdvChrome() {
+    const order = isOrderDocsList();
+    const btn = $('btnDocsAdv');
+    const panel = $('docsAdvPanel');
+    if (btn) btn.style.display = order ? '' : 'none';
+    if (!order) {
+      docsAdvOpen = false;
+      if (panel) panel.hidden = true;
+      if (btn) {
+        btn.classList.remove('is-open');
+        btn.setAttribute('aria-expanded', 'false');
+      }
+      if ($('btnDocsAdvLabel')) $('btnDocsAdvLabel').textContent = '高级查询';
+      if ($('btnDocsAdvTri')) $('btnDocsAdvTri').textContent = '▼';
+      return;
+    }
+    // 销订=客户/出库仓；进订=供应商/入库仓
+    if ($('advPartnerLab')) $('advPartnerLab').textContent = docsType === 'po' ? '供应商' : '客户';
+    if ($('advWhLab')) $('advWhLab').textContent = docsType === 'po' ? '入库仓库' : '出库仓库';
+    if ($('advPartner')) $('advPartner').placeholder = docsType === 'po' ? '供应商名称' : '客户名称';
+    if ($('docsQ')) {
+      $('docsQ').placeholder = docsType === 'po'
+        ? '输入单号/供应商/仓库/单据备注/商品备注…'
+        : '输入单号/客户/仓库/单据备注/商品备注…';
+    }
+    setDocsAdvOpen(docsAdvOpen);
+    fillAdvWarehouseList().catch(() => {});
+  }
+
+  function setDocsAdvOpen(open) {
+    docsAdvOpen = !!open;
+    const btn = $('btnDocsAdv');
+    const panel = $('docsAdvPanel');
+    if (panel) panel.hidden = !docsAdvOpen;
+    if (btn) {
+      btn.classList.toggle('is-open', docsAdvOpen);
+      btn.setAttribute('aria-expanded', docsAdvOpen ? 'true' : 'false');
+    }
+    if ($('btnDocsAdvLabel')) $('btnDocsAdvLabel').textContent = docsAdvOpen ? '收起' : '高级查询';
+    if ($('btnDocsAdvTri')) $('btnDocsAdvTri').textContent = docsAdvOpen ? '▲' : '▼';
+  }
+
+  function toggleDocsAdv() {
+    if (!isOrderDocsList()) return;
+    setDocsAdvOpen(!docsAdvOpen);
+  }
+
+  function _pad2(n) { return String(n).padStart(2, '0'); }
+  function _ymd(d) {
+    return d.getFullYear() + '-' + _pad2(d.getMonth() + 1) + '-' + _pad2(d.getDate());
+  }
+
+  function advDateRangeQuick(kind) {
+    const now = new Date();
+    const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (kind === 'all' || !kind) return { d0: '', d1: '' };
+    if (kind === 'today') return { d0: _ymd(today0), d1: _ymd(today0) };
+    if (kind === 'yesterday') {
+      const y = new Date(today0); y.setDate(y.getDate() - 1);
+      return { d0: _ymd(y), d1: _ymd(y) };
+    }
+    if (kind === 'week') {
+      const dow = (today0.getDay() + 6) % 7; // Mon=0
+      const start = new Date(today0); start.setDate(start.getDate() - dow);
+      return { d0: _ymd(start), d1: _ymd(today0) };
+    }
+    if (kind === 'month') {
+      const start = new Date(today0.getFullYear(), today0.getMonth(), 1);
+      return { d0: _ymd(start), d1: _ymd(today0) };
+    }
+    if (kind === 'quarter') {
+      const q = Math.floor(today0.getMonth() / 3) * 3;
+      const start = new Date(today0.getFullYear(), q, 1);
+      return { d0: _ymd(start), d1: _ymd(today0) };
+    }
+    if (kind === 'year') {
+      const start = new Date(today0.getFullYear(), 0, 1);
+      return { d0: _ymd(start), d1: _ymd(today0) };
+    }
+    return { d0: '', d1: '' };
+  }
+
+  function applyAdvDateQuick(forKey, kind, btnEl) {
+    const map = {
+      biz: ['advBizD0', 'advBizD1'],
+      post: ['advPostD0', 'advPostD1'],
+      mod: ['advModD0', 'advModD1'],
+      make: ['advMakeD0', 'advMakeD1'],
+    };
+    const ids = map[forKey];
+    if (!ids) return;
+    const { d0, d1 } = advDateRangeQuick(kind);
+    if ($(ids[0])) $(ids[0]).value = d0;
+    if ($(ids[1])) $(ids[1]).value = d1;
+    const box = btnEl && btnEl.closest('.docs-adv-quick');
+    if (box) {
+      box.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btnEl));
+    }
+  }
+
+  function resetDocsAdvForm() {
+    ['advBizD0','advBizD1','advPostD0','advPostD1','advModD0','advModD1','advMakeD0','advMakeD1',
+     'advPartner','advWarehouse','advProduct','advSalesperson','advProductRemark','advRemark'].forEach((id) => {
+      if ($(id)) $(id).value = '';
+    });
+    document.querySelectorAll('#docsAdvPanel input[name="advSt"]').forEach((el) => { el.checked = false; });
+    document.querySelectorAll('#docsAdvPanel input[name="advSrc"]').forEach((el) => { el.checked = true; });
+    document.querySelectorAll('#docsAdvPanel .docs-adv-quick').forEach((box) => {
+      box.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.q === 'all'));
+    });
+    docsStatus = '';
+  }
+
+  function readDocsAdvFilters() {
+    const checked = (name) =>
+      Array.from(document.querySelectorAll(`#docsAdvPanel input[name="${name}"]:checked`)).map((el) => el.value);
+    return {
+      bizD0: ($('advBizD0') && $('advBizD0').value) || '',
+      bizD1: ($('advBizD1') && $('advBizD1').value) || '',
+      postD0: ($('advPostD0') && $('advPostD0').value) || '',
+      postD1: ($('advPostD1') && $('advPostD1').value) || '',
+      modD0: ($('advModD0') && $('advModD0').value) || '',
+      modD1: ($('advModD1') && $('advModD1').value) || '',
+      makeD0: ($('advMakeD0') && $('advMakeD0').value) || '',
+      makeD1: ($('advMakeD1') && $('advMakeD1').value) || '',
+      partner: (($('advPartner') && $('advPartner').value) || '').trim(),
+      warehouse: (($('advWarehouse') && $('advWarehouse').value) || '').trim(),
+      product: (($('advProduct') && $('advProduct').value) || '').trim(),
+      salesperson: (($('advSalesperson') && $('advSalesperson').value) || '').trim(),
+      productRemark: (($('advProductRemark') && $('advProductRemark').value) || '').trim(),
+      remark: (($('advRemark') && $('advRemark').value) || '').trim(),
+      statuses: checked('advSt'),
+      sources: checked('advSrc'),
+    };
+  }
+
+  function _dateOnly(v) {
+    const s = String(v || '').trim();
+    if (!s) return '';
+    return s.slice(0, 10);
+  }
+
+  function _inDateRange(val, d0, d1) {
+    if (!d0 && !d1) return true;
+    const d = _dateOnly(val);
+    if (!d) return false;
+    if (d0 && d < d0) return false;
+    if (d1 && d > d1) return false;
+    return true;
+  }
+
+  function filterDocsByAdv(rows, f) {
+    if (!f) return rows;
+    const allSt = ['draft', 'confirmed', 'partial', 'done'];
+    const stSet = new Set(f.statuses || []);
+    const useSt = stSet.size > 0 && stSet.size < allSt.size;
+    const src = new Set(f.sources || []);
+    const useSrc = src.size > 0 && src.size < 2;
+    const pl = (f.partner || '').toLowerCase();
+    const wh = (f.warehouse || '').toLowerCase();
+    const sp = (f.salesperson || '').toLowerCase();
+    const rm = (f.remark || '').toLowerCase();
+    const prm = (f.productRemark || '').toLowerCase();
+    const prod = (f.product || '').toLowerCase();
+    return (rows || []).filter((r) => {
+      if (!_inDateRange(r.doc_date, f.bizD0, f.bizD1)) return false;
+      if (!_inDateRange(r.confirmed_at || '', f.postD0, f.postD1)) return false;
+      // 无独立「最后修改」字段时：过账日优先，否则制单日
+      const modAt = r.confirmed_at || r.created_at || '';
+      if (!_inDateRange(modAt, f.modD0, f.modD1)) return false;
+      if (!_inDateRange(r.created_at || '', f.makeD0, f.makeD1)) return false;
+      if (pl && !String(r.partner_name || '').toLowerCase().includes(pl)) return false;
+      if (wh && !String(r.warehouse || '').toLowerCase().includes(wh)) return false;
+      const salesman = String(r.salesperson || r.salesman || r.created_by || '').toLowerCase();
+      if (sp && !salesman.includes(sp)) return false;
+      const remark = String(r.remark || '').toLowerCase();
+      if (rm && !remark.includes(rm)) return false;
+      if (prm && !remark.includes(prm)) return false;
+      // 商品：列表行若带 product_hint / 否则备注里碰一下；API 另有 product 参数
+      if (prod) {
+        const hint = String(r.product_hint || r.sku_hint || '').toLowerCase();
+        if (hint) {
+          if (!hint.includes(prod)) return false;
+        } else if (!remark.includes(prod)) {
+          // 无明细提示时不误杀：交给 API product 过滤；此处放行
+        }
+      }
+      if (useSt) {
+        const phase = orderListPhase(r);
+        const key = phase === 'posted' ? 'confirmed' : phase;
+        if (!stSet.has(key)) return false;
+      }
+      if (useSrc) {
+        const isMall = /微商城|商城下单|mall/i.test(String(r.remark || '')) || String(r.source || '') === 'mall';
+        if (isMall && !src.has('mall')) return false;
+        if (!isMall && !src.has('manual')) return false;
+      }
+      return true;
+    });
+  }
+
+  async function fillAdvWarehouseList() {
+    const dl = $('advWhList');
+    if (!dl) return;
+    try {
+      const j = await api('/api/erp/warehouses');
+      const names = (j.rows || []).map((r) => r.name || r).filter(Boolean);
+      dl.innerHTML = names.map((n) => `<option value="${String(n).replace(/"/g, '&quot;')}"></option>`).join('');
+    } catch (_) { /* ignore */ }
   }
 
   function applyDocsCtx(ctx) {
@@ -5258,13 +5589,13 @@
     const mid = aux.find((u) => /盘|包|袋|R|D/i.test(u.unit_name || ''));
     if (box && mid) {
       const packs = Number(box.rate) / Number(mid.rate);
-      const midName = /盘/.test(mid.unit_name) ? '盘' : (/包|袋/.test(mid.unit_name) ? '包' : String(mid.unit_name || '包'));
+      const midName = /盘/.test(mid.unit_name) ? '盘' : (/袋/.test(mid.unit_name) ? '袋' : String(mid.unit_name || '袋'));
       const packsLab = Number.isInteger(packs) ? packs : (Math.round(packs * 100) / 100);
       return `比例提示：箱/${midName}/${baseLab} = <b>1 / ${packsLab} / ${fmtUnitRate(box.rate)}</b>（库存与成本一律按「${baseLab}」）`;
     }
     if (box) return `比例提示：箱/${baseLab} = <b>1 / ${fmtUnitRate(box.rate)}</b>`;
     if (mid) {
-      const midName = /盘/.test(mid.unit_name) ? '盘' : (/包|袋/.test(mid.unit_name) ? '包' : String(mid.unit_name || '包'));
+      const midName = /盘/.test(mid.unit_name) ? '盘' : (/袋/.test(mid.unit_name) ? '袋' : String(mid.unit_name || '袋'));
       return `比例提示：${midName}/${baseLab} = <b>1 / ${fmtUnitRate(mid.rate)}</b>`;
     }
     return '';
@@ -5303,7 +5634,7 @@
   }
 
   function unitNameSelectHtml(i, cur) {
-    const curN = String(cur || '包').trim() || '包';
+    const curN = String(cur || '袋').trim() || '袋';
     const safe = curN.replace(/"/g, '&quot;');
     // 固定窄输入 + 共用 datalist：避免原生 select 过宽、右侧箭头参差
     return `<input data-u-name="${i}" class="ge-uc-name" type="text" maxlength="4" list="geUnitNameList" value="${safe}" title="辅助单位" autocomplete="off"/>`;
@@ -5729,6 +6060,30 @@
       $('opsBanner').textContent = j.banner
         || (`用户数：${j.user_count || 0}，启用：${j.enabled_count || 0}（同一账号可在电脑端、手机端、Pad、POS 端登录）`);
     }
+    const aiBox = $('aiAgentsList');
+    if (aiBox) {
+      const agents = j.ai_agents || [];
+      aiBox.innerHTML = agents.length
+        ? agents.map((a) =>
+            `<div><code>${a.account || ''}</code> · <b>${a.name || ''}</b> · ${a.role_post || ''} · ${a.remark || ''}</div>`
+          ).join('')
+        : '<div class="muted">尚未开通 AI 账号（跑 scripts/seed_ai_agent_operators.py）</div>';
+    }
+    const logBox = $('aiWorklogList');
+    if (logBox) {
+      const rows = j.agent_worklog || [];
+      logBox.innerHTML = rows.length
+        ? rows.map((r) =>
+            `<div style="padding:4px 0;border-bottom:1px solid #eee">`
+            + `<span class="muted">${r.at || ''}</span> `
+            + `<b>${r.agent || ''}</b> `
+            + `${r.title || ''}`
+            + (r.area ? ` <span class="muted">[${r.area}]</span>` : '')
+            + (r.detail ? `<div class="muted" style="margin-top:2px">${r.detail}</div>` : '')
+            + `</div>`
+          ).join('')
+        : '<div class="muted">暂无施工记录</div>';
+    }
     const box = $('opsCards');
     if (!box) return;
     box.innerHTML = '';
@@ -5744,10 +6099,11 @@
       const rows = members.map((m, i) => {
         const titles = (m.titles || []).join('、');
         const acc = m.account || '';
-        return `<div class="ops-member">
+        const isAi = String(m.name || '').startsWith('AI·') || String(acc).startsWith('agent-');
+        return `<div class="ops-member"${isAi ? ' style="background:#f7fbff"' : ''}>
           <span class="ops-idx">${i + 1}</span>
           <span class="ops-acc" title="登录账号">${acc}</span>
-          <span class="ops-name" title="${titles}">${m.name || ''}${m.enabled === false ? '（停用）' : ''}</span>
+          <span class="ops-name" title="${titles}">${m.name || ''}${m.enabled === false ? '（停用）' : ''}${isAi ? ' ·AI' : ''}</span>
           <span class="ops-acts">
             <button type="button" class="link-muted" disabled title="试用期未开启独立密码">重置密码</button>
             <button type="button" class="link-muted btn-op-view" data-account="${acc}">查看</button>
@@ -6258,6 +6614,7 @@
       bn.textContent = '＋ 新增' + String(nm).replace(/列表$|统计$/g, '');
     }
     syncDocsStatusChips();
+    syncDocsAdvChrome();
     // 同步当前页签上下文（状态筛选后仍保留）
     if (String(activeTab || '').startsWith('docs:') && tabCtx[activeTab]) {
       tabCtx[activeTab].status = docsStatus || '';
@@ -6265,11 +6622,26 @@
       tabCtx[activeTab].tag = docsTag || '';
     }
     const q = $('docsQ').value.trim();
-    let url = '/api/erp/docs?limit=200';
+    const orderLike = isOrderDocsList();
+    const adv = orderLike ? readDocsAdvFilters() : null;
+    let url = '/api/erp/docs?limit=' + (orderLike ? '500' : '200');
     if (docsType) url += '&type=' + encodeURIComponent(docsType);
-    if (docsStatus) url += '&status=' + encodeURIComponent(docsStatus);
+    // 订单高级查询多状态在前端筛；单状态/非订单仍走 API
+    if (!orderLike && docsStatus) url += '&status=' + encodeURIComponent(docsStatus);
+    else if (orderLike && adv && adv.statuses.length === 1) {
+      url += '&status=' + encodeURIComponent(adv.statuses[0]);
+    }
     if (docsTag) url += '&q=' + encodeURIComponent(docsTag);
     else if (q) url += '&q=' + encodeURIComponent(q);
+    if (adv) {
+      if (adv.bizD0) url += '&d0=' + encodeURIComponent(adv.bizD0);
+      if (adv.bizD1) url += '&d1=' + encodeURIComponent(adv.bizD1);
+      if (adv.partner) url += '&partner=' + encodeURIComponent(adv.partner);
+      if (adv.warehouse) url += '&warehouse=' + encodeURIComponent(adv.warehouse);
+      if (adv.salesperson) url += '&salesperson=' + encodeURIComponent(adv.salesperson);
+      if (adv.product) url += '&product=' + encodeURIComponent(adv.product);
+      if (adv.remark) url += '&remark=' + encodeURIComponent(adv.remark);
+    }
     const j = await api(url);
     let rows = j.rows || [];
     if (docsTag && q) {
@@ -6278,8 +6650,10 @@
         String(r.doc_no || '').toLowerCase().includes(ql)
         || String(r.partner_name || '').toLowerCase().includes(ql)
         || String(r.remark || '').toLowerCase().includes(ql)
+        || String(r.warehouse || '').toLowerCase().includes(ql)
       );
     }
+    if (adv) rows = filterDocsByAdv(rows, adv);
     fmtDocsRows(rows, $('docsTable').querySelector('tbody'), { fullOps: true, docType: docsType });
     const cv = $('btnDocsConvert');
     if (cv) {
@@ -8888,6 +9262,31 @@
   });
   $('docsQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadDocs(); });
   $('btnDocsRefresh').onclick = () => loadDocs();
+  if ($('btnDocsAdv')) $('btnDocsAdv').onclick = () => toggleDocsAdv();
+  if ($('btnDocsAdvFilter')) $('btnDocsAdvFilter').onclick = () => loadDocs().catch((e) => toast(e.message || '筛选失败', 'err'));
+  if ($('btnDocsAdvReset')) {
+    $('btnDocsAdvReset').onclick = () => {
+      resetDocsAdvForm();
+      loadDocs().catch((e) => toast(e.message || '重置失败', 'err'));
+    };
+  }
+  if ($('docsAdvPanel')) {
+    $('docsAdvPanel').addEventListener('click', (e) => {
+      const b = e.target.closest('.docs-adv-quick button[data-q]');
+      if (!b) return;
+      const box = b.closest('.docs-adv-quick');
+      const forKey = (box && box.dataset.for) || '';
+      applyAdvDateQuick(forKey, b.dataset.q || 'all', b);
+    });
+  }
+  if ($('docsStatusChips')) {
+    $('docsStatusChips').addEventListener('click', (e) => {
+      const b = e.target.closest('button.chip[data-st]');
+      if (!b) return;
+      docsStatus = b.dataset.st || '';
+      loadDocs().catch((err) => toast(err.message || '加载失败', 'err'));
+    });
+  }
   if ($('btnNewDoc')) $('btnNewDoc').onclick = () => openNewDoc(docsType);
   if ($('btnDocNewBack')) $('btnDocNewBack').onclick = () => { showTab('docs'); loadDocs(); };
   if ($('btnDnAddLine')) $('btnDnAddLine').onclick = () => dnAddLine();

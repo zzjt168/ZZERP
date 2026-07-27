@@ -32,9 +32,9 @@ def test_warehouse_can_ship_and_receive():
 
 
 def test_purchase_cannot_receive():
-    # 饶小川 = 采购部经理
-    assert can_write_doc("饶小川", "po")
-    assert not can_write_doc("饶小川", "inbound")
+    # 周加余 = 当前任职表中的采购部经理（饶小川现为财务部）
+    assert can_write_doc("周加余", "po")
+    assert not can_write_doc("周加余", "inbound")
 
 
 def test_peixiangjing_sales_plus_warehouse():

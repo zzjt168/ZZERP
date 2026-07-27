@@ -289,6 +289,20 @@ def set_session(cfg: dict[str, Any], person_name: str) -> dict[str, Any]:
 
 
 def known_users() -> list[str]:
+    """可登录姓名：优先操作员名册（含 AI·IT），回退任职表。"""
+    try:
+        from .config import load_config
+        from .operators_store import OperatorsStore
+
+        names = [
+            str(r.get("name") or "").strip()
+            for r in OperatorsStore(cfg=load_config()).list_operators(include_disabled=False)
+            if r.get("enabled", True) and str(r.get("name") or "").strip()
+        ]
+        if names:
+            return sorted(set(names))
+    except Exception:  # noqa: BLE001
+        pass
     return sorted(APPOINTMENTS.keys())
 
 

@@ -358,10 +358,19 @@ def handle_erp_get(
         if dtype and not multi and dtype not in DOC_TYPES:
             return {"ok": False, "error": f"未知单据类型 {dtype}"}
         status = _q1(query, "status", "") or None
+        d0 = _q1(query, "d0", "") or None
+        d1 = _q1(query, "d1", "") or None
         rows = _store(cfg).list_documents(
             dtype or None,
             limit=int(_q1(query, "limit", "200") or 200),
             status=status,
+            d0=d0,
+            d1=d1,
+            partner=_q1(query, "partner", "") or None,
+            warehouse=_q1(query, "warehouse", "") or None,
+            salesperson=_q1(query, "salesperson", "") or None,
+            product=_q1(query, "product", "") or None,
+            remark=_q1(query, "remark", "") or None,
         )
         q = _q1(query, "q").strip().lower()
         if q:
@@ -371,6 +380,8 @@ def handle_erp_get(
                 if q in str(r.get("doc_no") or "").lower()
                 or q in str(r.get("partner_name") or "").lower()
                 or q in str(r.get("remark") or "").lower()
+                or q in str(r.get("warehouse") or "").lower()
+                or q in str(r.get("product_hint") or "").lower()
             ]
         if dtype == "other_io":
             label = "其他出入库"
@@ -417,17 +428,37 @@ def handle_erp_get(
         return {"ok": True, "rows": rows, "count": len(rows), "user": user}
 
     if path == "/api/erp/operators":
+        from .agent_worklog import is_ai_operator_name, list_worklog
         from .erp_rbac import has_perm, operators_board, session_rbac
+        from .operators_store import OperatorsStore
 
         board = operators_board()
+        ai_ops = [
+            r
+            for r in OperatorsStore(cfg=cfg).list_operators()
+            if is_ai_operator_name(str(r.get("name") or ""))
+            or str(r.get("account") or "").startswith("agent-")
+        ]
         return {
             "ok": True,
             **board,
+            "ai_agents": ai_ops,
+            "agent_worklog": list_worklog(cfg, limit=40),
             "can_manage": has_perm(user, "erp.operators"),
-            "iron": "操作员账号唯一（英文/数字）；分权仅老板岗可管",
+            "iron": "操作员账号唯一（英文/数字）；分权仅老板岗可管；AI 账号以 AI· 开头",
             "user": user,
             **session_rbac(user),
         }
+
+    if path == "/api/erp/agent_worklog":
+        from .agent_worklog import list_worklog
+
+        limit = 80
+        try:
+            limit = int(_q1(query, "limit") or "80")
+        except Exception:  # noqa: BLE001
+            limit = 80
+        return {"ok": True, "rows": list_worklog(cfg, limit=limit), "user": user}
 
     if path.startswith("/api/erp/operators/") and not path.endswith("/permissions"):
         from .erp_rbac import has_perm
@@ -1533,6 +1564,22 @@ def handle_erp_post(
             ensure_password_store(cfg)
             return {"ok": True, "operator": row, "user": user}
         except (ValueError, KeyError) as e:
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/agent_worklog":
+        from .agent_worklog import append_worklog
+
+        try:
+            row = append_worklog(
+                agent=str(body.get("agent") or user or ""),
+                title=str(body.get("title") or ""),
+                detail=str(body.get("detail") or ""),
+                area=str(body.get("area") or ""),
+                status=str(body.get("status") or "done"),
+                cfg=cfg,
+            )
+            return {"ok": True, "row": row, "user": user}
+        except ValueError as e:
             return {"ok": False, "error": str(e)}
 
     if path.startswith("/api/erp/posts/") and path.endswith("/permissions"):

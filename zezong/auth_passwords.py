@@ -40,6 +40,13 @@ DEFAULT_PLAIN: dict[str, str] = {
 FALLBACK_PLAIN = "zezong2026"
 
 
+def _initial_password(person_name: str) -> str:
+    """高权限 AI 操作员必须使用随机初始口令，真人保留现行交接规则。"""
+    if (person_name or "").strip().startswith("AI·"):
+        return secrets.token_urlsafe(18)
+    return DEFAULT_PLAIN.get(person_name) or FALLBACK_PLAIN
+
+
 def passwords_enabled(cfg: dict[str, Any] | None = None) -> bool:
     """是否启用登录密码。默认关闭（试用期）；成熟后把 access.require_password=true。"""
     access = (cfg or {}).get("access") or {}
@@ -101,7 +108,7 @@ def ensure_password_store(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     for name in known_users():
         if name in hashes and hashes[name]:
             continue
-        plain = DEFAULT_PLAIN.get(name) or FALLBACK_PLAIN
+        plain = _initial_password(name)
         hashes[name] = _hash(plain, salt)
         seeded_plain[name] = plain
         created_new = True
@@ -167,6 +174,6 @@ def set_password(person_name: str, new_password: str, cfg: dict[str, Any] | None
 
 def reset_password_to_default(person_name: str, cfg: dict[str, Any] | None = None) -> str:
     """管理员重置为默认规则口令，返回明文供当面告知。"""
-    plain = DEFAULT_PLAIN.get(person_name) or FALLBACK_PLAIN
+    plain = _initial_password(person_name)
     set_password(person_name, plain, cfg)
     return plain

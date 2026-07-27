@@ -7,7 +7,7 @@
 > **实现仓库**：`/Users/admin/AI_Workspace/zezong-zhiguan`（GitHub：`zzjt168/ZZERP`）  
 > **资料库（不进 Git）**：`config.json` → `data_hub`（本机：`/Users/admin/ai-hq/泽众人效管理系统/`）  
 > **维护节奏**：**每日维护**（有改动就当天写进本文；无改动也在当日结束前核对文首日期与 §7）  
-> **最近修订**：2026-07-27（沃克 P0 六页结构重写：资产负债/现金/销售明细/进货分析/客户分析/超期单据）
+> **最近修订**：2026-07-27（Codex 停租冲刺：43/43 冒烟全绿、超期应收应付 FIFO 核销、网页实机验收、全测 41 通过）
 
 本文是**可执行技术手册**：战略路径来自底稿，细节以本仓库真实代码与当日落地为准。  
 「还不能停租」的尺子见 `docs/REPLACE_READY_GATE.md`。  
@@ -609,6 +609,33 @@ RPA 怕改版、秒级慢；协议层毫秒级、可批灌。405 时再用浏览
 | 自动任务 | LaunchAgent `com.zezong.cutover3day.absorb` 每天 **10:00 / 22:00**；`gjp-auto-sync` 冲刺期已卸避免抢库 |
 | 会话 | CDP 读 `sessionStorage.loginInfo` → 必须落盘 **`JWTModelToken`**（`jwtToken` 会 RetCode -1）；`auth_from_cdp` 已按此修 |
 | 注意 | 跳过慢 Excel；**勿开** `do_refresh_states=True`（全量订单状态刷新易 98% CPU 卡死） |
+
+### 2026-07-27 · 本机 AI = 公司 IT 部（操作员账号）
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| 口径 | **Cursor 总指挥**；其余协助；一律先挂 **老板/CEO（owner）**，正规后再收权 |
+| 名册（11） | Cursor · Codex · QClaw · OpenClaw · Marvis · WorkBuddy · Hermes · Claude · Kodee · ChatGPT · oMLX |
+| 账号 | `agent-*` / 姓名 `AI·*`；施工日志 + 操作员页 |
+| **每日评比** | `python -m zezong.ai_daily_score` · 每晚 21:00 LaunchAgent `com.zezong.ai-daily-score` · 报告 `_系统/ai_daily_scores/latest.md` |
+| **调度** | `python scripts/ai_dispatch.py` · 任务包 `mailbox/inbox/{workbuddy,marvis,...}/` · 客观产出探测 `zezong/agent_activity.py`（日志/交付物/浏览器会话） |
+| 计分 | 在线15 + 能力30 + 今日贡献30 + 稳定15 + 好用10 + 协同10 = 100 |
+| 口令 | 首次/重置开通时为每个 AI 账号生成独立随机口令，仅写 `_系统/zezong_ai_agents.local.txt`（`0600`，勿进 Git）；禁止可猜默认口令 |
+| WorkBuddy | 沃克：今日产出 `GJP_PARITY_GAP_AUDIT.md` + `DEEP_COMPARE_REPORT.md`（10 页 deep 对拍）；后续回归审计 |
+| Marvis | 浏览器自动化：泽众/管家婆页面截图取证；定时任务（如 GitHub AI 热榜）；计入客观产出探测 |
+
+### 2026-07-27 · Codex 参与集成收尾
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| P0 报表兼容 | 新版销售排行、利润表、现金流、资产负债表保留旧 API 字段；旧库缺 `product_units` 或商品增强列时降级展示，不再 500 |
+| 排行口径 | 补回 `share_pct`，单商品样本占比为 100%；多单位/库存 19 列继续保留 |
+| 岗位回归 | 测试按当前任职表：周加余为采购经理；饶小川现为财务部，不再错误授予采购开单权限 |
+| AI 账号安全 | 移除仓库内固定 AI 明文默认口令；开通脚本用 `secrets.token_urlsafe(18)` 独立生成并只落本地资料库 |
+| 超期应收应付 | 原实现把“未结算金额”直接等于原单全额，回款后仍可能误报；已改为按往来方 **FIFO（最早单据优先）** 抵扣退货/收付款，并覆盖部分回款与结清回归 |
+| 停租冒烟 | 2026-07-27 20:22 实跑 **43/43 全绿**；沙箱 33/33，污染数据自动清除；备份 `zezong_erp.pre_codex_cutover_20260727_202222.db` |
+| 网页实机 | 以 `AI·Codex` 登录运行中 `:8765`，概况四卡、本月数据、报表飞出菜单、超期应收应付 8 列与 FIFO 提示均正常，浏览器控制台 0 error/warn |
+| 验证 | `compileall`、前端 JavaScript `node --check`、`pytest -q`（**41 passed**）、`GET /api/health`（`ok=true`） |
 
 ### 2026-07-27 · 一页纸复盘写入手册 + 销售分析修复
 
