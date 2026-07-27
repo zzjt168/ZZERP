@@ -723,6 +723,9 @@
             <div class="sa-table-hd" id="reportSaTableHd" style="display:none">
               <strong id="reportSaTableTitle">销售明细</strong>
               <div class="sa-table-hd-acts">
+                <label class="sa-check"><input type="checkbox" id="reportSaShowDraft" disabled /> 显示未开单数据</label>
+                <button type="button" class="btn-ghost sa-mini" id="btnSaExport">导出</button>
+                <button type="button" class="btn-ghost sa-mini" id="btnSaPrint">打印列表</button>
                 <span id="reportSaTableCount" class="sa-muted"></span>
               </div>
             </div>
@@ -731,6 +734,17 @@
                 <thead id="reportHead"></thead>
                 <tbody></tbody>
               </table>
+            </div>
+            <div class="sa-pager" id="reportSaPager" style="display:none">
+              <span id="reportSaPagerInfo">共 0 条</span>
+              <select id="reportSaPageSize" title="每页条数">
+                <option value="20">20条/页</option>
+                <option value="50" selected>50条/页</option>
+                <option value="100">100条/页</option>
+              </select>
+              <button type="button" class="btn-ghost sa-mini" id="btnSaPagePrev">上一页</button>
+              <span id="reportSaPageNum">1 / 1</span>
+              <button type="button" class="btn-ghost sa-mini" id="btnSaPageNext">下一页</button>
             </div>
           </div>
         </div>
@@ -839,8 +853,11 @@
   let reportSaDim = 'salesperson'; // 销售分析默认业务员（对齐管家婆高频用法）
   let reportSaFilterText = '';
   let reportSaRankMetric = 'sales_amt'; // sales_amt | qty | gross_profit
+  let reportSaPage = 1;
+  let reportSaPageSize = 50;
   let _reportSaRowsCache = [];
   let _reportSaTotalsCache = {};
+  let _reportSaPaintTable = null;
   let reportBorrowed = false;
   let _reportLoadSeq = 0;
 
@@ -2475,6 +2492,7 @@
     if ($('reportSaHint')) $('reportSaHint').style.display = 'none';
     if ($('reportSaRange')) $('reportSaRange').style.display = 'none';
     if ($('reportSaTableHd')) $('reportSaTableHd').style.display = 'none';
+    if ($('reportSaPager')) $('reportSaPager').style.display = 'none';
     if ($('reportSaTabs') && reportMode !== 'sales_analysis') $('reportSaTabs').style.display = 'none';
     if ($('reportRank') && reportMode !== 'sales_analysis') {
       $('reportRank').style.display = 'none';
@@ -2941,11 +2959,18 @@
           hint.style.display = 'none';
           hint.textContent = '';
         }
-        kpis.innerHTML = `
+        // 管家婆销售分析维度页不堆 KPI 四卡，概况才看汇总
+        if (dim === 'overview') {
+          kpis.style.display = '';
+          kpis.innerHTML = `
           <div class="sa-kpi"><div class="lab">实际销售</div><div class="val">${money(amt)}</div><div class="sub">${periodLabelZh(usePeriod)}</div></div>
           <div class="sa-kpi"><div class="lab">销售成本</div><div class="val">${money(cost)}</div><div class="sub">已净退货成本</div></div>
           <div class="sa-kpi sa-kpi--gross"><div class="lab">销售毛利</div><div class="val">${money(gross)}</div><div class="sub">毛利率 ${Number(margin || 0).toFixed(2)}%</div></div>
           <div class="sa-kpi"><div class="lab">销售笔数</div><div class="val">${Number(bills || 0).toLocaleString('zh-CN')}</div><div class="sub">退货 ${(k.return_count || 0)} 单</div></div>`;
+        } else {
+          kpis.style.display = 'none';
+          kpis.innerHTML = '';
+        }
 
         const titleMap = {
           overview: { rank: '本期热销排行榜', table: '销售趋势明细' },
@@ -3003,7 +3028,7 @@
                 <span class="sa-bar-i">${i + 1}</span>
                 <div class="sa-bar-name" title="${name}">${name}</div>
                 <div class="sa-bar-track"><div class="sa-bar-fill" style="width:${pct}%"></div></div>
-                <div class="sa-bar-amt">${fmtMetric(x.v, metric)}</div>
+                <div class="sa-bar-amt">${metric === 'qty' ? fmtMetric(x.v, metric) : ('¥' + fmtMetric(x.v, metric))}</div>
               </div>`;
             }).join('')}`;
           const metricsEl = $('reportSaRankMetrics');
@@ -3024,18 +3049,24 @@
                 const blob = [r.name, r.salesperson, r.partner_name, r.product_name, r.sku].join(' ').toLowerCase();
                 return blob.includes(q);
               })
-            : rows;
+            : rows.slice();
+          const pageSize = Math.max(1, Number(reportSaPageSize) || 50);
+          const pages = Math.max(1, Math.ceil(filtered.length / pageSize) || 1);
+          if (reportSaPage > pages) reportSaPage = pages;
+          if (reportSaPage < 1) reportSaPage = 1;
+          const start = (reportSaPage - 1) * pageSize;
+          const pageRows = filtered.slice(start, start + pageSize);
+
           if ($('reportSaTableCount')) {
-            $('reportSaTableCount').textContent = filtered.length ? `共 ${filtered.length} 条` : '';
+            $('reportSaTableCount').textContent = '';
           }
-          if (dim === 'salesperson') {
-            head.innerHTML = '<tr><th>#</th><th>业务员</th><th>销售笔数</th><th>实际销售数量</th><th>实际销售金额(元)</th><th>销售金额(元)</th><th>退货金额(元)</th><th>销售毛利(元)</th><th>占比</th><th>操作</th></tr>';
-          } else if (dim === 'partner') {
-            head.innerHTML = '<tr><th>#</th><th>客户</th><th>销售笔数</th><th>实际销售数量</th><th>实际销售金额(元)</th><th>销售金额(元)</th><th>退货金额(元)</th><th>销售数量</th><th>退货数量</th><th>销售毛利(元)</th><th>应收(元)</th><th>销售回款(元)</th><th>操作</th></tr>';
-          } else {
-            head.innerHTML = '<tr><th>#</th><th>货号</th><th>商品</th><th>销售笔数</th><th>实际销售数量</th><th>实际销售金额(元)</th><th>销售金额(元)</th><th>退货金额(元)</th><th>销售毛利(元)</th><th>占比</th><th>操作</th></tr>';
+          if ($('reportSaPager')) {
+            $('reportSaPager').style.display = filtered.length ? '' : 'none';
+            if ($('reportSaPagerInfo')) $('reportSaPagerInfo').textContent = `共 ${filtered.length} 条`;
+            if ($('reportSaPageNum')) $('reportSaPageNum').textContent = `${reportSaPage} / ${pages}`;
+            if ($('reportSaPageSize')) $('reportSaPageSize').value = String(pageSize);
           }
-          tb.innerHTML = '';
+
           const fmtQty = (n) => {
             const v = Number(n || 0);
             const s = v.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
@@ -3046,67 +3077,151 @@
             const cls = v < 0 ? 'sa-neg' : 'sa-pos';
             return `<strong class="${cls}">${money(v)}</strong>`;
           };
+          const nameBtn = (label) =>
+            `<button type="button" class="sa-name-link" data-sa-detail="${String(label || '').replace(/"/g, '&quot;')}">${label || '—'}</button>`;
           const detailBtn = (label) =>
             `<button type="button" class="sa-link" data-sa-detail="${String(label || '').replace(/"/g, '&quot;')}">查看详情</button>`;
-          filtered.forEach((r, i) => {
-            const tr = document.createElement('tr');
-            const share = r.share_pct != null ? Number(r.share_pct).toFixed(1) + '%' : '—';
-            const label = r.name || r.salesperson || r.partner_name || r.product_name || r.sku || '';
-            if (dim === 'product') {
-              tr.innerHTML = `<td>${i + 1}</td><td>${r.sku || ''}</td><td>${r.product_name || r.name || ''}</td>
-                <td>${r.sales_count || 0}</td><td>${fmtQty(r.qty)}</td>
-                <td>${money(r.sales_amt)}</td><td>${money(r.out_amt)}</td><td>${money(r.ret_amt)}</td>
-                <td>${fmtGross(r.gross_profit)}</td><td>${share}</td><td>${detailBtn(label)}</td>`;
-            } else if (dim === 'partner') {
-              tr.innerHTML = `<td>${i + 1}</td><td>${r.name || r.partner_name || ''}</td>
-                <td>${r.sales_count || 0}</td><td>${fmtQty(r.qty)}</td>
-                <td>${money(r.sales_amt)}</td><td>${money(r.out_amt)}</td><td>${money(r.ret_amt)}</td>
-                <td>${fmtQty(r.out_qty)}</td><td>${fmtQty(r.ret_qty)}</td>
-                <td>${fmtGross(r.gross_profit)}</td>
-                <td>${money(r.ar_balance)}</td><td>${money(r.receipt_amt)}</td><td>${detailBtn(label)}</td>`;
-            } else {
-              tr.innerHTML = `<td>${i + 1}</td><td>${r.name || r.salesperson || ''}</td>
-                <td>${r.sales_count || 0}</td><td>${fmtQty(r.qty)}</td>
-                <td>${money(r.sales_amt)}</td><td>${money(r.out_amt)}</td><td>${money(r.ret_amt)}</td>
-                <td>${fmtGross(r.gross_profit)}</td><td>${share}</td><td>${detailBtn(label)}</td>`;
+          const filterEsc = (reportSaFilterText || '').replace(/"/g, '&quot;');
+
+          // 业务员维：1:1 管家婆列（去掉销售金额/退货/占比噪音）
+          if (dim === 'salesperson') {
+            head.innerHTML = `<tr>
+                <th>#</th><th>业务员</th><th class="num">销售笔数</th><th class="num">实际销售数量</th>
+                <th class="num">实际销售金额(元)</th><th class="num">销售毛利(元)</th>
+                <th class="num">应收(元)</th><th class="num">销售折扣额(元)</th><th>操作</th>
+              </tr>
+              <tr class="sa-col-filter">
+                <th></th>
+                <th><input type="search" id="saColFilterName" placeholder="" value="${filterEsc}" /></th>
+                <th></th><th></th><th></th><th></th><th></th><th></th><th></th>
+              </tr>`;
+            tb.innerHTML = '';
+            pageRows.forEach((r, i) => {
+              const tr = document.createElement('tr');
+              const label = r.name || r.salesperson || '';
+              tr.innerHTML = `<td>${start + i + 1}</td><td>${nameBtn(label)}</td>
+                <td class="num">${r.sales_count || 0}</td><td class="num">${fmtQty(r.qty)}</td>
+                <td class="num">${money(r.sales_amt)}</td>
+                <td class="num">${fmtGross(r.gross_profit)}</td>
+                <td class="num">${money(r.ar_balance)}</td>
+                <td class="num">${money(r.discount_amt)}</td>
+                <td>${detailBtn(label)}</td>`;
+              tb.appendChild(tr);
+            });
+            if (tot && filtered.length) {
+              const tr = document.createElement('tr');
+              tr.className = 'sa-total-row';
+              tr.innerHTML = `<td></td><td>合计</td>
+                <td class="num">${tot.sales_count || 0}</td>
+                <td class="num">${fmtQty(tot.qty)}</td>
+                <td class="num">${money(tot.sales_amt)}</td>
+                <td class="num">${fmtGross(tot.gross_profit)}</td>
+                <td class="num">${money(tot.ar_balance)}</td>
+                <td class="num">${money(tot.discount_amt)}</td>
+                <td></td>`;
+              tb.appendChild(tr);
             }
-            tb.appendChild(tr);
-          });
-          if (tot && filtered.length) {
-            const tr = document.createElement('tr');
-            tr.className = 'sa-total-row';
-            if (dim === 'product') {
-              tr.innerHTML = `<td></td><td colspan="2">合计</td><td>${tot.sales_count || 0}</td>
-                <td>${fmtQty(tot.qty)}</td><td>${money(tot.sales_amt)}</td><td colspan="2"></td>
-                <td>${fmtGross(tot.gross_profit)}</td><td>100%</td><td></td>`;
-            } else if (dim === 'partner') {
-              tr.innerHTML = `<td></td><td>合计</td><td>${tot.sales_count || 0}</td>
-                <td>${fmtQty(tot.qty)}</td><td>${money(tot.sales_amt)}</td><td colspan="5"></td>
-                <td>${fmtGross(tot.gross_profit)}</td><td colspan="2"></td><td></td>`;
-            } else {
-              tr.innerHTML = `<td></td><td>合计</td><td>${tot.sales_count || 0}</td>
-                <td>${fmtQty(tot.qty)}</td><td>${money(tot.sales_amt)}</td><td colspan="2"></td>
-                <td>${fmtGross(tot.gross_profit)}</td><td>100%</td><td></td>`;
+            if (!filtered.length) {
+              tb.innerHTML = `<tr><td colspan="9" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
             }
-            tb.appendChild(tr);
+          } else if (dim === 'partner') {
+            head.innerHTML = `<tr>
+                <th>#</th><th>客户</th><th class="num">销售笔数</th><th class="num">实际销售数量</th>
+                <th class="num">实际销售金额(元)</th><th class="num">销售金额(元)</th><th class="num">退货金额(元)</th>
+                <th class="num">销售数量</th><th class="num">退货数量</th><th class="num">销售毛利(元)</th>
+                <th class="num">应收(元)</th><th class="num">销售回款(元)</th><th>操作</th>
+              </tr>
+              <tr class="sa-col-filter">
+                <th></th><th><input type="search" id="saColFilterName" placeholder="" value="${filterEsc}" /></th>
+                <th colspan="11"></th>
+              </tr>`;
+            tb.innerHTML = '';
+            pageRows.forEach((r, i) => {
+              const tr = document.createElement('tr');
+              const label = r.name || r.partner_name || '';
+              tr.innerHTML = `<td>${start + i + 1}</td><td>${nameBtn(label)}</td>
+                <td class="num">${r.sales_count || 0}</td><td class="num">${fmtQty(r.qty)}</td>
+                <td class="num">${money(r.sales_amt)}</td><td class="num">${money(r.out_amt)}</td><td class="num">${money(r.ret_amt)}</td>
+                <td class="num">${fmtQty(r.out_qty)}</td><td class="num">${fmtQty(r.ret_qty)}</td>
+                <td class="num">${fmtGross(r.gross_profit)}</td>
+                <td class="num">${money(r.ar_balance)}</td><td class="num">${money(r.receipt_amt)}</td>
+                <td>${detailBtn(label)}</td>`;
+              tb.appendChild(tr);
+            });
+            if (tot && filtered.length) {
+              const tr = document.createElement('tr');
+              tr.className = 'sa-total-row';
+              tr.innerHTML = `<td></td><td>合计</td><td class="num">${tot.sales_count || 0}</td>
+                <td class="num">${fmtQty(tot.qty)}</td><td class="num">${money(tot.sales_amt)}</td>
+                <td class="num">${money(tot.out_amt)}</td><td class="num">${money(tot.ret_amt)}</td>
+                <td colspan="2"></td><td class="num">${fmtGross(tot.gross_profit)}</td>
+                <td class="num">${money(tot.ar_balance)}</td><td colspan="2"></td>`;
+              tb.appendChild(tr);
+            }
+            if (!filtered.length) {
+              tb.innerHTML = `<tr><td colspan="13" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
+            }
+          } else {
+            head.innerHTML = `<tr>
+                <th>#</th><th>货号</th><th>商品</th><th class="num">销售笔数</th><th class="num">实际销售数量</th>
+                <th class="num">实际销售金额(元)</th><th class="num">销售毛利(元)</th><th class="num">占比</th><th>操作</th>
+              </tr>
+              <tr class="sa-col-filter">
+                <th></th><th colspan="2"><input type="search" id="saColFilterName" placeholder="" value="${filterEsc}" /></th>
+                <th colspan="6"></th>
+              </tr>`;
+            tb.innerHTML = '';
+            pageRows.forEach((r, i) => {
+              const tr = document.createElement('tr');
+              const share = r.share_pct != null ? Number(r.share_pct).toFixed(1) + '%' : '—';
+              const label = r.name || r.product_name || r.sku || '';
+              tr.innerHTML = `<td>${start + i + 1}</td><td>${r.sku || ''}</td><td>${nameBtn(label)}</td>
+                <td class="num">${r.sales_count || 0}</td><td class="num">${fmtQty(r.qty)}</td>
+                <td class="num">${money(r.sales_amt)}</td>
+                <td class="num">${fmtGross(r.gross_profit)}</td><td class="num">${share}</td>
+                <td>${detailBtn(label)}</td>`;
+              tb.appendChild(tr);
+            });
+            if (tot && filtered.length) {
+              const tr = document.createElement('tr');
+              tr.className = 'sa-total-row';
+              tr.innerHTML = `<td></td><td colspan="2">合计</td><td class="num">${tot.sales_count || 0}</td>
+                <td class="num">${fmtQty(tot.qty)}</td><td class="num">${money(tot.sales_amt)}</td>
+                <td class="num">${fmtGross(tot.gross_profit)}</td><td class="num">100%</td><td></td>`;
+              tb.appendChild(tr);
+            }
+            if (!filtered.length) {
+              tb.innerHTML = `<tr><td colspan="9" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
+            }
           }
-          if (!filtered.length) {
-            const cols = dim === 'partner' ? 13 : (dim === 'product' ? 11 : 10);
-            tb.innerHTML = `<tr><td colspan="${cols}" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
-          }
+
+          const bindFilter = () => {
+            const inp = $('saColFilterName');
+            if (!inp) return;
+            inp.oninput = () => {
+              reportSaFilterText = inp.value || '';
+              if ($('reportSaFilter')) $('reportSaFilter').value = reportSaFilterText;
+              reportSaPage = 1;
+              paintSaTable(_reportSaRowsCache);
+            };
+          };
+          bindFilter();
+
           tb.onclick = (e) => {
             const btn = e.target.closest('button[data-sa-detail]');
             if (!btn) return;
             const name = btn.getAttribute('data-sa-detail') || '';
+            reportSaFilterText = name;
+            reportSaPage = 1;
             if ($('reportSaFilter')) {
               $('reportSaFilter').style.display = '';
               $('reportSaFilter').value = name;
-              reportSaFilterText = name;
-              paintSaTable(_reportSaRowsCache);
-              toast('已按「' + name + '」筛选明细', 'ok');
             }
+            paintSaTable(_reportSaRowsCache);
+            toast('已筛选「' + name + '」', 'ok');
           };
         };
+        _reportSaPaintTable = paintSaTable;
 
         let rows = j.rows || [];
         _reportSaRowsCache = rows;
@@ -7642,6 +7757,9 @@
       const b = e.target.closest('button[data-sa-dim]');
       if (!b) return;
       reportSaDim = b.dataset.saDim || 'salesperson';
+      reportSaPage = 1;
+      reportSaFilterText = '';
+      if ($('reportSaFilter')) $('reportSaFilter').value = '';
       loadReport().catch((err) => alert(err.message));
     };
   }
@@ -7650,6 +7768,7 @@
       const b = e.target.closest('button[data-rp]');
       if (!b) return;
       reportPeriod = b.dataset.rp || 'month';
+      reportSaPage = 1;
       syncReportPeriodSeg();
       if (reportMode === 'sales_analysis' || reportMode === 'purchase_analysis') {
         loadReport().catch((err) => alert(err.message));
@@ -7663,16 +7782,80 @@
       clearTimeout(_saFilterTimer);
       _saFilterTimer = setTimeout(() => {
         if (reportMode !== 'sales_analysis') return;
-        // 本地筛选，避免反复打 API
-        const head = $('reportHead');
-        const tb = $('reportTable') && $('reportTable').querySelector('tbody');
-        if (!head || !tb || !_reportSaRowsCache.length) {
-          loadReport().catch(() => {});
+        reportSaPage = 1;
+        if (typeof _reportSaPaintTable === 'function' && _reportSaRowsCache.length) {
+          _reportSaPaintTable(_reportSaRowsCache);
           return;
         }
         loadReport().catch((err) => alert(err.message));
       }, 220);
     });
+  }
+  if ($('btnSaExport')) {
+    $('btnSaExport').onclick = () => {
+      if (!_reportSaRowsCache.length) { toast('暂无数据可导出', 'err'); return; }
+      const q = (reportSaFilterText || '').trim().toLowerCase();
+      const rows = q
+        ? _reportSaRowsCache.filter((r) => [r.name, r.salesperson, r.partner_name, r.product_name, r.sku].join(' ').toLowerCase().includes(q))
+        : _reportSaRowsCache;
+      const headers = reportSaDim === 'salesperson'
+        ? ['业务员', '销售笔数', '实际销售数量', '实际销售金额', '销售毛利', '应收', '销售折扣额']
+        : ['名称', '笔数', '数量', '实际销售金额', '毛利'];
+      const lines = [headers.join(',')];
+      rows.forEach((r) => {
+        const name = r.name || r.salesperson || r.partner_name || r.product_name || r.sku || '';
+        if (reportSaDim === 'salesperson') {
+          lines.push([name, r.sales_count || 0, r.qty || 0, r.sales_amt || 0, r.gross_profit || 0, r.ar_balance || 0, r.discount_amt || 0].join(','));
+        } else {
+          lines.push([name, r.sales_count || 0, r.qty || 0, r.sales_amt || 0, r.gross_profit || 0].join(','));
+        }
+      });
+      const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '销售分析_' + (reportSaDim || 'export') + '.csv';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast('已导出 ' + rows.length + ' 条');
+    };
+  }
+  if ($('btnSaPrint')) {
+    $('btnSaPrint').onclick = () => {
+      const card = document.querySelector('#reportSaLayout .sa-table-wrap');
+      if (!card) { window.print(); return; }
+      const w = window.open('', '_blank');
+      if (!w) { toast('浏览器拦截了打印窗口', 'err'); return; }
+      w.document.write('<html><head><title>打印销售明细</title><style>'
+        + 'body{font-family:sans-serif;font-size:12px} table{border-collapse:collapse;width:100%}'
+        + 'th,td{border:1px solid #ccc;padding:4px 6px;text-align:left} th.num,td.num{text-align:right}'
+        + '.sa-col-filter,.sa-link,.sa-name-link{display:none!important}</style></head><body>');
+      w.document.write('<h3>' + (($('reportSaTableTitle') && $('reportSaTableTitle').textContent) || '销售明细') + '</h3>');
+      w.document.write(($('reportTable') && $('reportTable').outerHTML) || '');
+      w.document.write('</body></html>');
+      w.document.close();
+      w.focus();
+      w.print();
+    };
+  }
+  if ($('reportSaPageSize')) {
+    $('reportSaPageSize').onchange = () => {
+      reportSaPageSize = Number($('reportSaPageSize').value || 50);
+      reportSaPage = 1;
+      if (typeof _reportSaPaintTable === 'function') _reportSaPaintTable(_reportSaRowsCache);
+    };
+  }
+  if ($('btnSaPagePrev')) {
+    $('btnSaPagePrev').onclick = () => {
+      if (reportSaPage <= 1) return;
+      reportSaPage -= 1;
+      if (typeof _reportSaPaintTable === 'function') _reportSaPaintTable(_reportSaRowsCache);
+    };
+  }
+  if ($('btnSaPageNext')) {
+    $('btnSaPageNext').onclick = () => {
+      reportSaPage += 1;
+      if (typeof _reportSaPaintTable === 'function') _reportSaPaintTable(_reportSaRowsCache);
+    };
   }
   $('btnSaveReturnRate').onclick = async () => {
     const body = {

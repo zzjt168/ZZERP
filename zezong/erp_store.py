@@ -4110,6 +4110,10 @@ class ErpStore:
                 "sales_cost": tot_cost,
                 "gross_profit": tot_gross,
                 "margin_pct": round(tot_gross / tot_amt * 100.0, 2) if abs(tot_amt) > 0.005 else 0.0,
+                "discount_amt": sum(float(r.get("discount_amt") or 0) for r in out["rows"]),
+                "ar_balance": sum(float(r.get("ar_balance") or 0) for r in out["rows"]),
+                "out_amt": sum(float(r.get("out_amt") or 0) for r in out["rows"]),
+                "ret_amt": sum(float(r.get("ret_amt") or 0) for r in out["rows"]),
             }
         elif dim == "overview":
             # 概况页：同期 TOP 商品（纯销货）供排行卡使用
@@ -4228,6 +4232,68 @@ class ErpStore:
                 rsql += " GROUP BY 1"
                 for rr in con.execute(rsql, rargs).fetchall():
                     receipt_map[str(rr["n"])] = float(rr["s"] or 0)
+            # 业务员：折扣额（原价−成交价）+ 期间回款（按业务员归集，估应收）
+            discount_map: dict[str, float] = {}
+            sp_receipt_map: dict[str, float] = {}
+            if dim == "salesperson":
+                dsql = f"""
+                SELECT {key_sql} AS dim_key,
+                       COALESCE(SUM(CASE
+                         WHEN d.doc_type='outbound'
+                           THEN (COALESCE(l.price,0)*COALESCE(l.qty,0) - COALESCE(l.amount,0))
+                         WHEN d.doc_type='sales_return'
+                           THEN -(COALESCE(l.price,0)*COALESCE(l.qty,0) - COALESCE(l.amount,0))
+                         ELSE 0 END),0) AS discount_amt
+                FROM document_lines l
+                JOIN documents d ON d.id=l.document_id
+                WHERE d.status='confirmed' AND d.doc_type IN ('outbound','sales_return'){date_sql}
+                GROUP BY 1
+                """
+                for rr in con.execute(dsql, args).fetchall():
+                    discount_map[str(rr["dim_key"] or "")] = float(rr["discount_amt"] or 0)
+                # 回款：有业务员字段则直接归集；否则按「该客户本期主销业务员」分摊
+                rsql2 = (
+                    "SELECT COALESCE(NULLIF(TRIM(salesperson),''), NULLIF(TRIM(created_by),''), '') AS sp, "
+                    "COALESCE(NULLIF(TRIM(partner_name),''), '') AS pn, "
+                    "COALESCE(SUM(total_amt),0) AS s FROM documents "
+                    "WHERE status='confirmed' AND doc_type='receipt'"
+                )
+                rargs2: list[Any] = []
+                if d0 and d1:
+                    rsql2 += " AND doc_date>=? AND doc_date<=?"
+                    rargs2.extend([d0, d1])
+                rsql2 += " GROUP BY 1, 2"
+                # 本期各客户主销业务员
+                primary_sp: dict[str, str] = {}
+                primary_sp_amt: dict[str, float] = {}
+                psql = f"""
+                SELECT COALESCE(NULLIF(TRIM(partner_name),''), '') AS pn,
+                       {key_sql} AS sp,
+                       COALESCE(SUM(CASE WHEN d.doc_type='outbound' THEN d.total_amt
+                                         WHEN d.doc_type='sales_return' THEN -d.total_amt ELSE 0 END),0) AS amt
+                FROM documents d
+                WHERE d.status='confirmed' AND d.doc_type IN ('outbound','sales_return')
+                  AND partner_name IS NOT NULL AND TRIM(partner_name)!=''{date_sql}
+                GROUP BY 1, 2
+                """
+                for pr in con.execute(psql, args).fetchall():
+                    pn = str(pr["pn"] or "")
+                    sp = str(pr["sp"] or "")
+                    amt = float(pr["amt"] or 0)
+                    if not pn:
+                        continue
+                    if amt > float(primary_sp_amt.get(pn, -1e18)):
+                        primary_sp[pn] = sp
+                        primary_sp_amt[pn] = amt
+                for rr in con.execute(rsql2, rargs2).fetchall():
+                    sp = str(rr["sp"] or "").strip()
+                    pn = str(rr["pn"] or "").strip()
+                    s = float(rr["s"] or 0)
+                    if not sp:
+                        sp = str(primary_sp.get(pn) or "(未填)")
+                    if not sp:
+                        sp = "(未填)"
+                    sp_receipt_map[sp] = sp_receipt_map.get(sp, 0.0) + s
         bal_map: dict[str, float] = {}
         if dim == "partner":
             for b in self.partner_balances("customer"):
@@ -4243,6 +4309,10 @@ class ErpStore:
             amt = float(k["sales_amt"])
             gross = float(k["gross_profit"])
             name = str(r["dim_key"] or "")
+            disc = round(float(discount_map.get(name, 0.0)), 2) if dim == "salesperson" else 0.0
+            receipt_sp = float(sp_receipt_map.get(name, 0.0)) if dim == "salesperson" else 0.0
+            # 业务员应收 ≈ 本期实际销售 − 本期归集回款（下限 0，对齐管家婆「未结清」观感）
+            ar_sp = round(max(0.0, amt - receipt_sp), 2) if dim == "salesperson" else None
             row = {
                 label: name,
                 "name": name,
@@ -4257,8 +4327,15 @@ class ErpStore:
                 "gross_profit": gross,
                 "margin_pct": round(gross / amt * 100.0, 2) if abs(amt) > 0.005 else 0.0,
                 "share_pct": 0.0,
-                "ar_balance": round(bal_map.get(name, 0.0), 2) if dim == "partner" else None,
-                "receipt_amt": round(receipt_map.get(name, 0.0), 2) if dim == "partner" else None,
+                "discount_amt": disc if dim == "salesperson" else None,
+                "receipt_amt_period": round(receipt_sp, 2) if dim == "salesperson" else None,
+                "ar_balance": (
+                    round(bal_map.get(name, 0.0), 2) if dim == "partner"
+                    else ar_sp
+                ),
+                "receipt_amt": round(receipt_map.get(name, 0.0), 2) if dim == "partner" else (
+                    round(receipt_sp, 2) if dim == "salesperson" else None
+                ),
             }
             out.append(row)
         total_amt = sum(float(x["sales_amt"]) for x in out) or 1.0
