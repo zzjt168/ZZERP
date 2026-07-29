@@ -139,18 +139,6 @@ a { color: inherit; text-decoration: none; }
 .login-card .form-pane .fp-title {
   font-size: 17px; font-weight: 700; color: #0f172a;
 }
-.login-card .form-pane .fp-qr-tag {
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 4px 9px; border-radius: 999px;
-  background: #e0f7fb; color: #0a6e79; font-size: 11px; font-weight: 600;
-  border: 1px solid #b8ecf2;
-}
-.login-card .form-pane .fp-qr-tag::before {
-  content: ""; width: 12px; height: 12px;
-  background: currentColor;
-  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm13 0h2v2h-2v-2zm-2 2h2v2h-2v-2zm2 2h2v4h-4v-2h2v-2zm2-2h2v2h-2v-2z'/></svg>") no-repeat center / contain;
-          mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm13 0h2v2h-2v-2zm-2 2h2v2h-2v-2zm2 2h2v4h-4v-2h2v-2zm2-2h2v2h-2v-2z'/></svg>") no-repeat center / contain;
-}
 .login-card label { display: block; font-size: 0.78rem; color: #475569; margin: 6px 0 4px; }
 .login-card select, .login-card input[type=password], .login-card input[type=text] {
   width: 100%; padding: 11px 12px;
@@ -183,13 +171,6 @@ a { color: inherit; text-decoration: none; }
 }
 .login-card .btn-primary:hover { box-shadow: 0 12px 24px rgba(19, 181, 194, 0.4); }
 .login-card .btn-primary:active { transform: translateY(1px); }
-/* 表格内嵌登录按钮（红框位置） */
-.login-card .remember-row .btn-inline {
-  width: auto; padding: 6px 18px; margin: 0 0 0 auto;
-  font-size: 14px; letter-spacing: 2px;
-  border-radius: 6px; box-shadow: 0 4px 12px rgba(19, 181, 194, 0.28);
-  flex-shrink: 0;
-}
 .login-card .err {
   color: #dc2626; font-size: 0.85rem; margin-top: 8px; min-height: 1.2em;
   background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px;
