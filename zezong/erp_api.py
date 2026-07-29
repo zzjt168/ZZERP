@@ -580,6 +580,19 @@ def handle_erp_get(
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": str(e)}
 
+    if path == "/api/erp/sku-stock-history":
+        store = _store(cfg)
+        try:
+            return store.sku_stock_history(
+                _q1(query, "sku", "") or "",
+                warehouse=_q1(query, "warehouse", "") or "",
+                start_date=_q1(query, "start_date", "") or "",
+                end_date=_q1(query, "end_date", "") or "",
+                limit=int(_q1(query, "limit", "500") or 500),
+            )
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
     if path == "/api/erp/partner-hint":
         store = _store(cfg)
         try:

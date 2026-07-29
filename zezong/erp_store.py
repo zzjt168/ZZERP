@@ -3590,6 +3590,190 @@ class ErpStore:
             "by_warehouse": by_wh,
         }
 
+    def sku_stock_history(
+        self,
+        sku: str,
+        *,
+        warehouse: str = "",
+        start_date: str = "",
+        end_date: str = "",
+        limit: int = 500,
+    ) -> dict[str, Any]:
+        """SKU出入库历史明细（对齐管家婆图2）。
+
+        返回：
+        - summary: 期初/入库/出库/期末
+        - rows: 明细行（业务日期/业务类型/单据/数量变化等）
+        """
+        sku_s = str(sku or "").strip()
+        if not sku_s:
+            return {"ok": False, "error": "需要货号"}
+        wh = str(warehouse or "").strip()
+
+        # 获取商品信息
+        with self._conn() as con:
+            prod = con.execute(
+                "SELECT id, sku, name, unit, cost FROM products WHERE sku=? LIMIT 1",
+                (sku_s,),
+            ).fetchone()
+        if not prod:
+            return {"ok": False, "error": f"商品 {sku_s} 不存在"}
+        product_id = int(prod["id"])
+        product_name = str(prod["name"] or "")
+        unit = str(prod["unit"] or "PCS")
+        cost = float(prod["cost"] or 0)
+
+        # 构建查询条件
+        wh_clause = ""
+        wh_params: list[Any] = []
+        if wh:
+            wh_clause = " AND (COALESCE(NULLIF(TRIM(l.warehouse), ''), NULLIF(TRIM(d.warehouse), ''), '默认仓') = ?)"
+            wh_params.append(wh)
+
+        date_clause = ""
+        date_params: list[Any] = []
+        if start_date:
+            date_clause += " AND d.doc_date >= ?"
+            date_params.append(start_date)
+        if end_date:
+            date_clause += " AND d.doc_date <= ?"
+            date_params.append(end_date)
+
+        # 查询所有影响库存的单据（已过账的出入库类单据）
+        with self._conn() as con:
+            rows = con.execute(
+                f"""
+                SELECT d.id, d.doc_no, d.doc_type, d.doc_date, d.status,
+                       d.partner_name, d.confirmed_at, d.confirmed_by,
+                       l.qty, l.unit AS line_unit,
+                       COALESCE(NULLIF(TRIM(l.warehouse), ''), NULLIF(TRIM(d.warehouse), ''), '默认仓') AS wh,
+                       d.remark
+                FROM document_lines l
+                JOIN documents d ON d.id = l.document_id
+                WHERE l.product_id = ?
+                  AND d.status = 'confirmed'
+                  AND d.doc_type IN ('inbound', 'outbound', 'sales_return', 'purchase_return',
+                                     'other_in', 'other_out', 'stock_transfer', 'stock_adjust',
+                                     'opening_stock')
+                  {wh_clause}
+                  {date_clause}
+                ORDER BY d.doc_date ASC, d.id ASC
+                LIMIT ?
+                """,
+                [product_id] + wh_params + date_params + [limit],
+            ).fetchall()
+
+        # 业务类型映射（对齐管家婆）
+        biz_type_map = {
+            "inbound": ("入库", "进货单"),
+            "outbound": ("出库", "销售单"),
+            "sales_return": ("入库", "销售退货单"),
+            "purchase_return": ("出库", "进货退货单"),
+            "other_in": ("入库", "其他入库单"),
+            "other_out": ("出库", "其他出库单"),
+            "stock_transfer": ("移仓", "移仓单"),
+            "stock_adjust": ("调整", "库存调整单"),
+            "opening_stock": ("入库", "期初库存单"),
+        }
+
+        # 计算期初库存（查询开始日期之前的累计）
+        opening_qty = 0.0
+        if start_date:
+            with self._conn() as con:
+                prev = con.execute(
+                    f"""
+                    SELECT COALESCE(SUM(
+                        CASE
+                            WHEN d.doc_type IN ('inbound', 'sales_return', 'other_in', 'opening_stock') THEN l.qty
+                            WHEN d.doc_type IN ('outbound', 'purchase_return', 'other_out') THEN -l.qty
+                            ELSE 0
+                        END
+                    ), 0) AS total
+                    FROM document_lines l
+                    JOIN documents d ON d.id = l.document_id
+                    WHERE l.product_id = ?
+                      AND d.status = 'confirmed'
+                      AND d.doc_date < ?
+                      {wh_clause}
+                    """,
+                    [product_id, start_date] + wh_params,
+                ).fetchone()
+            opening_qty = float(prev["total"] or 0) if prev else 0.0
+        else:
+            # 无期初，从0开始
+            opening_qty = 0.0
+
+        # 构建明细行
+        history_rows: list[dict[str, Any]] = []
+        running_qty = opening_qty
+        total_in = 0.0
+        total_out = 0.0
+
+        for r in rows:
+            doc_type = str(r["doc_type"] or "")
+            qty = float(r["qty"] or 0)
+            biz_type, doc_name = biz_type_map.get(doc_type, ("其他", doc_type))
+
+            # 计算出入库方向
+            if doc_type in ("inbound", "sales_return", "other_in", "opening_stock"):
+                qty_in = qty
+                qty_out = 0.0
+                total_in += qty
+            elif doc_type in ("outbound", "purchase_return", "other_out"):
+                qty_in = 0.0
+                qty_out = qty
+                total_out += qty
+            else:
+                qty_in = 0.0
+                qty_out = 0.0
+
+            qty_before = running_qty
+            if qty_in > 0:
+                running_qty += qty_in
+            elif qty_out > 0:
+                running_qty -= qty_out
+            qty_after = running_qty
+
+            history_rows.append({
+                "date": str(r["doc_date"] or ""),
+                "biz_type": biz_type,
+                "doc_name": doc_name,
+                "doc_no": str(r["doc_no"] or ""),
+                "sku": sku_s,
+                "product_name": product_name,
+                "unit": unit,
+                "qty_before": round(qty_before, 4),
+                "qty_in": round(qty_in, 4),
+                "qty_out": round(qty_out, 4),
+                "qty_after": round(qty_after, 4),
+                "warehouse": str(r["wh"] or ""),
+                "partner": str(r["partner_name"] or ""),
+                "confirmed_by": str(r["confirmed_by"] or ""),
+                "remark": str(r["remark"] or ""),
+            })
+
+        closing_qty = opening_qty + total_in - total_out
+
+        return {
+            "ok": True,
+            "sku": sku_s,
+            "name": product_name,
+            "warehouse": wh,
+            "unit": unit,
+            "cost": cost,
+            "period": {
+                "start": start_date or "",
+                "end": end_date or "",
+            },
+            "summary": {
+                "opening_qty": round(opening_qty, 4),
+                "total_in": round(total_in, 4),
+                "total_out": round(total_out, 4),
+                "closing_qty": round(closing_qty, 4),
+            },
+            "rows": history_rows,
+        }
+
     def _raise_house_block(self, *, action: str, src: dict[str, Any], children: list[dict[str, Any]]) -> None:
         order_no = str(src.get("doc_no") or "")
         dtype = str(src.get("doc_type") or "")
