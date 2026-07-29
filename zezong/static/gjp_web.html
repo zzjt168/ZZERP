@@ -444,26 +444,44 @@
           <button type="button" class="btn-ghost" id="btnStockNegOnly" title="只看负库存">只看负库存</button>
           <button type="button" class="btn-ghost" id="btnStockRefresh">刷新</button>
         </div>
-        <div class="card" style="padding:0;overflow:hidden">
-          <div id="stockDistSummary" style="padding:10px 14px;font-size:13px;color:#334155;border-bottom:1px solid #e2e8f0"></div>
-          <div class="table-wrap">
-            <table class="gjp" id="stockTable">
-              <thead>
-                <tr>
-                  <th>仓库名称</th>
-                  <th>商品名称</th>
-                  <th>商品编号</th>
-                  <th>库存量</th>
-                  <th>成本均价</th>
-                  <th>库存余额</th>
-                  <th>批发价格</th>
-                  <th>单位</th>
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-              <tfoot id="stockTableFoot"></tfoot>
-            </table>
+        <div class="sa-date-bar" id="stockDateBar">
+          <button type="button" class="sa-date-btn on" data-range="all">全部时间</button>
+          <button type="button" class="sa-date-btn" data-range="yesterday">昨日</button>
+          <button type="button" class="sa-date-btn" data-range="today">今日</button>
+          <button type="button" class="sa-date-btn" data-range="this_week">本周</button>
+          <button type="button" class="sa-date-btn" data-range="this_month">本月</button>
+          <button type="button" class="sa-date-btn" data-range="this_quarter">本季</button>
+          <button type="button" class="sa-date-btn" data-range="this_year">本年</button>
+        </div>
+        <div class="stock-layout">
+          <aside class="cat-side" id="stockCatSide">
+            <div class="cat-hd"><span>商品分类</span></div>
+            <input type="search" id="stockCatQ" placeholder="搜分类" class="cat-search"/>
+            <div class="cat-tree" id="stockCatTree">
+              <button type="button" class="on" data-cat="all">全部商品</button>
+            </div>
+          </aside>
+          <div class="stock-main card" style="margin:0;padding:0;overflow:hidden">
+            <div id="stockDistSummary" style="padding:10px 14px;font-size:13px;color:#334155;border-bottom:1px solid #e2e8f0"></div>
+            <div class="table-wrap">
+              <table class="gjp" id="stockTable">
+                <thead>
+                  <tr>
+                    <th>仓库名称</th>
+                    <th>商品名称</th>
+                    <th>商品编号</th>
+                    <th>库存量</th>
+                    <th>成本均价</th>
+                    <th>库存余额</th>
+                    <th>批发价格</th>
+                    <th>单位</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+                <tfoot id="stockTableFoot"></tfoot>
+              </table>
+            </div>
           </div>
         </div>
       </section>
@@ -1598,6 +1616,9 @@
   let reportSaPage = 1;
   let reportSaPageSize = 50;
   let reportSaDateRange = 'all'; // 销售分析日期快捷筛选（all/yesterday/today/this_week/this_month/this_quarter/this_year/custom）
+  let stockDateRange = 'all'; // 库存查询日期快捷筛选
+  let stockSelectedCat = 'all'; // 库存查询当前选中的分类（'all' 或分类名）
+  let stockSelectedCatId = 0; // 库存查询当前选中的分类 ID
   let _reportSaRowsCache = [];
   let _reportSaTotalsCache = {};
   let _reportSaPaintTable = null;
@@ -1650,6 +1671,24 @@
       return { from: fmt(first), to: fmt(now) };
     }
     return null; // custom 先兜底为全部，后续可扩展日期选择器
+  }
+  /** 计算库存查询日期快捷筛选的起止日期，返回 {from:'YYYY-MM-DD', to:'YYYY-MM-DD'} 或 null（全部时间） */
+  function getStockDateRange(range) {
+    if (!range || range === 'all') return null;
+    const now = new Date();
+    const fmt = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    if (range === 'today') { const s = fmt(now); return { from: s, to: s }; }
+    if (range === 'yesterday') { const d = new Date(now); d.setDate(d.getDate() - 1); const s = fmt(d); return { from: s, to: s }; }
+    if (range === 'this_week') {
+      const day = now.getDay();
+      const monday = new Date(now); monday.setDate(now.getDate() - (day === 0 ? 6 : day - 1));
+      const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6);
+      return { from: fmt(monday), to: fmt(sunday) };
+    }
+    if (range === 'this_month') { const first = new Date(now.getFullYear(), now.getMonth(), 1); return { from: fmt(first), to: fmt(now) }; }
+    if (range === 'this_quarter') { const q = Math.floor(now.getMonth() / 3); const first = new Date(now.getFullYear(), q * 3, 1); return { from: fmt(first), to: fmt(now) }; }
+    if (range === 'this_year') { const first = new Date(now.getFullYear(), 0, 1); return { from: fmt(first), to: fmt(now) }; }
+    return null;
   }
   let _soonLoadSeq = 0;
   let _archLoadSeq = 0;
@@ -3085,7 +3124,7 @@
       ensureTab('stock', '库存查询'); showTab('stock');
       window._stockOnlyNeg = false;
       if ($('btnStockNegOnly')) $('btnStockNegOnly').classList.remove('on');
-      loadStock(); return;
+      renderStockCatTree(); loadStock(); return;
     }
     if (id === 'stock_warning' || id === 'inventory_warning') {
       ensureTab('stock_warn', '库存预警'); showTab('stock_warn'); loadStockWarn(); return;
@@ -10802,8 +10841,14 @@
     const showZero = !!( $('stockShowZero') && $('stockShowZero').checked );
     const showNeg = onlyNeg ? true : !!( !$('stockShowNeg') || $('stockShowNeg').checked );
     if (onlyNeg && $('stockShowNeg')) $('stockShowNeg').checked = true;
-    const j = await api('/api/erp/inventory' + (q ? '?q=' + encodeURIComponent(q) : ''));
-    let rows = j.rows || [];
+    // 日期筛选：优先尝试传参给后端，后端不支持则前端过滤
+    const dr = getStockDateRange(stockDateRange);
+    let url = '/api/erp/inventory' + (q ? '?q=' + encodeURIComponent(q) : '');
+    if (dr) {
+      url += (q ? '&' : '?') + 'from_date=' + encodeURIComponent(dr.from) + '&to_date=' + encodeURIComponent(dr.to);
+    }
+    const j = await api(url);
+    let rows = j.rows || []
     const negAll = (j.rows || []).filter((r) => Number(r.stock_qty != null ? r.stock_qty : r.qty || 0) < -0.0001).length;
     const zeroAll = (j.rows || []).filter((r) => Math.abs(Number(r.stock_qty != null ? r.stock_qty : r.qty || 0)) <= 0.0001).length;
     rows = rows.filter((r) => {
@@ -10813,6 +10858,19 @@
       if (!showNeg && qty < -0.0001) return false;
       return true;
     });
+    // 分类筛选：前端过滤（后端 inventory API 不支持 category 参数）
+    if (stockSelectedCat !== 'all') {
+      rows = rows.filter((r) => String(r.category || r.cat_name || '') === stockSelectedCat);
+    }
+    // 日期前端兜底过滤：若后端未按日期过滤（返回数据包含非目标日期的行），在此处做二次过滤
+    if (dr) {
+      const fromD = dr.from, toD = dr.to;
+      rows = rows.filter((r) => {
+        const d = String(r.created_at || r.updated_at || r.modify_time || r.stock_date || '').slice(0, 10);
+        if (!d) return true; // 无日期字段不过滤
+        return d >= fromD && d <= toD;
+      });
+    }
     const tb = $('stockTable').querySelector('tbody');
     const foot = $('stockTableFoot');
     tb.innerHTML = '';
@@ -10898,6 +10956,77 @@
         <td></td>
         <td></td></tr>`;
     }
+  }
+
+  /** 渲染库存查询左侧商品分类树 */
+  async function renderStockCatTree() {
+    const tree = $('stockCatTree');
+    const q = ($('stockCatQ') && $('stockCatQ').value || '').trim().toLowerCase();
+    if (!tree) return;
+    tree.innerHTML = '';
+    // 全部商品根节点
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.dataset.cat = 'all';
+    allBtn.dataset.catId = '0';
+    allBtn.className = stockSelectedCat === 'all' ? 'on' : '';
+    allBtn.textContent = '全部商品';
+    allBtn.onclick = () => selectStockCategory('all', 0);
+    tree.appendChild(allBtn);
+
+    // 尝试从 product-categories API 获取分类，失败则从 inventory 数据中提取
+    let cats = [];
+    try {
+      const j = await api('/api/erp/product-categories');
+      cats = j.rows || [];
+    } catch (e) {
+      // 降级：从 productList 提取分类
+      try {
+        const pj = await api('/api/erp/products?limit=200&only_enabled=1');
+        const catSet = new Map();
+        (pj.rows || []).forEach((p) => {
+          const cn = (p.category || p.cat_name || '').trim();
+          if (cn && !catSet.has(cn)) catSet.set(cn, { name: cn, id: 0, parent_id: 0 });
+        });
+        cats = Array.from(catSet.values());
+      } catch (e2) { /* 静默：无分类数据时仅显示全部商品 */ }
+    }
+
+    // 只取一级分类（parent_id === 0 或无 parent_id），按 sort_order 或 name 排序
+    const roots = cats.filter((c) => Number(c.parent_id || 0) === 0).sort(
+      (a, b) => (Number(a.sort_order || 0) - Number(b.sort_order || 0)) || ((a.name || '').localeCompare(b.name || '', 'zh-CN'))
+    );
+
+    const filterQ = (c) => {
+      if (!q) return true;
+      return (c.name || '').toLowerCase().includes(q);
+    };
+
+    roots.forEach((c) => {
+      if (!filterQ(c)) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.cat = c.name || '';
+      btn.dataset.catId = String(c.id || 0);
+      btn.className = (stockSelectedCat === (c.name || '')) ? 'on' : '';
+      btn.textContent = c.name || '';
+      btn.onclick = () => selectStockCategory(c.name || '', Number(c.id || 0));
+      tree.appendChild(btn);
+    });
+
+    if (tree.children.length <= 1) {
+      const hint = document.createElement('div');
+      hint.style.cssText = 'padding:12px 14px;font-size:0.8rem;color:#94a3b8;';
+      hint.textContent = cats.length ? '无匹配分类' : '暂无分类数据';
+      tree.appendChild(hint);
+    }
+  }
+
+  function selectStockCategory(name, id) {
+    stockSelectedCat = name || 'all';
+    stockSelectedCatId = Number(id || 0) || 0;
+    renderStockCatTree();
+    loadStock().catch((e) => toast(e.message || '加载失败', 'err'));
   }
 
   async function loadStockWarn(opts) {
@@ -15948,6 +16077,26 @@
   $('btnStockRefresh').onclick = () => loadStock();
   if ($('stockShowZero')) $('stockShowZero').onchange = () => { window._stockOnlyNeg = false; loadStock().catch((e) => toast(e.message || '加载失败', 'err')); };
   if ($('stockShowNeg')) $('stockShowNeg').onchange = () => { window._stockOnlyNeg = false; loadStock().catch((e) => toast(e.message || '加载失败', 'err')); };
+  // 库存日期快捷筛选
+  if ($('stockDateBar')) {
+    $('stockDateBar').onclick = (e) => {
+      const b = e.target.closest('.sa-date-btn');
+      if (!b) return;
+      stockDateRange = b.dataset.range || 'all';
+      $('stockDateBar').querySelectorAll('.sa-date-btn').forEach((bb) => {
+        bb.classList.toggle('on', (bb.dataset.range || 'all') === stockDateRange);
+      });
+      loadStock().catch((e) => toast(e.message || '加载失败', 'err'));
+    };
+  }
+  // 库存分类树搜索
+  if ($('stockCatQ')) {
+    let _stockCatTimer = null;
+    $('stockCatQ').addEventListener('input', () => {
+      clearTimeout(_stockCatTimer);
+      _stockCatTimer = setTimeout(() => renderStockCatTree(), 200);
+    });
+  }
   if ($('btnStockNegOnly')) {
     $('btnStockNegOnly').onclick = () => {
       window._stockOnlyNeg = !window._stockOnlyNeg;
@@ -15960,7 +16109,7 @@
   if ($('btnStockWarnToQuery')) $('btnStockWarnToQuery').onclick = () => {
     ensureTab('stock', '库存查询'); showTab('stock');
     window._stockOnlyNeg = false;
-    loadStock();
+    renderStockCatTree(); loadStock();
   };
   if ($('stockWarnQ')) $('stockWarnQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadStockWarn(); });
   $('partnerQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadPartners(); });
