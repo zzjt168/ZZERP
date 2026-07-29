@@ -1,0 +1,65 @@
+{
+  "updated_at": "2026-07-28",
+  "schema": "zzerp-group-legal-entities-v1",
+  "group": {
+    "group_id": "grp_zezong",
+    "name": "泽众集团（老板主体）",
+    "customer_zero": true,
+    "note": "一个老板，多法人，多资金主体；业务对象可共享"
+  },
+  "legal_entities": [
+    {
+      "entity_id": "le_zezong",
+      "short_name": "泽众",
+      "full_name": "泽众（贸易主体·待核法定全称）",
+      "kind": "trade",
+      "roles": ["sales", "invoice", "contract"],
+      "status": "active",
+      "banks": [],
+      "aliases": ["泽众", "zezong"]
+    },
+    {
+      "entity_id": "le_zelian",
+      "short_name": "泽连",
+      "full_name": "泽连（贸易主体·待核法定全称）",
+      "kind": "trade",
+      "roles": ["sales", "invoice", "contract", "ship"],
+      "status": "active",
+      "banks": [],
+      "aliases": ["泽连", "zelian"]
+    },
+    {
+      "entity_id": "le_gangyuan",
+      "short_name": "港源",
+      "full_name": "港源（工厂主体·待核法定全称）",
+      "kind": "factory",
+      "roles": ["produce", "ship"],
+      "status": "active",
+      "banks": [],
+      "aliases": ["港源", "gangyuan"]
+    },
+    {
+      "entity_id": "le_hk",
+      "short_name": "香港公司",
+      "full_name": "香港主体（待核）",
+      "kind": "overseas",
+      "roles": ["trade", "invoice"],
+      "status": "planned",
+      "banks": [],
+      "aliases": ["香港", "HK"]
+    },
+    {
+      "entity_id": "le_pack",
+      "short_name": "包装公司",
+      "full_name": "包装主体（待核）",
+      "kind": "packaging",
+      "roles": ["produce", "service"],
+      "status": "planned",
+      "banks": [],
+      "aliases": ["包装"]
+    }
+  ],
+  "hierarchy": ["Group", "LegalEntity", "Department", "Warehouse", "User"],
+  "shared_master_data": ["customer", "supplier", "salesperson", "sku", "warehouse_physical"],
+  "entity_scoped": ["contract", "invoice", "bank_account", "legal_seal", "tax_profile"]
+}

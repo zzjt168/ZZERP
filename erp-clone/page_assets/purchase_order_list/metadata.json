@@ -1,0 +1,8 @@
+{
+  "page_id": "purchase_order_list",
+  "title": "进货订单列表",
+  "menu": "进货",
+  "packed_at": "2026-07-28 12:36",
+  "source_html": "/Users/admin/ai-hq/泽众人效管理系统/_系统/gjp-learning/crawl4ai/html-skeletons/purchase_order_list.full.html",
+  "pipeline": "erp-clone-v1"
+}

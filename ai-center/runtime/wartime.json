@@ -1,0 +1,372 @@
+{
+  "ok": true,
+  "updated_at": "2026-07-28 16:26",
+  "schema": "zzerp-wartime-v1",
+  "q3_goal": "泽众集团脱离管家婆稳定运行 ZZERP",
+  "north_star": "今天又替代了管家婆哪些真实业务",
+  "rule_idle": "RULE-002：24h 无任务自动领 Customer Zero 最高优待办",
+  "ssot": "ai-center/WARTIME_Q3.md",
+  "agents": [
+    {
+      "id": "chatgpt",
+      "account": "agent-chatgpt",
+      "name": "AI·ChatGPT",
+      "role": "CPO + CAO",
+      "kpi": "产品决策完成率",
+      "owns": [
+        "review",
+        "decision",
+        "constitution",
+        "architecture",
+        "roadmap"
+      ],
+      "forbidden": [
+        "large-business-code",
+        "platform-for-platform"
+      ],
+      "deliverables": [
+        "Daily Review",
+        "DEC",
+        "产品路线",
+        "架构路线"
+      ]
+    },
+    {
+      "id": "cursor",
+      "account": "agent-cursor",
+      "name": "AI·Cursor",
+      "role": "Chief Implementation Engineer",
+      "kpi": "管家婆替代率",
+      "owns": [
+        "sales",
+        "ar",
+        "ap",
+        "invoice",
+        "legal_entity",
+        "four_flows"
+      ],
+      "forbidden": [
+        "platform-stack",
+        "lane-C-while-A-blocked"
+      ],
+      "target_replace_pct": 90.0
+    },
+    {
+      "id": "codex",
+      "account": "agent-codex",
+      "name": "AI·Codex",
+      "role": "Verification Engineer",
+      "kpi": "缺陷拦截率",
+      "owns": [
+        "verify",
+        "smoke",
+        "case_fields",
+        "four_flow_closure"
+      ],
+      "forbidden": [
+        "use-chatgpt-account",
+        "ship-known-bug"
+      ]
+    },
+    {
+      "id": "claude",
+      "account": "agent-claude",
+      "name": "AI·Claude",
+      "role": "Business Analyst",
+      "kpi": "业务优化建议采纳率",
+      "owns": [
+        "process_analysis",
+        "improvement_report"
+      ],
+      "forbidden": [
+        "write-production-code"
+      ],
+      "deliverables": [
+        "Business Improvement Report"
+      ]
+    },
+    {
+      "id": "gemini",
+      "account": "agent-gemini",
+      "name": "AI·Gemini",
+      "role": "Knowledge Research",
+      "kpi": "行业研究成果转化率",
+      "owns": [
+        "competitor_knowledge"
+      ],
+      "forbidden": [
+        "copy-features-as-goal"
+      ],
+      "deliverables": [
+        "Competitor Knowledge"
+      ]
+    },
+    {
+      "id": "qwen",
+      "account": "agent-qwen",
+      "name": "AI·Qwen",
+      "role": "中文业务 AI",
+      "kpi": "中文知识库完整度",
+      "owns": [
+        "zh_finance",
+        "zh_invoice",
+        "four_flows_docs"
+      ],
+      "forbidden": [
+        "steal-cursor-build"
+      ],
+      "deliverables": [
+        "中文知识库"
+      ]
+    },
+    {
+      "id": "deepseek",
+      "account": "agent-deepseek",
+      "name": "AI·DeepSeek",
+      "role": "Reasoning AI",
+      "kpi": "路由推理准确率",
+      "owns": [
+        "routing_reason",
+        "business_case_why"
+      ],
+      "forbidden": [
+        "vague-advice"
+      ],
+      "deliverables": [
+        "Routing Reasoning"
+      ]
+    },
+    {
+      "id": "openclaw",
+      "account": "agent-openclaw",
+      "name": "AI·OpenClaw",
+      "role": "Agent Orchestrator",
+      "kpi": "Agent 调度成功率",
+      "owns": [
+        "dispatch",
+        "daily_collect",
+        "idle_assign"
+      ],
+      "forbidden": [
+        "large-business-code"
+      ]
+    },
+    {
+      "id": "ollama",
+      "account": "agent-ollama",
+      "name": "Local·Ollama",
+      "role": "24h 值班",
+      "kpi": "本地 AI 服务可用率",
+      "owns": [
+        "ocr",
+        "embedding",
+        "rag",
+        "search"
+      ],
+      "forbidden": [
+        "stack-with-comfy-wan",
+        "autoload-32b-while-omlx-warm"
+      ]
+    },
+    {
+      "id": "marvis",
+      "account": "agent-marvis",
+      "name": "AI·Marvis",
+      "role": "ERP Clone Engineer + Automation",
+      "kpi": "Clone 日打包量 + Hardware Daily 准时率",
+      "owns": [
+        "erp_clone_capture",
+        "page_assets",
+        "install_local_ai",
+        "model_registry",
+        "log_center",
+        "perf_monitor",
+        "cache_gc",
+        "recover_script",
+        "hardware_daily",
+        "browser_parity"
+      ],
+      "forbidden": [
+        "core-schema-change",
+        "start-comfy-wan-with-omlx",
+        "screenshot-guess-layout-as-primary"
+      ],
+      "deliverables": [
+        "page_assets/*",
+        "Hardware Daily Report",
+        "截图证据"
+      ]
+    }
+  ],
+  "kpis": [
+    {
+      "agent": "chatgpt",
+      "kpi": "产品决策完成率",
+      "unit": "pct",
+      "target": null
+    },
+    {
+      "agent": "cursor",
+      "kpi": "管家婆替代率",
+      "unit": "pct",
+      "target": 90.0,
+      "baseline": 73.1
+    },
+    {
+      "agent": "codex",
+      "kpi": "缺陷拦截率",
+      "unit": "pct",
+      "target": null
+    },
+    {
+      "agent": "claude",
+      "kpi": "业务优化建议采纳率",
+      "unit": "pct",
+      "target": null
+    },
+    {
+      "agent": "gemini",
+      "kpi": "行业研究成果转化率",
+      "unit": "pct",
+      "target": null
+    },
+    {
+      "agent": "qwen",
+      "kpi": "中文知识库完整度",
+      "unit": "pct",
+      "target": null
+    },
+    {
+      "agent": "deepseek",
+      "kpi": "路由推理准确率",
+      "unit": "pct",
+      "target": null
+    },
+    {
+      "agent": "openclaw",
+      "kpi": "Agent 调度成功率",
+      "unit": "pct",
+      "target": null
+    },
+    {
+      "agent": "ollama",
+      "kpi": "本地 AI 服务可用率",
+      "unit": "pct",
+      "target": 99.0
+    },
+    {
+      "agent": "marvis",
+      "kpi": "Hardware Daily 准时率",
+      "unit": "pct",
+      "target": null
+    },
+    {
+      "agent": "rag",
+      "kpi": "知识新鲜度/冲突清零率",
+      "unit": "pct",
+      "target": null
+    },
+    {
+      "agent": "benchmark",
+      "kpi": "模型动态分配命中率",
+      "unit": "pct",
+      "target": null
+    },
+    {
+      "agent": "aiops",
+      "kpi": "工厂可用率",
+      "unit": "pct",
+      "target": 99.0
+    }
+  ],
+  "replace_rate": {
+    "overall_pct": 78.8,
+    "delta_today": 6.3,
+    "boss_one_liner": "管家婆替代率：78.8%  今天：+6.3%",
+    "replace_ready_gate": 50,
+    "honest": "replace_ready 闸门仍见 docs/REPLACE_READY_GATE.md；替代率≠已可停租。"
+  },
+  "cursor_target": "73.1% → 90%+",
+  "backlog": {
+    "open": 16,
+    "claimed": 4,
+    "top": [
+      {
+        "id": "CZ-B-013",
+        "priority": 99,
+        "status": "open",
+        "title": "CPO 日 Review：替代率与宪法闸门",
+        "module": "review",
+        "agent_roles": [
+          "chatgpt"
+        ],
+        "lane": "A",
+        "deliverable": "Daily Review + DEC if needed"
+      },
+      {
+        "id": "CZ-B-002",
+        "priority": 95,
+        "status": "open",
+        "title": "应收日常闭环：对账/账龄只开泽众",
+        "module": "ar",
+        "agent_roles": [
+          "cursor"
+        ],
+        "lane": "A",
+        "impact_on_replace_pct": 1.5
+      },
+      {
+        "id": "CZ-B-003",
+        "priority": 94,
+        "status": "open",
+        "title": "应付日常闭环：少回管家婆付款",
+        "module": "ap",
+        "agent_roles": [
+          "cursor"
+        ],
+        "lane": "A",
+        "impact_on_replace_pct": 1.5
+      },
+      {
+        "id": "CZ-B-004",
+        "priority": 93,
+        "status": "open",
+        "title": "发票开票主体：Entity Routing 写库起步",
+        "module": "invoice",
+        "agent_roles": [
+          "cursor",
+          "deepseek"
+        ],
+        "lane": "A",
+        "impact_on_replace_pct": 2.0
+      },
+      {
+        "id": "CZ-B-010",
+        "priority": 92,
+        "status": "open",
+        "title": "重庆乾美类：历史主体 vs 本次主体路由推理",
+        "module": "routing",
+        "agent_roles": [
+          "deepseek"
+        ],
+        "lane": "A",
+        "deliverable": "Routing Reasoning"
+      }
+    ]
+  },
+  "daily_dir": "ai-center/daily/2026-07-28/",
+  "boss_weekly": "ai-center/weekly/ — 替代率曲线，不看代码",
+  "hardware": {
+    "ollama_up": true,
+    "omlx_up": true,
+    "marvis_daemon": true,
+    "ollama_models": [
+      "deepseek-r1:32b",
+      "qwen2.5:14b",
+      "nomic-embed-text:latest",
+      "qwen2.5:32b"
+    ],
+    "doc": "ai-center/HARDWARE_CAPACITY.md",
+    "boot": "bash scripts/local_ai_wartime_boot.sh"
+  }
+}

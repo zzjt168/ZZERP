@@ -1,0 +1,979 @@
+{
+  "schema": "gjp-crawl4ai-index-v1",
+  "updated_at": "2026-07-28 02:31",
+  "source": "/Users/admin/ai-hq/泽众人效管理系统/_系统/gjp-learning/crawl4ai",
+  "page_count": 179,
+  "prefix_counts": {
+    "goods": 19,
+    "inventory": 18,
+    "sell": 17,
+    "onlineStore": 15,
+    "customer": 10,
+    "purchase": 9,
+    "report": 7,
+    "mobileSMS": 4,
+    "profit": 4,
+    "accTitleBill": 3,
+    "balance": 3,
+    "bill": 3,
+    "check": 3,
+    "customersaledis": 3,
+    "dossier": 3,
+    "overdue": 3,
+    "service": 3,
+    "account": 2,
+    "barCode": 2,
+    "billOrder": 2,
+    "cashflow": 2,
+    "goodsContractPricing": 2,
+    "mall": 2,
+    "other": 2,
+    "packageGoods": 2,
+    "sale": 2,
+    "ROUTE": 1,
+    "accVouchersBill": 1,
+    "accadjbill": 1,
+    "acctranbill": 1,
+    "alipay": 1,
+    "assembly": 1,
+    "auditCenter": 1,
+    "businessOverview": 1,
+    "business": 1,
+    "buyAndRenewal": 1,
+    "buy": 1,
+    "cashiers": 1,
+    "checkTaskRadioModal": 1,
+    "costBill": 1,
+    "cost": 1,
+    "custom": 1,
+    "deviceManage": 1,
+    "distribution": 1,
+    "draft": 1,
+    "expense": 1,
+    "flow-chart": 1,
+    "gifts": 1,
+    "iae": 1,
+    "incomeBill": 1,
+    "income": 1,
+    "member": 1,
+    "message-center": 1,
+    "new": 1,
+    "payment": 1,
+    "received": 1,
+    "returnRateSetting": 1,
+    "salesperson": 1,
+    "setting": 1,
+    "workSpace": 1
+  },
+  "rag_policy": {
+    "mac_l2_ops": "NO_FULL_DUMP — only pointer doc",
+    "zzerp_business_kb": "YES — dedicated dataset / local RAG for Customer Zero",
+    "priority_prefixes": [
+      "sell",
+      "purchase",
+      "goods",
+      "stock",
+      "account",
+      "business",
+      "customer",
+      "supplier"
+    ]
+  },
+  "pages": [
+    {
+      "file": "ROUTE_MAP_CONFIRMED.md",
+      "title": "管家婆 iShop 真实路由表（CDP 实挖 2026-07-27）",
+      "prefix": "ROUTE"
+    },
+    {
+      "file": "accTitleBill_list.md",
+      "title": "accTitleBill_list",
+      "prefix": "accTitleBill"
+    },
+    {
+      "file": "accTitleBill_list_2.md",
+      "title": "accTitleBill_list_2",
+      "prefix": "accTitleBill"
+    },
+    {
+      "file": "accTitleBill_list_3.md",
+      "title": "accTitleBill_list_3",
+      "prefix": "accTitleBill"
+    },
+    {
+      "file": "accVouchersBill_list.md",
+      "title": "accVouchersBill_list",
+      "prefix": "accVouchersBill"
+    },
+    {
+      "file": "accadjbill_list.md",
+      "title": "accadjbill_list",
+      "prefix": "accadjbill"
+    },
+    {
+      "file": "account_expenditure_analysis.md",
+      "title": "account_expenditure_analysis",
+      "prefix": "account"
+    },
+    {
+      "file": "account_expenditure_analysisOld.md",
+      "title": "account_expenditure_analysisOld",
+      "prefix": "account"
+    },
+    {
+      "file": "acctranbill_list.md",
+      "title": "acctranbill_list",
+      "prefix": "acctranbill"
+    },
+    {
+      "file": "alipay_statement.md",
+      "title": "alipay_statement",
+      "prefix": "alipay"
+    },
+    {
+      "file": "assembly_bill_list.md",
+      "title": "assembly_bill_list",
+      "prefix": "assembly"
+    },
+    {
+      "file": "auditCenter.md",
+      "title": "auditCenter",
+      "prefix": "auditCenter"
+    },
+    {
+      "file": "balance_payments_table.md",
+      "title": "balance_payments_table",
+      "prefix": "balance"
+    },
+    {
+      "file": "balance_sheet.md",
+      "title": "balance_sheet",
+      "prefix": "balance"
+    },
+    {
+      "file": "balance_sheet_deep.md",
+      "title": "管家婆 · 资产负债表",
+      "prefix": "balance"
+    },
+    {
+      "file": "barCode_list.md",
+      "title": "barCode_list",
+      "prefix": "barCode"
+    },
+    {
+      "file": "barCode_rules.md",
+      "title": "barCode_rules",
+      "prefix": "barCode"
+    },
+    {
+      "file": "billOrder_import_history_sell.md",
+      "title": "billOrder_import_history_sell",
+      "prefix": "billOrder"
+    },
+    {
+      "file": "billOrder_import_tool_sell.md",
+      "title": "billOrder_import_tool_sell",
+      "prefix": "billOrder"
+    },
+    {
+      "file": "bill_import_history_sell.md",
+      "title": "bill_import_history_sell",
+      "prefix": "bill"
+    },
+    {
+      "file": "bill_import_tool_sell.md",
+      "title": "bill_import_tool_sell",
+      "prefix": "bill"
+    },
+    {
+      "file": "bill_statistics.md",
+      "title": "bill_statistics",
+      "prefix": "bill"
+    },
+    {
+      "file": "businessOverview.md",
+      "title": "businessOverview",
+      "prefix": "businessOverview"
+    },
+    {
+      "file": "business_history.md",
+      "title": "business_history",
+      "prefix": "business"
+    },
+    {
+      "file": "buyAndRenewal.md",
+      "title": "buyAndRenewal",
+      "prefix": "buyAndRenewal"
+    },
+    {
+      "file": "buy_smspackage.md",
+      "title": "buy_smspackage",
+      "prefix": "buy"
+    },
+    {
+      "file": "cashflow_statement.md",
+      "title": "cashflow_statement",
+      "prefix": "cashflow"
+    },
+    {
+      "file": "cashflow_statement_deep.md",
+      "title": "管家婆 · 现金流量表",
+      "prefix": "cashflow"
+    },
+    {
+      "file": "cashiers_daily.md",
+      "title": "cashiers_daily",
+      "prefix": "cashiers"
+    },
+    {
+      "file": "checkTaskRadioModal.md",
+      "title": "checkTaskRadioModal",
+      "prefix": "checkTaskRadioModal"
+    },
+    {
+      "file": "check_stock_guide.md",
+      "title": "check_stock_guide",
+      "prefix": "check"
+    },
+    {
+      "file": "check_stock_heft_list.md",
+      "title": "check_stock_heft_list",
+      "prefix": "check"
+    },
+    {
+      "file": "check_stock_list.md",
+      "title": "check_stock_list",
+      "prefix": "check"
+    },
+    {
+      "file": "costBill_list.md",
+      "title": "costBill_list",
+      "prefix": "costBill"
+    },
+    {
+      "file": "cost_adjust_list.md",
+      "title": "cost_adjust_list",
+      "prefix": "cost"
+    },
+    {
+      "file": "custom_reconciliation.md",
+      "title": "custom_reconciliation",
+      "prefix": "custom"
+    },
+    {
+      "file": "customer_analysis.md",
+      "title": "customer_analysis",
+      "prefix": "customer"
+    },
+    {
+      "file": "customer_analysis_deep.md",
+      "title": "customer_analysis_deep",
+      "prefix": "customer"
+    },
+    {
+      "file": "customer_class.md",
+      "title": "customer_class",
+      "prefix": "customer"
+    },
+    {
+      "file": "customer_import.md",
+      "title": "customer_import",
+      "prefix": "customer"
+    },
+    {
+      "file": "customer_import_history.md",
+      "title": "customer_import_history",
+      "prefix": "customer"
+    },
+    {
+      "file": "customer_list.md",
+      "title": "customer_list",
+      "prefix": "customer"
+    },
+    {
+      "file": "customer_report_printingHistory.md",
+      "title": "customer_report_printingHistory",
+      "prefix": "customer"
+    },
+    {
+      "file": "customer_report_shareHistory.md",
+      "title": "customer_report_shareHistory",
+      "prefix": "customer"
+    },
+    {
+      "file": "customer_report_tiered.md",
+      "title": "customer_report_tiered",
+      "prefix": "customer"
+    },
+    {
+      "file": "customer_sale_analysis.md",
+      "title": "customer_sale_analysis",
+      "prefix": "customer"
+    },
+    {
+      "file": "customersaledis_setting.md",
+      "title": "customersaledis_setting",
+      "prefix": "customersaledis"
+    },
+    {
+      "file": "customersaledis_setting_import_history.md",
+      "title": "customersaledis_setting_import_history",
+      "prefix": "customersaledis"
+    },
+    {
+      "file": "customersaledis_setting_import_tool.md",
+      "title": "customersaledis_setting_import_tool",
+      "prefix": "customersaledis"
+    },
+    {
+      "file": "deviceManage.md",
+      "title": "deviceManage",
+      "prefix": "deviceManage"
+    },
+    {
+      "file": "distribution_analysis.md",
+      "title": "distribution_analysis",
+      "prefix": "distribution"
+    },
+    {
+      "file": "dossier_logisticsProviderFiles.md",
+      "title": "dossier_logisticsProviderFiles",
+      "prefix": "dossier"
+    },
+    {
+      "file": "dossier_storehouseArchives.md",
+      "title": "dossier_storehouseArchives",
+      "prefix": "dossier"
+    },
+    {
+      "file": "dossier_subjectFiles_1.md",
+      "title": "dossier_subjectFiles_1",
+      "prefix": "dossier"
+    },
+    {
+      "file": "draft_center.md",
+      "title": "draft_center",
+      "prefix": "draft"
+    },
+    {
+      "file": "expense_report.md",
+      "title": "expense_report",
+      "prefix": "expense"
+    },
+    {
+      "file": "flow-chart.md",
+      "title": "flow-chart",
+      "prefix": "flow-chart"
+    },
+    {
+      "file": "gifts_daily.md",
+      "title": "gifts_daily",
+      "prefix": "gifts"
+    },
+    {
+      "file": "goodsContractPricing_edit.md",
+      "title": "goodsContractPricing_edit",
+      "prefix": "goodsContractPricing"
+    },
+    {
+      "file": "goodsContractPricing_list.md",
+      "title": "goodsContractPricing_list",
+      "prefix": "goodsContractPricing"
+    },
+    {
+      "file": "goods_allRoundImport.md",
+      "title": "goods_allRoundImport",
+      "prefix": "goods"
+    },
+    {
+      "file": "goods_barcode_import_tool.md",
+      "title": "goods_barcode_import_tool",
+      "prefix": "goods"
+    },
+    {
+      "file": "goods_class.md",
+      "title": "goods_class",
+      "prefix": "goods"
+    },
+    {
+      "file": "goods_commodityPurchaseAnalysis.md",
+      "title": "goods_commodityPurchaseAnalysis",
+      "prefix": "goods"
+    },
+    {
+      "file": "goods_commoditySalesAnalysis.md",
+      "title": "goods_commoditySalesAnalysis",
+      "prefix": "goods"
+    },
+    {
+      "file": "goods_contract_pricing.md",
+      "title": "goods_contract_pricing",
+      "prefix": "goods"
+    },
+    {
+      "file": "goods_customOrder.md",
+      "title": "goods_customOrder",
+      "prefix": "goods"
+    },
+    {
+      "file": "goods_goodsNature_list.md",
+      "title": "goods_goodsNature_list",
+      "prefix": "goods"
+    },
+    {
+      "file": "goods_import.md",
+      "title": "goods_import",
+      "prefix": "goods"
+    },
+    {
+      "file": "goods_import_history.md",
+      "title": "goods_import_history",
+      "prefix": "goods"
+    },
+    {
+      "file": "goods_import_tool.md",
+      "title": "goods_import_tool",
+      "prefix": "goods"
+    },
+    {
+      "file": "goods_list.md",
+      "title": "goods_list",
+      "prefix": "goods"
+    },
+    {
+      "file": "goods_modifyPrice.md",
+      "title": "goods_modifyPrice",
+      "prefix": "goods"
+    },
+    {
+      "file": "goods_new.md",
+      "title": "goods_new",
+      "prefix": "goods"
+    },
+    {
+      "file": "goods_peimaManage.md",
+      "title": "goods_peimaManage",
+      "prefix": "goods"
+    },
+    {
+      "file": "goods_priceType.md",
+      "title": "goods_priceType",
+      "prefix": "goods"
+    },
+    {
+      "file": "goods_specs.md",
+      "title": "goods_specs",
+      "prefix": "goods"
+    },
+    {
+      "file": "goods_specs_detail.md",
+      "title": "goods_specs_detail",
+      "prefix": "goods"
+    },
+    {
+      "file": "goods_unit.md",
+      "title": "goods_unit",
+      "prefix": "goods"
+    },
+    {
+      "file": "iae_comprehensive_analysis.md",
+      "title": "iae_comprehensive_analysis",
+      "prefix": "iae"
+    },
+    {
+      "file": "incomeBill_list.md",
+      "title": "incomeBill_list",
+      "prefix": "incomeBill"
+    },
+    {
+      "file": "income_report.md",
+      "title": "income_report",
+      "prefix": "income"
+    },
+    {
+      "file": "inventory_balance.md",
+      "title": "inventory_balance",
+      "prefix": "inventory"
+    },
+    {
+      "file": "inventory_balanceAuditReport.md",
+      "title": "inventory_balanceAuditReport",
+      "prefix": "inventory"
+    },
+    {
+      "file": "inventory_balanceHistory.md",
+      "title": "inventory_balanceHistory",
+      "prefix": "inventory"
+    },
+    {
+      "file": "inventory_balanceReport.md",
+      "title": "inventory_balanceReport",
+      "prefix": "inventory"
+    },
+    {
+      "file": "inventory_costRedone.md",
+      "title": "inventory_costRedone",
+      "prefix": "inventory"
+    },
+    {
+      "file": "inventory_costReport.md",
+      "title": "inventory_costReport",
+      "prefix": "inventory"
+    },
+    {
+      "file": "inventory_dismounting_order.md",
+      "title": "inventory_dismounting_order",
+      "prefix": "inventory"
+    },
+    {
+      "file": "inventory_fence.md",
+      "title": "inventory_fence",
+      "prefix": "inventory"
+    },
+    {
+      "file": "inventory_history_statistics.md",
+      "title": "inventory_history_statistics",
+      "prefix": "inventory"
+    },
+    {
+      "file": "inventory_inventoryTurnoverRatio.md",
+      "title": "inventory_inventoryTurnoverRatio",
+      "prefix": "inventory"
+    },
+    {
+      "file": "inventory_openingStockRedone.md",
+      "title": "inventory_openingStockRedone",
+      "prefix": "inventory"
+    },
+    {
+      "file": "inventory_other_inorder.md",
+      "title": "inventory_other_inorder",
+      "prefix": "inventory"
+    },
+    {
+      "file": "inventory_other_outorder.md",
+      "title": "inventory_other_outorder",
+      "prefix": "inventory"
+    },
+    {
+      "file": "inventory_rfidReport.md",
+      "title": "inventory_rfidReport",
+      "prefix": "inventory"
+    },
+    {
+      "file": "inventory_search.md",
+      "title": "inventory_search",
+      "prefix": "inventory"
+    },
+    {
+      "file": "inventory_stockAgingReport.md",
+      "title": "inventory_stockAgingReport",
+      "prefix": "inventory"
+    },
+    {
+      "file": "inventory_transfer_order.md",
+      "title": "inventory_transfer_order",
+      "prefix": "inventory"
+    },
+    {
+      "file": "inventory_warning.md",
+      "title": "inventory_warning",
+      "prefix": "inventory"
+    },
+    {
+      "file": "mall_administrationAuthority.md",
+      "title": "mall_administrationAuthority",
+      "prefix": "mall"
+    },
+    {
+      "file": "mall_handManArchives.md",
+      "title": "mall_handManArchives",
+      "prefix": "mall"
+    },
+    {
+      "file": "member_list.md",
+      "title": "member_list",
+      "prefix": "member"
+    },
+    {
+      "file": "message-center.md",
+      "title": "message-center",
+      "prefix": "message-center"
+    },
+    {
+      "file": "mobileSMS_SMSSetting.md",
+      "title": "mobileSMS_SMSSetting",
+      "prefix": "mobileSMS"
+    },
+    {
+      "file": "mobileSMS_SMSSetting_SMSSetRegister.md",
+      "title": "mobileSMS_SMSSetting_SMSSetRegister",
+      "prefix": "mobileSMS"
+    },
+    {
+      "file": "mobileSMS_groupSms_list.md",
+      "title": "mobileSMS_groupSms_list",
+      "prefix": "mobileSMS"
+    },
+    {
+      "file": "mobileSMS_statistics.md",
+      "title": "mobileSMS_statistics",
+      "prefix": "mobileSMS"
+    },
+    {
+      "file": "new_fullSearch.md",
+      "title": "new_fullSearch",
+      "prefix": "new"
+    },
+    {
+      "file": "onlineStore_historyOrder.md",
+      "title": "onlineStore_historyOrder",
+      "prefix": "onlineStore"
+    },
+    {
+      "file": "onlineStore_importLogistics.md",
+      "title": "onlineStore_importLogistics",
+      "prefix": "onlineStore"
+    },
+    {
+      "file": "onlineStore_importLogisticsHistory.md",
+      "title": "onlineStore_importLogisticsHistory",
+      "prefix": "onlineStore"
+    },
+    {
+      "file": "onlineStore_onlineRuleSetting.md",
+      "title": "onlineStore_onlineRuleSetting",
+      "prefix": "onlineStore"
+    },
+    {
+      "file": "onlineStore_onlineSellOrder.md",
+      "title": "onlineStore_onlineSellOrder",
+      "prefix": "onlineStore"
+    },
+    {
+      "file": "onlineStore_onlineStoreDelivery.md",
+      "title": "onlineStore_onlineStoreDelivery",
+      "prefix": "onlineStore"
+    },
+    {
+      "file": "onlineStore_onlineStoreGuide.md",
+      "title": "onlineStore_onlineStoreGuide",
+      "prefix": "onlineStore"
+    },
+    {
+      "file": "onlineStore_onlineStoreList.md",
+      "title": "onlineStore_onlineStoreList",
+      "prefix": "onlineStore"
+    },
+    {
+      "file": "onlineStore_onlineStoreList?type=add.md",
+      "title": "onlineStore_onlineStoreList?type=add",
+      "prefix": "onlineStore"
+    },
+    {
+      "file": "onlineStore_onlineStoreReceipt.md",
+      "title": "onlineStore_onlineStoreReceipt",
+      "prefix": "onlineStore"
+    },
+    {
+      "file": "onlineStore_order.md",
+      "title": "onlineStore_order",
+      "prefix": "onlineStore"
+    },
+    {
+      "file": "onlineStore_orderDelivery.md",
+      "title": "onlineStore_orderDelivery",
+      "prefix": "onlineStore"
+    },
+    {
+      "file": "onlineStore_printLogisticsList.md",
+      "title": "onlineStore_printLogisticsList",
+      "prefix": "onlineStore"
+    },
+    {
+      "file": "onlineStore_settingCommonTemplate.md",
+      "title": "onlineStore_settingCommonTemplate",
+      "prefix": "onlineStore"
+    },
+    {
+      "file": "onlineStore_shopDownLoad.md",
+      "title": "onlineStore_shopDownLoad",
+      "prefix": "onlineStore"
+    },
+    {
+      "file": "other_inbill_list.md",
+      "title": "other_inbill_list",
+      "prefix": "other"
+    },
+    {
+      "file": "other_outbill_list.md",
+      "title": "other_outbill_list",
+      "prefix": "other"
+    },
+    {
+      "file": "overdue_arap.md",
+      "title": "overdue_arap",
+      "prefix": "overdue"
+    },
+    {
+      "file": "overdue_arap_deep.md",
+      "title": "overdue_arap_deep",
+      "prefix": "overdue"
+    },
+    {
+      "file": "overdue_inquiries.md",
+      "title": "overdue_inquiries",
+      "prefix": "overdue"
+    },
+    {
+      "file": "packageGoods_add.md",
+      "title": "packageGoods_add",
+      "prefix": "packageGoods"
+    },
+    {
+      "file": "packageGoods_list.md",
+      "title": "packageGoods_list",
+      "prefix": "packageGoods"
+    },
+    {
+      "file": "payment_list.md",
+      "title": "payment_list",
+      "prefix": "payment"
+    },
+    {
+      "file": "profit_analysis.md",
+      "title": "profit_analysis",
+      "prefix": "profit"
+    },
+    {
+      "file": "profit_analysis_table.md",
+      "title": "profit_analysis_table",
+      "prefix": "profit"
+    },
+    {
+      "file": "profit_statement.md",
+      "title": "profit_statement",
+      "prefix": "profit"
+    },
+    {
+      "file": "profit_statement_deep.md",
+      "title": "管家婆 · 利润表",
+      "prefix": "profit"
+    },
+    {
+      "file": "purchase_analysis.md",
+      "title": "purchase_analysis",
+      "prefix": "purchase"
+    },
+    {
+      "file": "purchase_analysis_deep.md",
+      "title": "purchase_analysis_deep",
+      "prefix": "purchase"
+    },
+    {
+      "file": "purchase_bill_list.md",
+      "title": "purchase_bill_list",
+      "prefix": "purchase"
+    },
+    {
+      "file": "purchase_bill_new.md",
+      "title": "purchase_bill_new",
+      "prefix": "purchase"
+    },
+    {
+      "file": "purchase_list.md",
+      "title": "purchase_list",
+      "prefix": "purchase"
+    },
+    {
+      "file": "purchase_order_application.md",
+      "title": "purchase_order_application",
+      "prefix": "purchase"
+    },
+    {
+      "file": "purchase_order_list.md",
+      "title": "purchase_order_list",
+      "prefix": "purchase"
+    },
+    {
+      "file": "purchase_order_statistics.md",
+      "title": "purchase_order_statistics",
+      "prefix": "purchase"
+    },
+    {
+      "file": "purchase_ret_list.md",
+      "title": "purchase_ret_list",
+      "prefix": "purchase"
+    },
+    {
+      "file": "received_list.md",
+      "title": "received_list",
+      "prefix": "received"
+    },
+    {
+      "file": "report_price-tracking.md",
+      "title": "report_price-tracking",
+      "prefix": "report"
+    },
+    {
+      "file": "report_price-tracking_buy_import.md",
+      "title": "report_price-tracking_buy_import",
+      "prefix": "report"
+    },
+    {
+      "file": "report_price-tracking_buy_import_history.md",
+      "title": "report_price-tracking_buy_import_history",
+      "prefix": "report"
+    },
+    {
+      "file": "report_price-tracking_sell_import.md",
+      "title": "report_price-tracking_sell_import",
+      "prefix": "report"
+    },
+    {
+      "file": "report_price-tracking_sell_import_history.md",
+      "title": "report_price-tracking_sell_import_history",
+      "prefix": "report"
+    },
+    {
+      "file": "report_purchase-order-track.md",
+      "title": "report_purchase-order-track",
+      "prefix": "report"
+    },
+    {
+      "file": "report_sell-order-track.md",
+      "title": "report_sell-order-track",
+      "prefix": "report"
+    },
+    {
+      "file": "returnRateSetting_edit.md",
+      "title": "returnRateSetting_edit",
+      "prefix": "returnRateSetting"
+    },
+    {
+      "file": "sale_multiple_analysis.md",
+      "title": "sale_multiple_analysis",
+      "prefix": "sale"
+    },
+    {
+      "file": "sale_profit_analysis.md",
+      "title": "sale_profit_analysis",
+      "prefix": "sale"
+    },
+    {
+      "file": "salesperson_performance_deep.md",
+      "title": "salesperson_performance_deep",
+      "prefix": "salesperson"
+    },
+    {
+      "file": "sell_analysis.md",
+      "title": "sell_analysis",
+      "prefix": "sell"
+    },
+    {
+      "file": "sell_analysis_deep.md",
+      "title": "管家婆 · 销售分析",
+      "prefix": "sell"
+    },
+    {
+      "file": "sell_bill_list.md",
+      "title": "sell_bill_list",
+      "prefix": "sell"
+    },
+    {
+      "file": "sell_bill_new.md",
+      "title": "sell_bill_new",
+      "prefix": "sell"
+    },
+    {
+      "file": "sell_daily.md",
+      "title": "sell_daily",
+      "prefix": "sell"
+    },
+    {
+      "file": "sell_daily_deep.md",
+      "title": "管家婆 · 销售日报",
+      "prefix": "sell"
+    },
+    {
+      "file": "sell_detail.md",
+      "title": "sell_detail",
+      "prefix": "sell"
+    },
+    {
+      "file": "sell_detail_deep.md",
+      "title": "管家婆 · 销售明细",
+      "prefix": "sell"
+    },
+    {
+      "file": "sell_order_exec.md",
+      "title": "sell_order_exec",
+      "prefix": "sell"
+    },
+    {
+      "file": "sell_order_list.md",
+      "title": "sell_order_list",
+      "prefix": "sell"
+    },
+    {
+      "file": "sell_order_statistics.md",
+      "title": "sell_order_statistics",
+      "prefix": "sell"
+    },
+    {
+      "file": "sell_order_table.md",
+      "title": "sell_order_table",
+      "prefix": "sell"
+    },
+    {
+      "file": "sell_orderback.md",
+      "title": "sell_orderback",
+      "prefix": "sell"
+    },
+    {
+      "file": "sell_ranking.md",
+      "title": "sell_ranking",
+      "prefix": "sell"
+    },
+    {
+      "file": "sell_ranking_deep.md",
+      "title": "管家婆 · 销售排行",
+      "prefix": "sell"
+    },
+    {
+      "file": "sell_ret_list.md",
+      "title": "sell_ret_list",
+      "prefix": "sell"
+    },
+    {
+      "file": "sell_staff_achievement.md",
+      "title": "sell_staff_achievement",
+      "prefix": "sell"
+    },
+    {
+      "file": "service_guidePage.md",
+      "title": "service_guidePage",
+      "prefix": "service"
+    },
+    {
+      "file": "service_helpCenter.md",
+      "title": "service_helpCenter",
+      "prefix": "service"
+    },
+    {
+      "file": "service_personalCenter.md",
+      "title": "service_personalCenter",
+      "prefix": "service"
+    },
+    {
+      "file": "setting_OSParameter.md",
+      "title": "setting_OSParameter",
+      "prefix": "setting"
+    },
+    {
+      "file": "workSpace_全菜单.md",
+      "title": "workSpace_全菜单",
+      "prefix": "workSpace"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "updated_at": "2026-07-28 01:37",
+  "agents": {
+    "chatgpt": {
+      "last_task_at": "2026-07-28 01:10",
+      "last_item": "wartime_boot",
+      "source": "seed"
+    },
+    "cursor": {
+      "last_task_at": "2026-07-28 01:11",
+      "last_item": "CZ-B-001",
+      "source": "auto_or_manual_claim"
+    },
+    "codex": {
+      "last_task_at": "2026-07-28 01:10",
+      "last_item": "wartime_boot",
+      "source": "seed"
+    },
+    "claude": {
+      "last_task_at": "2026-07-28 01:10",
+      "last_item": "wartime_boot",
+      "source": "seed"
+    },
+    "gemini": {
+      "last_task_at": "2026-07-28 01:10",
+      "last_item": "wartime_boot",
+      "source": "seed"
+    },
+    "qwen": {
+      "last_task_at": "2026-07-28 01:10",
+      "last_item": "wartime_boot",
+      "source": "seed"
+    },
+    "deepseek": {
+      "last_task_at": "2026-07-28 01:10",
+      "last_item": "wartime_boot",
+      "source": "seed"
+    },
+    "openclaw": {
+      "last_task_at": "2026-07-28 01:10",
+      "last_item": "wartime_boot",
+      "source": "seed"
+    },
+    "ollama": {
+      "last_task_at": "2026-07-28 01:10",
+      "last_item": "wartime_boot",
+      "source": "seed"
+    },
+    "marvis": {
+      "last_task_at": "2026-07-28 01:37",
+      "last_item": "CZ-B-016",
+      "source": "auto_or_manual_claim"
+    }
+  }
+}

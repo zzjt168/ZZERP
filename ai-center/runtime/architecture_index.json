@@ -1,0 +1,227 @@
+{
+  "updated_at": "2026-07-28 16:26",
+  "schema": "ai-native-arch-index-v2",
+  "vision": "docs/VISION.md",
+  "positioning": "AI Native Business OS（不是卖 ERP，是卖 AI 员工）",
+  "layers": [
+    {
+      "id": 1,
+      "name": "Business",
+      "aka": "ERP",
+      "owner": "Cursor+Codex"
+    },
+    {
+      "id": 2,
+      "name": "Platform",
+      "aka": "API",
+      "owner": "Cursor"
+    },
+    {
+      "id": 3,
+      "name": "Presentation",
+      "aka": "UI",
+      "owner": "Cursor"
+    },
+    {
+      "id": 4,
+      "name": "Organization",
+      "aka": "AI Center",
+      "owner": "ChatGPT+Cursor"
+    },
+    {
+      "id": 5,
+      "name": "Intelligence",
+      "aka": "Project Brain",
+      "owner": "ChatGPT(define)+Cursor(impl)+Codex(verify)"
+    },
+    {
+      "id": 6,
+      "name": "AIEmployees",
+      "aka": "AI Employees",
+      "owner": "ChatGPT(define)+Cursor(impl)+Codex(verify)"
+    }
+  ],
+  "index": [
+    {
+      "file": "zezong/gjp_kpi.py",
+      "belongs_to": {
+        "layer": "Business",
+        "domain": "Inventory",
+        "entity_slug": "overview",
+        "entity_uuid": "c73074b7-ccd0-54e9-8068-c7d434258233",
+        "entity_label": "概况",
+        "architecture_path": [
+          "ERP",
+          "Inventory",
+          "Overview"
+        ]
+      },
+      "intelligence": "ProjectBrain"
+    },
+    {
+      "file": "zezong/erp_store.py",
+      "belongs_to": {
+        "layer": "Business",
+        "domain": "Inventory",
+        "entity_slug": "inventory",
+        "entity_uuid": "a40bc7e6-3abe-5c06-9e01-cd93528d0f1d",
+        "entity_label": "库存",
+        "architecture_path": [
+          "ERP",
+          "Inventory"
+        ]
+      },
+      "intelligence": "ProjectBrain"
+    },
+    {
+      "file": "zezong/erp_api.py",
+      "belongs_to": {
+        "layer": "Platform",
+        "domain": "API",
+        "entity_slug": "api",
+        "entity_uuid": "688f43e8-66fa-5c56-96fd-079271146673",
+        "entity_label": "Open API",
+        "architecture_path": [
+          "Platform",
+          "API"
+        ]
+      },
+      "intelligence": "ProjectBrain"
+    },
+    {
+      "file": "zezong/gjp_bill_sync.py",
+      "belongs_to": {
+        "layer": "Platform",
+        "domain": "GJPSync",
+        "entity_slug": "gjp_sync",
+        "entity_uuid": "9cf7d6b8-13c0-510d-991d-c3d12601e096",
+        "entity_label": "管家婆同步/吸收",
+        "architecture_path": [
+          "Platform",
+          "GJPSync"
+        ]
+      },
+      "intelligence": "ProjectBrain"
+    },
+    {
+      "file": "zezong/static/gjp_web.html",
+      "belongs_to": {
+        "layer": "Presentation",
+        "domain": "UI",
+        "entity_slug": "ui_parity",
+        "entity_uuid": "03dd313a-ffac-5a80-85f5-5b13d96966c4",
+        "entity_label": "管家婆无感切换",
+        "architecture_path": [
+          "Presentation",
+          "UI"
+        ]
+      },
+      "intelligence": "ProjectBrain"
+    },
+    {
+      "file": "zezong/static/gjp_web.css",
+      "belongs_to": {
+        "layer": "Presentation",
+        "domain": "UI",
+        "entity_slug": "ui_parity",
+        "entity_uuid": "03dd313a-ffac-5a80-85f5-5b13d96966c4",
+        "entity_label": "管家婆无感切换",
+        "architecture_path": [
+          "Presentation",
+          "UI"
+        ]
+      },
+      "intelligence": "ProjectBrain"
+    },
+    {
+      "file": "zezong/ai_org_runtime.py",
+      "belongs_to": {
+        "layer": "Organization",
+        "domain": "AICenter",
+        "entity_slug": "ai_org",
+        "entity_uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+        "entity_label": "AI Organization / Runtime",
+        "architecture_path": [
+          "Organization",
+          "AICenter"
+        ]
+      },
+      "intelligence": "ProjectBrain"
+    },
+    {
+      "file": "zezong/ai_native.py",
+      "belongs_to": {
+        "layer": "Intelligence",
+        "domain": "Brain",
+        "entity_slug": "project_brain",
+        "entity_uuid": "d17505ba-d791-5276-9628-c6459062792a",
+        "entity_label": "Project Brain（Layer 5 Intelligence）",
+        "architecture_path": [
+          "Intelligence",
+          "Brain"
+        ]
+      },
+      "intelligence": "ProjectBrain"
+    },
+    {
+      "file": "zezong/ai_center_api.py",
+      "belongs_to": {
+        "layer": "Organization",
+        "domain": "AICenter",
+        "entity_slug": "ai_org",
+        "entity_uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+        "entity_label": "AI Organization / Runtime",
+        "architecture_path": [
+          "Organization",
+          "AICenter"
+        ]
+      },
+      "intelligence": "ProjectBrain"
+    },
+    {
+      "file": "scripts/ai_center.py",
+      "belongs_to": {
+        "layer": "Organization",
+        "domain": "AICenter",
+        "entity_slug": "ai_org",
+        "entity_uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+        "entity_label": "AI Organization / Runtime",
+        "architecture_path": [
+          "Organization",
+          "AICenter"
+        ]
+      },
+      "intelligence": "ProjectBrain"
+    },
+    {
+      "file": "zezong/erp_rbac.py",
+      "belongs_to": {
+        "layer": "Platform",
+        "domain": "RBAC",
+        "entity_slug": "permission",
+        "entity_uuid": "643da15d-d90b-5db1-b6bb-a794a931bd91",
+        "entity_label": "权限 / AI 账号",
+        "architecture_path": [
+          "Platform",
+          "RBAC"
+        ]
+      },
+      "intelligence": "ProjectBrain"
+    },
+    {
+      "file": "docs/REPLACE_READY_GATE.md",
+      "belongs_to": {
+        "layer": "Business",
+        "domain": "Cutover",
+        "entity_slug": "cutover",
+        "entity_uuid": "be194b08-f246-5fad-ae82-b38ace488fc4",
+        "entity_label": "停租",
+        "architecture_path": [
+          "ERP",
+          "Cutover"
+        ]
+      },
+      "intelligence": "ProjectBrain"
+    }
+  ]
+}

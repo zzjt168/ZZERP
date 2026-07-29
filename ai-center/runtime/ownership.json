@@ -1,0 +1,176 @@
+{
+  "updated_at": "2026-07-28 16:26",
+  "schema": "ai-native-ownership-v1",
+  "rule": "乱改归属 → Architecture Guard / Semantic Review Fail",
+  "files": {
+    "zezong/gjp_kpi.py": {
+      "path": "zezong/gjp_kpi.py",
+      "primary_entity": "overview",
+      "primary_uuid": "c73074b7-ccd0-54e9-8068-c7d434258233",
+      "also_entities": [
+        "sales_analysis"
+      ],
+      "also_uuids": [
+        "03f4f0fb-99a3-5428-9a8c-98833b212e04"
+      ],
+      "not_entities": [],
+      "note": "overview_kpi→Overview；sales_pure_kpi→SalesAnalysis；禁止混口径"
+    },
+    "zezong/erp_store.py": {
+      "path": "zezong/erp_store.py",
+      "primary_entity": "inventory",
+      "primary_uuid": "a40bc7e6-3abe-5c06-9e01-cd93528d0f1d",
+      "also_entities": [
+        "overview",
+        "sales",
+        "purchase",
+        "dashboard_fn"
+      ],
+      "also_uuids": [
+        "c73074b7-ccd0-54e9-8068-c7d434258233",
+        "d8273a9c-edc0-536f-8091-dd61286fbcf1",
+        "c8650a1b-4534-5aee-9bdc-03bb43955151",
+        "26218b00-fe1b-58ed-8263-ff8498efd26b"
+      ],
+      "not_entities": [],
+      "note": "dashboard 必须调用 gjp_kpi.overview_kpi"
+    },
+    "zezong/erp_api.py": {
+      "path": "zezong/erp_api.py",
+      "primary_entity": "api",
+      "primary_uuid": "688f43e8-66fa-5c56-96fd-079271146673",
+      "also_entities": [
+        "overview",
+        "sales_analysis",
+        "inventory"
+      ],
+      "also_uuids": [
+        "c73074b7-ccd0-54e9-8068-c7d434258233",
+        "03f4f0fb-99a3-5428-9a8c-98833b212e04",
+        "a40bc7e6-3abe-5c06-9e01-cd93528d0f1d"
+      ],
+      "not_entities": [],
+      "note": ""
+    },
+    "zezong/gjp_bill_sync.py": {
+      "path": "zezong/gjp_bill_sync.py",
+      "primary_entity": "gjp_sync",
+      "primary_uuid": "9cf7d6b8-13c0-510d-991d-c3d12601e096",
+      "also_entities": [
+        "inventory"
+      ],
+      "also_uuids": [
+        "a40bc7e6-3abe-5c06-9e01-cd93528d0f1d"
+      ],
+      "not_entities": [
+        "overview"
+      ],
+      "note": "同步写库；KPI 口径不在此文件改"
+    },
+    "zezong/static/gjp_web.html": {
+      "path": "zezong/static/gjp_web.html",
+      "primary_entity": "ui_parity",
+      "primary_uuid": "03dd313a-ffac-5a80-85f5-5b13d96966c4",
+      "also_entities": [
+        "overview",
+        "sales_analysis",
+        "ai_org"
+      ],
+      "also_uuids": [
+        "c73074b7-ccd0-54e9-8068-c7d434258233",
+        "03f4f0fb-99a3-5428-9a8c-98833b212e04",
+        "dac72720-f7e0-5c45-8390-ede985f44c2c"
+      ],
+      "not_entities": [],
+      "note": ""
+    },
+    "zezong/static/gjp_web.css": {
+      "path": "zezong/static/gjp_web.css",
+      "primary_entity": "ui_parity",
+      "primary_uuid": "03dd313a-ffac-5a80-85f5-5b13d96966c4",
+      "also_entities": [],
+      "also_uuids": [],
+      "not_entities": [],
+      "note": ""
+    },
+    "zezong/ai_org_runtime.py": {
+      "path": "zezong/ai_org_runtime.py",
+      "primary_entity": "ai_org",
+      "primary_uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+      "also_entities": [
+        "project_brain"
+      ],
+      "also_uuids": [
+        "d17505ba-d791-5276-9628-c6459062792a"
+      ],
+      "not_entities": [
+        "overview",
+        "sales"
+      ],
+      "note": ""
+    },
+    "zezong/ai_native.py": {
+      "path": "zezong/ai_native.py",
+      "primary_entity": "project_brain",
+      "primary_uuid": "d17505ba-d791-5276-9628-c6459062792a",
+      "also_entities": [
+        "ai_org"
+      ],
+      "also_uuids": [
+        "dac72720-f7e0-5c45-8390-ede985f44c2c"
+      ],
+      "not_entities": [
+        "overview",
+        "sales",
+        "inventory"
+      ],
+      "note": ""
+    },
+    "zezong/ai_center_api.py": {
+      "path": "zezong/ai_center_api.py",
+      "primary_entity": "ai_org",
+      "primary_uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+      "also_entities": [
+        "project_brain",
+        "api"
+      ],
+      "also_uuids": [
+        "d17505ba-d791-5276-9628-c6459062792a",
+        "688f43e8-66fa-5c56-96fd-079271146673"
+      ],
+      "not_entities": [],
+      "note": ""
+    },
+    "scripts/ai_center.py": {
+      "path": "scripts/ai_center.py",
+      "primary_entity": "ai_org",
+      "primary_uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+      "also_entities": [
+        "project_brain"
+      ],
+      "also_uuids": [
+        "d17505ba-d791-5276-9628-c6459062792a"
+      ],
+      "not_entities": [],
+      "note": ""
+    },
+    "zezong/erp_rbac.py": {
+      "path": "zezong/erp_rbac.py",
+      "primary_entity": "permission",
+      "primary_uuid": "643da15d-d90b-5db1-b6bb-a794a931bd91",
+      "also_entities": [],
+      "also_uuids": [],
+      "not_entities": [],
+      "note": ""
+    },
+    "docs/REPLACE_READY_GATE.md": {
+      "path": "docs/REPLACE_READY_GATE.md",
+      "primary_entity": "cutover",
+      "primary_uuid": "be194b08-f246-5fad-ae82-b38ace488fc4",
+      "also_entities": [],
+      "also_uuids": [],
+      "not_entities": [],
+      "note": ""
+    }
+  }
+}

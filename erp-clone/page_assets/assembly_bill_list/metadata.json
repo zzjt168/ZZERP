@@ -1,0 +1,10 @@
+{
+  "page_id": "assembly_bill_list",
+  "title": "拆装单列表",
+  "menu": "财务",
+  "packed_at": "2026-07-28 11:08",
+  "source_html": "catalog-minimal-stub",
+  "packaged_kind": "catalog-minimal",
+  "pipeline": "erp-clone-v1",
+  "route": "#/assembly/bill/list"
+}

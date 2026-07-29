@@ -1,0 +1,2017 @@
+{
+  "ok": true,
+  "schema": "zzerp-project-brain-v2",
+  "updated_at": "2026-07-28 16:26",
+  "title": "ZZERP Project Brain",
+  "vision": "docs/VISION.md",
+  "positioning": "Measurable AI Native ERP",
+  "slogan": "今天给泽众做 ERP；五年后卖 AI 员工与 AI 原生企业操作系统",
+  "product_slogan": "泽众是第一位客户，而不是唯一客户。",
+  "phase": "Customer Zero",
+  "cpo": "AI·ChatGPT · CPO + CAO",
+  "layer": 5,
+  "layer_name": "Intelligence",
+  "top_layer": 6,
+  "top_layer_name": "AIEmployees",
+  "defined_by": "AI·ChatGPT · CPO + CAO",
+  "implemented_by": "Cursor",
+  "verified_by": "Codex",
+  "boot": {
+    "rule": "所有 AI 启动第一步读本对象（brain.json），不是 README；战略读 docs/VISION.md；产品读 product/CONSTITUTION.md",
+    "cli": "PYTHONPATH=. python scripts/ai_center.py brain",
+    "api": "GET /api/erp/ai-center/brain",
+    "iron_law": [
+      "属于哪个 Architecture？",
+      "属于哪个 Knowledge（entity UUID）？",
+      "影响哪些 Module？",
+      "有没有 Decision？",
+      "答不出 → 不能 Merge"
+    ],
+    "vision_law": [
+      "是否先服务泽众？",
+      "能否封装？",
+      "替代哪个真实岗位？"
+    ],
+    "product_law": [
+      "如果明天卖给 100 家企业，这个设计还能成立吗？",
+      "功能是否已进 FEATURE_REGISTRY？",
+      "是否违反 product/CONSTITUTION.md？"
+    ],
+    "cpo_law": [
+      "能不能帮助成交、续费、降低交付成本？",
+      "有没有 ROI 卡片？",
+      "泽众作为 Customer Zero 今天用了吗？"
+    ]
+  },
+  "layers": [
+    {
+      "id": 1,
+      "name": "Business",
+      "aka": "ERP",
+      "owner": "Cursor+Codex"
+    },
+    {
+      "id": 2,
+      "name": "Platform",
+      "aka": "API",
+      "owner": "Cursor"
+    },
+    {
+      "id": 3,
+      "name": "Presentation",
+      "aka": "UI",
+      "owner": "Cursor"
+    },
+    {
+      "id": 4,
+      "name": "Organization",
+      "aka": "AI Center",
+      "owner": "ChatGPT+Cursor"
+    },
+    {
+      "id": 5,
+      "name": "Intelligence",
+      "aka": "Project Brain",
+      "owner": "ChatGPT(define)+Cursor(impl)+Codex(verify)"
+    },
+    {
+      "id": 6,
+      "name": "AIEmployees",
+      "aka": "AI Employees",
+      "owner": "ChatGPT(define)+Cursor(impl)+Codex(verify)"
+    }
+  ],
+  "ai_first": {
+    "flow": "订单 → Context → Knowledge → AI → 数据库",
+    "not": "订单 → 数据库（ERP First）"
+  },
+  "productization": {
+    "ok": true,
+    "updated_at": "2026-07-28 16:26",
+    "schema": "zzerp-productization-v1",
+    "slogan": "泽众是第一位客户，而不是唯一客户。",
+    "phase": "Product Native",
+    "constitution": "product/CONSTITUTION.md",
+    "vision": "docs/VISION.md",
+    "hundred_companies_question": "如果明天卖给 100 家企业，这个设计还能成立吗？",
+    "feature_count": 17,
+    "features": {
+      "inventory": {
+        "title": "库存",
+        "edition": "basic",
+        "ai": false,
+        "plugin": false,
+        "billable": false,
+        "entity": "inventory"
+      },
+      "purchase": {
+        "title": "进货",
+        "edition": "basic",
+        "ai": false,
+        "plugin": false,
+        "billable": false,
+        "entity": "purchase"
+      },
+      "sales": {
+        "title": "销售开单",
+        "edition": "basic",
+        "ai": false,
+        "plugin": false,
+        "billable": false,
+        "entity": "sales"
+      },
+      "overview": {
+        "title": "概况 KPI",
+        "edition": "basic",
+        "ai": false,
+        "plugin": false,
+        "billable": false,
+        "entity": "overview",
+        "business_value": "首页收入/成本/费用/利润对齐管家婆口径，减少口径争论",
+        "time_saved_per_day": "10min",
+        "manual_steps_removed": [
+          "对拍管家婆首页",
+          "解释列表合计≠卡片"
+        ],
+        "who_uses_it": [
+          "老板"
+        ],
+        "customer_value": "少吵口径；信任本地系统",
+        "roi_card": "customer-zero/roi/overview.json"
+      },
+      "ui_parity": {
+        "title": "管家婆无感 UI",
+        "edition": "basic",
+        "ai": false,
+        "plugin": false,
+        "billable": false,
+        "entity": "ui_parity",
+        "business_value": "员工不用重新学菜单位置，降低培训与抗拒",
+        "time_saved_per_day": "20min",
+        "manual_steps_removed": [
+          "培训新界面",
+          "找菜单求助"
+        ],
+        "who_uses_it": [
+          "全员开单岗"
+        ],
+        "customer_value": "停租成功率↑；培训成本↓",
+        "roi_card": "customer-zero/roi/ui_parity.json"
+      },
+      "gjp_sync": {
+        "title": "管家婆同步/吸收",
+        "edition": "professional",
+        "ai": false,
+        "plugin": false,
+        "billable": false,
+        "entity": "gjp_sync",
+        "business_value": "一键把单据灌进本地，减少人工导表",
+        "time_saved_per_day": "45min",
+        "manual_steps_removed": [
+          "手工导出 Excel",
+          "分段导入",
+          "对明细差错"
+        ],
+        "who_uses_it": [
+          "老板",
+          "Cursor/Codex（运维）"
+        ],
+        "customer_value": "迁移与双轨期核心降本；销售武器（Migration）的 Customer Zero 实证",
+        "roi_card": "customer-zero/roi/gjp_sync.json"
+      },
+      "migration.gjp": {
+        "title": "管家婆一键迁移",
+        "edition": "professional",
+        "ai": false,
+        "plugin": false,
+        "billable": true,
+        "entity": "gjp_sync",
+        "business_value": "一键把单据灌进本地，减少人工导表",
+        "time_saved_per_day": "45min",
+        "manual_steps_removed": [
+          "手工导出 Excel",
+          "分段导入",
+          "对明细差错"
+        ],
+        "who_uses_it": [
+          "老板",
+          "Cursor/Codex（运维）"
+        ],
+        "customer_value": "迁移与双轨期核心降本；销售武器（Migration）的 Customer Zero 实证",
+        "roi_card": "customer-zero/roi/gjp_sync.json"
+      },
+      "ai_org": {
+        "title": "AI 组织中枢",
+        "edition": "professional",
+        "ai": true,
+        "plugin": false,
+        "billable": false,
+        "entity": "ai_org",
+        "business_value": "改代码前自动说清影响面，减少错误上线与返工",
+        "time_saved_per_day": "35min",
+        "manual_steps_removed": [
+          "人工猜影响范围",
+          "漏测回归",
+          "跨人口头传话 Review"
+        ],
+        "who_uses_it": [
+          "Cursor",
+          "ChatGPT(CPO/CAO)",
+          "Codex"
+        ],
+        "customer_value": "交付更稳；未来可卖 AI Review SKU 的实证",
+        "roi_card": "customer-zero/roi/semantic_review.json"
+      },
+      "semantic_review": {
+        "title": "Semantic Review",
+        "edition": "professional",
+        "ai": true,
+        "plugin": false,
+        "billable": true,
+        "entity": "project_brain",
+        "business_value": "改代码前自动说清影响面，减少错误上线与返工",
+        "time_saved_per_day": "35min",
+        "manual_steps_removed": [
+          "人工猜影响范围",
+          "漏测回归",
+          "跨人口头传话 Review"
+        ],
+        "who_uses_it": [
+          "Cursor",
+          "ChatGPT(CPO/CAO)",
+          "Codex"
+        ],
+        "customer_value": "交付更稳；未来可卖 AI Review SKU 的实证",
+        "roi_card": "customer-zero/roi/semantic_review.json"
+      },
+      "brain": {
+        "title": "Project Brain",
+        "edition": "enterprise",
+        "ai": true,
+        "plugin": false,
+        "billable": true,
+        "entity": "project_brain",
+        "business_value": "改代码前自动说清影响面，减少错误上线与返工",
+        "time_saved_per_day": "35min",
+        "manual_steps_removed": [
+          "人工猜影响范围",
+          "漏测回归",
+          "跨人口头传话 Review"
+        ],
+        "who_uses_it": [
+          "Cursor",
+          "ChatGPT(CPO/CAO)",
+          "Codex"
+        ],
+        "customer_value": "交付更稳；未来可卖 AI Review SKU 的实证",
+        "roi_card": "customer-zero/roi/semantic_review.json"
+      },
+      "multi_tenant": {
+        "title": "多租户",
+        "edition": "enterprise",
+        "ai": false,
+        "plugin": false,
+        "billable": true,
+        "entity": "api",
+        "status": "planned"
+      },
+      "plugin_sdk": {
+        "title": "Plugin SDK",
+        "edition": "enterprise",
+        "ai": false,
+        "plugin": true,
+        "billable": true,
+        "status": "skeleton"
+      },
+      "marketplace": {
+        "title": "AI Marketplace",
+        "edition": "enterprise",
+        "ai": true,
+        "plugin": false,
+        "billable": true,
+        "status": "catalog"
+      },
+      "license_center": {
+        "title": "License Center",
+        "edition": "enterprise",
+        "ai": false,
+        "plugin": false,
+        "billable": true,
+        "status": "model"
+      },
+      "billing_engine": {
+        "title": "Billing Engine",
+        "edition": "enterprise",
+        "ai": false,
+        "plugin": false,
+        "billable": true,
+        "status": "model"
+      },
+      "ai_employees": {
+        "title": "AI Employees Layer",
+        "edition": "enterprise",
+        "ai": true,
+        "plugin": false,
+        "billable": true,
+        "entity": "ai_employees",
+        "status": "vision"
+      },
+      "group_business": {
+        "title": "集团经营 Multi Legal Entity",
+        "edition": "enterprise",
+        "ai": true,
+        "plugin": false,
+        "billable": true,
+        "entity": "sales",
+        "status": "contract",
+        "roi_card": "customer-zero/roi/group_business.json",
+        "business_value": "消灭备注当路由；开票主体自动对齐",
+        "time_saved_per_day": "40min",
+        "who_uses_it": [
+          "老板",
+          "开单员",
+          "财务"
+        ],
+        "customer_value": "业务走对；集团经营可卖点"
+      }
+    },
+    "editions": [
+      "basic",
+      "professional",
+      "enterprise"
+    ],
+    "plugins": [
+      {
+        "id": "cap",
+        "name": "Cap Industry",
+        "edition_min": "enterprise",
+        "status": "skeleton",
+        "hooks": [],
+        "entities": [],
+        "description": "帽子行业插件占位 · 禁止写死进 zezong 内核"
+      },
+      {
+        "id": "connector",
+        "name": "Connector Industry",
+        "edition_min": "enterprise",
+        "status": "skeleton",
+        "hooks": [],
+        "entities": [],
+        "description": "连接器/电子行业插件占位"
+      },
+      {
+        "id": "warehouse",
+        "name": "Warehouse Plus",
+        "edition_min": "professional",
+        "status": "skeleton",
+        "hooks": [],
+        "entities": [
+          "inventory"
+        ],
+        "description": "仓配增强插件占位"
+      }
+    ],
+    "marketplace": {
+      "updated_at": "2026-07-28",
+      "schema": "zzerp-marketplace-catalog-v1",
+      "items": [
+        {
+          "id": "ai.purchasing",
+          "title": "AI Purchasing",
+          "price_usd_month": 39,
+          "edition_min": "professional"
+        },
+        {
+          "id": "ai.sales",
+          "title": "AI Sales",
+          "price_usd_month": 39,
+          "edition_min": "professional"
+        },
+        {
+          "id": "ai.qc",
+          "title": "AI QC",
+          "price_usd_month": 29,
+          "edition_min": "professional"
+        },
+        {
+          "id": "ai.finance",
+          "title": "AI Finance",
+          "price_usd_month": 49,
+          "edition_min": "professional"
+        },
+        {
+          "id": "ai.ceo_assistant",
+          "title": "AI CEO Assistant",
+          "price_usd_month": 99,
+          "edition_min": "enterprise"
+        },
+        {
+          "id": "ai.customer_service",
+          "title": "AI Customer Service",
+          "price_usd_month": 39,
+          "edition_min": "professional"
+        },
+        {
+          "id": "ai.warehouse",
+          "title": "AI Warehouse",
+          "price_usd_month": 29,
+          "edition_min": "professional"
+        },
+        {
+          "id": "ai.review",
+          "title": "AI Review",
+          "price_usd_month": 29,
+          "edition_min": "professional"
+        },
+        {
+          "id": "ai.factory",
+          "title": "AI Factory",
+          "price_usd_month": 49,
+          "edition_min": "enterprise"
+        }
+      ]
+    },
+    "license_model": {
+      "updated_at": "2026-07-28",
+      "schema": "zzerp-license-model-v1",
+      "flow": [
+        "Tenant",
+        "Subscription",
+        "Edition",
+        "AI Seats"
+      ],
+      "example_tenant": {
+        "tenant_id": "ten_zezong",
+        "name": "泽众（第一客户）",
+        "subscription": {
+          "edition": "enterprise",
+          "status": "internal_comp",
+          "ai_seats": [
+            {
+              "sku": "ai.review",
+              "seats": 1,
+              "assignee": "agent-chatgpt"
+            },
+            {
+              "sku": "ai.ceo_assistant",
+              "seats": 1,
+              "assignee": "agent-chatgpt"
+            }
+          ],
+          "plugins_enabled": []
+        }
+      },
+      "rules": [
+        "Edition 决定功能门闸（FEATURE_REGISTRY）",
+        "AI Seats 决定 Marketplace SKU 可登录数",
+        "内部 $0 也必须有 License 记录，防止产品分叉"
+      ]
+    },
+    "billing_model": {
+      "updated_at": "2026-07-28",
+      "schema": "zzerp-billing-model-v1",
+      "principle": "ERP 容器可低价；AI 订阅是利润",
+      "edition_prices_usd_month": {
+        "basic": 0,
+        "professional": 79,
+        "enterprise": 199
+      },
+      "ai_sku_prices_usd_month": {
+        "ai.sales": 39,
+        "ai.purchasing": 39,
+        "ai.warehouse": 29,
+        "ai.review": 29,
+        "ai.finance": 49,
+        "ai.qc": 29,
+        "ai.customer_service": 39,
+        "ai.ceo_assistant": 99,
+        "ai.factory": 49
+      },
+      "engine_status": "model_only",
+      "next_impl": [
+        "subscription state machine",
+        "invoice stub",
+        "entitlement check middleware"
+      ]
+    },
+    "tenant_model": {
+      "updated_at": "2026-07-28",
+      "schema": "zzerp-tenant-model-v1",
+      "hierarchy": [
+        "Tenant",
+        "Company",
+        "Department",
+        "User",
+        "AISeat"
+      ],
+      "tenants": [
+        {
+          "tenant_id": "ten_zezong",
+          "name": "泽众",
+          "role": "first_customer",
+          "companies": [
+            {
+              "company_id": "co_default",
+              "name": "海南润邦电子有限公司（当前账套）"
+            }
+          ]
+        }
+      ],
+      "isolation": {
+        "data": "per_tenant",
+        "ai_capabilities": "shared_standards",
+        "ai_customer_data": "never_shared_across_tenants"
+      },
+      "status": "model_first_impl_later"
+    },
+    "ai_capabilities": {
+      "updated_at": "2026-07-28",
+      "schema": "zzerp-ai-capability-registry-v1",
+      "rule": "客户可替换 AI 提供方；能力绑定 role，不绑定单一厂商账号",
+      "providers": {
+        "chatgpt": {
+          "role": "Chief Architecture Officer",
+          "replaceable": true,
+          "abilities": [
+            "review",
+            "brain",
+            "risk",
+            "decision",
+            "vision",
+            "constitution"
+          ]
+        },
+        "cursor": {
+          "role": "Implementation Engineer",
+          "replaceable": true,
+          "abilities": [
+            "code",
+            "absorb",
+            "ui",
+            "productization_impl"
+          ]
+        },
+        "codex": {
+          "role": "Verification Engineer",
+          "replaceable": true,
+          "abilities": [
+            "test",
+            "smoke",
+            "fix",
+            "regression"
+          ]
+        },
+        "claude": {
+          "role": "Research Analyst",
+          "replaceable": true,
+          "abilities": [
+            "research",
+            "longform"
+          ]
+        },
+        "marvis": {
+          "role": "Automation Operator",
+          "replaceable": true,
+          "abilities": [
+            "browser",
+            "screenshot",
+            "cron"
+          ]
+        },
+        "qclaw": {
+          "role": "Crawler Operator",
+          "replaceable": true,
+          "abilities": [
+            "crawl",
+            "vps"
+          ]
+        }
+      },
+      "marketplace_bindings": {
+        "ai.review": [
+          "review",
+          "brain"
+        ],
+        "ai.ceo_assistant": [
+          "decision",
+          "risk",
+          "vision"
+        ],
+        "ai.sales": [
+          "sales_assist"
+        ],
+        "ai.purchasing": [
+          "purchase_assist"
+        ]
+      },
+      "swap_protocol": [
+        "1. 在 License 中指定 provider",
+        "2. 能力仍从 abilities 解析",
+        "3. 业务代码禁止 if model==chatgpt 写死分支"
+      ]
+    },
+    "paths": {
+      "spec": "product/PRODUCT_SPEC.md",
+      "constitution": "product/CONSTITUTION.md",
+      "pricing": "product/PRICING.md",
+      "roadmap": "product/ROADMAP.md"
+    }
+  },
+  "architecture": {
+    "system_map": "ai-center/architecture/SYSTEM_MAP.md",
+    "index": "ai-center/architecture/architecture_index.json",
+    "ownership": "ai-center/architecture/ownership.json",
+    "dependency_graph": "ai-center/architecture/dependency_graph.json",
+    "vision": "docs/VISION.md",
+    "constitution": "product/CONSTITUTION.md",
+    "product": "product/PRODUCT_SPEC.md"
+  },
+  "decision": {
+    "path": "ai-center/decisions/DECISION_LOG.json",
+    "items": [
+      {
+        "id": "DEC-0001",
+        "at": "2026-07-27",
+        "decision": "采用 ai-center/ 为 AI 组织接口；ChatGPT 任组织层",
+        "owner": "ChatGPT",
+        "reason": "老板不当传话筒；共享真相面",
+        "must_not_violate": [
+          "绕过 ai-center 用聊天当任务权威"
+        ]
+      },
+      {
+        "id": "DEC-0002",
+        "at": "2026-07-27",
+        "decision": "建立 AI Organization Runtime（JSON 给 AI，Markdown 给人）",
+        "owner": "ChatGPT",
+        "reason": "静态文档不足以支撑多 AI 自治开发",
+        "must_not_violate": [
+          "只改 md 不同步 runtime JSON",
+          "把业务码塞进 ai-center/"
+        ]
+      },
+      {
+        "id": "DEC-GJP-COPY",
+        "at": "2026-07-27",
+        "decision": "100% 复制管家婆交互与布局（无感切换）",
+        "owner": "Boss",
+        "reason": "降低培训成本；员工不用重新学位置",
+        "must_not_violate": [
+          "擅自发明不同菜单位置/开单流程",
+          "为“更好看”破坏对齐"
+        ]
+      },
+      {
+        "id": "DEC-SSOT-HANDBOOK",
+        "at": "2026-07-26",
+        "decision": "docs/泽众ERP技术手册系统逆向重构.md 为公司应用技术指南唯一 SSOT",
+        "owner": "Boss+Cursor",
+        "reason": "禁止平行总手册打架",
+        "must_not_violate": [
+          "另起总手册 v2",
+          "知识与手册冲突不回写"
+        ]
+      },
+      {
+        "id": "DEC-NO-FAKE-CUTOVER",
+        "at": "2026-07-27",
+        "decision": "replace_ready<100 禁止对外宣布正式停租",
+        "owner": "Boss",
+        "reason": "误停租是业务事故",
+        "must_not_violate": [
+          "对外宣称已停租",
+          "跳过真人试用周"
+        ]
+      },
+      {
+        "id": "DEC-0003",
+        "at": "2026-07-28",
+        "decision": "建立 AI Native / Project Brain（第五层 Intelligence）；实体用稳定 UUID；Merge 前必须回答四问",
+        "owner": "ChatGPT",
+        "reason": "共享机器可理解工程知识，不是共享 Markdown",
+        "must_not_violate": [
+          "AI 启动只读 README 不读 brain.json",
+          "用文件名代替 entity UUID 作为跨 AI 引用",
+          "答不出四问仍 Merge"
+        ]
+      },
+      {
+        "id": "DEC-0004",
+        "at": "2026-07-28",
+        "decision": "ZZERP 定位为 AI Native Business OS；卖 AI 员工不是卖 ERP；六层含 AI Employees；永远先服务泽众",
+        "owner": "Boss+ChatGPT",
+        "reason": "商业价值差一个数量级；ERP 只是第一步",
+        "must_not_violate": [
+          "以功能数量定义产品价值",
+          "未服务好泽众就对外售卖喧宾夺主",
+          "助手级工具包装成 AI 员工对外收费",
+          "另起与 docs/VISION.md 冲突的平行愿景"
+        ]
+      },
+      {
+        "id": "DEC-0005",
+        "at": "2026-07-28",
+        "decision": "进入 Product Native；建立 product/ 产品化层与产品宪法；泽众是第一位客户不是唯一客户",
+        "owner": "ChatGPT",
+        "reason": "决定卖软件还是卖项目；功能登记/多租户/可替换 AI/可配置收费",
+        "must_not_violate": [
+          "违反 product/CONSTITUTION.md",
+          "新功能不进 FEATURE_REGISTRY",
+          "行业逻辑写死进 zezong 内核",
+          "为当前方便做成不可百企复用的泽众专用死结"
+        ]
+      },
+      {
+        "id": "DEC-0006",
+        "at": "2026-07-28",
+        "decision": "PHASE 4 Customer Zero；ChatGPT=CPO+CAO；Measurable AI Native ERP；停止堆架构层；代码必须带 ROI",
+        "owner": "ChatGPT",
+        "reason": "最大风险是为了未来设计未来；成交/续费靠可量化价值",
+        "must_not_violate": [
+          "继续加无成交贡献的架构层",
+          "合入模块无 customer-zero/roi 卡片",
+          "把泽众只当内部用户不当第一客户",
+          "优先 Marketplace 规模化而忽视 Customer Zero"
+        ]
+      },
+      {
+        "id": "DEC-0007",
+        "at": "2026-07-28",
+        "decision": "集团经营用 Multi Legal Entity，不是 Multi Tenant；Business Case 中心；四流合一可报警；禁止备注当主体路由",
+        "owner": "ChatGPT+Boss",
+        "reason": "一个老板多法人是民企常态；管业务走对，不只管账记对；与管家婆分水岭",
+        "must_not_violate": [
+          "把泽众/泽连/港源拆成互不可见租户",
+          "用备注『泽连发』代替 Entity Routing",
+          "先做凭证再补 Business Case / Legal Entity",
+          "四流合一只写口号不落异常中心"
+        ]
+      },
+      {
+        "id": "DEC-0008",
+        "at": "2026-07-28",
+        "decision": "Project Rule-001：70% Customer Zero / 30% 产品+平台；主 KPI=管家婆替代率+Business Coverage；Q3 唯一目标=不依赖管家婆稳定跑 ZZERP；不下平台 TASK-0008",
+        "owner": "ChatGPT+Boss",
+        "reason": "底层能力已够；再堆框架则业务价值变慢；先替换经营方式再复制再卖",
+        "must_not_violate": [
+          "精力倒置成平台优先",
+          "以 Smoke/代码覆盖率当老板主 KPI",
+          "无泳道 A 价值时继续加 Brain/Runtime/SDK 层",
+          "宣称可停租但 replace_ready 未到 100"
+        ]
+      },
+      {
+        "id": "DEC-0009",
+        "at": "2026-07-28",
+        "decision": "AI 战时生产线：同一目标不同工位；KPI 按工位推 Customer Zero；Rule-002 24h空闲自动领 backlog；日报/周报制度",
+        "owner": "ChatGPT",
+        "reason": "AI 不要空闲，但不要做同一件事；共同产出=替代管家婆真实业务",
+        "must_not_violate": [
+          "多 AI 抢同一任务",
+          "为平台而平台",
+          "以代码量当 KPI",
+          "24h 无任务仍不领 Customer Zero 待办"
+        ]
+      },
+      {
+        "id": "DEC-0010",
+        "at": "2026-07-28",
+        "decision": "升级为 AI Factory 四层：云端思考/本地生产/视觉独立/自动化+AIOps；Marvis=Automation Engineer；新增 RAG与Benchmark；老板看 Hardware Daily",
+        "owner": "ChatGPT+Boss",
+        "reason": "吃满 M3 Ultra 但分车道；硬件与 AI 皆不可空闲；共同目标仍是管家婆替代率",
+        "must_not_violate": [
+          "视觉 Wan 与 oMLX 同载",
+          "用云端模型占本机 GPU 叙事",
+          "无健康日报仍要求老板登终端查",
+          "固定模型分配拒绝 Benchmark 动态推荐"
+        ]
+      },
+      {
+        "id": "DEC-0011",
+        "at": "2026-07-28",
+        "decision": "ERP Clone Pipeline：弃截图猜布局；Render HTML→page_assets→Vue；Clone Accuracy KPI；Marvis=ERP Clone Engineer",
+        "owner": "ChatGPT",
+        "reason": "源码复刻效率数量级高于截图猜；长期资产是 JSON+prompt",
+        "must_not_violate": [
+          "以截图+AI猜布局作为默认主路径",
+          "只收藏 HTML 不产 fields/components/prompt",
+          "无 Clone Accuracy 仍凭感觉说一比一"
+        ]
+      }
+    ]
+  },
+  "context": {
+    "path": "ai-center/runtime/context.json",
+    "summary": {
+      "themes_today": [
+        "UI/无感切换",
+        "概况"
+      ],
+      "board": {
+        "replace_ready": "50",
+        "menu_live_pct": "100.0",
+        "smoke": "43/43 ok=True",
+        "tests": "n/a",
+        "coverage": "n/a",
+        "commits": "（今日无提交）"
+      },
+      "review_waiting": 2
+    }
+  },
+  "knowledge": {
+    "entities_path": "ai-center/knowledge/entities.json",
+    "entity_count": 14,
+    "entities": {
+      "overview": {
+        "uuid": "c73074b7-ccd0-54e9-8068-c7d434258233",
+        "label": "概况",
+        "layer": "Business",
+        "owner": "zezong/gjp_kpi.py"
+      },
+      "sales_analysis": {
+        "uuid": "03f4f0fb-99a3-5428-9a8c-98833b212e04",
+        "label": "销售分析",
+        "layer": "Business",
+        "owner": "zezong/gjp_kpi.py"
+      },
+      "inventory": {
+        "uuid": "a40bc7e6-3abe-5c06-9e01-cd93528d0f1d",
+        "label": "库存",
+        "layer": "Business",
+        "owner": "zezong/erp_store.py"
+      },
+      "purchase": {
+        "uuid": "c8650a1b-4534-5aee-9bdc-03bb43955151",
+        "label": "进货",
+        "layer": "Business",
+        "owner": "zezong/erp_store.py"
+      },
+      "sales": {
+        "uuid": "d8273a9c-edc0-536f-8091-dd61286fbcf1",
+        "label": "销售开单",
+        "layer": "Business",
+        "owner": "zezong/erp_store.py"
+      },
+      "permission": {
+        "uuid": "643da15d-d90b-5db1-b6bb-a794a931bd91",
+        "label": "权限 / AI 账号",
+        "layer": "Platform",
+        "owner": "zezong/erp_rbac.py"
+      },
+      "api": {
+        "uuid": "688f43e8-66fa-5c56-96fd-079271146673",
+        "label": "Open API",
+        "layer": "Platform",
+        "owner": "zezong/erp_api.py"
+      },
+      "ui_parity": {
+        "uuid": "03dd313a-ffac-5a80-85f5-5b13d96966c4",
+        "label": "管家婆无感切换",
+        "layer": "Presentation",
+        "owner": "zezong/static/gjp_web.html"
+      },
+      "cutover": {
+        "uuid": "be194b08-f246-5fad-ae82-b38ace488fc4",
+        "label": "停租",
+        "layer": "Business",
+        "owner": "docs/REPLACE_READY_GATE.md"
+      },
+      "gjp_sync": {
+        "uuid": "9cf7d6b8-13c0-510d-991d-c3d12601e096",
+        "label": "管家婆同步/吸收",
+        "layer": "Platform",
+        "owner": "zezong/gjp_bill_sync.py"
+      },
+      "ai_org": {
+        "uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+        "label": "AI Organization / Runtime",
+        "layer": "Organization",
+        "owner": "zezong/ai_org_runtime.py"
+      },
+      "project_brain": {
+        "uuid": "d17505ba-d791-5276-9628-c6459062792a",
+        "label": "Project Brain（Layer 5 Intelligence）",
+        "layer": "Intelligence",
+        "owner": "zezong/ai_native.py"
+      },
+      "ai_employees": {
+        "uuid": "7f6a0582-63ca-52bc-9279-1e2bf971a655",
+        "label": "AI Employees（Layer 6）",
+        "layer": "AIEmployees",
+        "owner": "docs/VISION.md"
+      },
+      "dashboard_fn": {
+        "uuid": "26218b00-fe1b-58ed-8263-ff8498efd26b",
+        "label": "erp_store.dashboard",
+        "layer": "Platform",
+        "owner": "zezong/erp_store.py"
+      }
+    }
+  },
+  "risk": {
+    "path": "ai-center/risk/RISK_REGISTER.md",
+    "open": [
+      {
+        "id": "R-001",
+        "topic": "overview_kpi 口径混用（概况≠列表）",
+        "status": "open",
+        "owner": "ChatGPT+Cursor",
+        "mitigation": "knowledge + OVERVIEW_KPI_SSOT；改 KPI 必 Review"
+      },
+      {
+        "id": "R-002",
+        "topic": "replace_ready&lt;100 误停租",
+        "status": "open",
+        "owner": "ChatGPT+老板",
+        "mitigation": "Cutover.md；禁止对外宣称 100"
+      },
+      {
+        "id": "R-004",
+        "topic": "知识与手册打架",
+        "status": "open",
+        "owner": "ChatGPT",
+        "mitigation": "手册 SSOT；冲突回写"
+      },
+      {
+        "id": "R-005",
+        "topic": "AI 混用账号导致贡献失真",
+        "status": "open",
+        "owner": "全员",
+        "mitigation": "Permission.md 铁律"
+      },
+      {
+        "id": "R-006",
+        "topic": "GJP 会话缺 JWTModelToken",
+        "status": "open",
+        "owner": "Cursor",
+        "mitigation": "absorb 前检查 session"
+      },
+      {
+        "id": "R-007",
+        "topic": "Comfy Wan + oMLX 同载黑屏",
+        "status": "open",
+        "owner": "底座",
+        "mitigation": "勿叠载；见 OMLX_DUAL_FIX"
+      }
+    ]
+  },
+  "dependency": {
+    "path": "ai-center/architecture/dependency_graph.json",
+    "edge_count": 12
+  },
+  "review": {
+    "semantic_latest": {
+      "ok": true,
+      "verdict": "pass",
+      "type": "semantic",
+      "updated_at": "2026-07-28 00:12",
+      "agent": "cursor",
+      "files": [
+        "zezong/gjp_kpi.py"
+      ],
+      "impact_score": {
+        "updated_at": "2026-07-28 00:12",
+        "files": [
+          "zezong/gjp_kpi.py"
+        ],
+        "impact": {
+          "modules_count": 9,
+          "entities_count": 4,
+          "apis_count": 2,
+          "uis_count": 2
+        },
+        "risk": "High",
+        "suggest": [
+          "增加 Regression（cutover_smoke + 相关 KPI 对拍）",
+          "ChatGPT Semantic Review 必过",
+          "禁止直接改 dashboard 算法；走 gjp_kpi.overview_kpi（L-001）"
+        ],
+        "entities": [
+          {
+            "slug": "ai_org",
+            "uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+            "label": "AI Organization / Runtime"
+          },
+          {
+            "slug": "overview",
+            "uuid": "c73074b7-ccd0-54e9-8068-c7d434258233",
+            "label": "概况"
+          },
+          {
+            "slug": "sales_analysis",
+            "uuid": "03f4f0fb-99a3-5428-9a8c-98833b212e04",
+            "label": "销售分析"
+          },
+          {
+            "slug": "ui_parity",
+            "uuid": "03dd313a-ffac-5a80-85f5-5b13d96966c4",
+            "label": "管家婆无感切换"
+          }
+        ],
+        "apis": [
+          "GET /api/erp/analysis?kind=sales",
+          "GET /api/erp/overview"
+        ],
+        "uis": [
+          "zezong/static/gjp_web.html#panelOverview",
+          "zezong/static/gjp_web.html#sales_analysis"
+        ],
+        "tests": [
+          "analysis sales dims",
+          "tests related to overview KPI / cutover_smoke"
+        ],
+        "risks": [
+          "R-001"
+        ],
+        "lessons": [
+          "L-001"
+        ],
+        "four_questions": {
+          "architecture": [
+            "AICenter",
+            "ERP",
+            "Inventory",
+            "Organization",
+            "Overview",
+            "Presentation",
+            "Sales",
+            "SalesAnalysis",
+            "UI"
+          ],
+          "knowledge_entities": [
+            {
+              "slug": "ai_org",
+              "uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+              "label": "AI Organization / Runtime"
+            },
+            {
+              "slug": "overview",
+              "uuid": "c73074b7-ccd0-54e9-8068-c7d434258233",
+              "label": "概况"
+            },
+            {
+              "slug": "sales_analysis",
+              "uuid": "03f4f0fb-99a3-5428-9a8c-98833b212e04",
+              "label": "销售分析"
+            },
+            {
+              "slug": "ui_parity",
+              "uuid": "03dd313a-ffac-5a80-85f5-5b13d96966c4",
+              "label": "管家婆无感切换"
+            }
+          ],
+          "modules": [
+            "arch:ERP",
+            "arch:Inventory",
+            "arch:Overview",
+            "arch:Sales",
+            "arch:SalesAnalysis",
+            "overview",
+            "sales_analysis",
+            "zezong/gjp_kpi.py",
+            "zezong/static/gjp_web.html"
+          ],
+          "decisions": [
+            "DEC-GJP-COPY",
+            "DEC-SSOT-HANDBOOK"
+          ]
+        },
+        "can_merge": true,
+        "merge_block_reason": null,
+        "boss_one_liner": "本次影响 9 个模块节点 · 风险 High · 建议勿急 Merge"
+      },
+      "semantic": [
+        "影响 Entity: overview + sales_analysis",
+        "影响：利润（overview_kpi）",
+        "影响：销售分析（sales_pure_kpi）",
+        "影响：API overview + analysis",
+        "必跑：Regression + L-001 对照"
+      ],
+      "ownership_fails": [],
+      "entities": [
+        {
+          "slug": "ai_org",
+          "uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+          "label": "AI Organization / Runtime"
+        },
+        {
+          "slug": "overview",
+          "uuid": "c73074b7-ccd0-54e9-8068-c7d434258233",
+          "label": "概况"
+        },
+        {
+          "slug": "sales_analysis",
+          "uuid": "03f4f0fb-99a3-5428-9a8c-98833b212e04",
+          "label": "销售分析"
+        },
+        {
+          "slug": "ui_parity",
+          "uuid": "03dd313a-ffac-5a80-85f5-5b13d96966c4",
+          "label": "管家婆无感切换"
+        }
+      ],
+      "boss_one_liner": "本次影响 9 个模块节点 · 风险 High · 建议勿急 Merge",
+      "four_questions": {
+        "architecture": [
+          "AICenter",
+          "ERP",
+          "Inventory",
+          "Organization",
+          "Overview",
+          "Presentation",
+          "Sales",
+          "SalesAnalysis",
+          "UI"
+        ],
+        "knowledge_entities": [
+          {
+            "slug": "ai_org",
+            "uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+            "label": "AI Organization / Runtime"
+          },
+          {
+            "slug": "overview",
+            "uuid": "c73074b7-ccd0-54e9-8068-c7d434258233",
+            "label": "概况"
+          },
+          {
+            "slug": "sales_analysis",
+            "uuid": "03f4f0fb-99a3-5428-9a8c-98833b212e04",
+            "label": "销售分析"
+          },
+          {
+            "slug": "ui_parity",
+            "uuid": "03dd313a-ffac-5a80-85f5-5b13d96966c4",
+            "label": "管家婆无感切换"
+          }
+        ],
+        "modules": [
+          "arch:ERP",
+          "arch:Inventory",
+          "arch:Overview",
+          "arch:Sales",
+          "arch:SalesAnalysis",
+          "overview",
+          "sales_analysis",
+          "zezong/gjp_kpi.py",
+          "zezong/static/gjp_web.html"
+        ],
+        "decisions": [
+          "DEC-GJP-COPY",
+          "DEC-SSOT-HANDBOOK"
+        ]
+      },
+      "need_tests": [
+        "analysis sales dims",
+        "tests related to overview KPI / cutover_smoke"
+      ],
+      "suggest": [
+        "增加 Regression（cutover_smoke + 相关 KPI 对拍）",
+        "ChatGPT Semantic Review 必过",
+        "禁止直接改 dashboard 算法；走 gjp_kpi.overview_kpi（L-001）"
+      ]
+    },
+    "impact_score_latest": {
+      "updated_at": "2026-07-28 00:12",
+      "files": [
+        "zezong/gjp_kpi.py"
+      ],
+      "impact": {
+        "modules_count": 9,
+        "entities_count": 4,
+        "apis_count": 2,
+        "uis_count": 2
+      },
+      "risk": "High",
+      "suggest": [
+        "增加 Regression（cutover_smoke + 相关 KPI 对拍）",
+        "ChatGPT Semantic Review 必过",
+        "禁止直接改 dashboard 算法；走 gjp_kpi.overview_kpi（L-001）"
+      ],
+      "entities": [
+        {
+          "slug": "ai_org",
+          "uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+          "label": "AI Organization / Runtime"
+        },
+        {
+          "slug": "overview",
+          "uuid": "c73074b7-ccd0-54e9-8068-c7d434258233",
+          "label": "概况"
+        },
+        {
+          "slug": "sales_analysis",
+          "uuid": "03f4f0fb-99a3-5428-9a8c-98833b212e04",
+          "label": "销售分析"
+        },
+        {
+          "slug": "ui_parity",
+          "uuid": "03dd313a-ffac-5a80-85f5-5b13d96966c4",
+          "label": "管家婆无感切换"
+        }
+      ],
+      "apis": [
+        "GET /api/erp/analysis?kind=sales",
+        "GET /api/erp/overview"
+      ],
+      "uis": [
+        "zezong/static/gjp_web.html#panelOverview",
+        "zezong/static/gjp_web.html#sales_analysis"
+      ],
+      "tests": [
+        "analysis sales dims",
+        "tests related to overview KPI / cutover_smoke"
+      ],
+      "risks": [
+        "R-001"
+      ],
+      "lessons": [
+        "L-001"
+      ],
+      "four_questions": {
+        "architecture": [
+          "AICenter",
+          "ERP",
+          "Inventory",
+          "Organization",
+          "Overview",
+          "Presentation",
+          "Sales",
+          "SalesAnalysis",
+          "UI"
+        ],
+        "knowledge_entities": [
+          {
+            "slug": "ai_org",
+            "uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+            "label": "AI Organization / Runtime"
+          },
+          {
+            "slug": "overview",
+            "uuid": "c73074b7-ccd0-54e9-8068-c7d434258233",
+            "label": "概况"
+          },
+          {
+            "slug": "sales_analysis",
+            "uuid": "03f4f0fb-99a3-5428-9a8c-98833b212e04",
+            "label": "销售分析"
+          },
+          {
+            "slug": "ui_parity",
+            "uuid": "03dd313a-ffac-5a80-85f5-5b13d96966c4",
+            "label": "管家婆无感切换"
+          }
+        ],
+        "modules": [
+          "arch:ERP",
+          "arch:Inventory",
+          "arch:Overview",
+          "arch:Sales",
+          "arch:SalesAnalysis",
+          "overview",
+          "sales_analysis",
+          "zezong/gjp_kpi.py",
+          "zezong/static/gjp_web.html"
+        ],
+        "decisions": [
+          "DEC-GJP-COPY",
+          "DEC-SSOT-HANDBOOK"
+        ]
+      },
+      "can_merge": true,
+      "merge_block_reason": null,
+      "boss_one_liner": "本次影响 9 个模块节点 · 风险 High · 建议勿急 Merge"
+    },
+    "objects_dir": "ai-center/reviews/objects/"
+  },
+  "memory": {
+    "lessons": [
+      {
+        "id": "L-001",
+        "topic": "overview",
+        "dont": "直接改 dashboard 里的 KPI 算法",
+        "do": "改 zezong/gjp_kpi.py::overview_kpi，再由 dashboard 调用",
+        "reason": "影响利润/成本/费用口径；概况≠列表合计",
+        "risk_stars": 4,
+        "refs": [
+          "docs/gjp-learning/OVERVIEW_KPI_SSOT.md",
+          "R-001"
+        ]
+      },
+      {
+        "id": "L-002",
+        "topic": "gjp_session",
+        "dont": "只存 jwtToken",
+        "do": "落盘 JWTModelToken（CDP sessionStorage.loginInfo）",
+        "reason": "否则 RetCode -1，吸收失败",
+        "risk_stars": 5,
+        "refs": [
+          "R-006"
+        ]
+      },
+      {
+        "id": "L-003",
+        "topic": "replace_ready",
+        "dont": "对外宣称停租 / replace_ready=100",
+        "do": "以 capability_audit + REPLACE_READY_GATE 为准；真人试用周过后再谈",
+        "reason": "误停租 = 业务事故",
+        "risk_stars": 5,
+        "refs": [
+          "R-002",
+          "docs/REPLACE_READY_GATE.md"
+        ]
+      },
+      {
+        "id": "L-004",
+        "topic": "ai_accounts",
+        "dont": "混用 Codex/Cursor/老板账号施工",
+        "do": "各自 agent-* / AI·* 登录",
+        "reason": "贡献失真、责任不清",
+        "risk_stars": 3,
+        "refs": [
+          "R-005"
+        ]
+      },
+      {
+        "id": "L-005",
+        "topic": "ai_org",
+        "dont": "把组织知识只写在聊天里",
+        "do": "回写 ai-center/knowledge + runtime JSON",
+        "reason": "多 AI 无法共享；会重复解释",
+        "risk_stars": 4,
+        "refs": [
+          "DEC-0001",
+          "DEC-0002"
+        ]
+      }
+    ],
+    "daily": [
+      "AI 战时生产线：同目标不同工位；Rule-002 空闲领活；DEC-0009",
+      "Rule-001：70% Customer Zero / 30% 平台；不下 TASK-0008",
+      "主 KPI：管家婆替代率 + Business Coverage；Q3=不依赖管家婆",
+      "Group Business 契约 PASS；经营方式可复制再卖",
+      "AI Factory 四层：DEC-0010；Hardware Daily；AIOps；Marvis=Automation Engineer"
+    ]
+  },
+  "timeline": {
+    "path": "ai-center/timeline/",
+    "recent": [
+      {
+        "at": "2026-07-28 00:12:22",
+        "agent": "cursor",
+        "action": "semantic_review",
+        "entity": "ai_org",
+        "entity_uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+        "files": [
+          "zezong/gjp_kpi.py"
+        ],
+        "task": null,
+        "detail": "本次影响 9 个模块节点 · 风险 High · 建议勿急 Merge",
+        "impact_score": 9,
+        "risk": "High"
+      },
+      {
+        "at": "2026-07-28 00:12:22",
+        "agent": "system",
+        "action": "brain_read",
+        "entity": null,
+        "entity_uuid": null,
+        "files": [],
+        "task": null,
+        "detail": "Project Brain refreshed",
+        "impact_score": null,
+        "risk": null
+      },
+      {
+        "at": "2026-07-28 00:15:57",
+        "agent": "system",
+        "action": "brain_read",
+        "entity": null,
+        "entity_uuid": null,
+        "files": [],
+        "task": null,
+        "detail": "Project Brain refreshed",
+        "impact_score": null,
+        "risk": null
+      },
+      {
+        "at": "2026-07-28 00:23:37",
+        "agent": "system",
+        "action": "brain_read",
+        "entity": null,
+        "entity_uuid": null,
+        "files": [],
+        "task": null,
+        "detail": "Project Brain refreshed",
+        "impact_score": null,
+        "risk": null
+      }
+    ]
+  },
+  "ownership": {
+    "path": "ai-center/architecture/ownership.json",
+    "file_count": 12
+  },
+  "customer_zero": {
+    "ok": true,
+    "updated_at": "2026-07-28 16:26",
+    "schema": "zzerp-customer-zero-metrics-v1",
+    "customer": "ten_zezong",
+    "label": "Customer Zero · 泽众",
+    "positioning": "Measurable AI Native ERP",
+    "dashboard": {
+      "time_saved_hours_today_est": 7.17,
+      "repeat_ops_removed_est": 12,
+      "tasks_auto_completed": 9,
+      "estimated_usd_today": 196.0,
+      "boss_one_liner": "今天估节约 7.17 小时 · 减少约 12 次重复操作 · 自动完成 9 项 · 约 $196.0"
+    },
+    "roi_cards": [
+      {
+        "feature_id": "gjp_replace",
+        "title": "管家婆替代率 / Replace Checklist",
+        "business_value": "老板每天看见距离卸载管家婆还差多少；团队 70% 精力对准真业务缺口",
+        "time_saved_per_day": "25min",
+        "manual_steps_removed": [
+          "猜进度",
+          "会议对口径",
+          "平台任务挤占替换工期"
+        ],
+        "who_uses_it": [
+          "老板",
+          "CPO",
+          "Cursor"
+        ],
+        "customer_value": "Q3 唯一目标可视化；续费/停租决策有尺子",
+        "estimated_usd_per_day": 15,
+        "measurement": "manual_estimate_v1",
+        "updated_at": "2026-07-28"
+      },
+      {
+        "feature_id": "gjp_sync",
+        "title": "吸收/同步管家婆",
+        "business_value": "一键把单据灌进本地，减少人工导表",
+        "time_saved_per_day": "45min",
+        "manual_steps_removed": [
+          "手工导出 Excel",
+          "分段导入",
+          "对明细差错"
+        ],
+        "who_uses_it": [
+          "老板",
+          "Cursor/Codex（运维）"
+        ],
+        "customer_value": "迁移与双轨期核心降本；销售武器（Migration）的 Customer Zero 实证",
+        "estimated_usd_per_day": 25,
+        "measurement": "manual_estimate_v1",
+        "updated_at": "2026-07-28"
+      },
+      {
+        "feature_id": "group_business",
+        "title": "集团经营 / Multi Legal Entity",
+        "business_value": "消灭『备注泽连发』；开票/合同主体自动对齐，少开错票、少对账扯皮",
+        "time_saved_per_day": "40min",
+        "manual_steps_removed": [
+          "看备注猜发货公司",
+          "开错票作废重开",
+          "跨公司对账口头核对"
+        ],
+        "who_uses_it": [
+          "老板",
+          "开单员",
+          "财务"
+        ],
+        "customer_value": "业务走对 > 账记对；集团经营可卖点；Customer Zero 刚需",
+        "estimated_usd_per_day": 30,
+        "measurement": "manual_estimate_v1",
+        "updated_at": "2026-07-28"
+      },
+      {
+        "feature_id": "overview",
+        "title": "概况四卡",
+        "business_value": "首页收入/成本/费用/利润对齐管家婆口径，减少口径争论",
+        "time_saved_per_day": "10min",
+        "manual_steps_removed": [
+          "对拍管家婆首页",
+          "解释列表合计≠卡片"
+        ],
+        "who_uses_it": [
+          "老板"
+        ],
+        "customer_value": "少吵口径；信任本地系统",
+        "estimated_usd_per_day": 6,
+        "measurement": "manual_estimate_v1",
+        "updated_at": "2026-07-28"
+      },
+      {
+        "feature_id": "sales_analysis",
+        "title": "销售分析",
+        "business_value": "老板一眼看清本期销货/毛利结构，少翻多张报表与 Excel",
+        "time_saved_per_day": "15min",
+        "manual_steps_removed": [
+          "打开多张销售报表",
+          "手工汇总热销",
+          "来回切管家婆对拍"
+        ],
+        "who_uses_it": [
+          "老板",
+          "销售主管"
+        ],
+        "customer_value": "每天少点约 15 分钟；决策更快；停租后仍能看到经营结构",
+        "estimated_usd_per_day": 8,
+        "measurement": "manual_estimate_v1",
+        "updated_at": "2026-07-28"
+      },
+      {
+        "feature_id": "semantic_review",
+        "title": "Semantic Review / AI Review",
+        "business_value": "改代码前自动说清影响面，减少错误上线与返工",
+        "time_saved_per_day": "35min",
+        "manual_steps_removed": [
+          "人工猜影响范围",
+          "漏测回归",
+          "跨人口头传话 Review"
+        ],
+        "who_uses_it": [
+          "Cursor",
+          "ChatGPT(CPO/CAO)",
+          "Codex"
+        ],
+        "customer_value": "交付更稳；未来可卖 AI Review SKU 的实证",
+        "estimated_usd_per_day": 20,
+        "measurement": "manual_estimate_v1",
+        "updated_at": "2026-07-28"
+      },
+      {
+        "feature_id": "ui_parity",
+        "title": "无感切换 UI",
+        "business_value": "员工不用重新学菜单位置，降低培训与抗拒",
+        "time_saved_per_day": "20min",
+        "manual_steps_removed": [
+          "培训新界面",
+          "找菜单求助"
+        ],
+        "who_uses_it": [
+          "全员开单岗"
+        ],
+        "customer_value": "停租成功率↑；培训成本↓",
+        "estimated_usd_per_day": 12,
+        "measurement": "manual_estimate_v1",
+        "updated_at": "2026-07-28"
+      }
+    ],
+    "roi_card_count": 7,
+    "adoption": {
+      "updated_at": "2026-07-28",
+      "schema": "zzerp-feature-adoption-v1",
+      "rule": "没人用 → 降级或删；越用越值钱优先于越加越多",
+      "features": {
+        "overview": {
+          "uses_7d": null,
+          "unique_users_7d": null,
+          "last_used_at": null,
+          "status": "instrument_pending",
+          "who_expected": [
+            "老板"
+          ]
+        },
+        "sales_analysis": {
+          "uses_7d": null,
+          "unique_users_7d": null,
+          "last_used_at": null,
+          "status": "instrument_pending",
+          "who_expected": [
+            "老板",
+            "销售主管"
+          ]
+        },
+        "gjp_sync": {
+          "uses_7d": null,
+          "unique_users_7d": null,
+          "last_used_at": null,
+          "status": "instrument_pending",
+          "who_expected": [
+            "老板"
+          ]
+        },
+        "semantic_review": {
+          "uses_7d": null,
+          "unique_users_7d": null,
+          "last_used_at": null,
+          "status": "cli_countable",
+          "who_expected": [
+            "Cursor",
+            "ChatGPT",
+            "Codex"
+          ]
+        },
+        "brain": {
+          "uses_7d": null,
+          "unique_users_7d": null,
+          "last_used_at": null,
+          "status": "cli_countable",
+          "who_expected": [
+            "全体 AI"
+          ]
+        }
+      },
+      "next_impl": "在 gjp_web 关键菜单/API 打点写入 adoption events（不阻塞本任务）"
+    },
+    "ai_usage_today": {
+      "date": "2026-07-28",
+      "schema": "zzerp-ai-usage-daily-v1",
+      "note": "Customer Zero 人工种子；后续由 timeline + CLI 自动累加",
+      "agents": {
+        "chatgpt": {
+          "role": "CPO+CAO",
+          "actions": [
+            {
+              "kind": "review",
+              "count": 3,
+              "detail": "签收 0003/0004/0005"
+            },
+            {
+              "kind": "strategy",
+              "count": 2,
+              "detail": "VISION + Product Native + Customer Zero"
+            }
+          ],
+          "time_saved_hours_est": 1.5
+        },
+        "cursor": {
+          "role": "Implementation",
+          "actions": [
+            {
+              "kind": "implement",
+              "count": 4,
+              "detail": "Native/Product/CustomerZero 落盘"
+            },
+            {
+              "kind": "semantic_review",
+              "count": 2,
+              "detail": "CLI semantic-review"
+            }
+          ],
+          "time_saved_hours_est": 2.0
+        },
+        "codex": {
+          "role": "Verification",
+          "actions": [
+            {
+              "kind": "archive_test_done",
+              "count": 3,
+              "detail": "0003/0004/0005 test-done"
+            }
+          ],
+          "time_saved_hours_est": 0.5
+        }
+      },
+      "totals": {
+        "tasks_auto_completed": 9,
+        "time_saved_hours_est": 4.0,
+        "repeat_ops_removed_est": 12,
+        "estimated_usd": 80
+      },
+      "boss_one_liner": "今天 AI 协作约节约 4.0 小时（估），完成组织/产品/Customer Zero 关键任务 9 项"
+    },
+    "who_uses_union": [
+      "CPO",
+      "ChatGPT(CPO/CAO)",
+      "Codex",
+      "Cursor",
+      "Cursor/Codex（运维）",
+      "全员开单岗",
+      "开单员",
+      "老板",
+      "财务",
+      "销售主管"
+    ],
+    "priorities": [
+      "1. Customer Zero（70%）· Replace 管家婆",
+      "2. ROI + Business Coverage",
+      "3. Productization（泳道 B · 够用即止）",
+      "4. Platform（泳道 C · A/B 无阻塞才做）"
+    ],
+    "energy_split": {
+      "customer_zero": 70,
+      "platform_and_product": 30
+    },
+    "rule": "PROJECT_RULE_001",
+    "cpo_question": "今天覆盖了多少真实业务？管家婆替代率动了多少？",
+    "replace": {
+      "ok": true,
+      "updated_at": "2026-07-28 16:26",
+      "schema": "zzerp-replace-snapshot-v1",
+      "task": "TASK-CUSTOMER-0001",
+      "goal": "Replace 管家婆 100%",
+      "q3_goal": "泽众集团不依赖管家婆稳定运行 ZZERP",
+      "rule": "PROJECT_RULE_001",
+      "principle": "我们不是在开发一款 ERP，而是在逐步替换一家公司的经营方式。",
+      "energy_split": {
+        "lane_a_customer_zero": 70,
+        "lane_b_c_product_platform": 30
+      },
+      "replace_rate": {
+        "overall_pct": 78.8,
+        "delta_today": 6.3,
+        "boss_one_liner": "管家婆替代率：78.8%  今天：+6.3%",
+        "replace_ready_gate": 50,
+        "honest": "replace_ready 闸门仍见 docs/REPLACE_READY_GATE.md；替代率≠已可停租。"
+      },
+      "modules": [
+        {
+          "id": "purchase",
+          "label": "采购",
+          "pct": 100,
+          "status": "ok",
+          "blocker": null,
+          "lane": "A",
+          "bar": "██████████",
+          "display": "采购 ██████████ 100%"
+        },
+        {
+          "id": "sales",
+          "label": "销售",
+          "pct": 91,
+          "status": "gap",
+          "blocker": "客户分析未交易天数筛选+日报环比同比已齐；Clone Vue 合入仍欠",
+          "lane": "A",
+          "bar": "█████████░",
+          "display": "销售 █████████░ 91%"
+        },
+        {
+          "id": "inventory",
+          "label": "库存",
+          "pct": 95,
+          "status": "gap",
+          "blocker": "个别对账边角与多单位历史脏数据",
+          "lane": "A",
+          "bar": "██████████",
+          "display": "库存 ██████████ 95%"
+        },
+        {
+          "id": "ar",
+          "label": "应收",
+          "pct": 82,
+          "status": "gap",
+          "blocker": "超期天数筛选已齐；全员只开泽众闭环仍欠",
+          "lane": "A",
+          "bar": "████████░░",
+          "display": "应收 ████████░░ 82%"
+        },
+        {
+          "id": "ap",
+          "label": "应付",
+          "pct": 74,
+          "status": "gap",
+          "blocker": "进货单→付款联动已齐；供应商对账偶回仍欠",
+          "lane": "A",
+          "bar": "███████░░░",
+          "display": "应付 ███████░░░ 74%"
+        },
+        {
+          "id": "gl",
+          "label": "总账",
+          "pct": 45,
+          "status": "gap",
+          "blocker": "仅经营轧差三大表（非完整会计/结账）；管家婆财务数据亦薄，不追伪1:1化妆",
+          "lane": "A",
+          "bar": "████░░░░░░",
+          "display": "总账 ████░░░░░░ 45%"
+        },
+        {
+          "id": "invoice",
+          "label": "发票",
+          "pct": 55,
+          "status": "gap",
+          "blocker": "开票主体/Entity Routing 未闭环；财务薄数据下不虚报替代率",
+          "lane": "A",
+          "bar": "██████░░░░",
+          "display": "发票 ██████░░░░ 55%"
+        },
+        {
+          "id": "legal_entity",
+          "label": "集团法人",
+          "pct": 42,
+          "status": "contract",
+          "blocker": "开单可选 Legal Entity 并写库；四流异常中心与偏好路由仍欠",
+          "lane": "A",
+          "bar": "████░░░░░░",
+          "display": "集团法人 ████░░░░░░ 42%"
+        }
+      ],
+      "business_coverage": [
+        {
+          "id": "purchase",
+          "label": "采购",
+          "pct": 100,
+          "state": "ok",
+          "bar": "██████████",
+          "display": "采购 ██████████ 100%"
+        },
+        {
+          "id": "sales",
+          "label": "销售",
+          "pct": 84,
+          "state": "okish",
+          "bar": "████████░░",
+          "display": "销售 ████████░░ 84%"
+        },
+        {
+          "id": "warehouse",
+          "label": "仓库",
+          "pct": 93,
+          "state": "okish",
+          "bar": "█████████░",
+          "display": "仓库 █████████░ 93%"
+        },
+        {
+          "id": "finance",
+          "label": "财务",
+          "pct": 80,
+          "state": "gap",
+          "bar": "████████░░",
+          "display": "财务 ████████░░ 80%"
+        },
+        {
+          "id": "multi_entity",
+          "label": "多法人",
+          "pct": 20,
+          "state": "contract",
+          "bar": "██░░░░░░░░",
+          "display": "多法人 ██░░░░░░░░ 20%"
+        },
+        {
+          "id": "four_flows",
+          "label": "四流合一",
+          "pct": 10,
+          "state": "contract",
+          "bar": "█░░░░░░░░░",
+          "display": "四流合一 █░░░░░░░░░ 10%"
+        },
+        {
+          "id": "ai_ops",
+          "label": "AI 自动经营",
+          "pct": 5,
+          "state": "seed",
+          "bar": "░░░░░░░░░░",
+          "display": "AI 自动经营 ░░░░░░░░░░ 5%"
+        }
+      ],
+      "replication_path": [
+        "泽众",
+        "泽连",
+        "港源",
+        "香港",
+        "对外销售"
+      ],
+      "primary_kpis": [
+        "管家婆替代率",
+        "Business Coverage",
+        "距离卸载管家婆"
+      ],
+      "secondary_kpis": [
+        "Smoke",
+        "Code Coverage",
+        "Review 形式"
+      ]
+    }
+  },
+  "group_business": {
+    "ok": true,
+    "updated_at": "2026-07-28 16:26",
+    "schema": "zzerp-group-business-v1",
+    "model": "multi_legal_entity",
+    "not": "multi_tenant_isolation",
+    "slogan": "管业务走没走对，不是只管账记没记对",
+    "group": {
+      "group_id": "grp_zezong",
+      "name": "泽众集团（老板主体）",
+      "customer_zero": true,
+      "note": "一个老板，多法人，多资金主体；业务对象可共享"
+    },
+    "legal_entity_count": 5,
+    "legal_entities": [
+      {
+        "entity_id": "le_zezong",
+        "short_name": "泽众",
+        "full_name": "泽众（贸易主体·待核法定全称）",
+        "kind": "trade",
+        "roles": [
+          "sales",
+          "invoice",
+          "contract"
+        ],
+        "status": "active",
+        "banks": [],
+        "aliases": [
+          "泽众",
+          "zezong"
+        ]
+      },
+      {
+        "entity_id": "le_zelian",
+        "short_name": "泽连",
+        "full_name": "泽连（贸易主体·待核法定全称）",
+        "kind": "trade",
+        "roles": [
+          "sales",
+          "invoice",
+          "contract",
+          "ship"
+        ],
+        "status": "active",
+        "banks": [],
+        "aliases": [
+          "泽连",
+          "zelian"
+        ]
+      },
+      {
+        "entity_id": "le_gangyuan",
+        "short_name": "港源",
+        "full_name": "港源（工厂主体·待核法定全称）",
+        "kind": "factory",
+        "roles": [
+          "produce",
+          "ship"
+        ],
+        "status": "active",
+        "banks": [],
+        "aliases": [
+          "港源",
+          "gangyuan"
+        ]
+      },
+      {
+        "entity_id": "le_hk",
+        "short_name": "香港公司",
+        "full_name": "香港主体（待核）",
+        "kind": "overseas",
+        "roles": [
+          "trade",
+          "invoice"
+        ],
+        "status": "planned",
+        "banks": [],
+        "aliases": [
+          "香港",
+          "HK"
+        ]
+      },
+      {
+        "entity_id": "le_pack",
+        "short_name": "包装公司",
+        "full_name": "包装主体（待核）",
+        "kind": "packaging",
+        "roles": [
+          "produce",
+          "service"
+        ],
+        "status": "planned",
+        "banks": [],
+        "aliases": [
+          "包装"
+        ]
+      }
+    ],
+    "boss_home": {
+      "cases_running": 1,
+      "pending_invoice": 1,
+      "pending_payment": 1,
+      "exceptions_open": 1,
+      "ai_suggestions": 1
+    },
+    "exceptions_open": [
+      {
+        "exception_id": "EX-2026-0001",
+        "business_case_id": "CASE-2026-000001",
+        "code": "E-FLOW-GAP",
+        "severity": "medium",
+        "title": "待开票",
+        "detail": "重庆乾美样例：交付完成，发票流未关闭",
+        "legal_entity_id": "le_zelian",
+        "ai_suggestion": "按泽连主体开票；勿改泽众",
+        "status": "open",
+        "created_at": "2026-07-28"
+      }
+    ],
+    "cases": [
+      {
+        "id": "CASE-2026-000001",
+        "title": "样例·重庆乾美连接器出货",
+        "entity": "le_zelian"
+      }
+    ],
+    "paths": {
+      "readme": "group-business/README.md",
+      "entities": "group-business/LEGAL_ENTITIES.json",
+      "routing": "group-business/ENTITY_ROUTING.md",
+      "case": "group-business/BUSINESS_CASE.md",
+      "four_flows": "group-business/FOUR_FLOWS.md",
+      "exceptions": "group-business/EXCEPTION_CENTER.md",
+      "boss_home": "group-business/BOSS_HOME_GROUP.md"
+    },
+    "constitution_article": 13
+  }
+}

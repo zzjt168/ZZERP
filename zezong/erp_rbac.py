@@ -16,6 +16,7 @@ from .roles import APPOINTMENTS
 ERP_POSTS = (
     "owner",
     "ceo",
+    "it",
     "sales_lead",
     "purchase_mgr",
     "warehouse",
@@ -45,6 +46,7 @@ TITLE_TO_POST: dict[str, str] = {
     "采购部经理": "purchase_mgr",
     "行政主管": "admin_ops",
     "行政总监": "admin_ops",
+    "IT部": "it",
     "委外审计管理员": "audit",
     "端子生产主管": "packaging",
     "绣花生产主管": "packaging",
@@ -196,13 +198,17 @@ PACKAGING: frozenset[str] = frozenset(
 # 行政：监督只读；不含操作员分权、不含吸收管家婆（节奏由老板把握）
 ADMIN_OPS: frozenset[str] = VIEW_CORE
 
-# 委外审计：全模块只读监督；操作员分权仅「老板」岗（张正博）有，不单靠审计岗
+# 「审计」岗模板：只读监督（给未来外部审计员）。
+# 注意：管家婆所有权帐号「委外审计」≠ 本岗；所有权帐号走 OWNER 全权（见 is_ownership_person）。
 AUDIT: frozenset[str] = VIEW_CORE
 
 # 聘请 CEO：全模块经营权，但「吸收管家婆」与操作员分权留给实际老板
 CEO: frozenset[str] = frozenset(ERP_PERMISSIONS) - frozenset({"erp.operators", "erp.gjp.sync"})
 
 OWNER: frozenset[str] = frozenset(ERP_PERMISSIONS)
+
+# IT 部（本机 AI）：全模块施工权（含操作员分权、吸收管家婆）；非所有权帐号
+IT: frozenset[str] = frozenset(ERP_PERMISSIONS)
 
 PURCHASE_WH: frozenset[str] = PURCHASE | WAREHOUSE
 
@@ -211,6 +217,7 @@ SECURITY: frozenset[str] = frozenset({"erp.workbench"})
 POST_PERMISSIONS: dict[str, frozenset[str]] = {
     "owner": OWNER,
     "ceo": CEO,
+    "it": IT,
     "sales_lead": SALES_LEAD,
     "purchase_mgr": PURCHASE,
     "warehouse": WAREHOUSE,
@@ -226,6 +233,7 @@ POST_PERMISSIONS: dict[str, frozenset[str]] = {
 POST_LABEL_ZH: dict[str, str] = {
     "owner": "老板/CEO",
     "ceo": "总经理CEO",
+    "it": "IT部",
     "sales_lead": "销售主管",
     "purchase_mgr": "采购经理",
     "warehouse": "仓库主管",
@@ -241,13 +249,14 @@ POST_LABEL_ZH: dict[str, str] = {
 POST_BLURB: dict[str, str] = {
     "owner": "老板角色默认拥有所有模块权限",
     "ceo": "总经理CEO",
+    "it": "本机 AI 施工队：蒸馏/代码/部署；Cursor 总指挥，其余协助。非所有权帐号",
     "sales_lead": "侧重销售业务，以及销售业务相关的客户管理和推广运营等",
     "purchase_mgr": "侧重采购业务与供应商；收货入库归仓库",
     "warehouse": "库存变动单据只能仓库开，否则必罚",
     "purchase_wh": "采购开单 + 仓库收发",
     "finance": "侧重财务对账、收付款与报表",
     "admin_ops": "公司大脑（行政部）：规矩与监督",
-    "audit": "委外审计只读监督",
+    "audit": "外部审计只读监督（所有权帐号「委外审计」不走此岗，见老板/CEO）",
     "packaging": "包装部商品/件号建档",
     "security": "保安室 · 仅工作台",
 }
@@ -361,7 +370,7 @@ def operators_board() -> dict[str, Any]:
 
     ops = OperatorsStore(cfg=load_config()).list_operators(include_disabled=True)
     order = [
-        "owner", "ceo", "sales_lead", "finance", "warehouse",
+        "owner", "ceo", "it", "sales_lead", "finance", "warehouse",
         "purchase_mgr", "purchase_wh", "admin_ops", "audit", "packaging", "security",
     ]
     by_post: dict[str, list[dict[str, Any]]] = {p: [] for p in order}
@@ -386,6 +395,8 @@ def operators_board() -> dict[str, Any]:
             "perm_count": op.get("perm_count"),
             "enabled": op.get("enabled", True),
             "perms": op.get("perms") or {},
+            "is_ownership": bool(op.get("is_ownership")),
+            "can_delete": bool(op.get("can_delete", True)),
         }
         flat.append(row)
         # 卡片只按管家婆「所属角色」挂人，不因兼职岗位重复出现在别的卡
@@ -396,7 +407,7 @@ def operators_board() -> dict[str, Any]:
     cards = []
     # 管家婆也会展示空岗位卡（采购经理/行政/包装/保安）
     always_show = {
-        "owner", "ceo", "sales_lead", "purchase_mgr", "finance", "warehouse",
+        "owner", "ceo", "it", "sales_lead", "purchase_mgr", "finance", "warehouse",
         "purchase_wh", "admin_ops", "packaging", "security",
     }
     for p in order:
@@ -448,6 +459,7 @@ def operators_board() -> dict[str, Any]:
         "role_options": [
             {"post": "owner", "label": POST_LABEL_ZH["owner"]},
             {"post": "ceo", "label": POST_LABEL_ZH["ceo"]},
+            {"post": "it", "label": POST_LABEL_ZH["it"]},
             {"post": "sales_lead", "label": POST_LABEL_ZH["sales_lead"]},
             {"post": "purchase_mgr", "label": POST_LABEL_ZH["purchase_mgr"]},
             {"post": "finance", "label": POST_LABEL_ZH["finance"]},
@@ -548,6 +560,24 @@ def titles_of(person_name: str | None) -> list[str]:
     return list(APPOINTMENTS.get(person_name, []))
 
 
+def is_ownership_person(person_name: str | None) -> bool:
+    """管家婆所有权帐号（当前仅「委外审计」）：永远全模块权限，含员工/操作员。"""
+    if not person_name:
+        return False
+    name = str(person_name).strip()
+    try:
+        from .config import load_config
+        from .operators_store import OWNERSHIP_NAMES, OperatorsStore, is_ownership_operator
+
+        if name in OWNERSHIP_NAMES:
+            return True
+        store = OperatorsStore(cfg=load_config())
+        op = store.get_raw_by_name(name) or store.get_by_account(name)
+        return is_ownership_operator(op)
+    except Exception:  # noqa: BLE001
+        return name in {"委外审计"}
+
+
 def _operator_primary_post(person_name: str | None) -> str:
     """任职表未收录的新操作员，以操作员 SSOT 的所属角色兜底。"""
     if not person_name:
@@ -564,7 +594,13 @@ def _operator_primary_post(person_name: str | None) -> str:
 
 
 def posts_of(person_name: str | None) -> list[str]:
-    """任职头衔 → ERP 岗位码（去重保序）。"""
+    """任职头衔 → ERP 岗位码（去重保序）。
+
+    所有权帐号固定为 ``owner``（全权老板），不再并上只读 ``audit``，
+    避免「委外审计」名字与审计岗模板搅在一起，导致员工菜单被裁掉。
+    """
+    if is_ownership_person(person_name):
+        return ["owner"]
     posts: list[str] = []
     for t in titles_of(person_name):
         p = TITLE_TO_POST.get(t)
@@ -586,7 +622,9 @@ def posts_of(person_name: str | None) -> list[str]:
 
 
 def permissions_of(person_name: str | None) -> set[str]:
-    """多岗权限并集（含岗位权限页保存的覆盖）。"""
+    """多岗权限并集（含岗位权限页保存的覆盖）。所有权帐号铁定全权限。"""
+    if is_ownership_person(person_name):
+        return set(OWNER)
     perms: set[str] = set()
     for p in posts_of(person_name):
         perms |= held_perms_for_post(p)
@@ -622,7 +660,9 @@ def require_perm(person_name: str | None, permission: str) -> dict[str, Any] | N
 
 
 def is_boss_owner(person_name: str | None) -> bool:
-    """是否挂「老板」岗（owner）。吸收管家婆按钮仅此岗可点。"""
+    """是否挂「老板」岗（owner）。吸收管家婆按钮仅此岗可点。所有权帐号恒为 True。"""
+    if is_ownership_person(person_name):
+        return True
     return "owner" in posts_of(person_name)
 
 
@@ -666,6 +706,7 @@ def session_rbac(person_name: str | None) -> dict[str, Any]:
     perms = sorted(permissions_of(person_name))
     account = ""
     account_perms: dict[str, Any] = {}
+    ownership = is_ownership_person(person_name)
     try:
         from .config import load_config
         from .operators_store import OperatorsStore, default_account_perms
@@ -674,7 +715,10 @@ def session_rbac(person_name: str | None) -> dict[str, Any]:
         if op:
             account = str(op.get("account") or "")
             raw = op.get("perms")
-            account_perms = raw if isinstance(raw, dict) else default_account_perms()
+            account_perms = raw if isinstance(raw, dict) else default_account_perms(full=True)
+            if ownership:
+                # 所有权帐号账号级开关也全开，避免旧数据把成本/价格等关掉
+                account_perms = default_account_perms(full=True)
     except Exception:  # noqa: BLE001
         pass
     return {
@@ -683,11 +727,13 @@ def session_rbac(person_name: str | None) -> dict[str, Any]:
         "erp_permissions": perms,
         "operator_account": account,
         "account_perms": account_perms,
+        "is_ownership": ownership,
+        "can_operators": "erp.operators" in perms,
         "iron_rules": [
             "库存变动只能仓库开（出库/入库/移仓/盘点）",
             "销售开单不出库；采购开单不收货",
-            "操作员分权：真人老板（张正博/委外审计）+ 本机 AI·IT（Cursor 总指挥，先按老板岗）",
-            "「吸收管家婆」仅老板岗可点；AI 协助时须用 AI·xxx 身份记账",
+            "所有权帐号「委外审计」= 全模块权限（含员工/操作员）；本机 AI 挂 IT 部",
+            "「吸收管家婆」仅老板岗/所有权帐号可点；AI 协助时须用 AI·xxx 身份记账",
             "登录键=操作员账号；单据制单人=操作员姓名（AI 用 AI·Cursor 等）",
         ],
     }

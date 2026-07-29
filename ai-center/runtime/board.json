@@ -1,0 +1,21 @@
+{
+  "updated_at": "2026-07-28 16:26",
+  "auto": true,
+  "note": "BOARD.md 禁止手改；只跑 python scripts/ai_center.py board",
+  "metrics": {
+    "replace_ready": "50",
+    "menu_live_pct": "100.0",
+    "smoke": "43/43 ok=True",
+    "tests": "n/a",
+    "coverage": "n/a",
+    "commits": "（今日无提交）"
+  },
+  "tasks": {
+    "open": 5,
+    "claimed": 1,
+    "review": 2,
+    "testing": 0,
+    "done": 5
+  },
+  "high_risks_open": 6
+}

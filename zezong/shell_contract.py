@@ -115,7 +115,7 @@ def check_shell_contract() -> list[dict[str, Any]]:
     empty_flyouts = []
     for nav in FULL_MENU:
         nid = nav.get("id")
-        if nid in {"favorites", "overview", "menu_settings"} or nav.get("kind") == "footer":
+        if nid in {"favorites", "overview"} or nav.get("kind") == "footer":
             continue
         cols = nav.get("columns") or []
         n = sum(len(c.get("items") or []) for c in cols)

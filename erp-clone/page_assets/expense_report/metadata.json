@@ -1,0 +1,10 @@
+{
+  "page_id": "expense_report",
+  "title": "费用报表",
+  "menu": "财务",
+  "packed_at": "2026-07-28 11:08",
+  "source_html": "catalog-minimal-stub",
+  "packaged_kind": "catalog-minimal",
+  "pipeline": "erp-clone-v1",
+  "route": "#/expense/report"
+}

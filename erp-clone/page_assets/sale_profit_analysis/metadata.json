@@ -1,0 +1,10 @@
+{
+  "page_id": "sale_profit_analysis",
+  "title": "销售利润分析",
+  "menu": "销售",
+  "packed_at": "2026-07-28 11:08",
+  "source_html": "catalog-minimal-stub",
+  "packaged_kind": "catalog-minimal",
+  "pipeline": "erp-clone-v1",
+  "route": "#/sale/profit/analysis"
+}

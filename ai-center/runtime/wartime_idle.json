@@ -1,0 +1,73 @@
+{
+  "ok": true,
+  "updated_at": "2026-07-28 01:11",
+  "rule": "RULE-002-idle-24h",
+  "hours": 24.0,
+  "auto_claim": false,
+  "results": [
+    {
+      "agent": "chatgpt",
+      "role": "CPO + CAO",
+      "idle": false,
+      "has_daily": true,
+      "last_task_at": "2026-07-28 01:10"
+    },
+    {
+      "agent": "cursor",
+      "role": "Chief Implementation Engineer",
+      "idle": false,
+      "has_daily": true,
+      "last_task_at": "2026-07-28 01:10"
+    },
+    {
+      "agent": "codex",
+      "role": "Verification Engineer",
+      "idle": false,
+      "has_daily": true,
+      "last_task_at": "2026-07-28 01:10"
+    },
+    {
+      "agent": "claude",
+      "role": "Business Analyst",
+      "idle": false,
+      "has_daily": true,
+      "last_task_at": "2026-07-28 01:10"
+    },
+    {
+      "agent": "gemini",
+      "role": "Knowledge Research",
+      "idle": false,
+      "has_daily": true,
+      "last_task_at": "2026-07-28 01:10"
+    },
+    {
+      "agent": "qwen",
+      "role": "中文业务 AI",
+      "idle": false,
+      "has_daily": true,
+      "last_task_at": "2026-07-28 01:10"
+    },
+    {
+      "agent": "deepseek",
+      "role": "Reasoning AI",
+      "idle": false,
+      "has_daily": true,
+      "last_task_at": "2026-07-28 01:10"
+    },
+    {
+      "agent": "openclaw",
+      "role": "Agent Orchestrator",
+      "idle": false,
+      "has_daily": true,
+      "last_task_at": "2026-07-28 01:10"
+    },
+    {
+      "agent": "ollama",
+      "role": "24h 值班",
+      "idle": false,
+      "has_daily": true,
+      "last_task_at": "2026-07-28 01:10"
+    }
+  ],
+  "idle_count": 0
+}

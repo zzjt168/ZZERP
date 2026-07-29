@@ -1,0 +1,9 @@
+{
+  "id": "connector",
+  "name": "Connector Industry",
+  "edition_min": "enterprise",
+  "status": "skeleton",
+  "hooks": [],
+  "entities": [],
+  "description": "连接器/电子行业插件占位"
+}

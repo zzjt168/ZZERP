@@ -1,0 +1,7 @@
+{
+  "page_id": "purchase_bill_list",
+  "consistency_pct": 72.0,
+  "method": "provisional_skeleton_v1",
+  "note": "有真实 skeleton HTML + Vue 草稿；待 Codex Diff 上正式分",
+  "updated_at": "2026-07-28 11:09"
+}

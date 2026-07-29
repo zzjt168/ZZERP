@@ -1,0 +1,14 @@
+{
+  "schema": "zzerp-business-coverage-v1",
+  "updated_at": "2026-07-28",
+  "definition": "业务覆盖率：真实经营路径能否在 ZZERP 走完，不是单元测试覆盖率。",
+  "items": [
+    { "id": "purchase", "label": "采购", "pct": 100, "state": "ok" },
+    { "id": "sales", "label": "销售", "pct": 84, "state": "okish" },
+    { "id": "warehouse", "label": "仓库", "pct": 93, "state": "okish" },
+    { "id": "finance", "label": "财务", "pct": 80, "state": "gap" },
+    { "id": "multi_entity", "label": "多法人", "pct": 20, "state": "contract" },
+    { "id": "four_flows", "label": "四流合一", "pct": 10, "state": "contract" },
+    { "id": "ai_ops", "label": "AI 自动经营", "pct": 5, "state": "seed" }
+  ]
+}

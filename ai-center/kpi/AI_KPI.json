@@ -1,0 +1,22 @@
+{
+  "schema": "zzerp-ai-kpi-v1",
+  "updated_at": "2026-07-28",
+  "north_star": "今天又替代了管家婆哪些真实业务",
+  "q3_goal": "泽众集团脱离管家婆稳定运行 ZZERP",
+  "kpis": [
+    {"agent": "chatgpt", "kpi": "产品决策完成率", "unit": "pct", "target": null},
+    {"agent": "cursor", "kpi": "管家婆替代率", "unit": "pct", "target": 90.0, "baseline": 73.1},
+    {"agent": "codex", "kpi": "缺陷拦截率", "unit": "pct", "target": null},
+    {"agent": "claude", "kpi": "业务优化建议采纳率", "unit": "pct", "target": null},
+    {"agent": "gemini", "kpi": "行业研究成果转化率", "unit": "pct", "target": null},
+    {"agent": "qwen", "kpi": "中文知识库完整度", "unit": "pct", "target": null},
+    {"agent": "deepseek", "kpi": "路由推理准确率", "unit": "pct", "target": null},
+    {"agent": "openclaw", "kpi": "Agent 调度成功率", "unit": "pct", "target": null},
+    {"agent": "ollama", "kpi": "本地 AI 服务可用率", "unit": "pct", "target": 99.0},
+    {"agent": "marvis", "kpi": "Hardware Daily 准时率", "unit": "pct", "target": null},
+    {"agent": "rag", "kpi": "知识新鲜度/冲突清零率", "unit": "pct", "target": null},
+    {"agent": "benchmark", "kpi": "模型动态分配命中率", "unit": "pct", "target": null},
+    {"agent": "aiops", "kpi": "工厂可用率", "unit": "pct", "target": 99.0}
+  ],
+  "anti_kpi": ["谁写代码最多", "谁加框架最多", "Smoke 当老板主叙事"]
+}

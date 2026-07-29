@@ -1,0 +1,12 @@
+{
+  "filters": {
+    "type": "group",
+    "required": false
+  },
+  "table": {
+    "type": "table",
+    "columns": [
+      "项目编号 | 项目名称 | 期初余额 | 本期金额 | 期末余额"
+    ]
+  }
+}

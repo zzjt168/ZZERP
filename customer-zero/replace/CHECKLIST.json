@@ -1,0 +1,99 @@
+{
+  "schema": "zzerp-replace-checklist-v1",
+  "updated_at": "2026-07-28",
+  "task": "TASK-CUSTOMER-0001",
+  "goal": "Replace 管家婆 100%",
+  "q3_goal": "泽众集团不依赖管家婆稳定运行 ZZERP",
+  "measurement": "cpo_estimate_v1_aligned_capability_truth",
+  "note": "百分比为经营替代进度（能否不用管家婆干完活），不是代码行覆盖率。财务模块按「经营口径」计分：管家婆财务数据本身偏薄，泽众三大表是进销存轧差，禁止虚报成完整总账。须对照 REPLACE_READY_GATE。",
+  "replace_ready_gate": 50,
+  "modules": [
+    {
+      "id": "purchase",
+      "label": "采购",
+      "pct": 100,
+      "status": "ok",
+      "blocker": null,
+      "lane": "A"
+    },
+    {
+      "id": "sales",
+      "label": "销售",
+      "pct": 91,
+      "status": "gap",
+      "blocker": "客户分析未交易天数筛选+日报环比同比已齐；Clone Vue 合入仍欠",
+      "lane": "A"
+    },
+    {
+      "id": "inventory",
+      "label": "库存",
+      "pct": 95,
+      "status": "gap",
+      "blocker": "个别对账边角与多单位历史脏数据",
+      "lane": "A"
+    },
+    {
+      "id": "ar",
+      "label": "应收",
+      "pct": 82,
+      "status": "gap",
+      "blocker": "超期天数筛选已齐；全员只开泽众闭环仍欠",
+      "lane": "A"
+    },
+    {
+      "id": "ap",
+      "label": "应付",
+      "pct": 74,
+      "status": "gap",
+      "blocker": "进货单→付款联动已齐；供应商对账偶回仍欠",
+      "lane": "A"
+    },
+    {
+      "id": "gl",
+      "label": "总账",
+      "pct": 45,
+      "status": "gap",
+      "blocker": "仅经营轧差三大表（非完整会计/结账）；管家婆财务数据亦薄，不追伪1:1化妆",
+      "lane": "A"
+    },
+    {
+      "id": "invoice",
+      "label": "发票",
+      "pct": 55,
+      "status": "gap",
+      "blocker": "开票主体/Entity Routing 未闭环；财务薄数据下不虚报替代率",
+      "lane": "A"
+    },
+    {
+      "id": "legal_entity",
+      "label": "集团法人",
+      "pct": 42,
+      "status": "contract",
+      "blocker": "开单可选 Legal Entity 并写库；四流异常中心与偏好路由仍欠",
+      "lane": "A"
+    }
+  ],
+  "weights": {
+    "purchase": 1.2,
+    "sales": 1.5,
+    "inventory": 1.3,
+    "ar": 1.2,
+    "ap": 1.1,
+    "gl": 0.5,
+    "invoice": 0.7,
+    "legal_entity": 0.8
+  },
+  "history": [
+    {
+      "date": "2026-07-27",
+      "overall_pct": 72.5,
+      "note": "基线（加权估）"
+    },
+    {
+      "date": "2026-07-28",
+      "overall_pct": 78.8,
+      "delta": 6.3,
+      "note": "财务诚实下调：经营口径≠完整总账；双KPI重心回进销存/收付"
+    }
+  ]
+}

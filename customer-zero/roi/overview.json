@@ -1,0 +1,12 @@
+{
+  "feature_id": "overview",
+  "title": "概况四卡",
+  "business_value": "首页收入/成本/费用/利润对齐管家婆口径，减少口径争论",
+  "time_saved_per_day": "10min",
+  "manual_steps_removed": ["对拍管家婆首页", "解释列表合计≠卡片"],
+  "who_uses_it": ["老板"],
+  "customer_value": "少吵口径；信任本地系统",
+  "estimated_usd_per_day": 6,
+  "measurement": "manual_estimate_v1",
+  "updated_at": "2026-07-28"
+}

@@ -1,0 +1,10 @@
+{
+  "page_id": "customer_sale_analysis",
+  "title": "客户销售分析",
+  "menu": "销售",
+  "packed_at": "2026-07-28 11:08",
+  "source_html": "catalog-minimal-stub",
+  "packaged_kind": "catalog-minimal",
+  "pipeline": "erp-clone-v1",
+  "route": "#/customer/sale/analysis"
+}

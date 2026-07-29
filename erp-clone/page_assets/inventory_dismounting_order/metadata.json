@@ -1,0 +1,10 @@
+{
+  "page_id": "inventory_dismounting_order",
+  "title": "拆装单统计",
+  "menu": "库存",
+  "packed_at": "2026-07-28 11:08",
+  "source_html": "catalog-minimal-stub",
+  "packaged_kind": "catalog-minimal",
+  "pipeline": "erp-clone-v1",
+  "route": "#/inventory/dismounting/order"
+}

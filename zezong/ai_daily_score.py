@@ -45,7 +45,7 @@ ROSTER: list[dict[str, Any]] = [
         "apps": ["Codex.app"],
         "bins": ["codex"],
         "mailbox": "codex",
-        "blurb": "Bug/探针/代码卫生",
+        "blurb": "Codex桌面端 · 进销存落码主责",
     },
     {
         "id": "qclaw",
@@ -56,7 +56,7 @@ ROSTER: list[dict[str, Any]] = [
         "apps": ["QClaw.app"],
         "bins": [],
         "mailbox": "qclaw",
-        "ports": [51044],
+        "ports": [59293, 51044],
         "blurb": "部署/VPS/生产同步",
     },
     {
@@ -134,10 +134,10 @@ ROSTER: list[dict[str, Any]] = [
         "account": "agent-chatgpt",
         "role": "assist",
         "kind": "strategy",
-        "apps": ["ChatGPT Classic.app"],
+        "apps": ["ChatGPT Classic.app", "ChatGPT.app"],
         "bins": [],
         "mailbox": "chatgpt",
-        "blurb": "战略拆解/文档把关",
+        "blurb": "ChatGPT Classic · Work项目 · 战略/文档/一页纸",
     },
     {
         "id": "omlx",

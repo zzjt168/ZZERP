@@ -1,0 +1,255 @@
+{
+  "schema": "zzerp-cz-backlog-v1",
+  "updated_at": "2026-07-28",
+  "rule": "24h 空闲自动领取 priority 最高且 open 的项（匹配 agent_roles）",
+  "items": [
+    {
+      "id": "CZ-B-001",
+      "priority": 100,
+      "status": "claimed",
+      "title": "销售流程缺口：无感切换与明细对拍推进替代率",
+      "module": "sales",
+      "agent_roles": [
+        "cursor"
+      ],
+      "lane": "A",
+      "impact_on_replace_pct": 2.0,
+      "claimed_by": "cursor",
+      "claimed_at": "2026-07-28 01:11"
+    },
+    {
+      "id": "CZ-B-002",
+      "priority": 95,
+      "status": "open",
+      "title": "应收日常闭环：对账/账龄只开泽众",
+      "module": "ar",
+      "agent_roles": [
+        "cursor"
+      ],
+      "lane": "A",
+      "impact_on_replace_pct": 1.5
+    },
+    {
+      "id": "CZ-B-003",
+      "priority": 94,
+      "status": "open",
+      "title": "应付日常闭环：少回管家婆付款",
+      "module": "ap",
+      "agent_roles": [
+        "cursor"
+      ],
+      "lane": "A",
+      "impact_on_replace_pct": 1.5
+    },
+    {
+      "id": "CZ-B-004",
+      "priority": 93,
+      "status": "open",
+      "title": "发票开票主体：Entity Routing 写库起步",
+      "module": "invoice",
+      "agent_roles": [
+        "cursor",
+        "deepseek"
+      ],
+      "lane": "A",
+      "impact_on_replace_pct": 2.0
+    },
+    {
+      "id": "CZ-B-005",
+      "priority": 90,
+      "status": "open",
+      "title": "四流异常中心：合同/资金/交付/发票不一致报警",
+      "module": "four_flows",
+      "agent_roles": [
+        "cursor",
+        "codex"
+      ],
+      "lane": "A",
+      "impact_on_replace_pct": 1.0
+    },
+    {
+      "id": "CZ-B-006",
+      "priority": 88,
+      "status": "open",
+      "title": "Business Case / legal_entity_id 字段遗漏审计",
+      "module": "legal_entity",
+      "agent_roles": [
+        "codex"
+      ],
+      "lane": "A",
+      "impact_on_replace_pct": 0.5
+    },
+    {
+      "id": "CZ-B-007",
+      "priority": 85,
+      "status": "open",
+      "title": "泽众 vs 管家婆流程：找出可删人工步骤",
+      "module": "process",
+      "agent_roles": [
+        "claude"
+      ],
+      "lane": "A",
+      "deliverable": "Business Improvement Report"
+    },
+    {
+      "id": "CZ-B-008",
+      "priority": 80,
+      "status": "open",
+      "title": "竞品为何这样设计：SAP/金蝶销售开票主体",
+      "module": "research",
+      "agent_roles": [
+        "gemini"
+      ],
+      "lane": "A",
+      "deliverable": "Competitor Knowledge"
+    },
+    {
+      "id": "CZ-B-009",
+      "priority": 78,
+      "status": "open",
+      "title": "中国发票与四流合一中文知识条目",
+      "module": "knowledge_zh",
+      "agent_roles": [
+        "qwen"
+      ],
+      "lane": "A",
+      "deliverable": "中文知识库"
+    },
+    {
+      "id": "CZ-B-010",
+      "priority": 92,
+      "status": "open",
+      "title": "重庆乾美类：历史主体 vs 本次主体路由推理",
+      "module": "routing",
+      "agent_roles": [
+        "deepseek"
+      ],
+      "lane": "A",
+      "deliverable": "Routing Reasoning"
+    },
+    {
+      "id": "CZ-B-011",
+      "priority": 70,
+      "status": "open",
+      "title": "日调度：收日报 + 空闲领活 + 派 CZ backlog",
+      "module": "orchestrate",
+      "agent_roles": [
+        "openclaw"
+      ],
+      "lane": "A"
+    },
+    {
+      "id": "CZ-B-012",
+      "priority": 60,
+      "status": "open",
+      "title": "本地 RAG/OCR/Embedding 值班健康检查",
+      "module": "local_ai",
+      "agent_roles": [
+        "ollama"
+      ],
+      "lane": "A"
+    },
+    {
+      "id": "CZ-B-013",
+      "priority": 99,
+      "status": "open",
+      "title": "CPO 日 Review：替代率与宪法闸门",
+      "module": "review",
+      "agent_roles": [
+        "chatgpt"
+      ],
+      "lane": "A",
+      "deliverable": "Daily Review + DEC if needed"
+    },
+    {
+      "id": "CZ-B-014",
+      "priority": 97,
+      "status": "claimed",
+      "title": "硬件工位补齐：Ollama embed/14b 拉齐 + Marvis 保活 + 产能表绿灯",
+      "module": "hardware",
+      "agent_roles": [
+        "marvis"
+      ],
+      "lane": "A",
+      "deliverable": "HARDWARE_CAPACITY 全绿",
+      "claimed_by": "marvis",
+      "claimed_at": "2026-07-28 01:20"
+    },
+    {
+      "id": "CZ-B-015",
+      "priority": 75,
+      "status": "open",
+      "title": "管家婆/泽众关键页截图对拍（销售·应收·发票）",
+      "module": "parity_shot",
+      "agent_roles": [
+        "marvis"
+      ],
+      "lane": "A",
+      "deliverable": "截图证据进 customer-zero/reports/"
+    },
+    {
+      "id": "CZ-B-016",
+      "priority": 96,
+      "status": "claimed",
+      "title": "AI Factory：模型注册中心自动发现 + 日志汇总 + Hardware Daily 每日出",
+      "module": "factory",
+      "agent_roles": [
+        "marvis",
+        "aiops"
+      ],
+      "lane": "A",
+      "deliverable": "factory --hardware-report 绿",
+      "claimed_by": "marvis",
+      "claimed_at": "2026-07-28 01:37"
+    },
+    {
+      "id": "CZ-B-017",
+      "priority": 72,
+      "status": "open",
+      "title": "RAG：手册/知识变更自动入库与冲突检测流程",
+      "module": "rag",
+      "agent_roles": [
+        "rag",
+        "qwen"
+      ],
+      "lane": "A",
+      "deliverable": "RAG runbook + 首次入库"
+    },
+    {
+      "id": "CZ-B-018",
+      "priority": 68,
+      "status": "open",
+      "title": "Benchmark：同题五日对比骨架接通本地 Qwen/DeepSeek",
+      "module": "benchmark",
+      "agent_roles": [
+        "benchmark",
+        "deepseek"
+      ],
+      "lane": "A",
+      "deliverable": "factory/benchmarks 日文件"
+    },
+    {
+      "id": "CZ-B-019",
+      "priority": 88,
+      "status": "open",
+      "title": "AIOps 永久岗：四指标日报写入 /ai Factory",
+      "module": "aiops",
+      "agent_roles": ["aiops", "openclaw"],
+      "lane": "A",
+      "deliverable": "availability/utilization/latency/cz_support"
+    },
+    {
+      "id": "CZ-B-020",
+      "priority": 98,
+      "status": "claimed",
+      "title": "ERP Clone Pipeline：HTML→page_assets→Vue（禁截图猜布局）",
+      "module": "erp_clone",
+      "agent_roles": ["marvis", "cursor"],
+      "lane": "A",
+      "priority_note": "Priority A · Digital Twin；用户口述 CZ-B-016 已占用故用 020",
+      "deliverable": "erp-clone/ 流水线绿；每日 capture+pack；PAGE_INDEX/Clone Accuracy",
+      "claimed_by": "marvis",
+      "claimed_at": "2026-07-28 02:50"
+    }
+  ]
+}

@@ -1,0 +1,6090 @@
+{
+  "schema": "gjp-menu-catalog-v1",
+  "generated_at": "2026-07-28 11:12",
+  "source": "/Users/admin/ai-hq/泽众人效管理系统/_系统/gjp-learning/crawl4ai",
+  "note": "md=数据字典；1:1 布局请用 html-skeletons/*.html（gjp_capture_page_html.py） · 2026-07-28 title/route repair from gjp_routes_vue_all + md hashes",
+  "base": "https://web.graspishop.com/version/20260714_version9.7.54/index.html",
+  "stats": {
+    "md_pages": 178,
+    "deep_pages": 11,
+    "vue_routes": 341,
+    "crawlable_routes": 172,
+    "with_route": 178,
+    "with_headers": 5,
+    "index_page_count": 179
+  },
+  "modules": {
+    "其他": [
+      "business_history",
+      "overdue_arap_deep",
+      "payment_list",
+      "received_list"
+    ],
+    "商品": [
+      "barCode_list",
+      "barCode_rules",
+      "goodsContractPricing_edit",
+      "goodsContractPricing_list",
+      "goods_allRoundImport",
+      "goods_barcode_import_tool",
+      "goods_class",
+      "goods_contract_pricing",
+      "goods_customOrder",
+      "goods_goodsNature_list",
+      "goods_import",
+      "goods_import_history",
+      "goods_import_tool",
+      "goods_list",
+      "goods_modifyPrice",
+      "goods_new",
+      "goods_peimaManage",
+      "goods_priceType",
+      "goods_specs",
+      "goods_specs_detail",
+      "goods_unit",
+      "packageGoods_add",
+      "packageGoods_list"
+    ],
+    "客户": [
+      "customer_analysis",
+      "customer_class",
+      "customer_import",
+      "customer_import_history",
+      "customer_list",
+      "customer_report_printingHistory",
+      "customer_report_shareHistory",
+      "customer_report_tiered"
+    ],
+    "库存": [
+      "check_stock_guide",
+      "check_stock_heft_list",
+      "check_stock_list",
+      "inventory_balance",
+      "inventory_balanceAuditReport",
+      "inventory_balanceHistory",
+      "inventory_balanceReport",
+      "inventory_costRedone",
+      "inventory_costReport",
+      "inventory_dismounting_order",
+      "inventory_fence",
+      "inventory_history_statistics",
+      "inventory_inventoryTurnoverRatio",
+      "inventory_openingStockRedone",
+      "inventory_other_inorder",
+      "inventory_other_outorder",
+      "inventory_rfidReport",
+      "inventory_search",
+      "inventory_stockAgingReport",
+      "inventory_transfer_order",
+      "inventory_warning"
+    ],
+    "概况": [
+      "businessOverview",
+      "workSpace_全菜单"
+    ],
+    "财务": [
+      "accTitleBill_list",
+      "accTitleBill_list_2",
+      "accTitleBill_list_3",
+      "accVouchersBill_list",
+      "accadjbill_list",
+      "account_expenditure_analysis",
+      "account_expenditure_analysisOld",
+      "acctranbill_list",
+      "alipay_statement",
+      "assembly_bill_list",
+      "auditCenter",
+      "balance_payments_table",
+      "balance_sheet",
+      "balance_sheet_deep",
+      "bill_statistics",
+      "cashflow_statement",
+      "cashflow_statement_deep",
+      "cashiers_daily",
+      "checkTaskRadioModal",
+      "costBill_list",
+      "cost_adjust_list",
+      "custom_reconciliation",
+      "deviceManage",
+      "distribution_analysis",
+      "dossier_logisticsProviderFiles",
+      "dossier_storehouseArchives",
+      "dossier_subjectFiles_1",
+      "draft_center",
+      "expense_report",
+      "flow-chart",
+      "gifts_daily",
+      "iae_comprehensive_analysis",
+      "incomeBill_list",
+      "income_report",
+      "mall_administrationAuthority",
+      "mall_handManArchives",
+      "member_list",
+      "message-center",
+      "mobileSMS_SMSSetting",
+      "mobileSMS_SMSSetting_SMSSetRegister",
+      "mobileSMS_groupSms_list",
+      "mobileSMS_statistics",
+      "new_fullSearch",
+      "onlineStore_historyOrder",
+      "onlineStore_importLogistics",
+      "onlineStore_importLogisticsHistory",
+      "onlineStore_onlineRuleSetting",
+      "onlineStore_onlineStoreDelivery",
+      "onlineStore_onlineStoreGuide",
+      "onlineStore_onlineStoreList",
+      "onlineStore_onlineStoreList?type=add",
+      "onlineStore_onlineStoreReceipt",
+      "onlineStore_order",
+      "onlineStore_orderDelivery",
+      "onlineStore_printLogisticsList",
+      "onlineStore_settingCommonTemplate",
+      "onlineStore_shopDownLoad",
+      "other_inbill_list",
+      "other_outbill_list",
+      "overdue_arap",
+      "overdue_inquiries",
+      "profit_analysis",
+      "profit_analysis_table",
+      "profit_statement",
+      "profit_statement_deep",
+      "report_price-tracking",
+      "returnRateSetting_edit",
+      "service_guidePage",
+      "service_helpCenter",
+      "service_personalCenter",
+      "setting_OSParameter"
+    ],
+    "进货": [
+      "buyAndRenewal",
+      "buy_smspackage",
+      "goods_commodityPurchaseAnalysis",
+      "purchase_analysis",
+      "purchase_analysis_deep",
+      "purchase_bill_list",
+      "purchase_bill_new",
+      "purchase_list",
+      "purchase_order_application",
+      "purchase_order_list",
+      "purchase_order_statistics",
+      "purchase_ret_list",
+      "report_price-tracking_buy_import",
+      "report_price-tracking_buy_import_history",
+      "report_purchase-order-track"
+    ],
+    "销售": [
+      "billOrder_import_history_sell",
+      "billOrder_import_tool_sell",
+      "bill_import_history_sell",
+      "bill_import_tool_sell",
+      "customer_analysis_deep",
+      "customer_sale_analysis",
+      "customersaledis_setting",
+      "customersaledis_setting_import_history",
+      "customersaledis_setting_import_tool",
+      "goods_commoditySalesAnalysis",
+      "onlineStore_onlineSellOrder",
+      "report_price-tracking_sell_import",
+      "report_price-tracking_sell_import_history",
+      "report_sell-order-track",
+      "sale_multiple_analysis",
+      "sale_profit_analysis",
+      "salesperson_performance_deep",
+      "sell_analysis",
+      "sell_analysis_deep",
+      "sell_bill_list",
+      "sell_bill_new",
+      "sell_daily",
+      "sell_daily_deep",
+      "sell_detail",
+      "sell_detail_deep",
+      "sell_order_exec",
+      "sell_order_list",
+      "sell_order_statistics",
+      "sell_order_table",
+      "sell_orderback",
+      "sell_ranking",
+      "sell_ranking_deep",
+      "sell_ret_list",
+      "sell_staff_achievement"
+    ]
+  },
+  "pages": [
+    {
+      "id": "accTitleBill_list",
+      "title": "会计科目",
+      "module": "财务",
+      "route": "#/balance/sheet",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/balance/sheet",
+      "md_file": "accTitleBill_list.md",
+      "md_bytes": 16155,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "accTitleBill_list_2",
+      "title": "利润分析",
+      "module": "财务",
+      "route": "#/profit/analysis/table",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/profit/analysis/table",
+      "md_file": "accTitleBill_list_2.md",
+      "md_bytes": 16591,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "打印",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "accTitleBill_list_3",
+      "title": "业务员业绩分析",
+      "module": "财务",
+      "route": "#/sell/staff/achievement",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/staff/achievement",
+      "md_file": "accTitleBill_list_3.md",
+      "md_bytes": 22534,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "打印",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "accVouchersBill_list",
+      "title": "会计凭证列表",
+      "module": "财务",
+      "route": "#/purchase/analysis",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/purchase/analysis",
+      "md_file": "accVouchersBill_list.md",
+      "md_bytes": 19807,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多",
+        "编辑",
+        "还原默认"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "accadjbill_list",
+      "title": "账户调整单列表",
+      "module": "财务",
+      "route": "#/businessOverview/0",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/businessOverview/0",
+      "md_file": "accadjbill_list.md",
+      "md_bytes": 18930,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "打印",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "account_expenditure_analysis",
+      "title": "现金流量表",
+      "module": "财务",
+      "route": "#/customer/sale/analysis",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/customer/sale/analysis",
+      "md_file": "account_expenditure_analysis.md",
+      "md_bytes": 24509,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "打印",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "account_expenditure_analysisOld",
+      "title": "账户收支分析(旧)",
+      "module": "财务",
+      "route": "#/sell/analysis/0",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/analysis/0",
+      "md_file": "account_expenditure_analysisOld.md",
+      "md_bytes": 38526,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多",
+        "编辑",
+        "还原默认"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "acctranbill_list",
+      "title": "账户转款单列表",
+      "module": "财务",
+      "route": "#/sell/detail/0",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/detail/0",
+      "md_file": "acctranbill_list.md",
+      "md_bytes": 55343,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多",
+        "筛选",
+        "编辑",
+        "还原默认",
+        "重置",
+        "高级查询"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "alipay_statement",
+      "title": "支付通对账单",
+      "module": "财务",
+      "route": "#/new/operation/situation/0",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/new/operation/situation/0",
+      "md_file": "alipay_statement.md",
+      "md_bytes": 21375,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多",
+        "还原默认"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "assembly_bill_list",
+      "title": "拆装单列表",
+      "module": "财务",
+      "route": "#/assembly/bill/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/assembly/bill/list",
+      "md_file": "assembly_bill_list.md",
+      "md_bytes": 19129,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "auditCenter",
+      "title": "审核中心",
+      "module": "财务",
+      "route": "#/auditCenter",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/auditCenter",
+      "md_file": "auditCenter.md",
+      "md_bytes": 22961,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多",
+        "还原默认"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "balance_payments_table",
+      "title": "往来统计",
+      "module": "财务",
+      "route": "#/balance/payments/table",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/balance/payments/table",
+      "md_file": "balance_payments_table.md",
+      "md_bytes": 22535,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多",
+        "还原默认"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "balance_sheet",
+      "title": "资产负债表",
+      "module": "财务",
+      "route": "#/balance/sheet",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/balance/sheet",
+      "md_file": "balance_sheet.md",
+      "md_bytes": 18779,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "balance_sheet_deep",
+      "title": "资产负债表",
+      "module": "财务",
+      "route": "#/balance/sheet",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/balance/sheet",
+      "md_file": "balance_sheet_deep.md",
+      "md_bytes": 1459,
+      "is_deep": true,
+      "has_html_skeleton": false,
+      "table_headers": [
+        "项目编号 | 项目名称 | 期初余额 | 本期金额 | 期末余额"
+      ],
+      "buttons_seen": [
+        "导出",
+        "打印"
+      ],
+      "quality": "deep"
+    },
+    {
+      "id": "barCode_list",
+      "title": "销售排行报表",
+      "module": "商品",
+      "route": "#/sell/ranking",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/ranking",
+      "md_file": "barCode_list.md",
+      "md_bytes": 31644,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "打印",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "barCode_rules",
+      "title": "资产负债表",
+      "module": "商品",
+      "route": "#/balance/sheet",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/balance/sheet",
+      "md_file": "barCode_rules.md",
+      "md_bytes": 18779,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "billOrder_import_history_sell",
+      "title": "单据导入历史",
+      "module": "销售",
+      "route": "#/billOrder/import/history/sell",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/billOrder/import/history/sell",
+      "md_file": "billOrder_import_history_sell.md",
+      "md_bytes": 22983,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "billOrder_import_tool_sell",
+      "title": "单据导入",
+      "module": "销售",
+      "route": "#/billOrder/import/tool/sell",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/billOrder/import/tool/sell",
+      "md_file": "billOrder_import_tool_sell.md",
+      "md_bytes": 22770,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "bill_import_history_sell",
+      "title": "单据导入历史",
+      "module": "销售",
+      "route": "#/bill/import/history/sell",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/bill/import/history/sell",
+      "md_file": "bill_import_history_sell.md",
+      "md_bytes": 22628,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "bill_import_tool_sell",
+      "title": "单据导入",
+      "module": "销售",
+      "route": "#/bill/import/tool/sell",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/bill/import/tool/sell",
+      "md_file": "bill_import_tool_sell.md",
+      "md_bytes": 22415,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "bill_statistics",
+      "title": "单据综合统计",
+      "module": "财务",
+      "route": "#/bill/statistics",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/bill/statistics",
+      "md_file": "bill_statistics.md",
+      "md_bytes": 21989,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "businessOverview",
+      "title": "经营概况",
+      "module": "概况",
+      "route": "#/businessOverview/0",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/businessOverview/0",
+      "md_file": "businessOverview.md",
+      "md_bytes": 18211,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "打印",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "business_history",
+      "title": "经营历程",
+      "module": "其他",
+      "route": "#/business/history/:id*",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/business/history/:id*",
+      "md_file": "business_history.md",
+      "md_bytes": 33225,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "打印",
+        "新增",
+        "更多",
+        "过账",
+        "高级查询"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "buyAndRenewal",
+      "title": "购买与续费",
+      "module": "进货",
+      "route": "#/buyAndRenewal",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/buyAndRenewal",
+      "md_file": "buyAndRenewal.md",
+      "md_bytes": 21847,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "buy_smspackage",
+      "title": "购买短信套餐",
+      "module": "进货",
+      "route": "#/buy/smspackage",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/buy/smspackage",
+      "md_file": "buy_smspackage.md",
+      "md_bytes": 21918,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "cashflow_statement",
+      "title": "现金流量表",
+      "module": "财务",
+      "route": "#/account/expenditure/analysis",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/account/expenditure/analysis",
+      "md_file": "cashflow_statement.md",
+      "md_bytes": 22961,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多",
+        "还原默认"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "cashflow_statement_deep",
+      "title": "现金流量表",
+      "module": "财务",
+      "route": "#/account/expenditure/analysis",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/account/expenditure/analysis",
+      "md_file": "cashflow_statement_deep.md",
+      "md_bytes": 4262,
+      "is_deep": true,
+      "has_html_skeleton": false,
+      "table_headers": [
+        "科目编号 | 科目名称 | 期初(元) | 资金流入(元) | 资金流出(元) | 资金净流入(元) | 本期余额(元) | 操作",
+        "01040201 | 支付宝 | 0 | 0 | 0 | 0 | 0 | 账本明细",
+        "01040401 | 支付通 | 0 | 0 | 0 | 0 | 0 | 账本明细",
+        "01040501 | 工商银行 | 0 | 73766.949 | 0 | 73766.949 | 73766.949 | 账本明细",
+        "010409 | 拉卡拉 | 0 | 0 | 0 | 0 | 0 | 账本明细",
+        "010410 | 抖音账户 | 0 | 0 | 0 | 0 | 0 | 账本明细"
+      ],
+      "buttons_seen": [
+        "导出",
+        "打印",
+        "收起"
+      ],
+      "quality": "deep"
+    },
+    {
+      "id": "cashiers_daily",
+      "title": "操作员日报",
+      "module": "财务",
+      "route": "#/cashiers/daily",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/cashiers/daily",
+      "md_file": "cashiers_daily.md",
+      "md_bytes": 21918,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "checkTaskRadioModal",
+      "title": "盘点任务",
+      "module": "财务",
+      "route": "#/checkTaskRadioModal",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/checkTaskRadioModal",
+      "md_file": "checkTaskRadioModal.md",
+      "md_bytes": 22273,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "check_stock_guide",
+      "title": "盘点向导",
+      "module": "库存",
+      "route": "#/check/stock/guide",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/check/stock/guide",
+      "md_file": "check_stock_guide.md",
+      "md_bytes": 22131,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "check_stock_heft_list",
+      "title": "分量盘点单列表",
+      "module": "库存",
+      "route": "#/check/stock/heft/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/check/stock/heft/list",
+      "md_file": "check_stock_heft_list.md",
+      "md_bytes": 22415,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "check_stock_list",
+      "title": "盘点单列表",
+      "module": "库存",
+      "route": "#/check/stock/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/check/stock/list",
+      "md_file": "check_stock_list.md",
+      "md_bytes": 22060,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "costBill_list",
+      "title": "其他收入单列表",
+      "module": "财务",
+      "route": "#/costBill/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/costBill/list",
+      "md_file": "costBill_list.md",
+      "md_bytes": 21847,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "cost_adjust_list",
+      "title": "成本调整单列表",
+      "module": "财务",
+      "route": "#/cost/adjust/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/cost/adjust/list",
+      "md_file": "cost_adjust_list.md",
+      "md_bytes": 22060,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "custom_reconciliation",
+      "title": "客户对账",
+      "module": "财务",
+      "route": "#/custom/reconciliation",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/custom/reconciliation",
+      "md_file": "custom_reconciliation.md",
+      "md_bytes": 22415,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "customer_analysis",
+      "title": "客户分析报表",
+      "module": "客户",
+      "route": "#/customer/analysis",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/customer/analysis",
+      "md_file": "customer_analysis.md",
+      "md_bytes": 22131,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "customer_analysis_deep",
+      "title": "客户销售分析",
+      "module": "销售",
+      "route": "#/customer/sale/analysis",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/customer/sale/analysis",
+      "md_file": "customer_analysis_deep.md",
+      "md_bytes": 23638,
+      "is_deep": true,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多",
+        "筛选",
+        "还原默认",
+        "重置",
+        "高级查询"
+      ],
+      "quality": "deep"
+    },
+    {
+      "id": "customer_class",
+      "title": "客户分类",
+      "module": "客户",
+      "route": "#/customer/class",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/business/history/1785095806579_1785095806579",
+      "md_file": "customer_class.md",
+      "md_bytes": 19051,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "删除",
+        "刷新",
+        "打印",
+        "新增",
+        "更多",
+        "编辑"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "customer_import",
+      "title": "客户导入",
+      "module": "客户",
+      "route": "#/customer/import",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/customer/import",
+      "md_file": "customer_import.md",
+      "md_bytes": 21989,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "customer_import_history",
+      "title": "客户导入历史",
+      "module": "客户",
+      "route": "#/customer/import/history",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/customer/import/history",
+      "md_file": "customer_import_history.md",
+      "md_bytes": 22557,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "customer_list",
+      "title": "客户列表",
+      "module": "客户",
+      "route": "#/customer/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/business/history/1785095806579_1785095806579",
+      "md_file": "customer_list.md",
+      "md_bytes": 27281,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "删除",
+        "刷新",
+        "导出",
+        "打印",
+        "批量操作",
+        "收起",
+        "新增",
+        "更多",
+        "编辑",
+        "高级查询"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "customer_report_printingHistory",
+      "title": "打单历史",
+      "module": "客户",
+      "route": "#/customer/report/printingHistory",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/customer/report/printingHistory",
+      "md_file": "customer_report_printingHistory.md",
+      "md_bytes": 23125,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "customer_report_shareHistory",
+      "title": "分享历史",
+      "module": "客户",
+      "route": "#/customer/report/shareHistory",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/customer/report/shareHistory",
+      "md_file": "customer_report_shareHistory.md",
+      "md_bytes": 22912,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "customer_report_tiered",
+      "title": "客户分层管理",
+      "module": "客户",
+      "route": "#/customer/report/tiered",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/customer/report/tiered",
+      "md_file": "customer_report_tiered.md",
+      "md_bytes": 22486,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "customer_sale_analysis",
+      "title": "客户销售分析",
+      "module": "销售",
+      "route": "#/customer/sale/analysis",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/customer/sale/analysis",
+      "md_file": "customer_sale_analysis.md",
+      "md_bytes": 18960,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "打印",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "customersaledis_setting",
+      "title": "客户销售多折扣设置",
+      "module": "销售",
+      "route": "#/customersaledis/setting",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/customersaledis/setting",
+      "md_file": "customersaledis_setting.md",
+      "md_bytes": 22557,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "customersaledis_setting_import_history",
+      "title": "折扣导入历史",
+      "module": "销售",
+      "route": "#/customersaledis/setting/import/history",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/customersaledis/setting/import/history",
+      "md_file": "customersaledis_setting_import_history.md",
+      "md_bytes": 23622,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "customersaledis_setting_import_tool",
+      "title": "导入工具",
+      "module": "销售",
+      "route": "#/customersaledis/setting/import/tool",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/customersaledis/setting/import/tool",
+      "md_file": "customersaledis_setting_import_tool.md",
+      "md_bytes": 23409,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "deviceManage",
+      "title": "设备管理",
+      "module": "财务",
+      "route": "#/deviceManage",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/deviceManage",
+      "md_file": "deviceManage.md",
+      "md_bytes": 21776,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "distribution_analysis",
+      "title": "铺货分析",
+      "module": "财务",
+      "route": "#/distribution/analysis",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/distribution/analysis",
+      "md_file": "distribution_analysis.md",
+      "md_bytes": 22415,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "dossier_logisticsProviderFiles",
+      "title": "物流商档案",
+      "module": "财务",
+      "route": "#/dossier/logisticsProviderFiles",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/dossier/logisticsProviderFiles",
+      "md_file": "dossier_logisticsProviderFiles.md",
+      "md_bytes": 23054,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "dossier_storehouseArchives",
+      "title": "仓库档案",
+      "module": "财务",
+      "route": "#/dossier/storehouseArchives",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/dossier/storehouseArchives",
+      "md_file": "dossier_storehouseArchives.md",
+      "md_bytes": 22770,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "dossier_subjectFiles_1",
+      "title": "结算账户",
+      "module": "财务",
+      "route": "#/dossier/subjectFiles/1",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/dossier/subjectFiles/1",
+      "md_file": "dossier_subjectFiles_1.md",
+      "md_bytes": 22486,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "draft_center",
+      "title": "业务草稿",
+      "module": "财务",
+      "route": "#/draft/center",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/draft/center",
+      "md_file": "draft_center.md",
+      "md_bytes": 21841,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "expense_report",
+      "title": "费用报表",
+      "module": "财务",
+      "route": "#/expense/report",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/expense/report",
+      "md_file": "expense_report.md",
+      "md_bytes": 18354,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "flow-chart",
+      "title": "业务流程图",
+      "module": "财务",
+      "route": "#/flow-chart",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/flow-chart",
+      "md_file": "flow-chart.md",
+      "md_bytes": 21699,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "gifts_daily",
+      "title": "赠品报表",
+      "module": "财务",
+      "route": "#/gifts/daily",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/gifts/daily",
+      "md_file": "gifts_daily.md",
+      "md_bytes": 21770,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goodsContractPricing_edit",
+      "title": "新增/编辑商品协议价格管理",
+      "module": "商品",
+      "route": "#/goodsContractPricing/edit",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/goodsContractPricing/edit",
+      "md_file": "goodsContractPricing_edit.md",
+      "md_bytes": 22764,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goodsContractPricing_list",
+      "title": "商品协议价格管理",
+      "module": "商品",
+      "route": "#/goodsContractPricing/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/goodsContractPricing/list",
+      "md_file": "goodsContractPricing_list.md",
+      "md_bytes": 22764,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goods_allRoundImport",
+      "title": "导入工具",
+      "module": "商品",
+      "route": "#/goods/allRoundImport",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/goods/allRoundImport",
+      "md_file": "goods_allRoundImport.md",
+      "md_bytes": 22409,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goods_barcode_import_tool",
+      "title": "条码导入",
+      "module": "商品",
+      "route": "#/goods/barcode/import/tool",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/goods/barcode/import/tool",
+      "md_file": "goods_barcode_import_tool.md",
+      "md_bytes": 22764,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goods_class",
+      "title": "商品分类",
+      "module": "商品",
+      "route": "#/goods/class",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/goods/class",
+      "md_file": "goods_class.md",
+      "md_bytes": 21770,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goods_commodityPurchaseAnalysis",
+      "title": "商品进货分析",
+      "module": "进货",
+      "route": "#/goods/commodityPurchaseAnalysis",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/goods/commodityPurchaseAnalysis",
+      "md_file": "goods_commodityPurchaseAnalysis.md",
+      "md_bytes": 23190,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goods_commoditySalesAnalysis",
+      "title": "商品销售分析",
+      "module": "销售",
+      "route": "#/goods/commoditySalesAnalysis",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/goods/commoditySalesAnalysis",
+      "md_file": "goods_commoditySalesAnalysis.md",
+      "md_bytes": 22977,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goods_contract_pricing",
+      "title": "商品协议价格",
+      "module": "商品",
+      "route": "#/goods/contract/pricing",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/business/history/1785095806579_1785095806579",
+      "md_file": "goods_contract_pricing.md",
+      "md_bytes": 21049,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多",
+        "筛选",
+        "编辑"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goods_customOrder",
+      "title": "自定义商品顺序",
+      "module": "商品",
+      "route": "#/goods/customOrder",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/goods/customOrder",
+      "md_file": "goods_customOrder.md",
+      "md_bytes": 22196,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goods_goodsNature_list",
+      "title": "商品性质档案",
+      "module": "商品",
+      "route": "#/goods/goodsNature/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/goods/goodsNature/list",
+      "md_file": "goods_goodsNature_list.md",
+      "md_bytes": 22551,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goods_import",
+      "title": "模板导入",
+      "module": "商品",
+      "route": "#/goods/import",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/goods/import",
+      "md_file": "goods_import.md",
+      "md_bytes": 21841,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goods_import_history",
+      "title": "商品导入历史",
+      "module": "商品",
+      "route": "#/goods/import/history",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/goods/import/history",
+      "md_file": "goods_import_history.md",
+      "md_bytes": 22409,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goods_import_tool",
+      "title": "导入工具",
+      "module": "商品",
+      "route": "#/goods/import/tool",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/goods/import/tool",
+      "md_file": "goods_import_tool.md",
+      "md_bytes": 22196,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goods_list",
+      "title": "商品信息",
+      "module": "商品",
+      "route": "#/goods/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/goods/list",
+      "md_file": "goods_list.md",
+      "md_bytes": 25913,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "删除",
+        "刷新",
+        "导出",
+        "打印",
+        "批量操作",
+        "收起",
+        "新增",
+        "更多",
+        "筛选",
+        "编辑",
+        "还原默认",
+        "重置",
+        "高级查询"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goods_modifyPrice",
+      "title": "修改价格",
+      "module": "商品",
+      "route": "#/goods/modifyPrice",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/goods/modifyPrice",
+      "md_file": "goods_modifyPrice.md",
+      "md_bytes": 22196,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goods_new",
+      "title": "商品新增",
+      "module": "商品",
+      "route": "#/goods/detail/0",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/business/history/1785095806579_1785095806579",
+      "md_file": "goods_new.md",
+      "md_bytes": 17902,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多",
+        "还原默认"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goods_peimaManage",
+      "title": "配码管理",
+      "module": "商品",
+      "route": "#/goods/peimaManage",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/goods/peimaManage",
+      "md_file": "goods_peimaManage.md",
+      "md_bytes": 22196,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goods_priceType",
+      "title": "价格类型",
+      "module": "商品",
+      "route": "#/goods/priceType",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/goods/priceType",
+      "md_file": "goods_priceType.md",
+      "md_bytes": 22054,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goods_specs",
+      "title": "商品规格",
+      "module": "商品",
+      "route": "#/goods/specs",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/goods/specs",
+      "md_file": "goods_specs.md",
+      "md_bytes": 21770,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goods_specs_detail",
+      "title": "规格详解",
+      "module": "商品",
+      "route": "#/goods/specs/detail",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/goods/specs/detail",
+      "md_file": "goods_specs_detail.md",
+      "md_bytes": 22267,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "goods_unit",
+      "title": "商品单位",
+      "module": "商品",
+      "route": "#/goods/unit",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/goods/unit",
+      "md_file": "goods_unit.md",
+      "md_bytes": 21699,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "iae_comprehensive_analysis",
+      "title": "进销存综合分析",
+      "module": "财务",
+      "route": "#/iae/comprehensive/analysis",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/iae/comprehensive/analysis",
+      "md_file": "iae_comprehensive_analysis.md",
+      "md_bytes": 22835,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "incomeBill_list",
+      "title": "其他收入单列表",
+      "module": "财务",
+      "route": "#/incomeBill/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/incomeBill/list",
+      "md_file": "incomeBill_list.md",
+      "md_bytes": 22054,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "income_report",
+      "title": "收入报表",
+      "module": "财务",
+      "route": "#/income/report",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/income/report",
+      "md_file": "income_report.md",
+      "md_bytes": 18586,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "inventory_balance",
+      "title": "结存",
+      "module": "库存",
+      "route": "#/inventory/balance",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/inventory/balance",
+      "md_file": "inventory_balance.md",
+      "md_bytes": 22196,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "inventory_balanceAuditReport",
+      "title": "结存检查报告",
+      "module": "库存",
+      "route": "#/inventory/balanceAuditReport",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/inventory/balanceAuditReport",
+      "md_file": "inventory_balanceAuditReport.md",
+      "md_bytes": 22977,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "inventory_balanceHistory",
+      "title": "结存历史",
+      "module": "库存",
+      "route": "#/inventory/balanceHistory",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/inventory/balanceHistory",
+      "md_file": "inventory_balanceHistory.md",
+      "md_bytes": 22693,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "inventory_balanceReport",
+      "title": "结存报告",
+      "module": "库存",
+      "route": "#/inventory/balanceReport",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/inventory/balanceReport",
+      "md_file": "inventory_balanceReport.md",
+      "md_bytes": 22622,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "inventory_costRedone",
+      "title": "成本重算",
+      "module": "库存",
+      "route": "#/inventory/costRedone",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/inventory/costRedone",
+      "md_file": "inventory_costRedone.md",
+      "md_bytes": 22409,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "inventory_costReport",
+      "title": "成本重算报告",
+      "module": "库存",
+      "route": "#/inventory/costReport",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/inventory/costReport",
+      "md_file": "inventory_costReport.md",
+      "md_bytes": 22409,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "inventory_dismounting_order",
+      "title": "拆装单统计",
+      "module": "库存",
+      "route": "#/inventory/dismounting/order",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/inventory/dismounting/order",
+      "md_file": "inventory_dismounting_order.md",
+      "md_bytes": 22906,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "inventory_fence",
+      "title": "库存分布表",
+      "module": "库存",
+      "route": "#/inventory/fence",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/inventory/fence",
+      "md_file": "inventory_fence.md",
+      "md_bytes": 22054,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "inventory_history_statistics",
+      "title": "历史库存查询",
+      "module": "库存",
+      "route": "#/inventory/history/statistics",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/inventory/history/statistics",
+      "md_file": "inventory_history_statistics.md",
+      "md_bytes": 22977,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "inventory_inventoryTurnoverRatio",
+      "title": "库存周转率报表",
+      "module": "库存",
+      "route": "#/inventory/inventoryTurnoverRatio",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/inventory/inventoryTurnoverRatio",
+      "md_file": "inventory_inventoryTurnoverRatio.md",
+      "md_bytes": 23261,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "inventory_openingStockRedone",
+      "title": "期初调整",
+      "module": "库存",
+      "route": "#/inventory/openingStockRedone",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/inventory/openingStockRedone",
+      "md_file": "inventory_openingStockRedone.md",
+      "md_bytes": 22977,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "inventory_other_inorder",
+      "title": "其他入库单统计",
+      "module": "库存",
+      "route": "#/inventory/other/inorder",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/inventory/other/inorder",
+      "md_file": "inventory_other_inorder.md",
+      "md_bytes": 22622,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "inventory_other_outorder",
+      "title": "其他出库单统计",
+      "module": "库存",
+      "route": "#/inventory/other/outorder",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/inventory/other/outorder",
+      "md_file": "inventory_other_outorder.md",
+      "md_bytes": 22693,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "inventory_rfidReport",
+      "title": "RFID报表",
+      "module": "库存",
+      "route": "#/inventory/rfidReport",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/inventory/rfidReport",
+      "md_file": "inventory_rfidReport.md",
+      "md_bytes": 22409,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "inventory_search",
+      "title": "库存查询",
+      "module": "库存",
+      "route": "#/inventory/search/0",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/inventory/search/0",
+      "md_file": "inventory_search.md",
+      "md_bytes": 39897,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多",
+        "筛选",
+        "编辑",
+        "还原默认",
+        "重置",
+        "高级查询"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "inventory_stockAgingReport",
+      "title": "库龄分析表",
+      "module": "库存",
+      "route": "#/inventory/stockAgingReport",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/inventory/stockAgingReport",
+      "md_file": "inventory_stockAgingReport.md",
+      "md_bytes": 22835,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "inventory_transfer_order",
+      "title": "移仓单统计",
+      "module": "库存",
+      "route": "#/inventory/transfer/order",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/inventory/transfer/order",
+      "md_file": "inventory_transfer_order.md",
+      "md_bytes": 22693,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "inventory_warning",
+      "title": "库存预警统计",
+      "module": "库存",
+      "route": "#/inventory/warning",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/inventory/warning",
+      "md_file": "inventory_warning.md",
+      "md_bytes": 22196,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "mall_administrationAuthority",
+      "title": "操作员",
+      "module": "财务",
+      "route": "#/mall/administrationAuthority",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/mall/administrationAuthority",
+      "md_file": "mall_administrationAuthority.md",
+      "md_bytes": 22977,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "mall_handManArchives",
+      "title": "业务员",
+      "module": "财务",
+      "route": "#/mall/handManArchives",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/mall/handManArchives",
+      "md_file": "mall_handManArchives.md",
+      "md_bytes": 22409,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "member_list",
+      "title": "会员",
+      "module": "财务",
+      "route": "#/member/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/member/list",
+      "md_file": "member_list.md",
+      "md_bytes": 21770,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "message-center",
+      "title": "消息中心",
+      "module": "财务",
+      "route": "#/message-center",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/message-center",
+      "md_file": "message-center.md",
+      "md_bytes": 21983,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "mobileSMS_SMSSetting",
+      "title": "短信设置",
+      "module": "财务",
+      "route": "#/mobileSMS/SMSSetting",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/mobileSMS/SMSSetting",
+      "md_file": "mobileSMS_SMSSetting.md",
+      "md_bytes": 22409,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "mobileSMS_SMSSetting_SMSSetRegister",
+      "title": "短信账户注册",
+      "module": "财务",
+      "route": "#/mobileSMS/SMSSetting/SMSSetRegister",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/mobileSMS/SMSSetting/SMSSetRegister",
+      "md_file": "mobileSMS_SMSSetting_SMSSetRegister.md",
+      "md_bytes": 23474,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "mobileSMS_groupSms_list",
+      "title": "群发短信",
+      "module": "财务",
+      "route": "#/mobileSMS/groupSms/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/mobileSMS/groupSms/list",
+      "md_file": "mobileSMS_groupSms_list.md",
+      "md_bytes": 22622,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "mobileSMS_statistics",
+      "title": "短信发送量统计",
+      "module": "财务",
+      "route": "#/mobileSMS/statistics",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/mobileSMS/statistics",
+      "md_file": "mobileSMS_statistics.md",
+      "md_bytes": 22409,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "new_fullSearch",
+      "title": "全文检索",
+      "module": "财务",
+      "route": "#/new/fullSearch",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/new/fullSearch",
+      "md_file": "new_fullSearch.md",
+      "md_bytes": 21983,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "onlineStore_historyOrder",
+      "title": "打单历史",
+      "module": "财务",
+      "route": "#/onlineStore/historyOrder",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/onlineStore/historyOrder",
+      "md_file": "onlineStore_historyOrder.md",
+      "md_bytes": 22693,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "onlineStore_importLogistics",
+      "title": "物流信息导入",
+      "module": "财务",
+      "route": "#/onlineStore/importLogistics",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/onlineStore/importLogistics",
+      "md_file": "onlineStore_importLogistics.md",
+      "md_bytes": 22906,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "onlineStore_importLogisticsHistory",
+      "title": "物流信息导入历史",
+      "module": "财务",
+      "route": "#/onlineStore/importLogisticsHistory",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/onlineStore/importLogisticsHistory",
+      "md_file": "onlineStore_importLogisticsHistory.md",
+      "md_bytes": 23403,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "onlineStore_onlineRuleSetting",
+      "title": "网店设置",
+      "module": "财务",
+      "route": "#/onlineStore/onlineRuleSetting",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/onlineStore/onlineRuleSetting",
+      "md_file": "onlineStore_onlineRuleSetting.md",
+      "md_bytes": 23048,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "onlineStore_onlineSellOrder",
+      "title": "网店售后单",
+      "module": "销售",
+      "route": "#/onlineStore/onlineSellOrder",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/onlineStore/onlineSellOrder",
+      "md_file": "onlineStore_onlineSellOrder.md",
+      "md_bytes": 22906,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "onlineStore_onlineStoreDelivery",
+      "title": "网店出库单",
+      "module": "财务",
+      "route": "#/onlineStore/onlineStoreDelivery",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/onlineStore/onlineStoreDelivery",
+      "md_file": "onlineStore_onlineStoreDelivery.md",
+      "md_bytes": 23190,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "onlineStore_onlineStoreGuide",
+      "title": "新手指引",
+      "module": "财务",
+      "route": "#/onlineStore/onlineStoreGuide",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/onlineStore/onlineStoreGuide",
+      "md_file": "onlineStore_onlineStoreGuide.md",
+      "md_bytes": 22977,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "onlineStore_onlineStoreList",
+      "title": "网店列表",
+      "module": "财务",
+      "route": "#/onlineStore/onlineStoreList",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/onlineStore/onlineStoreList",
+      "md_file": "onlineStore_onlineStoreList.md",
+      "md_bytes": 22906,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "onlineStore_onlineStoreList?type=add",
+      "title": "网店列表",
+      "module": "财务",
+      "route": "#/onlineStore/onlineStoreList",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/onlineStore/onlineStoreList",
+      "md_file": "onlineStore_onlineStoreList?type=add.md",
+      "md_bytes": 23545,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "onlineStore_onlineStoreReceipt",
+      "title": "网店入库单",
+      "module": "财务",
+      "route": "#/onlineStore/onlineStoreReceipt",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/onlineStore/onlineStoreReceipt",
+      "md_file": "onlineStore_onlineStoreReceipt.md",
+      "md_bytes": 23119,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "onlineStore_order",
+      "title": "网店订单",
+      "module": "财务",
+      "route": "#/onlineStore/order",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/onlineStore/order",
+      "md_file": "onlineStore_order.md",
+      "md_bytes": 22196,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "onlineStore_orderDelivery",
+      "title": "网店订单发货",
+      "module": "财务",
+      "route": "#/onlineStore/orderDelivery",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/onlineStore/orderDelivery",
+      "md_file": "onlineStore_orderDelivery.md",
+      "md_bytes": 22764,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "onlineStore_printLogisticsList",
+      "title": "打印物流单",
+      "module": "财务",
+      "route": "#/onlineStore/printLogisticsList",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/onlineStore/printLogisticsList",
+      "md_file": "onlineStore_printLogisticsList.md",
+      "md_bytes": 23119,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "onlineStore_settingCommonTemplate",
+      "title": "设置常用模版",
+      "module": "财务",
+      "route": "#/onlineStore/settingCommonTemplate",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/onlineStore/settingCommonTemplate",
+      "md_file": "onlineStore_settingCommonTemplate.md",
+      "md_bytes": 23332,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "onlineStore_shopDownLoad",
+      "title": "商品下载与对应",
+      "module": "财务",
+      "route": "#/onlineStore/shopDownLoad",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/onlineStore/shopDownLoad",
+      "md_file": "onlineStore_shopDownLoad.md",
+      "md_bytes": 22693,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "other_inbill_list",
+      "title": "其他入库单列表",
+      "module": "财务",
+      "route": "#/other/inbill/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/other/inbill/list",
+      "md_file": "other_inbill_list.md",
+      "md_bytes": 22196,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "other_outbill_list",
+      "title": "其他出库单列表",
+      "module": "财务",
+      "route": "#/other/outbill/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/other/outbill/list",
+      "md_file": "other_outbill_list.md",
+      "md_bytes": 22267,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "overdue_arap",
+      "title": "超期应收应付查询",
+      "module": "财务",
+      "route": "#/overdue/inquiries",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/overdue/inquiries",
+      "md_file": "overdue_arap.md",
+      "md_bytes": 17678,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "overdue_arap_deep",
+      "title": "超期应收应付",
+      "module": "其他",
+      "route": "#/overdue/arap",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/overdue/arap",
+      "md_file": "overdue_arap_deep.md",
+      "md_bytes": 26985,
+      "is_deep": true,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多",
+        "还原默认"
+      ],
+      "quality": "deep"
+    },
+    {
+      "id": "overdue_inquiries",
+      "title": "超期应收应付查询",
+      "module": "财务",
+      "route": "#/overdue/inquiries",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/overdue/inquiries",
+      "md_file": "overdue_inquiries.md",
+      "md_bytes": 22196,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "packageGoods_add",
+      "title": "套餐商品新增",
+      "module": "商品",
+      "route": "#/packageGoods/detail/0",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/business/history/1785095806579_1785095806579",
+      "md_file": "packageGoods_add.md",
+      "md_bytes": 20325,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "删除",
+        "刷新",
+        "打印",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "packageGoods_list",
+      "title": "套餐商品",
+      "module": "商品",
+      "route": "#/packageGoods/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/business/history/1785095806579_1785095806579",
+      "md_file": "packageGoods_list.md",
+      "md_bytes": 19534,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "删除",
+        "刷新",
+        "导出",
+        "打印",
+        "批量操作",
+        "新增",
+        "更多",
+        "筛选",
+        "重置",
+        "高级查询"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "payment_list",
+      "title": "付款单列表",
+      "module": "其他",
+      "route": "#/payment/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/payment/list",
+      "md_file": "payment_list.md",
+      "md_bytes": 26605,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "批量操作",
+        "新增",
+        "更多",
+        "筛选",
+        "过账",
+        "还原默认",
+        "重置",
+        "高级查询"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "profit_analysis",
+      "title": "利润分析",
+      "module": "财务",
+      "route": "#/profit/analysis/table",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/profit/analysis/table",
+      "md_file": "profit_analysis.md",
+      "md_bytes": 16585,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "打印",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "profit_analysis_table",
+      "title": "利润分析",
+      "module": "财务",
+      "route": "#/profit/analysis/table",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/profit/analysis/table",
+      "md_file": "profit_analysis_table.md",
+      "md_bytes": 22480,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "profit_statement",
+      "title": "利润表",
+      "module": "财务",
+      "route": "#/new/operation/situation/0",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/new/operation/situation/0",
+      "md_file": "profit_statement.md",
+      "md_bytes": 21375,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多",
+        "还原默认"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "profit_statement_deep",
+      "title": "利润表",
+      "module": "财务",
+      "route": "#/new/operation/situation/0",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/new/operation/situation/0",
+      "md_file": "profit_statement_deep.md",
+      "md_bytes": 2198,
+      "is_deep": true,
+      "has_html_skeleton": false,
+      "table_headers": [
+        "项目编号 | 项目名称 | 上期结余(元) | 本期增加(元) | 结余金额(元)"
+      ],
+      "buttons_seen": [
+        "导出",
+        "打印"
+      ],
+      "quality": "deep"
+    },
+    {
+      "id": "purchase_analysis",
+      "title": "进货分析",
+      "module": "进货",
+      "route": "#/purchase/analysis",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/purchase/analysis",
+      "md_file": "purchase_analysis.md",
+      "md_bytes": 18740,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多",
+        "编辑"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "purchase_analysis_deep",
+      "title": "进货分析",
+      "module": "进货",
+      "route": "#/purchase/analysis",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/purchase/analysis",
+      "md_file": "purchase_analysis_deep.md",
+      "md_bytes": 37994,
+      "is_deep": true,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多",
+        "编辑",
+        "还原默认"
+      ],
+      "quality": "deep"
+    },
+    {
+      "id": "purchase_bill_list",
+      "title": "进货单列表",
+      "module": "进货",
+      "route": "#/purchase/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/purchase/list",
+      "md_file": "purchase_bill_list.md",
+      "md_bytes": 24790,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "批量操作",
+        "收起",
+        "新增",
+        "更多",
+        "筛选",
+        "编辑",
+        "过账",
+        "还原默认",
+        "重置"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "purchase_bill_new",
+      "title": "进货单新增",
+      "module": "进货",
+      "route": "#/purchase/bill/detail/0",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/business/history/1785095806579_1785095806579",
+      "md_file": "purchase_bill_new.md",
+      "md_bytes": 19233,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多",
+        "还原默认"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "purchase_list",
+      "title": "进货单列表",
+      "module": "进货",
+      "route": "#/purchase/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/purchase/list",
+      "md_file": "purchase_list.md",
+      "md_bytes": 21912,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "purchase_order_application",
+      "title": "进货订单执行表",
+      "module": "进货",
+      "route": "#/purchase/order/application",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/purchase/order/application",
+      "md_file": "purchase_order_application.md",
+      "md_bytes": 22835,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "purchase_order_list",
+      "title": "进货订单列表",
+      "module": "进货",
+      "route": "#/purchase/order/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/purchase/order/list",
+      "md_file": "purchase_order_list.md",
+      "md_bytes": 25189,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "批量操作",
+        "新增",
+        "更多",
+        "生成进货单",
+        "筛选",
+        "编辑",
+        "过账",
+        "还原默认",
+        "重置",
+        "高级查询"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "purchase_order_statistics",
+      "title": "进货单统计",
+      "module": "进货",
+      "route": "#/purchase/order/statistics",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/purchase/order/statistics",
+      "md_file": "purchase_order_statistics.md",
+      "md_bytes": 22764,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "purchase_ret_list",
+      "title": "进货退货单列表",
+      "module": "进货",
+      "route": "#/purchase/ret/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/purchase/ret/list",
+      "md_file": "purchase_ret_list.md",
+      "md_bytes": 22196,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "received_list",
+      "title": "收款单列表",
+      "module": "其他",
+      "route": "#/received/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/received/list",
+      "md_file": "received_list.md",
+      "md_bytes": 27193,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "批量操作",
+        "新增",
+        "更多",
+        "筛选",
+        "过账",
+        "还原默认",
+        "重置",
+        "高级查询"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "report_price-tracking",
+      "title": "价格跟踪报表",
+      "module": "财务",
+      "route": "#/report/price-tracking",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/report/price-tracking",
+      "md_file": "report_price-tracking.md",
+      "md_bytes": 22480,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "report_price-tracking_buy_import",
+      "title": "模板导入",
+      "module": "进货",
+      "route": "#/report/price-tracking/buy/import",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/report/price-tracking/buy/import",
+      "md_file": "report_price-tracking_buy_import.md",
+      "md_bytes": 23261,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "report_price-tracking_buy_import_history",
+      "title": "模板导入历史",
+      "module": "进货",
+      "route": "#/report/price-tracking/buy/import/history",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/report/price-tracking/buy/import/history",
+      "md_file": "report_price-tracking_buy_import_history.md",
+      "md_bytes": 23829,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "report_price-tracking_sell_import",
+      "title": "模板导入",
+      "module": "销售",
+      "route": "#/report/price-tracking/sell/import",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/report/price-tracking/sell/import",
+      "md_file": "report_price-tracking_sell_import.md",
+      "md_bytes": 23332,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "report_price-tracking_sell_import_history",
+      "title": "模板导入历史",
+      "module": "销售",
+      "route": "#/report/price-tracking/sell/import/history",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/report/price-tracking/sell/import/history",
+      "md_file": "report_price-tracking_sell_import_history.md",
+      "md_bytes": 23900,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "report_purchase-order-track",
+      "title": "进货订单跟踪表",
+      "module": "进货",
+      "route": "#/report/purchase-order-track",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/report/purchase-order-track",
+      "md_file": "report_purchase-order-track.md",
+      "md_bytes": 22906,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "report_sell-order-track",
+      "title": "销售订单跟踪表",
+      "module": "销售",
+      "route": "#/report/sell-order-track",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/report/sell-order-track",
+      "md_file": "report_sell-order-track.md",
+      "md_bytes": 22622,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "returnRateSetting_edit",
+      "title": "退换货率设置",
+      "module": "财务",
+      "route": "#/returnRateSetting/edit",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/returnRateSetting/edit",
+      "md_file": "returnRateSetting_edit.md",
+      "md_bytes": 22551,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "sale_multiple_analysis",
+      "title": "销售综合统计",
+      "module": "销售",
+      "route": "#/sale/multiple/analysis",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sale/multiple/analysis",
+      "md_file": "sale_multiple_analysis.md",
+      "md_bytes": 17143,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多",
+        "高级查询"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "sale_profit_analysis",
+      "title": "销售利润分析",
+      "module": "销售",
+      "route": "#/sale/profit/analysis",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sale/profit/analysis",
+      "md_file": "sale_profit_analysis.md",
+      "md_bytes": 16826,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "打印",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "salesperson_performance_deep",
+      "title": "业务员业绩分析",
+      "module": "销售",
+      "route": "#/sell/staff/achievement",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/staff/achievement",
+      "md_file": "salesperson_performance_deep.md",
+      "md_bytes": 665,
+      "is_deep": true,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [],
+      "quality": "deep"
+    },
+    {
+      "id": "sell_analysis",
+      "title": "销售分析",
+      "module": "销售",
+      "route": "#/sell/analysis/0",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/analysis/0",
+      "md_file": "sell_analysis.md",
+      "md_bytes": 38526,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多",
+        "编辑",
+        "还原默认"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "sell_analysis_deep",
+      "title": "销售分析",
+      "module": "销售",
+      "route": "#/sell/analysis/0",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/analysis/0",
+      "md_file": "sell_analysis_deep.md",
+      "md_bytes": 16560,
+      "is_deep": true,
+      "has_html_skeleton": false,
+      "table_headers": [
+        "客户分类 | 客户名称 | 销售笔数 | 实际销售数量 | 实际销售金额(元) | 销售金额(元) | 退货金额(元) | 销售数量 | 退货数量 | 销售毛利(元) | 应收(元) | 销售回款(元)",
+        "未分类 | 爱习发上海萌琪电子有限公司 | 305 | 55907900 | 6731844.294 | 7097451.926 | 365607.632 | 60234400 | 4326500 | 1756368.5043 | 6692520.294 | 39324",
+        "未分类 | 爱习发重庆乾美汽车电子有限公司（颢翔） | 221 | 40987251 | 3447934.3631 | 3544368.0831 | 96433.72 | 41868051 | 880800 | 962802.6661 | 2946801.5706 | 501132.7925",
+        "未分类 | 青岛励拓电子有限公司 | 400 | 32874750 | 3582120.0885 | 3637395.0545 | 55274.966 | 33503650 | 628900 | 869087.5201 | 2889535.4725 | 692581.976",
+        "未分类 | 泽连发重庆乾美汽车电子有限公司 | 143 | 41001650 | 3348733.7595 | 3434452.1695 | 85718.41 | 41840065 | 838415 | 839835.5453 | 3348733.7595 | 0",
+        "未分类 | 潮州市潮兴电子有限公司 | 293 | 27732493 | 3236735.64 | 3369960.31 | 133224.67 | 28959713 | 1227220 | 746511.7633 | 3218551.04 | 18184.6",
+        "未分类 | 乐清市先丰电子有限公司 | 123 | 24818500 | 2450473.928 | 2505852.028 | 55378.1 | 25442000 | 623500 | 733381.9268 | 2450473.928 | 0",
+        "未分类 | 泽众发甘肃沪佑正通电气系统有限公司 | 97 | 9195500 | 1928307.699 | 1936167.075 | 7859.376 | 9227000 | 31500 | 729078.7289 | 1605831.7 | 322475.999"
+      ],
+      "buttons_seen": [
+        "导出",
+        "打印"
+      ],
+      "quality": "deep"
+    },
+    {
+      "id": "sell_bill_list",
+      "title": "销售单列表",
+      "module": "销售",
+      "route": "#/sell/bill/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/bill/list",
+      "md_file": "sell_bill_list.md",
+      "md_bytes": 28132,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "批量操作",
+        "新增",
+        "更多",
+        "筛选",
+        "编辑",
+        "过账",
+        "还原默认",
+        "重置",
+        "高级查询"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "sell_bill_new",
+      "title": "销售单新增",
+      "module": "销售",
+      "route": "#/sell/bill/detail/0",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/business/history/1785095806579_1785095806579",
+      "md_file": "sell_bill_new.md",
+      "md_bytes": 26267,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "删除",
+        "刷新",
+        "导出",
+        "打印",
+        "批量操作",
+        "收起",
+        "新增",
+        "更多",
+        "编辑",
+        "还原默认",
+        "高级查询"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "sell_daily",
+      "title": "销售日报",
+      "module": "销售",
+      "route": "#/sell/report/every/0",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/report/every/0",
+      "md_file": "sell_daily.md",
+      "md_bytes": 21519,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多",
+        "还原默认"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "sell_daily_deep",
+      "title": "销售日报",
+      "module": "销售",
+      "route": "#/sell/report/every/0",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/report/every/0",
+      "md_file": "sell_daily_deep.md",
+      "md_bytes": 5091,
+      "is_deep": true,
+      "has_html_skeleton": false,
+      "table_headers": [
+        "时间 | 实际销售数量 | 实际销售金额(元) | 销售毛利(元) | 应收(元) | 操作",
+        "合计 | 21038769 | 2488809.17 | 601237.06 | 2488809.17"
+      ],
+      "buttons_seen": [
+        "导出",
+        "打印"
+      ],
+      "quality": "deep"
+    },
+    {
+      "id": "sell_detail",
+      "title": "编辑销售单",
+      "module": "销售",
+      "route": "#/sell/detail/0",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/detail/0",
+      "md_file": "sell_detail.md",
+      "md_bytes": 55343,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多",
+        "筛选",
+        "编辑",
+        "还原默认",
+        "重置",
+        "高级查询"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "sell_detail_deep",
+      "title": "销售明细",
+      "module": "销售",
+      "route": "#/sell/detail/0",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/detail/0",
+      "md_file": "sell_detail_deep.md",
+      "md_bytes": 17102,
+      "is_deep": true,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "导出",
+        "打印",
+        "高级查询"
+      ],
+      "quality": "deep"
+    },
+    {
+      "id": "sell_order_exec",
+      "title": "销售订单执行表",
+      "module": "销售",
+      "route": "#/sell/order/table",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/order/table",
+      "md_file": "sell_order_exec.md",
+      "md_bytes": 17350,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多",
+        "高级查询"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "sell_order_list",
+      "title": "销售订单列表",
+      "module": "销售",
+      "route": "#/sell/order/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/order/list",
+      "md_file": "sell_order_list.md",
+      "md_bytes": 26393,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "批量操作",
+        "收起",
+        "新增",
+        "更多",
+        "筛选",
+        "编辑",
+        "过账",
+        "还原默认",
+        "重置"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "sell_order_statistics",
+      "title": "销售单统计",
+      "module": "销售",
+      "route": "#/sell/order/statistics",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/order/statistics",
+      "md_file": "sell_order_statistics.md",
+      "md_bytes": 22480,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "sell_order_table",
+      "title": "销售订单执行表",
+      "module": "销售",
+      "route": "#/sell/order/table",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/order/table",
+      "md_file": "sell_order_table.md",
+      "md_bytes": 22125,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "sell_orderback",
+      "title": "复购率统计",
+      "module": "销售",
+      "route": "#/sell/orderback",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/orderback",
+      "md_file": "sell_orderback.md",
+      "md_bytes": 21983,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "sell_ranking",
+      "title": "销售排行报表",
+      "module": "销售",
+      "route": "#/sell/ranking",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/ranking",
+      "md_file": "sell_ranking.md",
+      "md_bytes": 31644,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "打印",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "sell_ranking_deep",
+      "title": "销售排行",
+      "module": "销售",
+      "route": "#/sell/ranking",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/ranking",
+      "md_file": "sell_ranking_deep.md",
+      "md_bytes": 17355,
+      "is_deep": true,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "更多"
+      ],
+      "quality": "deep"
+    },
+    {
+      "id": "sell_ret_list",
+      "title": "销售退货单列表",
+      "module": "销售",
+      "route": "#/sell/ret/list",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/ret/list",
+      "md_file": "sell_ret_list.md",
+      "md_bytes": 21912,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "sell_staff_achievement",
+      "title": "业务员业绩分析",
+      "module": "销售",
+      "route": "#/sell/staff/achievement",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/sell/staff/achievement",
+      "md_file": "sell_staff_achievement.md",
+      "md_bytes": 17259,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "打印",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "service_guidePage",
+      "title": "新手入门",
+      "module": "财务",
+      "route": "#/service/guidePage",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/service/guidePage",
+      "md_file": "service_guidePage.md",
+      "md_bytes": 22196,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "service_helpCenter",
+      "title": "帮助中心",
+      "module": "财务",
+      "route": "#/service/helpCenter",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/service/helpCenter",
+      "md_file": "service_helpCenter.md",
+      "md_bytes": 22267,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "service_personalCenter",
+      "title": "个人中心",
+      "module": "财务",
+      "route": "#/service/personalCenter",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/service/personalCenter",
+      "md_file": "service_personalCenter.md",
+      "md_bytes": 22551,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "刷新",
+        "导出",
+        "打印",
+        "收起",
+        "新增",
+        "更多"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "setting_OSParameter",
+      "title": "基础设置",
+      "module": "财务",
+      "route": "#/setting/OSParameter",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/setting/OSParameter",
+      "md_file": "setting_OSParameter.md",
+      "md_bytes": 28643,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "删除",
+        "刷新",
+        "导出",
+        "打印",
+        "批量操作",
+        "收起",
+        "新增",
+        "更多",
+        "筛选",
+        "编辑",
+        "还原默认",
+        "重置",
+        "高级查询"
+      ],
+      "quality": "rich"
+    },
+    {
+      "id": "workSpace_全菜单",
+      "title": "我的工作台",
+      "module": "概况",
+      "route": "#/workSpace",
+      "full_url": "https://web.graspishop.com/version/20260714_version9.7.54/index.html#/workSpace",
+      "md_file": "workSpace_全菜单.md",
+      "md_bytes": 17982,
+      "is_deep": false,
+      "has_html_skeleton": false,
+      "table_headers": [],
+      "buttons_seen": [
+        "分享",
+        "列表自定义",
+        "刷新",
+        "导出",
+        "打印",
+        "新增",
+        "更多",
+        "还原默认"
+      ],
+      "quality": "rich"
+    }
+  ],
+  "vue_menu_routes": [
+    {
+      "path": "/valueAdded/addMemberFace",
+      "name": "addMemberFace",
+      "title": "加购",
+      "module": "会员"
+    },
+    {
+      "path": "/workSpace",
+      "name": "workSpace",
+      "title": "我的工作台",
+      "module": "概况"
+    },
+    {
+      "path": "/businessOverview/:id*",
+      "name": "businessOverview",
+      "title": "概况",
+      "module": "概况"
+    },
+    {
+      "path": "/goods/list",
+      "name": "commodityArchivesList",
+      "title": "商品信息",
+      "module": "商品"
+    },
+    {
+      "path": "/goods/detail/:id*",
+      "name": "showGoodsDetail",
+      "title": "商品详情",
+      "module": "商品"
+    },
+    {
+      "path": "/goods/add/:id*",
+      "name": "addNewGoods",
+      "title": "新增商品",
+      "module": "商品"
+    },
+    {
+      "path": "/goods/edit/:id*",
+      "name": "addNewGoods",
+      "title": "编辑商品",
+      "module": "商品"
+    },
+    {
+      "path": "/goods/modifyPrice",
+      "name": "goodsModifyPrice",
+      "title": "修改价格",
+      "module": "商品"
+    },
+    {
+      "path": "/packageGoods/list",
+      "name": "newPackageGood",
+      "title": "套餐商品",
+      "module": "商品"
+    },
+    {
+      "path": "/packageGoods/detail/:id*",
+      "name": "packageGoodsDetail",
+      "title": "套餐商品详情",
+      "module": "商品"
+    },
+    {
+      "path": "/packageGoods/add/:id*",
+      "name": "addPackageGoods",
+      "title": "新增套餐商品",
+      "module": "商品"
+    },
+    {
+      "path": "/packageGoods/edit/:id*",
+      "name": "addPackageGoods",
+      "title": "编辑套餐商品",
+      "module": "商品"
+    },
+    {
+      "path": "/goods/import",
+      "name": "newGoodsImport",
+      "title": "模板导入",
+      "module": "商品"
+    },
+    {
+      "path": "/goods/import/tool",
+      "name": "newGoodsImportExcelTool",
+      "title": "导入工具",
+      "module": "商品"
+    },
+    {
+      "path": "/goods/allRoundImport",
+      "name": "allRoundImport",
+      "title": "导入工具",
+      "module": "商品"
+    },
+    {
+      "path": "/goods/import/history",
+      "name": "goodsImportHistory",
+      "title": "商品导入历史",
+      "module": "商品"
+    },
+    {
+      "path": "/goods/commodityPurchaseAnalysis",
+      "name": "commodityPurchaseAnalysis",
+      "title": "商品进货分析",
+      "module": "进货"
+    },
+    {
+      "path": "/goods/commoditySalesAnalysis",
+      "name": "commoditySalesAnalysis",
+      "title": "商品销售分析",
+      "module": "销售"
+    },
+    {
+      "path": "/tag/print/:id*",
+      "name": "tagPrinting",
+      "title": "标签打印",
+      "module": "其他"
+    },
+    {
+      "path": "/goods/class",
+      "name": "new_commodityClassification",
+      "title": "商品分类",
+      "module": "商品"
+    },
+    {
+      "path": "/goods/unit",
+      "name": "new_commodityUnit",
+      "title": "商品单位",
+      "module": "商品"
+    },
+    {
+      "path": "/goods/specs",
+      "name": "new_goodSpecifications",
+      "title": "商品规格",
+      "module": "商品"
+    },
+    {
+      "path": "/goods/specs/detail",
+      "name": "goodsSpecificationsDetail",
+      "title": "规格详解",
+      "module": "商品"
+    },
+    {
+      "path": "/goods/priceType",
+      "name": "new_priceType",
+      "title": "价格类型",
+      "module": "商品"
+    },
+    {
+      "path": "/setting/customerCustomFields",
+      "name": "archivesCustomFields",
+      "title": "自定义字段",
+      "module": "客户"
+    },
+    {
+      "path": "/goods/goodsNature/list",
+      "name": "goodsNatureList",
+      "title": "商品性质档案",
+      "module": "商品"
+    },
+    {
+      "path": "/goods/goodsNature/create/:id*",
+      "name": "goodsNatureCreate",
+      "title": "商品性质",
+      "module": "商品"
+    },
+    {
+      "path": "/goods/customOrder",
+      "name": "goodsCustomOrder",
+      "title": "自定义商品顺序",
+      "module": "商品"
+    },
+    {
+      "path": "/goods/peimaManage",
+      "name": "peimaManage",
+      "title": "配码管理",
+      "module": "商品"
+    },
+    {
+      "path": "/barCode/list",
+      "name": "barCodeComparisonTable",
+      "title": "条码对照表",
+      "module": "商品"
+    },
+    {
+      "path": "/barCode/rules",
+      "name": "newBarCodeList",
+      "title": "条码方案",
+      "module": "商品"
+    },
+    {
+      "path": "/goods/barcode/import/tool",
+      "name": "barcodeImportExcelTool",
+      "title": "条码导入",
+      "module": "商品"
+    },
+    {
+      "path": "/goodsContractPricing/list",
+      "name": "goodsContractPricingList",
+      "title": "商品协议价格管理",
+      "module": "商品"
+    },
+    {
+      "path": "/goodsContractPricing/edit",
+      "name": "goodsContractPricingEdit",
+      "title": "新增/编辑商品协议价格管理",
+      "module": "商品"
+    },
+    {
+      "path": "/customer/list",
+      "name": "newCustomerList",
+      "title": "客户",
+      "module": "客户"
+    },
+    {
+      "path": "/customer/add/:id*",
+      "name": "newCustomerAdd",
+      "title": "新增客户",
+      "module": "客户"
+    },
+    {
+      "path": "/customer/edit/:id*",
+      "name": "newCustomerAdd",
+      "title": "编辑客户",
+      "module": "客户"
+    },
+    {
+      "path": "/customer/class",
+      "name": "newCustomerClass",
+      "title": "客户分类",
+      "module": "客户"
+    },
+    {
+      "path": "/customer/detail/:id*",
+      "name": "newCustomerDetail",
+      "title": "客户详情",
+      "module": "客户"
+    },
+    {
+      "path": "/customer/import",
+      "name": "customerImport",
+      "title": "客户导入",
+      "module": "客户"
+    },
+    {
+      "path": "/customer/import/history",
+      "name": "newCustomerImportHistory",
+      "title": "客户导入历史",
+      "module": "客户"
+    },
+    {
+      "path": "/customersaledis/setting",
+      "name": "CustomerSaleDis",
+      "title": "客户销售多折扣设置",
+      "module": "销售"
+    },
+    {
+      "path": "/customersaledis/setting/import/tool",
+      "name": "CustomerSaleDisImportExcelTool",
+      "title": "导入工具",
+      "module": "销售"
+    },
+    {
+      "path": "/customersaledis/setting/import/history",
+      "name": "CustomerSaleDisImportHistory",
+      "title": "折扣导入历史",
+      "module": "销售"
+    },
+    {
+      "path": "/supplier/list",
+      "name": "newSupplierList",
+      "title": "供应商",
+      "module": "进货"
+    },
+    {
+      "path": "/supplier/add/:id*",
+      "name": "addSupplier",
+      "title": "新增供应商",
+      "module": "进货"
+    },
+    {
+      "path": "/supplier/edit/:id*",
+      "name": "addSupplier",
+      "title": "编辑供应商",
+      "module": "进货"
+    },
+    {
+      "path": "/supplier/class",
+      "name": "newSupplierClass",
+      "title": "供应商分类",
+      "module": "进货"
+    },
+    {
+      "path": "/supplier/detail/:id*",
+      "name": "supplierDetail",
+      "title": "供应商详情",
+      "module": "进货"
+    },
+    {
+      "path": "/supplier/import",
+      "name": "supplierImport",
+      "title": "供应商导入",
+      "module": "进货"
+    },
+    {
+      "path": "/supplier/import/history",
+      "name": "supplierImportHistory",
+      "title": "供应商导入历史",
+      "module": "进货"
+    },
+    {
+      "path": "/member/list",
+      "name": "memberList",
+      "title": "会员",
+      "module": "会员"
+    },
+    {
+      "path": "/member/edit/:id*",
+      "name": "memberEdit",
+      "title": "编辑会员",
+      "module": "会员"
+    },
+    {
+      "path": "/purchase/order/list",
+      "name": "BuyOrderList",
+      "title": "进货订单列表",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/order/add/:id*",
+      "name": "buyOrderCreate",
+      "title": "新增进货订单",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/order/edit/:id*",
+      "name": "buyOrderCreate",
+      "title": "编辑进货订单",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/order/audit/:id*",
+      "name": "buyOrderCreate",
+      "title": "审核进货订单",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/order/forced/edit/:id*",
+      "name": "buyOrderCreate",
+      "title": "编辑进货订单",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/order/detail/:id*",
+      "name": "buyOrderDetail",
+      "title": "进货订单详情",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/list",
+      "name": "BuyBillList",
+      "title": "进货单列表",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/add/:id*",
+      "name": "BuyCreate",
+      "title": "新增进货单",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/edit/:id*",
+      "name": "BuyCreate",
+      "title": "编辑进货单",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/audit/:id*",
+      "name": "BuyCreate",
+      "title": "审核进货单",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/forced/edit/:id*",
+      "name": "BuyCreate",
+      "title": "编辑进货单",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/bill/detail/:id*",
+      "name": "BuyBillDetail",
+      "title": "进货单详情",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/ret/list",
+      "name": "BuyRetList",
+      "title": "进货退货单列表",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/ret/add/:id*",
+      "name": "BuyRetCreate",
+      "title": "新增进货退货单",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/ret/edit/:id*",
+      "name": "BuyRetCreate",
+      "title": "编辑进货退货单",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/ret/audit/:id*",
+      "name": "BuyRetCreate",
+      "title": "审核进货退货单",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/ret/detail/:id*",
+      "name": "BuyRetDetail",
+      "title": "进货退货单详情",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/ret/forced/edit/:id*",
+      "name": "BuyRetCreate",
+      "title": "编辑进货退货单",
+      "module": "进货"
+    },
+    {
+      "path": "/payment/list",
+      "name": "paymentBillList",
+      "title": "付款单列表",
+      "module": "其他"
+    },
+    {
+      "path": "/payment/add/:id*",
+      "name": "paymentBillAdd",
+      "title": "新增付款单",
+      "module": "其他"
+    },
+    {
+      "path": "/payment/edit/:id*",
+      "name": "paymentBillAdd",
+      "title": "编辑付款单",
+      "module": "其他"
+    },
+    {
+      "path": "/payment/detail/:id*",
+      "name": "paymentBillDetail",
+      "title": "付款单详情",
+      "module": "其他"
+    },
+    {
+      "path": "/payment/forced/edit/:id*",
+      "name": "paymentBillAdd",
+      "title": "编辑付款单",
+      "module": "其他"
+    },
+    {
+      "path": "/supplier/reconciliation",
+      "name": "new_supplierReconciliationStatistics",
+      "title": "供应商对账",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/analysis",
+      "name": "newBuyAnalysis",
+      "title": "进货分析",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/order/application",
+      "name": "purchaseApplication",
+      "title": "进货订单执行表",
+      "module": "进货"
+    },
+    {
+      "path": "/sell/order/list",
+      "name": "sellOrderList",
+      "title": "销售订单列表",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/order/add/:id*",
+      "name": "sellOrderCreate",
+      "title": "新增销售订单",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/order/detail/:id*",
+      "name": "SellOrderDetail",
+      "title": "销售订单详情",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/order/edit/:id*",
+      "name": "sellOrderCreate",
+      "title": "编辑销售订单",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/order/audit/:id*",
+      "name": "sellOrderCreate",
+      "title": "审核销售订单",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/order/forced/edit/:id*",
+      "name": "sellOrderCreate",
+      "title": "编辑销售订单",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/bill/list",
+      "name": "sellBillList",
+      "title": "销售单列表",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/add/:id*",
+      "name": "sellDetail",
+      "title": "新增销售单",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/bill/detail/:id*",
+      "name": "sellBillDetail",
+      "title": "销售单详情",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/edit/:id*",
+      "name": "sellDetail",
+      "title": "编辑销售单",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/audit/:id*",
+      "name": "sellDetail",
+      "title": "审核销售单",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/forced/edit/:id*",
+      "name": "sellDetail",
+      "title": "编辑销售单",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/ret/list",
+      "name": "SellRetList",
+      "title": "销售退货单列表",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/ret/add/:id*",
+      "name": "SellRetCreate",
+      "title": "新增销售退货单",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/ret/detail/:id*",
+      "name": "SellRetDetail",
+      "title": "销售退货单详情",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/ret/edit/:id*",
+      "name": "SellRetCreate",
+      "title": "编辑销售退货单",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/ret/audit/:id*",
+      "name": "SellRetCreate",
+      "title": "审核销售退货单",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/ret/forced/edit/:id*",
+      "name": "SellRetCreate",
+      "title": "编辑销售退货单",
+      "module": "销售"
+    },
+    {
+      "path": "/received/list",
+      "name": "receivedBillList",
+      "title": "收款单列表",
+      "module": "其他"
+    },
+    {
+      "path": "/received/add/:id*",
+      "name": "receivedBillAdd",
+      "title": "新增收款单",
+      "module": "其他"
+    },
+    {
+      "path": "/received/edit/:id*",
+      "name": "receivedBillAdd",
+      "title": "编辑收款单",
+      "module": "其他"
+    },
+    {
+      "path": "/received/detail/:id*",
+      "name": "receivedBillDetail",
+      "title": "收款单详情",
+      "module": "其他"
+    },
+    {
+      "path": "/received/forced/edit/:id*",
+      "name": "receivedBillAdd",
+      "title": "编辑收款单",
+      "module": "其他"
+    },
+    {
+      "path": "/returnRateSetting/edit",
+      "name": "ReturnRateSetting",
+      "title": "退换货率设置",
+      "module": "设置"
+    },
+    {
+      "path": "/customer/report/printingHistory",
+      "name": "printingHistory",
+      "title": "打单历史",
+      "module": "客户"
+    },
+    {
+      "path": "/bill/import/tool/sell",
+      "name": "billImportExcelTool",
+      "title": "单据导入",
+      "module": "销售"
+    },
+    {
+      "path": "/bill/import/history/sell",
+      "name": "billImportHistory",
+      "title": "单据导入历史",
+      "module": "销售"
+    },
+    {
+      "path": "/billOrder/import/tool/sell",
+      "name": "billImportExcelTool",
+      "title": "单据导入",
+      "module": "销售"
+    },
+    {
+      "path": "/billOrder/import/history/sell",
+      "name": "billImportHistory",
+      "title": "单据导入历史",
+      "module": "销售"
+    },
+    {
+      "path": "/custom/reconciliation",
+      "name": "new_customerAccountStatistics",
+      "title": "客户对账",
+      "module": "客户"
+    },
+    {
+      "path": "/sell/analysis/:id*",
+      "name": "newSaleAnalysis",
+      "title": "销售分析",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/order/table",
+      "name": "salesApplication",
+      "title": "销售订单执行表",
+      "module": "销售"
+    },
+    {
+      "path": "/transbill/list",
+      "name": "transBillList",
+      "title": "移仓单列表",
+      "module": "其他"
+    },
+    {
+      "path": "/transbill/add/:id*",
+      "name": "transBillCreate",
+      "title": "新增移仓单",
+      "module": "其他"
+    },
+    {
+      "path": "/transbill/edit/:id*",
+      "name": "transBillCreate",
+      "title": "编辑移仓单",
+      "module": "其他"
+    },
+    {
+      "path": "/transbill/forced/edit/:id*",
+      "name": "transBillCreate",
+      "title": "编辑移仓单",
+      "module": "其他"
+    },
+    {
+      "path": "/transbill/detail/:id*",
+      "name": "transBillDetail",
+      "title": "移仓单详情",
+      "module": "其他"
+    },
+    {
+      "path": "/check/stock/add/:id*",
+      "name": "CheckStockCreate",
+      "title": "新增盘点单任务",
+      "module": "库存"
+    },
+    {
+      "path": "/check/stock/list",
+      "name": "checkStockList",
+      "title": "盘点单列表",
+      "module": "库存"
+    },
+    {
+      "path": "/check/stock/detail/:id*",
+      "name": "checkStockDetail",
+      "title": "盘点单详情",
+      "module": "库存"
+    },
+    {
+      "path": "/check/stock/guide",
+      "name": "CheckStockGuide",
+      "title": "盘点向导",
+      "module": "库存"
+    },
+    {
+      "path": "/checkTaskRadioModal",
+      "name": "checkTaskRadioModal",
+      "title": "盘点任务",
+      "module": "其他"
+    },
+    {
+      "path": "/check/stock/edit/:id*",
+      "name": "CheckStockEdit",
+      "title": "编辑盘点单",
+      "module": "库存"
+    },
+    {
+      "path": "/check/stock/heft/list",
+      "name": "checkStockHeftList",
+      "title": "分量盘点单列表",
+      "module": "库存"
+    },
+    {
+      "path": "/check/stock/heft/detail/:id*",
+      "name": "CheckStockHeftDetail",
+      "title": "分量盘点单详情",
+      "module": "库存"
+    },
+    {
+      "path": "/check/stock/heft/add/:id*",
+      "name": "CheckStockHeftCreate",
+      "title": "新增分量盘点单",
+      "module": "库存"
+    },
+    {
+      "path": "/check/stock/heft/edit/:id*",
+      "name": "CheckStockHeftCreate",
+      "title": "编辑分量盘点单",
+      "module": "库存"
+    },
+    {
+      "path": "/stock/adjust/list",
+      "name": "stockAdjustList",
+      "title": "库存调整单列表",
+      "module": "库存"
+    },
+    {
+      "path": "/stock/adjust/add/:id*",
+      "name": "stockAdjustCreate",
+      "title": "新增库存调整单",
+      "module": "库存"
+    },
+    {
+      "path": "/stock/adjust/detail/:id*",
+      "name": "stockAdjustDetail",
+      "title": "库存调整单详情",
+      "module": "库存"
+    },
+    {
+      "path": "/stock/adjust/edit/:id*",
+      "name": "stockAdjustCreate",
+      "title": "编辑库存调整单",
+      "module": "库存"
+    },
+    {
+      "path": "/stock/adjust/forced/edit/:id*",
+      "name": "stockAdjustCreate",
+      "title": "编辑库存调整单",
+      "module": "库存"
+    },
+    {
+      "path": "/cost/adjust/list",
+      "name": "costAdjustList",
+      "title": "成本调整单列表",
+      "module": "其他"
+    },
+    {
+      "path": "/cost/adjust/add/:id*",
+      "name": "costAdjustDetail",
+      "title": "成本调整单",
+      "module": "其他"
+    },
+    {
+      "path": "/cost/adjust/edit/:id*",
+      "name": "costAdjustDetail",
+      "title": "成本调整单",
+      "module": "其他"
+    },
+    {
+      "path": "/other/inbill/list",
+      "name": "otherInBillList",
+      "title": "其他入库单列表",
+      "module": "其他"
+    },
+    {
+      "path": "/other/inbill/add/:id*",
+      "name": "otherInBillCreate",
+      "title": "新增其他入库单",
+      "module": "其他"
+    },
+    {
+      "path": "/other/inbill/edit/:id*",
+      "name": "otherInBillCreate",
+      "title": "编辑其他入库单",
+      "module": "其他"
+    },
+    {
+      "path": "/other/inbill/forced/edit/:id*",
+      "name": "otherInBillCreate",
+      "title": "编辑其他入库单",
+      "module": "其他"
+    },
+    {
+      "path": "/other/inbill/detail/:id*",
+      "name": "otherInBillDetail",
+      "title": "其他入库单详情",
+      "module": "其他"
+    },
+    {
+      "path": "/other/outbill/list",
+      "name": "otherOutBillList",
+      "title": "其他出库单列表",
+      "module": "其他"
+    },
+    {
+      "path": "/other/outbill/add/:id*",
+      "name": "otherOutBillCreate",
+      "title": "新增其他出库单",
+      "module": "其他"
+    },
+    {
+      "path": "/other/outbill/edit/:id*",
+      "name": "otherOutBillCreate",
+      "title": "编辑其他出库单",
+      "module": "其他"
+    },
+    {
+      "path": "/other/outbill/forced/edit/:id*",
+      "name": "otherOutBillCreate",
+      "title": "编辑其他出库单",
+      "module": "其他"
+    },
+    {
+      "path": "/other/outbill/detail/:id*",
+      "name": "otherOutBillDetail",
+      "title": "其他出库单详情",
+      "module": "其他"
+    },
+    {
+      "path": "/inventory/search/:id*",
+      "name": "newRealTimeInventory",
+      "title": "库存查询",
+      "module": "库存"
+    },
+    {
+      "path": "/inventory/warning",
+      "name": "storeAlertStatic",
+      "title": "库存预警统计",
+      "module": "库存"
+    },
+    {
+      "path": "/inventory/fence",
+      "name": "inventoryFence",
+      "title": "库存分布表",
+      "module": "库存"
+    },
+    {
+      "path": "/inventory/stockAgingReport",
+      "name": "stockAgingReport",
+      "title": "库龄分析表",
+      "module": "库存"
+    },
+    {
+      "path": "/inventory/rfidReport",
+      "name": "rfidReport",
+      "title": "RFID报表",
+      "module": "库存"
+    },
+    {
+      "path": "/inventory/inventoryTurnoverRatio",
+      "name": "inventoryTurnoverRatio",
+      "title": "库存周转率报表",
+      "module": "库存"
+    },
+    {
+      "path": "/inventory/costRedone",
+      "name": "costRedone",
+      "title": "成本重算",
+      "module": "库存"
+    },
+    {
+      "path": "/inventory/costReport",
+      "name": "costReport",
+      "title": "成本重算报告",
+      "module": "库存"
+    },
+    {
+      "path": "/inventory/costCompute/:id*",
+      "name": "costCompute",
+      "title": "成本计算表",
+      "module": "库存"
+    },
+    {
+      "path": "/inventory/costError/:id*",
+      "name": "costError",
+      "title": "异常信息表",
+      "module": "库存"
+    },
+    {
+      "path": "/inventory/openingStockRedone",
+      "name": "openingStockRedone",
+      "title": "期初调整",
+      "module": "库存"
+    },
+    {
+      "path": "/inventory/balance",
+      "name": "balance",
+      "title": "结存",
+      "module": "库存"
+    },
+    {
+      "path": "/inventory/balanceAuditReport",
+      "name": "balanceAuditReport",
+      "title": "结存检查报告",
+      "module": "库存"
+    },
+    {
+      "path": "/inventory/balanceHistory",
+      "name": "balanceHistory",
+      "title": "结存历史",
+      "module": "库存"
+    },
+    {
+      "path": "/inventory/balanceReport",
+      "name": "balanceReport",
+      "title": "结存报告",
+      "module": "库存"
+    },
+    {
+      "path": "/inout/stock/:id*",
+      "name": "inOutStock",
+      "title": "出入库历史",
+      "module": "库存"
+    },
+    {
+      "path": "/assembly/bill/list",
+      "name": "assemblyBillList",
+      "title": "拆装单列表",
+      "module": "组装"
+    },
+    {
+      "path": "/assembly/bill/add/:id*",
+      "name": "assemblyCreate",
+      "title": "新增拆装单",
+      "module": "组装"
+    },
+    {
+      "path": "/assembly/bill/edit/:id*",
+      "name": "assemblyCreate",
+      "title": "编辑拆装单",
+      "module": "组装"
+    },
+    {
+      "path": "/assembly/bill/forced/edit/:id*",
+      "name": "assemblyCreate",
+      "title": "编辑拆装单",
+      "module": "组装"
+    },
+    {
+      "path": "/assembly/bill/detail/:id*",
+      "name": "assemblyDetail",
+      "title": "拆装单详情",
+      "module": "组装"
+    },
+    {
+      "path": "/advance-receive/detail/:id*",
+      "name": "advReceiveBillDetail",
+      "title": "预收款单详情",
+      "module": "其他"
+    },
+    {
+      "path": "/advance-payment/detail/:id*",
+      "name": "advPaymentBillDetail",
+      "title": "预付款单详情",
+      "module": "其他"
+    },
+    {
+      "path": "/presettle/detail/:id*",
+      "name": "presettleDetail",
+      "title": "核销单详情",
+      "module": "其他"
+    },
+    {
+      "path": "/costBill/list",
+      "name": "feeBillList",
+      "title": "其他费用单列表",
+      "module": "其他"
+    },
+    {
+      "path": "/costBill/add/:id*",
+      "name": "feeBillAdd",
+      "title": "新增其他费用单",
+      "module": "其他"
+    },
+    {
+      "path": "/costBill/edit/:id*",
+      "name": "feeBillAdd",
+      "title": "编辑其他费用单",
+      "module": "其他"
+    },
+    {
+      "path": "/costBill/detail/:id*",
+      "name": "feeBillDetail",
+      "title": "其他费用单详情",
+      "module": "其他"
+    },
+    {
+      "path": "/incomeBill/list",
+      "name": "costBillList",
+      "title": "其他收入单列表",
+      "module": "其他"
+    },
+    {
+      "path": "/incomeBill/add/:id*",
+      "name": "incomeBillAdd",
+      "title": "新增其他收入单",
+      "module": "其他"
+    },
+    {
+      "path": "/incomeBill/edit/:id*",
+      "name": "incomeBillAdd",
+      "title": "编辑其他收入单",
+      "module": "其他"
+    },
+    {
+      "path": "/incomeBill/detail/:id*",
+      "name": "incomeBillDetail",
+      "title": "其他收入单详情",
+      "module": "其他"
+    },
+    {
+      "path": "/acctranbill/list",
+      "name": "acctranbillList",
+      "title": "账户转款单列表",
+      "module": "财务"
+    },
+    {
+      "path": "/acctranbill/add/:id*",
+      "name": "acctranbillAdd",
+      "title": "新增账户转款单",
+      "module": "财务"
+    },
+    {
+      "path": "/acctranbill/detail/:id*",
+      "name": "acctranbillDetail",
+      "title": "账户转款单详情",
+      "module": "财务"
+    },
+    {
+      "path": "/acctranbill/edit/:id*",
+      "name": "acctranbillAdd",
+      "title": "编辑账户转款单",
+      "module": "财务"
+    },
+    {
+      "path": "/acctranbill/forced/edit/:id*",
+      "name": "acctranbillAdd",
+      "title": "编辑账户转款单",
+      "module": "财务"
+    },
+    {
+      "path": "/accadjbill/list",
+      "name": "accadjbillList",
+      "title": "账户调整单列表",
+      "module": "财务"
+    },
+    {
+      "path": "/accadjbill/add/:id*",
+      "name": "accadjbillAdd",
+      "title": "新增账户调整单",
+      "module": "财务"
+    },
+    {
+      "path": "/accadjbill/detail/:id*",
+      "name": "accadjbillDetail",
+      "title": "账户调整单详情",
+      "module": "财务"
+    },
+    {
+      "path": "/accadjbill/edit/:id*",
+      "name": "accadjbillAdd",
+      "title": "编辑账户调整单",
+      "module": "财务"
+    },
+    {
+      "path": "/accadjbill/forced/edit/:id*",
+      "name": "accadjbillAdd",
+      "title": "编辑账户调整单",
+      "module": "财务"
+    },
+    {
+      "path": "/accVouchersBill/list",
+      "name": "accVouchersBillList",
+      "title": "会计凭证列表",
+      "module": "财务"
+    },
+    {
+      "path": "/accVouchersBill/add/:id*",
+      "name": "accVouchersBillAdd",
+      "title": "新增会计凭证",
+      "module": "财务"
+    },
+    {
+      "path": "/accVouchersBill/detail/:id*",
+      "name": "accVouchersBillDetail",
+      "title": "会计凭证详情",
+      "module": "财务"
+    },
+    {
+      "path": "/accVouchersBill/edit/:id*",
+      "name": "accVouchersBillAdd",
+      "title": "编辑会计凭证",
+      "module": "财务"
+    },
+    {
+      "path": "/accVouchersBill/forced/edit/:id*",
+      "name": "accVouchersBillAdd",
+      "title": "编辑会计凭证",
+      "module": "财务"
+    },
+    {
+      "path": "/assetsPurchase/detail/:id*",
+      "name": "assetsPurchaseBillDetail",
+      "title": "固定资产购入单详情",
+      "module": "进货"
+    },
+    {
+      "path": "/assetsSale/detail/:id*",
+      "name": "assetsSaleBillDetail",
+      "title": "固定资产变卖单详情",
+      "module": "销售"
+    },
+    {
+      "path": "/assetsDepreciation/detail/:id*",
+      "name": "assetsDepBillDetail",
+      "title": "固定资产折旧单详情",
+      "module": "其他"
+    },
+    {
+      "path": "/bill/statistics",
+      "name": "billStatistics",
+      "title": "单据综合统计",
+      "module": "其他"
+    },
+    {
+      "path": "/draft/center",
+      "name": "draftCenter",
+      "title": "业务草稿",
+      "module": "其他"
+    },
+    {
+      "path": "/business/history/:id*",
+      "name": "businessHistory",
+      "title": "经营历程",
+      "module": "其他"
+    },
+    {
+      "path": "/purchase/trend/:id*",
+      "name": "newBuyTrends",
+      "title": "进货走势",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/detail/:id*",
+      "name": "newBuyReportDetail",
+      "title": "进货明细表",
+      "module": "进货"
+    },
+    {
+      "path": "/purchase/order/statistics",
+      "name": "purchaseOrderStatistics",
+      "title": "进货单统计",
+      "module": "进货"
+    },
+    {
+      "path": "/report/purchase-order-track",
+      "name": "PurchaseOrderTrack",
+      "title": "进货订单跟踪表",
+      "module": "进货"
+    },
+    {
+      "path": "/sell/report/every/:id*",
+      "name": "newSaleDaily",
+      "title": "销售日报",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/ranking",
+      "name": "salesRankingsStatistics",
+      "title": "销售排行报表",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/detail/:id*",
+      "name": "newSaleReportDetail",
+      "title": "销售明细表",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/orderback",
+      "name": "returnOrderStatistics",
+      "title": "复购率统计",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/staff/achievement",
+      "name": "performanceAnalysis",
+      "title": "业务员业绩分析",
+      "module": "销售"
+    },
+    {
+      "path": "/sell/order/statistics",
+      "name": "salesOrderStatistics",
+      "title": "销售单统计",
+      "module": "销售"
+    },
+    {
+      "path": "/customer/sale/analysis",
+      "name": "customerSalesAnalysis",
+      "title": "客户销售分析",
+      "module": "销售"
+    },
+    {
+      "path": "/sale/profit/analysis",
+      "name": "salesProfitAnalysis",
+      "title": "销售利润分析",
+      "module": "销售"
+    },
+    {
+      "path": "/sale/multiple/analysis",
+      "name": "salesStatistics",
+      "title": "销售综合统计",
+      "module": "销售"
+    },
+    {
+      "path": "/distribution/analysis",
+      "name": "distributionAnalysis",
+      "title": "铺货分析",
+      "module": "报表"
+    },
+    {
+      "path": "/report/sell-order-track",
+      "name": "SellOrderTrack",
+      "title": "销售订单跟踪表",
+      "module": "销售"
+    },
+    {
+      "path": "/inventory/history/statistics",
+      "name": "historyInventoryStatistics",
+      "title": "历史库存查询",
+      "module": "库存"
+    },
+    {
+      "path": "/inventory/transfer/order",
+      "name": "allocationStatistics",
+      "title": "移仓单统计",
+      "module": "库存"
+    },
+    {
+      "path": "/inventory/other/inorder",
+      "name": "otherInventoryStatistics",
+      "title": "其他入库单统计",
+      "module": "库存"
+    },
+    {
+      "path": "/inventory/other/outorder",
+      "name": "otherOutgoingStatistics",
+      "title": "其他出库单统计",
+      "module": "库存"
+    },
+    {
+      "path": "/inventory/dismounting/order",
+      "name": "dismantlingList",
+      "title": "拆装单统计",
+      "module": "库存"
+    },
+    {
+      "path": "/balance/sheet",
+      "name": "balanceSheet",
+      "title": "资产负债表",
+      "module": "财务"
+    },
+    {
+      "path": "/new/operation/situation/:id*",
+      "name": "newOperationSituation",
+      "title": "利润表",
+      "module": "其他"
+    },
+    {
+      "path": "/account/expenditure/analysis",
+      "name": "accountExpenditureAnalysis",
+      "title": "现金流量表",
+      "module": "财务"
+    },
+    {
+      "path": "/balance/payments/table",
+      "name": "balancePaymentsTable",
+      "title": "往来统计",
+      "module": "财务"
+    },
+    {
+      "path": "/profit/analysis/table",
+      "name": "profitAnalysisTable",
+      "title": "利润分析",
+      "module": "财务"
+    },
+    {
+      "path": "/account/expenditure/analysisOld",
+      "name": "AccountExpenditureAnalysisOld",
+      "title": "账户收支分析(旧)",
+      "module": "财务"
+    },
+    {
+      "path": "/overdue/inquiries",
+      "name": "overdueInquiries",
+      "title": "超期应收应付查询",
+      "module": "其他"
+    },
+    {
+      "path": "/expense/report",
+      "name": "expenseReport",
+      "title": "费用报表",
+      "module": "报表"
+    },
+    {
+      "path": "/income/report",
+      "name": "incomeReport",
+      "title": "收入报表",
+      "module": "报表"
+    },
+    {
+      "path": "/alipay/statement",
+      "name": "alipayStatement",
+      "title": "支付通对账单",
+      "module": "其他"
+    },
+    {
+      "path": "/iae/comprehensive/analysis",
+      "name": "IAE_comprehensiveAnalysis",
+      "title": "进销存综合分析",
+      "module": "报表"
+    },
+    {
+      "path": "/gifts/daily",
+      "name": "giftsDaily",
+      "title": "赠品报表",
+      "module": "报表"
+    },
+    {
+      "path": "/cashiers/daily",
+      "name": "cashiersDaily",
+      "title": "操作员日报",
+      "module": "报表"
+    },
+    {
+      "path": "/report/price-tracking",
+      "name": "price-tracking-report",
+      "title": "价格跟踪报表",
+      "module": "报表"
+    },
+    {
+      "path": "/report/price-tracking/buy/import",
+      "name": "price-tracking-report-import",
+      "title": "模板导入",
+      "module": "进货"
+    },
+    {
+      "path": "/report/price-tracking/buy/import/history",
+      "name": "price-tracking-report-import-history",
+      "title": "模板导入历史",
+      "module": "进货"
+    },
+    {
+      "path": "/report/price-tracking/sell/import",
+      "name": "price-tracking-report-import",
+      "title": "模板导入",
+      "module": "销售"
+    },
+    {
+      "path": "/report/price-tracking/sell/import/history",
+      "name": "price-tracking-report-import-history",
+      "title": "模板导入历史",
+      "module": "销售"
+    },
+    {
+      "path": "/customer/report/tiered",
+      "name": "customerTiered",
+      "title": "客户分层管理",
+      "module": "客户"
+    },
+    {
+      "path": "/account/expenditure/analysis/detail/:id*",
+      "name": "accountExpenditureAnalysis_detail",
+      "title": "账户收支分析明细",
+      "module": "财务"
+    },
+    {
+      "path": "/customer/account/statistics/detail/:id*",
+      "name": "customerAccountStatistics_detail",
+      "title": "客户对账明细",
+      "module": "客户"
+    },
+    {
+      "path": "/supplier/reconciliation/statistics/detail/:id*",
+      "name": "supplierReconciliationStatistics_detail",
+      "title": "供应商对账明细",
+      "module": "进货"
+    },
+    {
+      "path": "/customer/report/shareHistory",
+      "name": "shareHistory",
+      "title": "分享历史",
+      "module": "客户"
+    },
+    {
+      "path": "/customer/analysis",
+      "name": "customerAnalysis",
+      "title": "客户分析报表",
+      "module": "客户"
+    },
+    {
+      "path": "/onlineStore/order",
+      "name": "onlineOrder",
+      "title": "网店订单",
+      "module": "网店"
+    },
+    {
+      "path": "/onlineStore/detail/:id*",
+      "name": "onlineOrderDetail",
+      "title": "网店订单详情",
+      "module": "网店"
+    },
+    {
+      "path": "/onlineStore/orderDelivery",
+      "name": "orderDelivery",
+      "title": "网店订单发货",
+      "module": "网店"
+    },
+    {
+      "path": "/onlineStore/onlineSellOrder",
+      "name": "onlineSellOrder",
+      "title": "网店售后单",
+      "module": "销售"
+    },
+    {
+      "path": "/onlineStore/onlineSellOrder/detail/:id*",
+      "name": "onlineSellOrderDetail",
+      "title": "网店售后单详情",
+      "module": "销售"
+    },
+    {
+      "path": "/onlineStore/onlineStoreDelivery",
+      "name": "onlineStoreDelivery",
+      "title": "网店出库单",
+      "module": "网店"
+    },
+    {
+      "path": "/onlineStore/onlineStoreDelivery/detail/:id*",
+      "name": "onlineStoreDeliveryDetail",
+      "title": "网店出库单详情",
+      "module": "网店"
+    },
+    {
+      "path": "/onlineStore/onlineStoreDelivery/edit/:id*",
+      "name": "onlineStoreDeliveryEdit",
+      "title": "网店出库单编辑",
+      "module": "网店"
+    },
+    {
+      "path": "/onlineStore/historyOrder",
+      "name": "onlineHistoryOrder",
+      "title": "打单历史",
+      "module": "网店"
+    },
+    {
+      "path": "/onlineStore/onlineStoreReceipt",
+      "name": "onlineStoreReceipt",
+      "title": "网店入库单",
+      "module": "网店"
+    },
+    {
+      "path": "/onlineStore/onlineStoreReceipt/edit/:id*",
+      "name": "onlineStoreReceiptEdit",
+      "title": "网店入库单编辑",
+      "module": "网店"
+    },
+    {
+      "path": "/onlineStore/onlineStoreReceipt/detail/:id*",
+      "name": "onlineStoreReceiptDetail",
+      "title": "网店入库单详情",
+      "module": "网店"
+    },
+    {
+      "path": "/onlineStore/printLogisticsList",
+      "name": "printLogisticsList",
+      "title": "打印物流单",
+      "module": "网店"
+    },
+    {
+      "path": "/onlineStore/importLogistics",
+      "name": "importLogistics",
+      "title": "物流信息导入",
+      "module": "网店"
+    },
+    {
+      "path": "/onlineStore/importLogisticsHistory",
+      "name": "importLogisticsHistory",
+      "title": "物流信息导入历史",
+      "module": "网店"
+    },
+    {
+      "path": "/onlineStore/onlineRuleSetting",
+      "name": "onlineRuleSetting",
+      "title": "网店设置",
+      "module": "网店"
+    },
+    {
+      "path": "/onlineStore/onlineStoreList",
+      "name": "onlineStoreList",
+      "title": "网店列表",
+      "module": "网店"
+    },
+    {
+      "path": "/onlineStore/onlineStoreList?type=add",
+      "name": "onlineStoreAdd",
+      "title": "新增网店",
+      "module": "网店"
+    },
+    {
+      "path": "/onlineStore/onlineStoreGuide",
+      "name": "onlineStoreGuide",
+      "title": "新手指引",
+      "module": "网店"
+    },
+    {
+      "path": "/onlineStore/shopDownLoad",
+      "name": "shopDownLoad",
+      "title": "商品下载与对应",
+      "module": "网店"
+    },
+    {
+      "path": "/dossier/subjectFiles/1",
+      "name": "new_subjectFiles",
+      "title": "结算账户",
+      "module": "档案"
+    },
+    {
+      "path": "/accTitleBill/list/2",
+      "name": "accTitleBillList",
+      "title": "费用科目",
+      "module": "财务"
+    },
+    {
+      "path": "/accTitleBill/list/3",
+      "name": "accTitleBillList",
+      "title": "收入科目",
+      "module": "财务"
+    },
+    {
+      "path": "/accTitleBill/list",
+      "name": "accTitleBillList",
+      "title": "会计科目",
+      "module": "财务"
+    },
+    {
+      "path": "/dossier/storehouseArchives",
+      "name": "storehouseArchives",
+      "title": "仓库档案",
+      "module": "档案"
+    },
+    {
+      "path": "/dossier/logisticsProviderFiles",
+      "name": "logisticsProviderFiles",
+      "title": "物流商档案",
+      "module": "档案"
+    },
+    {
+      "path": "/dossier/logisticsProvider/:id*",
+      "name": "logisticsProvider",
+      "title": "物流商",
+      "module": "档案"
+    },
+    {
+      "path": "/setting/addressManage",
+      "name": "addressManage",
+      "title": "地址管理",
+      "module": "设置"
+    },
+    {
+      "path": "/onlineStore/settingCommonTemplate",
+      "name": "settingCommonTemplate",
+      "title": "设置常用模版",
+      "module": "网店"
+    },
+    {
+      "path": "/mall/administrationAuthority",
+      "name": "administrationAuthority",
+      "title": "操作员",
+      "module": "网店"
+    },
+    {
+      "path": "/mall/operatorManage/:id*",
+      "name": "operatorManage",
+      "title": "操作员",
+      "module": "网店"
+    },
+    {
+      "path": "/mall/handManArchives",
+      "name": "handManArchives",
+      "title": "业务员",
+      "module": "网店"
+    },
+    {
+      "path": "/setting/OSParameter",
+      "name": "OSParameter",
+      "title": "基础设置",
+      "module": "设置"
+    },
+    {
+      "path": "/setting/billSetter",
+      "name": "billSetter",
+      "title": "单据设置",
+      "module": "设置"
+    },
+    {
+      "path": "/deviceManage",
+      "name": "deviceManage",
+      "title": "设备管理",
+      "module": "其他"
+    },
+    {
+      "path": "/auditCenter",
+      "name": "auditCenter",
+      "title": "审核中心",
+      "module": "其他"
+    },
+    {
+      "path": "/processManage/add/:id*",
+      "name": "processManageAdd",
+      "title": "新增流程",
+      "module": "其他"
+    },
+    {
+      "path": "/processManage/edit/:id*",
+      "name": "processManageAdd",
+      "title": "编辑流程",
+      "module": "其他"
+    },
+    {
+      "path": "/processManage/detail/:id*",
+      "name": "processManageDetail",
+      "title": "流程详情",
+      "module": "其他"
+    },
+    {
+      "path": "/setting/crossMigration",
+      "name": "crossMigration",
+      "title": "跨账套迁移设置及打印模板",
+      "module": "设置"
+    },
+    {
+      "path": "/setting/archivesCustomFields",
+      "name": "archivesCustomFields",
+      "title": "自定义字段",
+      "module": "设置"
+    },
+    {
+      "path": "/setting/systemInitialize",
+      "name": "systemInitialize",
+      "title": "系统初始化",
+      "module": "设置"
+    },
+    {
+      "path": "/setting/newDataBackup",
+      "name": "newDataBackup",
+      "title": "数据备份/还原",
+      "module": "设置"
+    },
+    {
+      "path": "/thirdWebSite",
+      "name": "thirdWebSite",
+      "title": "管家婆iShop官方商城",
+      "module": "其他"
+    },
+    {
+      "path": "/service/guidePage",
+      "name": "guidePage",
+      "title": "新手入门",
+      "module": "服务"
+    },
+    {
+      "path": "/service/helpCenter",
+      "name": "helpCenter",
+      "title": "帮助中心",
+      "module": "服务"
+    },
+    {
+      "path": "/service/personalCenter",
+      "name": "personalCenter",
+      "title": "个人中心",
+      "module": "服务"
+    },
+    {
+      "path": "/mobileSMS/groupSms/list",
+      "name": "GroupSmsList",
+      "title": "群发短信",
+      "module": "短信"
+    },
+    {
+      "path": "/mobileSMS/groupSms/add/:id*",
+      "name": "GroupSmsAdd",
+      "title": "新建群发任务",
+      "module": "短信"
+    },
+    {
+      "path": "/mobileSMS/groupSms/detail/:id*",
+      "name": "GroupSmsDetail",
+      "title": "群发任务详情",
+      "module": "短信"
+    },
+    {
+      "path": "/smspush/list",
+      "name": "SMSPushList",
+      "title": "短信推送",
+      "module": "短信"
+    },
+    {
+      "path": "/smspush/edit/:id*",
+      "name": "SMSPushedit",
+      "title": "编辑短信推送任务",
+      "module": "短信"
+    },
+    {
+      "path": "/smspush/detail/:id*",
+      "name": "SMSPushdetail",
+      "title": "短信推送详情",
+      "module": "短信"
+    },
+    {
+      "path": "/signature/management",
+      "name": "SignatureManagement",
+      "title": "签名管理",
+      "module": "其他"
+    },
+    {
+      "path": "/signature/create/:id*",
+      "name": "CreateSignature",
+      "title": "新增签名",
+      "module": "其他"
+    },
+    {
+      "path": "/signature/edit/:id*",
+      "name": "CreateSignature",
+      "title": "编辑签名",
+      "module": "其他"
+    },
+    {
+      "path": "/smsTemplate/list",
+      "name": "SmsTemplateList",
+      "title": "正文模板管理",
+      "module": "短信"
+    },
+    {
+      "path": "/smsTemplate/add/:id*",
+      "name": "SmsTemplateAdd",
+      "title": "新增正文模板",
+      "module": "短信"
+    },
+    {
+      "path": "/smsTemplate/edit/:id*",
+      "name": "SmsTemplateAdd",
+      "title": "修改正文模板",
+      "module": "短信"
+    },
+    {
+      "path": "/smspackage/list",
+      "name": "SMSPackageList",
+      "title": "短信套餐",
+      "module": "商品"
+    },
+    {
+      "path": "/buy/smspackage",
+      "name": "BuySMSPackage",
+      "title": "购买短信套餐",
+      "module": "进货"
+    },
+    {
+      "path": "/mobileSMS/SMSSetting",
+      "name": "SMSSetting",
+      "title": "短信设置",
+      "module": "短信"
+    },
+    {
+      "path": "/mobileSMS/SMSSetting/SMSSetRegister",
+      "name": "SMSSetRegister",
+      "title": "短信账户注册",
+      "module": "短信"
+    },
+    {
+      "path": "/mobileSMS/statistics",
+      "name": "SmsStatistics",
+      "title": "短信发送量统计",
+      "module": "短信"
+    },
+    {
+      "path": "/mobileSMS/SMSSendDetail/list/:id*",
+      "name": "SMSSendDetail",
+      "title": "短信发送明细",
+      "module": "短信"
+    },
+    {
+      "path": "/flow-chart",
+      "name": "flow-chart",
+      "title": "业务流程图",
+      "module": "其他"
+    },
+    {
+      "path": "/bill/relationship-diagram/:id*",
+      "name": "RelationshipDiagram",
+      "title": "单据联查",
+      "module": "其他"
+    },
+    {
+      "path": "/new/fullSearch",
+      "name": "new_fullSearch",
+      "title": "全文检索",
+      "module": "其他"
+    },
+    {
+      "path": "/test/vxe",
+      "name": "test-vxe",
+      "title": "vxe-table",
+      "module": "其他"
+    },
+    {
+      "path": "/share-setting",
+      "name": "ShareSetting",
+      "title": "自定义分享",
+      "module": "设置"
+    },
+    {
+      "path": "/message-center",
+      "name": "messageCenter",
+      "title": "消息中心",
+      "module": "其他"
+    },
+    {
+      "path": "*",
+      "name": "",
+      "title": "",
+      "module": "其他"
+    }
+  ],
+  "priority_html_capture": [
+    "businessOverview",
+    "goods_list",
+    "payment_list",
+    "purchase_bill_list",
+    "purchase_order_list",
+    "received_list",
+    "salesperson_performance_deep",
+    "sell_analysis_deep",
+    "sell_bill_list",
+    "sell_order_list"
+  ]
+}

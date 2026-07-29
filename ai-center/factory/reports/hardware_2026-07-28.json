@@ -1,0 +1,40 @@
+{
+  "ok": true,
+  "schema": "zzerp-hardware-daily-v1",
+  "date": "2026-07-28",
+  "updated_at": "2026-07-28 16:26",
+  "title": "Hardware Daily Report",
+  "cpu": "Apple M3 Ultra",
+  "gpu": "Apple M3 Ultra (unified · Metal)",
+  "memory": {
+    "ram_gb": 96.0,
+    "free_pages_est_gb": 39.4
+  },
+  "disk": {
+    "total_gb": 1858.2,
+    "used_gb": 1264.3,
+    "free_gb": 593.9,
+    "used_pct": 68.0
+  },
+  "temperature": "n/a_via_cli_v1",
+  "running_models": [
+    "deepseek-r1:32b",
+    "qwen2.5:14b",
+    "nomic-embed-text:latest",
+    "qwen2.5:32b"
+  ],
+  "services": {
+    "ollama": true,
+    "omlx": true,
+    "marvis": true
+  },
+  "idle_services": [],
+  "recommendation": [
+    "工厂健康：保持 L1+L2；视觉任务另开 VISION 窗口并先卸 oMLX"
+  ],
+  "discovery": {
+    "ollama_up": true,
+    "omlx_up": true
+  },
+  "boss_one_liner": "工厂健康 · 内存余约 39.4GB · 盘余 593.9GB · 模型 4 个在册"
+}

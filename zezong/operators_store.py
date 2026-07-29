@@ -17,12 +17,17 @@ from .erp_store import ErpStore
 SETTING_KEY = "operators_registry"
 VERSION_KEY = "operators_registry_version"
 # 管家婆截图同步日：海南润邦电子 16 用户
-REGISTRY_VERSION = "gjp-20260726"
+REGISTRY_VERSION = "gjp-20260728-ops"
+
+# 管家婆「所有权帐号」：仅委外审计不可删除（老板主号）
+OWNERSHIP_ACCOUNTS = frozenset({"19315214308"})
+OWNERSHIP_NAMES = frozenset({"委外审计"})
 
 # 管家婆角色下拉 → 泽众岗位码
 ROLE_POST_OPTIONS: list[dict[str, str]] = [
     {"post": "owner", "label": "老板/CEO"},
     {"post": "ceo", "label": "总经理CEO"},
+    {"post": "it", "label": "IT部"},
     {"post": "sales_lead", "label": "销售主管"},
     {"post": "purchase_mgr", "label": "采购经理"},
     {"post": "finance", "label": "财务主管CFO"},
@@ -37,6 +42,7 @@ ROLE_POST_OPTIONS: list[dict[str, str]] = [
 POST_TO_TITLE: dict[str, str] = {
     "owner": "老板",
     "ceo": "总部总经理",
+    "it": "IT部",
     "sales_lead": "销售部主管",
     "purchase_mgr": "采购部经理",
     "finance": "财务部",
@@ -156,7 +162,7 @@ def _seed_rows() -> list[dict[str, Any]]:
     return [
         # —— 老板/CEO ——
         r("19315214308", "委外审计", "owner", perms=full, mobile="19315214308",
-          remark="管家婆老板主账号；实际老板张正博用此号", today=today),
+          remark="所有权帐号 · 全模块权限（含员工/操作员）· 不可删除", today=today),
         # —— 销售主管 ——
         r("采购1组17817363818", "贺青山", "sales_lead", perms=limited, mobile="17817363818", today=today),
         r("销售3组19890511775", "刘毅", "sales_lead", perms=limited, mobile="19890511775", today=today),
@@ -179,17 +185,22 @@ def _seed_rows() -> list[dict[str, Any]]:
         r("yunyingbu", "唐冲", "purchase_wh", perms=full, today=today),
         r("19871689646", "裴向静", "purchase_wh", perms=full, mobile="19871689646", today=today),
         r("19171987617", "周加余", "purchase_wh", perms=full, mobile="19171987617", today=today),
-        # —— 本机额外（不在管家婆 16 人黄条内，但本地保留）——
-        r("18071566168", "张正博", "owner", perms=full, mobile="18071566168",
-          remark="本机别名；与管家婆「委外审计」同一人", today=today),
-        r("zzgfdsa", "张永昊", "owner", perms=full,
-          remark="试用管理员；帐号保留", today=today),
+        # 本机不再挂「张正博/张永昊」老板别名号：所有权帐号仅保留管家婆主号「委外审计」
     ]
 
 
 def _normalize_account(raw: str) -> str:
     # 压缩多空格，保留管家婆「包装组 137…」单空格
     return re.sub(r"\s+", " ", str(raw or "").strip())
+
+
+def is_ownership_operator(row: dict[str, Any] | None) -> bool:
+    """所有权帐号（委外审计）：可改密/查看，不可删除。"""
+    if not isinstance(row, dict):
+        return False
+    acc = _normalize_account(str(row.get("account") or ""))
+    name = str(row.get("name") or "").strip()
+    return acc in OWNERSHIP_ACCOUNTS or name in OWNERSHIP_NAMES
 
 
 def _validate_account(account: str) -> None:
@@ -271,11 +282,16 @@ class OperatorsStore:
                 {
                     "account": acc,
                     "name": name,
-                    "label": f"{name}（{acc}）" if acc and name else (acc or name),
+                    "label": name,
                     "value": acc,
                 }
             )
-        out.sort(key=lambda x: x.get("name") or "")
+        # AI· / Local· 账号排最后
+        def _sort_key(x: dict) -> tuple[int, str]:
+            n = x.get("name") or ""
+            is_ai = n.startswith("AI·") or n.startswith("Local·")
+            return (1 if is_ai else 0, n)
+        out.sort(key=_sort_key)
         return out
 
     def role_options(self) -> list[dict[str, str]]:
@@ -309,7 +325,7 @@ class OperatorsStore:
             perms_in = None
 
         base_full = role_post in {
-            "owner", "ceo", "finance", "warehouse", "purchase_mgr", "purchase_wh", "audit",
+            "owner", "ceo", "it", "finance", "warehouse", "purchase_mgr", "purchase_wh", "audit",
         }
         default_perms = default_account_perms(full=base_full)
 
@@ -354,6 +370,29 @@ class OperatorsStore:
                 return self._public(rows[i])
         raise KeyError(f"操作员不存在: {acc}")
 
+    def delete(self, account: str, *, actor: str = "") -> dict[str, Any]:
+        """删除操作员。所有权帐号（委外审计）禁止删除。"""
+        rows = [dict(r) for r in (self.store.get_setting(SETTING_KEY, None) or []) if isinstance(r, dict)]
+        if not rows:
+            rows = list(self.ensure_seeded())
+            rows = [dict(r) for r in (self.store.get_setting(SETTING_KEY, None) or []) if isinstance(r, dict)]
+        acc = _normalize_account(account)
+        kept: list[dict[str, Any]] = []
+        removed: dict[str, Any] | None = None
+        for r in rows:
+            if _normalize_account(str(r.get("account") or "")) == acc:
+                if is_ownership_operator(r):
+                    raise ValueError("「委外审计」为所有权帐号，不能删除")
+                removed = dict(r)
+                continue
+            kept.append(r)
+        if removed is None:
+            raise KeyError(f"操作员不存在: {acc}")
+        self.store.set_setting(SETTING_KEY, kept)
+        self.store.set_setting(VERSION_KEY, REGISTRY_VERSION)
+        self._sync_appointments(kept)
+        return self._public(removed)
+
     def _sync_appointments(self, rows: list[dict[str, Any]]) -> None:
         """把角色同步进任职名册，便于 posts_of / 人效。不删已有兼职岗。"""
         from . import roles as roles_mod
@@ -365,8 +404,8 @@ class OperatorsStore:
             if not name or not title:
                 continue
             cur = list(roles_mod.APPOINTMENTS.get(name) or [])
-            # 老板号兼审计
-            if name in {"张正博", "委外审计"} and "委外审计管理员" not in cur:
+            # 老板号兼审计（所有权帐号 = 委外审计）
+            if name in OWNERSHIP_NAMES and "委外审计管理员" not in cur:
                 cur.append("委外审计管理员")
             if name == "李力" and "端子部销售总监" not in cur:
                 cur.append("端子部销售总监")
@@ -374,7 +413,7 @@ class OperatorsStore:
                 cur = [title] + [x for x in cur if x != title]
             else:
                 cur = [title] + [x for x in cur if x != title]
-            if name in {"张正博", "委外审计"} and "老板" not in cur:
+            if name in OWNERSHIP_NAMES and "老板" not in cur:
                 cur = ["老板"] + [x for x in cur if x != "老板"]
             roles_mod.APPOINTMENTS[name] = cur
             if name not in roles_mod.APPOINTMENT_NOTES and r.get("remark"):
@@ -397,6 +436,8 @@ class OperatorsStore:
             "default_warehouse": r.get("default_warehouse") or "默认仓",
             "bind_salesperson": r.get("bind_salesperson") or name,
             "join_date": r.get("join_date") or "",
+            "is_ownership": is_ownership_operator(r),
+            "can_delete": not is_ownership_operator(r),
             "enabled": bool(r.get("enabled", True)),
             "remark": r.get("remark") or "",
             "perms": perms,

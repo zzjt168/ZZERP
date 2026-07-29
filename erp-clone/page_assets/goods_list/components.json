@@ -1,0 +1,28 @@
+{
+  "layout": [
+    "search_bar",
+    "toolbar",
+    "main_table",
+    "pagination"
+  ],
+  "table_headers": [],
+  "buttons": [
+    "查询",
+    "新增",
+    "导出",
+    "分享",
+    "列表自定义",
+    "删除",
+    "刷新",
+    "打印",
+    "批量操作",
+    "收起",
+    "更多",
+    "筛选",
+    "编辑",
+    "还原默认",
+    "重置",
+    "高级查询"
+  ],
+  "inferred_from": "goods_list.full.html"
+}

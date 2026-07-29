@@ -1,0 +1,10 @@
+{
+  "page_id": "report_price-tracking_buy_import",
+  "title": "模板导入",
+  "menu": "进货",
+  "packed_at": "2026-07-28 11:08",
+  "source_html": "catalog-minimal-stub",
+  "packaged_kind": "catalog-minimal",
+  "pipeline": "erp-clone-v1",
+  "route": "#/report/price-tracking/buy/import"
+}

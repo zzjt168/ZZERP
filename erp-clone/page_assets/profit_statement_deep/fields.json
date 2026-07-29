@@ -1,0 +1,12 @@
+{
+  "filters": {
+    "type": "group",
+    "required": false
+  },
+  "table": {
+    "type": "table",
+    "columns": [
+      "项目编号 | 项目名称 | 上期结余(元) | 本期增加(元) | 结余金额(元)"
+    ]
+  }
+}

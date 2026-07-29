@@ -1,0 +1,492 @@
+{
+  "updated_at": "2026-07-28 16:26",
+  "schema": "ai-native-entities-v1",
+  "rule": "AI 引用用 uuid；slug 仅作人类别名",
+  "entities": {
+    "overview": {
+      "uuid": "c73074b7-ccd0-54e9-8068-c7d434258233",
+      "slug": "overview",
+      "label": "概况",
+      "layer": "Business",
+      "architecture": [
+        "ERP",
+        "Inventory",
+        "Overview"
+      ],
+      "owner": "zezong/gjp_kpi.py",
+      "owner_fn": "overview_kpi",
+      "not_owner": [
+        "sales_analysis"
+      ],
+      "belongs_entity": null,
+      "api": [
+        "GET /api/erp/overview"
+      ],
+      "ui": [
+        "zezong/static/gjp_web.html#panelOverview"
+      ],
+      "tests": [
+        "tests related to overview KPI / cutover_smoke"
+      ],
+      "knowledge_md": [
+        "knowledge/UI_PARITY.md",
+        "docs/gjp-learning/OVERVIEW_KPI_SSOT.md"
+      ],
+      "decisions": [
+        "DEC-GJP-COPY",
+        "DEC-SSOT-HANDBOOK"
+      ],
+      "risks": [
+        "R-001"
+      ],
+      "lessons": [
+        "L-001"
+      ]
+    },
+    "sales_analysis": {
+      "uuid": "03f4f0fb-99a3-5428-9a8c-98833b212e04",
+      "slug": "sales_analysis",
+      "label": "销售分析",
+      "layer": "Business",
+      "architecture": [
+        "ERP",
+        "Sales",
+        "SalesAnalysis"
+      ],
+      "owner": "zezong/gjp_kpi.py",
+      "owner_fn": "sales_pure_kpi",
+      "not_owner": [],
+      "belongs_entity": null,
+      "api": [
+        "GET /api/erp/analysis?kind=sales"
+      ],
+      "ui": [
+        "zezong/static/gjp_web.html#sales_analysis"
+      ],
+      "tests": [
+        "analysis sales dims"
+      ],
+      "knowledge_md": [
+        "knowledge/sales.md"
+      ],
+      "decisions": [
+        "DEC-GJP-COPY"
+      ],
+      "risks": [
+        "R-001"
+      ],
+      "lessons": [
+        "L-001"
+      ]
+    },
+    "inventory": {
+      "uuid": "a40bc7e6-3abe-5c06-9e01-cd93528d0f1d",
+      "slug": "inventory",
+      "label": "库存",
+      "layer": "Business",
+      "architecture": [
+        "ERP",
+        "Inventory"
+      ],
+      "owner": "zezong/erp_store.py",
+      "owner_fn": null,
+      "not_owner": [],
+      "belongs_entity": null,
+      "api": [
+        "GET /api/erp/inventory",
+        "GET /api/erp/stock/*"
+      ],
+      "ui": [
+        "zezong/static/gjp_web.html#panelStock"
+      ],
+      "tests": [
+        "stock / low-stock"
+      ],
+      "knowledge_md": [
+        "knowledge/inventory.md"
+      ],
+      "decisions": [
+        "DEC-SSOT-HANDBOOK"
+      ],
+      "risks": [],
+      "lessons": []
+    },
+    "purchase": {
+      "uuid": "c8650a1b-4534-5aee-9bdc-03bb43955151",
+      "slug": "purchase",
+      "label": "进货",
+      "layer": "Business",
+      "architecture": [
+        "ERP",
+        "Purchase"
+      ],
+      "owner": "zezong/erp_store.py",
+      "owner_fn": null,
+      "not_owner": [],
+      "belongs_entity": null,
+      "api": [
+        "POST /api/erp/docs (po/inbound)",
+        "GET /api/erp/docs"
+      ],
+      "ui": [
+        "docs list / docNew"
+      ],
+      "tests": [
+        "purchase docs"
+      ],
+      "knowledge_md": [
+        "knowledge/purchase.md"
+      ],
+      "decisions": [
+        "DEC-GJP-COPY"
+      ],
+      "risks": [],
+      "lessons": []
+    },
+    "sales": {
+      "uuid": "d8273a9c-edc0-536f-8091-dd61286fbcf1",
+      "slug": "sales",
+      "label": "销售开单",
+      "layer": "Business",
+      "architecture": [
+        "ERP",
+        "Sales"
+      ],
+      "owner": "zezong/erp_store.py",
+      "owner_fn": null,
+      "not_owner": [],
+      "belongs_entity": null,
+      "api": [
+        "POST /api/erp/docs (so/outbound)"
+      ],
+      "ui": [
+        "docs list / docNew"
+      ],
+      "tests": [
+        "sales docs"
+      ],
+      "knowledge_md": [
+        "knowledge/sales.md"
+      ],
+      "decisions": [
+        "DEC-GJP-COPY"
+      ],
+      "risks": [],
+      "lessons": []
+    },
+    "permission": {
+      "uuid": "643da15d-d90b-5db1-b6bb-a794a931bd91",
+      "slug": "permission",
+      "label": "权限 / AI 账号",
+      "layer": "Platform",
+      "architecture": [
+        "Platform",
+        "RBAC"
+      ],
+      "owner": "zezong/erp_rbac.py",
+      "owner_fn": null,
+      "not_owner": [],
+      "belongs_entity": null,
+      "api": [
+        "GET /api/me",
+        "GET /api/erp/rbac"
+      ],
+      "ui": [
+        "login / operators"
+      ],
+      "tests": [
+        "rbac"
+      ],
+      "knowledge_md": [
+        "knowledge/permission.md"
+      ],
+      "decisions": [
+        "DEC-0001"
+      ],
+      "risks": [
+        "R-005"
+      ],
+      "lessons": [
+        "L-004"
+      ]
+    },
+    "api": {
+      "uuid": "688f43e8-66fa-5c56-96fd-079271146673",
+      "slug": "api",
+      "label": "Open API",
+      "layer": "Platform",
+      "architecture": [
+        "Platform",
+        "API"
+      ],
+      "owner": "zezong/erp_api.py",
+      "owner_fn": null,
+      "not_owner": [],
+      "belongs_entity": null,
+      "api": [
+        "/api/erp/*"
+      ],
+      "ui": [],
+      "tests": [
+        "erp_api routes"
+      ],
+      "knowledge_md": [
+        "knowledge/api.md",
+        "docs/OPEN_API.md"
+      ],
+      "decisions": [
+        "DEC-SSOT-HANDBOOK"
+      ],
+      "risks": [],
+      "lessons": []
+    },
+    "ui_parity": {
+      "uuid": "03dd313a-ffac-5a80-85f5-5b13d96966c4",
+      "slug": "ui_parity",
+      "label": "管家婆无感切换",
+      "layer": "Presentation",
+      "architecture": [
+        "Presentation",
+        "UI"
+      ],
+      "owner": "zezong/static/gjp_web.html",
+      "owner_fn": null,
+      "not_owner": [],
+      "belongs_entity": null,
+      "api": [],
+      "ui": [
+        "zezong/static/gjp_web.html",
+        "zezong/static/gjp_web.css"
+      ],
+      "tests": [
+        "UI parity smoke"
+      ],
+      "knowledge_md": [
+        "knowledge/UI_PARITY.md"
+      ],
+      "decisions": [
+        "DEC-GJP-COPY"
+      ],
+      "risks": [],
+      "lessons": []
+    },
+    "cutover": {
+      "uuid": "be194b08-f246-5fad-ae82-b38ace488fc4",
+      "slug": "cutover",
+      "label": "停租",
+      "layer": "Business",
+      "architecture": [
+        "ERP",
+        "Cutover"
+      ],
+      "owner": "docs/REPLACE_READY_GATE.md",
+      "owner_fn": null,
+      "not_owner": [],
+      "belongs_entity": null,
+      "api": [],
+      "ui": [],
+      "tests": [
+        "cutover_smoke",
+        "capability_audit"
+      ],
+      "knowledge_md": [
+        "knowledge/cutover.md",
+        "docs/REPLACE_READY_GATE.md"
+      ],
+      "decisions": [
+        "DEC-NO-FAKE-CUTOVER"
+      ],
+      "risks": [
+        "R-002"
+      ],
+      "lessons": [
+        "L-003"
+      ]
+    },
+    "gjp_sync": {
+      "uuid": "9cf7d6b8-13c0-510d-991d-c3d12601e096",
+      "slug": "gjp_sync",
+      "label": "管家婆同步/吸收",
+      "layer": "Platform",
+      "architecture": [
+        "Platform",
+        "GJPSync"
+      ],
+      "owner": "zezong/gjp_bill_sync.py",
+      "owner_fn": null,
+      "not_owner": [],
+      "belongs_entity": null,
+      "api": [
+        "POST /api/erp/absorb",
+        "POST /api/erp/gjp/*"
+      ],
+      "ui": [
+        "btnAbsorb"
+      ],
+      "tests": [
+        "absorb / live_sync"
+      ],
+      "knowledge_md": [
+        "knowledge/api.md"
+      ],
+      "decisions": [
+        "DEC-GJP-COPY"
+      ],
+      "risks": [
+        "R-006",
+        "R-008"
+      ],
+      "lessons": [
+        "L-002"
+      ]
+    },
+    "ai_org": {
+      "uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+      "slug": "ai_org",
+      "label": "AI Organization / Runtime",
+      "layer": "Organization",
+      "architecture": [
+        "Organization",
+        "AICenter"
+      ],
+      "owner": "zezong/ai_org_runtime.py",
+      "owner_fn": null,
+      "not_owner": [],
+      "belongs_entity": null,
+      "api": [
+        "/api/erp/ai-center/*"
+      ],
+      "ui": [
+        "/ai",
+        "panelAiCenter"
+      ],
+      "tests": [
+        "ai_center CLI"
+      ],
+      "knowledge_md": [
+        "ai-center/README.md"
+      ],
+      "decisions": [
+        "DEC-0001",
+        "DEC-0002",
+        "DEC-0003"
+      ],
+      "risks": [
+        "R-003"
+      ],
+      "lessons": [
+        "L-005"
+      ]
+    },
+    "project_brain": {
+      "uuid": "d17505ba-d791-5276-9628-c6459062792a",
+      "slug": "project_brain",
+      "label": "Project Brain（Layer 5 Intelligence）",
+      "layer": "Intelligence",
+      "architecture": [
+        "Intelligence",
+        "Brain"
+      ],
+      "owner": "zezong/ai_native.py",
+      "owner_fn": null,
+      "not_owner": [],
+      "belongs_entity": null,
+      "api": [
+        "/api/erp/ai-center/brain",
+        "/api/erp/ai-center/semantic-review"
+      ],
+      "ui": [
+        "/ai Brain"
+      ],
+      "tests": [
+        "ai_center.py brain|semantic-review|impact-score"
+      ],
+      "knowledge_md": [
+        "ai-center/architecture/LAYERS.md",
+        "docs/VISION.md"
+      ],
+      "decisions": [
+        "DEC-0003",
+        "DEC-0004"
+      ],
+      "risks": [],
+      "lessons": []
+    },
+    "ai_employees": {
+      "uuid": "7f6a0582-63ca-52bc-9279-1e2bf971a655",
+      "slug": "ai_employees",
+      "label": "AI Employees（Layer 6）",
+      "layer": "AIEmployees",
+      "architecture": [
+        "AIEmployees",
+        "Roles"
+      ],
+      "owner": "docs/VISION.md",
+      "owner_fn": null,
+      "not_owner": [],
+      "belongs_entity": null,
+      "api": [],
+      "ui": [
+        "未来：AI 岗位登录编制"
+      ],
+      "tests": [],
+      "knowledge_md": [
+        "docs/VISION.md",
+        "knowledge/permission.md"
+      ],
+      "decisions": [
+        "DEC-0004"
+      ],
+      "risks": [],
+      "lessons": []
+    },
+    "dashboard_fn": {
+      "uuid": "26218b00-fe1b-58ed-8263-ff8498efd26b",
+      "slug": "dashboard_fn",
+      "label": "erp_store.dashboard",
+      "layer": "Platform",
+      "architecture": [
+        "ERP",
+        "Inventory",
+        "Overview"
+      ],
+      "owner": "zezong/erp_store.py",
+      "owner_fn": "dashboard",
+      "not_owner": [],
+      "belongs_entity": "overview",
+      "api": [
+        "GET /api/erp/overview"
+      ],
+      "ui": [
+        "panelOverview"
+      ],
+      "tests": [],
+      "knowledge_md": [
+        "docs/gjp-learning/OVERVIEW_KPI_SSOT.md"
+      ],
+      "decisions": [],
+      "risks": [
+        "R-001"
+      ],
+      "lessons": [
+        "L-001"
+      ]
+    }
+  },
+  "by_uuid": {
+    "c73074b7-ccd0-54e9-8068-c7d434258233": "overview",
+    "03f4f0fb-99a3-5428-9a8c-98833b212e04": "sales_analysis",
+    "a40bc7e6-3abe-5c06-9e01-cd93528d0f1d": "inventory",
+    "c8650a1b-4534-5aee-9bdc-03bb43955151": "purchase",
+    "d8273a9c-edc0-536f-8091-dd61286fbcf1": "sales",
+    "643da15d-d90b-5db1-b6bb-a794a931bd91": "permission",
+    "688f43e8-66fa-5c56-96fd-079271146673": "api",
+    "03dd313a-ffac-5a80-85f5-5b13d96966c4": "ui_parity",
+    "be194b08-f246-5fad-ae82-b38ace488fc4": "cutover",
+    "9cf7d6b8-13c0-510d-991d-c3d12601e096": "gjp_sync",
+    "dac72720-f7e0-5c45-8390-ede985f44c2c": "ai_org",
+    "d17505ba-d791-5276-9628-c6459062792a": "project_brain",
+    "7f6a0582-63ca-52bc-9279-1e2bf971a655": "ai_employees",
+    "26218b00-fe1b-58ed-8263-ff8498efd26b": "dashboard_fn"
+  }
+}

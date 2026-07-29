@@ -1,0 +1,12 @@
+{
+  "feature_id": "group_business",
+  "title": "集团经营 / Multi Legal Entity",
+  "business_value": "消灭『备注泽连发』；开票/合同主体自动对齐，少开错票、少对账扯皮",
+  "time_saved_per_day": "40min",
+  "manual_steps_removed": ["看备注猜发货公司", "开错票作废重开", "跨公司对账口头核对"],
+  "who_uses_it": ["老板", "开单员", "财务"],
+  "customer_value": "业务走对 > 账记对；集团经营可卖点；Customer Zero 刚需",
+  "estimated_usd_per_day": 30,
+  "measurement": "manual_estimate_v1",
+  "updated_at": "2026-07-28"
+}

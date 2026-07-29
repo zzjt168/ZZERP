@@ -1,0 +1,27 @@
+{
+  "updated_at": "2026-07-28",
+  "schema": "zzerp-billing-model-v1",
+  "principle": "ERP 容器可低价；AI 订阅是利润",
+  "edition_prices_usd_month": {
+    "basic": 0,
+    "professional": 79,
+    "enterprise": 199
+  },
+  "ai_sku_prices_usd_month": {
+    "ai.sales": 39,
+    "ai.purchasing": 39,
+    "ai.warehouse": 29,
+    "ai.review": 29,
+    "ai.finance": 49,
+    "ai.qc": 29,
+    "ai.customer_service": 39,
+    "ai.ceo_assistant": 99,
+    "ai.factory": 49
+  },
+  "engine_status": "model_only",
+  "next_impl": [
+    "subscription state machine",
+    "invoice stub",
+    "entitlement check middleware"
+  ]
+}

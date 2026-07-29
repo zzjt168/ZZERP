@@ -1,0 +1,10 @@
+{
+  "page_id": "goods_import_history",
+  "title": "商品导入历史",
+  "menu": "商品",
+  "packed_at": "2026-07-28 11:08",
+  "source_html": "catalog-minimal-stub",
+  "packaged_kind": "catalog-minimal",
+  "pipeline": "erp-clone-v1",
+  "route": "#/goods/import/history"
+}

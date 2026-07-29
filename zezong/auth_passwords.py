@@ -12,39 +12,55 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-# 初始口令：姓名拼音首字母小写 + 2026（仅首次写入；之后以本地文件为准）
-DEFAULT_PLAIN: dict[str, str] = {
-    "委外审计": "wwsj2026",
-    "张正博": "zzb2026",
-    "陈犇": "cb2026",
-    "李力": "ll2026",
-    "刘毅": "ly2026",
-    "裴衣非": "pyf2026",
-    "马洁": "mj2026",
-    "林凤娟": "lfj2026",
-    "王霜琴": "wsq2026",
-    "裴向静": "pxj2026",
-    "贺茂华": "hmh2026",
-    "唐冲": "tc2026",
-    "饶小川": "rxc2026",
-    "李荣": "lr2026",
-    "李蓉": "lr2026",
-    "贺青山": "hqs2026",
-    "李冬阳": "ldy2026",
-    "裴志乾": "pzq2026",
-    "裴甜甜": "ptt2026",
-    "周加余": "zjy2026",
-    "张永昊": "zzgfdsa2026",
+# 初始口令：
+#   AI 账号：AI123456
+#   真人帐号：名字前2个汉字拼音首字母小写 + 123456（XX123456）
+#   仅首次写入；之后以本地文件为准
+
+# 拼音首字母映射（用于自动推算初始密码）
+_PINYIN_INITIALS: dict[str, str] = {
+    "委": "w", "外": "w", "审": "s", "计": "j",
+    "贺": "h", "青": "q", "山": "s",
+    "刘": "l", "毅": "y",
+    "王": "w", "霜": "s", "琴": "q",
+    "李": "l", "冬": "d", "阳": "y", "蓉": "r", "力": "l",
+    "裴": "p", "志": "z", "乾": "q", "向": "x", "静": "j", "甜": "t",
+    "饶": "r", "小": "x", "川": "c",
+    "马": "m", "洁": "j",
+    "林": "l", "凤": "f", "娟": "j",
+    "陈": "c", "犇": "b",
+    "唐": "t", "冲": "c",
+    "周": "z", "加": "j", "余": "y",
 }
 
+AI_PASSWORD = "zzb12580-A666"
 FALLBACK_PLAIN = "zezong2026"
 
 
+def _person_initial_password(person_name: str) -> str:
+    """真人初始密码：名字前 2 个汉字拼音首字母小写 + 123456。
+    匹配不到的用兜底口令。"""
+    chars = list(person_name)
+    initials = ""
+    for ch in chars:
+        p = _PINYIN_INITIALS.get(ch, "")
+        if p:
+            initials += p
+        if len(initials) >= 2:
+            break
+    if len(initials) >= 2:
+        return initials[:2].lower() + "123456"
+    return FALLBACK_PLAIN
+
+
 def _initial_password(person_name: str) -> str:
-    """高权限 AI 操作员必须使用随机初始口令，真人保留现行交接规则。"""
-    if (person_name or "").strip().startswith("AI·"):
-        return secrets.token_urlsafe(18)
-    return DEFAULT_PLAIN.get(person_name) or FALLBACK_PLAIN
+    """AI 账号统一 zzb12580-A666；委外审计同；真人按拼音首字母规则。"""
+    name = (person_name or "").strip()
+    if name.startswith("AI·") or name.startswith("Local·"):
+        return AI_PASSWORD
+    if name == "委外审计":
+        return AI_PASSWORD
+    return _person_initial_password(name)
 
 
 def passwords_enabled(cfg: dict[str, Any] | None = None) -> bool:

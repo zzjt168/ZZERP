@@ -1,0 +1,16 @@
+{
+  "layout": [
+    "search_bar",
+    "toolbar",
+    "main_table",
+    "pagination"
+  ],
+  "table_headers": [
+    "项目编号 | 项目名称 | 期初余额 | 本期金额 | 期末余额"
+  ],
+  "buttons": [
+    "导出",
+    "打印"
+  ],
+  "inferred_from": "catalog-minimal-stub"
+}

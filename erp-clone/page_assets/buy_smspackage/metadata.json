@@ -1,0 +1,10 @@
+{
+  "page_id": "buy_smspackage",
+  "title": "购买短信套餐",
+  "menu": "进货",
+  "packed_at": "2026-07-28 11:08",
+  "source_html": "catalog-minimal-stub",
+  "packaged_kind": "catalog-minimal",
+  "pipeline": "erp-clone-v1",
+  "route": "#/buy/smspackage"
+}

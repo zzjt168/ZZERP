@@ -17,3 +17,29 @@
 ## 老板沟通
 
 老板非技术人：给结果不给选择题；能推断不追问；汇报用白话。
+
+## 管家婆登录（单会话 · 防挤下线）
+
+- **只在 Cursor 右侧浏览器登录管家婆**（`web.graspishop.com`）。
+- 禁止另开 Chrome / Safari / 微信浏览器 / `:9226` CDP 窗扫码登录（会互挤下线）。
+- 对拍用 `cursor-ide-browser`；细则见 `.cursor/rules/gjp-single-login-cursor-side.mdc`。
+
+## Project Rule-001（节奏）
+
+- **70%** Customer Zero（泳道 A：今天能干、替换管家婆），**30%** 产品+平台。  
+- 主 KPI：`python scripts/ai_center.py replace`（管家婆替代率 + Business Coverage）。  
+- 制度：`docs/PROJECT_RULE_001.md` · 宪法第 14 条 · `DEC-0008`。  
+- 不下无泳道 A 价值的平台堆栈任务。
+
+## AI 战时生产线（Q3）
+
+- 同一目标、不同工位：`ai-center/WARTIME_Q3.md` · `DEC-0009` · 宪法第 15 条。  
+- Cursor 只啃泳道 A，KPI 替代率 → 90%+。  
+- 24h 无任务 → `wartime --idle-check --auto-claim` 领 Customer Zero backlog。  
+- 成功标准：今天替代了管家婆哪些真实业务。
+
+## ERP Clone（数字孪生）
+
+- **禁止**截图猜布局当主路径（`DEC-0011` · 宪法第 17 条）。  
+- 流水线：`erp-clone/` · `python3 scripts/erp_clone_pipeline.py`  
+- Marvis = ERP Clone Engineer；KPI = Clone Accuracy + 替代率。

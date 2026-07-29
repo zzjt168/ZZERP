@@ -21,8 +21,8 @@
 | 项 | 状态 |
 |----|------|
 | Vue Router 全表 | **341** 条（`gjp_routes_vue_all.json`），可爬静态路由 **~191**（去 :id 详情/编辑） |
-| 参考 Markdown | **~69** 页已入库（原 23 + 新 ~46）；QClaw 仍在挖剩余 **~145**；完成后即为完整 1:1 快照 |
-| 报表深挖（CDP 等表体） | **10 份** `*_deep.md`：销售分析/日报/排行/明细、利润表、资产负债、现金流、客户分析、进货分析、超期应收 |
+| 参考 Markdown | **179** 页已落盘（2026-07-28 全量爬取完成）；目录 `gjp-learning/crawl4ai/` · 索引 `INDEX.md` / 仓库 `docs/gjp-learning/CRAWL4AI_INDEX.md` |
+| 报表深挖（CDP 等表体） | **11 份** `*_deep.md`：销售分析/日报/排行/明细、利润表、资产负债、现金流、客户分析、进货分析、超期应收、**业务员业绩** |
 | **沃克对拍审计** | `docs/GJP_PARITY_GAP_AUDIT.md`（10 份 deep vs 泽众现状逐页差距，P0→P3） |
 | 关键路由（老板痛点） | 见下表 |
 | 泽众已做 | 首页 KPI 对齐经营概况；销售日报/排行/明细独立页；财务三表加厚；销售分析竖排布局 |
@@ -49,11 +49,41 @@
 
 ## 啃法（铁律）
 
-1. **先挖后抄**：每页先有 `*_deep.md`（表头+样例行）再改泽众 UI/公式。  
-2. **一次一条主线**：本周主线 = **报表 1:1**（销售分析→日报→排行→明细→财务三表观感）。  
-3. **合法路径**：只用老板已登录 CDP / 开放吸收 API；禁止打网安类工具。  
-4. **改完必推** `zzjt168/ZZERP`。  
-5. **QClaw**：负责批量 crwl / Mano 点懒加载菜单；Cursor：负责落到 `zezong/` 代码。
+1. **源码优先（DEC-0011）**：统一走 `erp-clone/` — Render HTML → `page_assets`（fields/components/prompt）→ Vue。**禁止**截图猜布局当主路径。  
+2. **先挖后抄**：每页先有参考再改泽众。  
+   - **md** = 数据字典（字段名、按钮文案、样例行）  
+   - **page_assets** = 长期图纸（HTML/CSS/JSON/prompt）  
+   - **html-skeletons** = 抓取暂存，须 `erp_clone_pipeline.py pack` 入库  
+3. **投喂优先级**：`page_assets/*/prompt.md` + `fields.json` ≫ outerHTML ≫ deep.md ≫ 普通 md。  
+4. **一次一条主线**：本周主线 = **报表 1:1** + Clone Pipeline 日更打包高优页。  
+5. **合法路径**：只用老板已登录 CDP / Playwright 同路；禁止打网安类工具。  
+6. **改完必推** `zzjt168/ZZERP`。  
+7. **Marvis**：日抓 capture+pack；**Cursor**：读 prompt 写 Vue；**Codex**：HTML vs Vue → Clone Accuracy。
+
+### 图纸工具（2026-07-28）
+
+| 脚本 | 作用 |
+|------|------|
+| `scripts/erp_clone_pipeline.py` | **主入口**：capture / pack / index / accuracy |
+| `scripts/gjp_md_to_menu_catalog.py` | ~180 md + Vue 路由 → `MENU_CATALOG.json` |
+| `scripts/gjp_capture_page_html.py` | CDP 抓页（pipeline 底层调用） |
+| 进度看板 | `erp-clone/PAGE_INDEX.json` · `CLONE_ACCURACY.md` |
+| 资料库 | `_系统/gjp-learning/crawl4ai/MENU_CATALOG.json` |
+| 仓库摘要 | `docs/gjp-learning/MENU_CATALOG.json` |
+
+```bash
+# 1) 刷新菜单 JSON
+python3 scripts/gjp_md_to_menu_catalog.py
+
+# 2) 开管家婆专用 Chrome（:9226）→ 登录工作台
+bash scripts/gjp_chrome_cdp.sh 9226
+
+# 3) 抓核心页图纸（SingleFile 级：HTML+内联 CSS）
+python3 scripts/gjp_capture_page_html.py --cdp http://127.0.0.1:9226 --batch-priority --mode singlefile
+```
+
+说明：`docs/gjp-learning/HTML_SKELETON_CAPTURE.md`  
+不碰泽众调试窗（:9222）；管家婆专用 :9226。
 
 ## 本周任务板（沃克审计后刷新 · 2026-07-27）
 

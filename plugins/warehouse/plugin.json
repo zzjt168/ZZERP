@@ -1,0 +1,9 @@
+{
+  "id": "warehouse",
+  "name": "Warehouse Plus",
+  "edition_min": "professional",
+  "status": "skeleton",
+  "hooks": [],
+  "entities": ["inventory"],
+  "description": "仓配增强插件占位"
+}

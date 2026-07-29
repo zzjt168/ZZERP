@@ -128,6 +128,30 @@ def create_doc_share(
     }
 
 
+def list_doc_shares(store: ErpStore, *, limit: int = 200) -> list[dict[str, Any]]:
+    """分享历史列表（对齐管家婆「分享历史」）。"""
+    limit = max(1, min(int(limit or 200), 500))
+    with store._conn() as con:
+        _ensure_table(con)
+        rows = con.execute(
+            """
+            SELECT token, document_id, doc_no, doc_type, doc_date, partner_name,
+                   shared_by, company, created_at
+            FROM doc_shares
+            ORDER BY created_at DESC, rowid DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        d = dict(r)
+        d["type_label"] = doc_type_short_label(str(d.get("doc_type") or ""))
+        d["channel"] = "链接分享"
+        out.append(d)
+    return out
+
+
 def get_share(store: ErpStore, token: str) -> dict[str, Any] | None:
     tok = (token or "").strip()
     if not tok or len(tok) > 64:

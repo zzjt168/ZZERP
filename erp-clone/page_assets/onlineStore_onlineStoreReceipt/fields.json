@@ -1,0 +1,14 @@
+{
+  "filters": {
+    "type": "group",
+    "required": false
+  },
+  "table": {
+    "type": "table",
+    "columns": [
+      "序号",
+      "名称",
+      "备注"
+    ]
+  }
+}

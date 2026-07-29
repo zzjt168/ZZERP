@@ -1,0 +1,198 @@
+{
+  "updated_at": "2026-07-28 16:26",
+  "ssot": "ai-center/WARTIME_Q3.md + AGENTS.md",
+  "mode": "wartime_q3",
+  "agents": [
+    {
+      "id": "chatgpt",
+      "account": "agent-chatgpt",
+      "name": "AI·ChatGPT",
+      "role": "CPO + CAO",
+      "kpi": "产品决策完成率",
+      "owns": [
+        "review",
+        "decision",
+        "constitution",
+        "architecture",
+        "roadmap"
+      ],
+      "forbidden": [
+        "large-business-code",
+        "platform-for-platform"
+      ],
+      "deliverables": [
+        "Daily Review",
+        "DEC",
+        "产品路线",
+        "架构路线"
+      ]
+    },
+    {
+      "id": "cursor",
+      "account": "agent-cursor",
+      "name": "AI·Cursor",
+      "role": "Chief Implementation Engineer",
+      "kpi": "管家婆替代率",
+      "owns": [
+        "sales",
+        "ar",
+        "ap",
+        "invoice",
+        "legal_entity",
+        "four_flows"
+      ],
+      "forbidden": [
+        "platform-stack",
+        "lane-C-while-A-blocked"
+      ],
+      "target_replace_pct": 90.0
+    },
+    {
+      "id": "codex",
+      "account": "agent-codex",
+      "name": "AI·Codex",
+      "role": "Verification Engineer",
+      "kpi": "缺陷拦截率",
+      "owns": [
+        "verify",
+        "smoke",
+        "case_fields",
+        "four_flow_closure"
+      ],
+      "forbidden": [
+        "use-chatgpt-account",
+        "ship-known-bug"
+      ]
+    },
+    {
+      "id": "claude",
+      "account": "agent-claude",
+      "name": "AI·Claude",
+      "role": "Business Analyst",
+      "kpi": "业务优化建议采纳率",
+      "owns": [
+        "process_analysis",
+        "improvement_report"
+      ],
+      "forbidden": [
+        "write-production-code"
+      ],
+      "deliverables": [
+        "Business Improvement Report"
+      ]
+    },
+    {
+      "id": "gemini",
+      "account": "agent-gemini",
+      "name": "AI·Gemini",
+      "role": "Knowledge Research",
+      "kpi": "行业研究成果转化率",
+      "owns": [
+        "competitor_knowledge"
+      ],
+      "forbidden": [
+        "copy-features-as-goal"
+      ],
+      "deliverables": [
+        "Competitor Knowledge"
+      ]
+    },
+    {
+      "id": "qwen",
+      "account": "agent-qwen",
+      "name": "AI·Qwen",
+      "role": "中文业务 AI",
+      "kpi": "中文知识库完整度",
+      "owns": [
+        "zh_finance",
+        "zh_invoice",
+        "four_flows_docs"
+      ],
+      "forbidden": [
+        "steal-cursor-build"
+      ],
+      "deliverables": [
+        "中文知识库"
+      ]
+    },
+    {
+      "id": "deepseek",
+      "account": "agent-deepseek",
+      "name": "AI·DeepSeek",
+      "role": "Reasoning AI",
+      "kpi": "路由推理准确率",
+      "owns": [
+        "routing_reason",
+        "business_case_why"
+      ],
+      "forbidden": [
+        "vague-advice"
+      ],
+      "deliverables": [
+        "Routing Reasoning"
+      ]
+    },
+    {
+      "id": "openclaw",
+      "account": "agent-openclaw",
+      "name": "AI·OpenClaw",
+      "role": "Agent Orchestrator",
+      "kpi": "Agent 调度成功率",
+      "owns": [
+        "dispatch",
+        "daily_collect",
+        "idle_assign"
+      ],
+      "forbidden": [
+        "large-business-code"
+      ]
+    },
+    {
+      "id": "ollama",
+      "account": "agent-ollama",
+      "name": "Local·Ollama",
+      "role": "24h 值班",
+      "kpi": "本地 AI 服务可用率",
+      "owns": [
+        "ocr",
+        "embedding",
+        "rag",
+        "search"
+      ],
+      "forbidden": [
+        "stack-with-comfy-wan",
+        "autoload-32b-while-omlx-warm"
+      ]
+    },
+    {
+      "id": "marvis",
+      "account": "agent-marvis",
+      "name": "AI·Marvis",
+      "role": "ERP Clone Engineer + Automation",
+      "kpi": "Clone 日打包量 + Hardware Daily 准时率",
+      "owns": [
+        "erp_clone_capture",
+        "page_assets",
+        "install_local_ai",
+        "model_registry",
+        "log_center",
+        "perf_monitor",
+        "cache_gc",
+        "recover_script",
+        "hardware_daily",
+        "browser_parity"
+      ],
+      "forbidden": [
+        "core-schema-change",
+        "start-comfy-wan-with-omlx",
+        "screenshot-guess-layout-as-primary"
+      ],
+      "deliverables": [
+        "page_assets/*",
+        "Hardware Daily Report",
+        "截图证据"
+      ]
+    }
+  ],
+  "rule": "同一目标不同工位；禁止重复劳动；空闲领 CZ backlog"
+}

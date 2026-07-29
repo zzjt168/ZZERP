@@ -1,0 +1,10 @@
+{
+  "filters": {
+    "type": "group",
+    "required": false
+  },
+  "table": {
+    "type": "table",
+    "columns": []
+  }
+}

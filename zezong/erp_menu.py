@@ -1,13 +1,13 @@
-"""泽众 ERP 菜单 SSOT —— 严格对齐管家婆 iShop 骨架。
+"""泽众 ERP 菜单 SSOT -- 严格对齐管家婆 iShop 骨架。
 
-产品铁律（老板口径 · 双 App）：
-1. 管家婆继续租用 = 日常开单正本；泽众智管 = 全量备份镜像 + 智能统子；
-2. 左侧 ≥60% 必须是管家婆同款进销存菜单（常用→短信），员工不用重新学位置；
-3. 「AI智管」挂在管家婆骨架后面，下级飞出：待办/汇报/销售作战等；
-   合同盖章挂在「销售」飞出内（合同盖章new），不占左侧长列表；
-4. 手机可同时装管家婆 + 泽众智管两个 App（可接受）；数据靠导出吸收/日后官方 API 同步。
+产品铁律(老板口径 · 双 App):
+1. 管家婆继续租用 = 日常开单正本;泽众智管 = 全量备份镜像 + 智能统子;
+2. 左侧 ≥60% 必须是管家婆同款进销存菜单(常用→短信),员工不用重新学位置;
+3. 「AI智管」挂在管家婆骨架后面,下级飞出:待办/汇报/销售作战等;
+   合同盖章挂在「销售」飞出内(合同盖章new),不占左侧长列表;
+4. 手机可同时装管家婆 + 泽众智管两个 App(可接受);数据靠导出吸收/日后官方 API 同步。
 
-样式：左侧深色主导航 + 飞出「业务流程图」。未接通入口 status=soon。
+样式:左侧深色主导航 + 飞出「业务流程图」。未接通入口 status=soon。
 详见 docs/DUAL_APP_GUANJIAPO.md
 """
 from __future__ import annotations
@@ -16,8 +16,8 @@ from typing import Any
 
 COMPANY_NAME = "海南润邦电子有限公司"
 
-# status: live = 已接通可开单/可看； soon = 骨架已挂、内容后续充实
-# kind: erp = 管家婆骨架； smart = 泽众智管扩展（必须排在短信之后）
+# status: live = 已接通可开单/可看; soon = 骨架已挂、内容后续充实
+# kind: erp = 管家婆骨架; smart = 泽众智管扩展(必须排在短信之后)
 
 
 def _i(
@@ -75,17 +75,17 @@ def _nav(
 
 
 FULL_MENU: list[dict[str, Any]] = [
-    _nav("favorites", "常用", icon="⭐", status="live", blurb="收藏入口，后续可自定义"),
+    _nav("favorites", "常用", icon="⭐", status="live", blurb="收藏入口,后续可自定义"),
     _nav("overview", "概况", icon="📊", status="live", blurb="经营情况 · 智能分析"),
     _nav(
         "goods",
         "商品",
         icon="🛍️",
         status="live",
-        # 管家婆商品飞出标题就是「商品」（不是业务流程图）
+        # 管家婆商品飞出标题就是「商品」(不是业务流程图)
         flyout_title="商品",
         columns=[
-            # 对齐管家婆：商品信息 / 套餐 / 商品管理组 / 条码组 / 协议价
+            # 对齐管家婆:商品信息 / 套餐 / 商品管理组 / 条码组 / 协议价
             _col(
                 "",
                 [
@@ -228,16 +228,25 @@ FULL_MENU: list[dict[str, Any]] = [
                 "库存报表",
                 [
                     _i("stock_query", "库存查询", status="live"),
+                    _i("stock_warning", "库存预警", status="live"),
+                    _i("stock_warn_stats", "库存预警统计", status="live"),
+                    _i("negative_stock", "负库存查询", status="live"),
+                    _i("zero_stock", "零库存查询", status="live"),
                     _i("stock_history", "历史库存查询", status="live"),
                     _i("stock_dist", "库存分布表", status="live"),
+                    _i("warehouse_summary", "仓库库存汇总", status="live"),
                     _i("rfid", "RFID报表", status="live"),
                     _i("turnover", "库存周转率报表", status="live"),
+                    _i("stock_aging", "库存库龄分析", status="live"),
+                    _i("stock_abc", "库存ABC分析", status="live"),
+                    _i("slow_moving", "滞销/未销售分析", status="live"),
                 ],
             ),
             _col(
                 "数据处理",
                 [
                     _i("cost_recalc", "成本重算", status="live"),
+                    _i("cost_report", "成本重算报告", status="live"),
                     _i("closing", "结存", status="live"),
                 ],
             ),
@@ -250,7 +259,7 @@ FULL_MENU: list[dict[str, Any]] = [
         status="live",
         flyout_title="财务业务流程图",
         columns=[
-            # 管家婆飞出两列：财务业务(7) + 单据报表(3)。预收/预付/核销不在 iShop 飞出（仍保留单据能力，不挂菜单）
+            # 管家婆飞出两列:财务业务(7) + 单据报表(3)。预收/预付/核销不在 iShop 飞出(仍保留单据能力,不挂菜单)
             _col(
                 "财务业务",
                 [
@@ -285,8 +294,13 @@ FULL_MENU: list[dict[str, Any]] = [
                     _i("supplier_recon", "供应商对账", status="live"),
                     _i("r_purchase_trend", "进货走势", status="live"),
                     _i("purchase_analysis", "进货分析", status="live"),
+                    _i("product_purchase_analysis", "商品进货分析", status="live"),
+                    _i("r_purchase_rank", "进货排行报表", status="live"),
+                    _i("r_supplier_rank", "供应商排行报表", status="live"),
+                    _i("r_purchase_return_rank", "进货退货排行", status="live"),
                     _i("r_purchase_detail", "进货明细表", status="live"),
                     _i("r_po_exec", "进货订单执行表", status="live"),
+                    _i("r_open_orders", "未完成订单表", status="live"),
                     _i("r_inbound_stats", "进货单统计", status="live"),
                     _i("r_po_track", "进货订单跟踪表", status="live"),
                 ],
@@ -297,10 +311,20 @@ FULL_MENU: list[dict[str, Any]] = [
                     _i("customer_recon", "客户对账", status="live"),
                     _i("r_sales_daily", "销售日报", status="live"),
                     _i("sales_analysis", "销售分析", status="live"),
+                    _i("product_sales_analysis", "商品销售分析", status="live"),
+                    _i("customer_sales_analysis", "客户销售分析", status="live"),
                     _i("r_sales_rank", "销售排行报表", status="live"),
+                    _i("r_customer_rank", "客户排行报表", status="live"),
+                    _i("r_gross_rank", "毛利排行报表", status="live"),
+                    _i("r_return_rank", "销售退货排行", status="live"),
+                    _i("r_purchase_return_rank", "进货退货排行", status="live"),
                     _i("r_sales_detail", "销售明细表", status="live"),
+                    _i("r_outbound_stats", "销售单统计", status="live"),
                     _i("r_so_exec", "销售订单执行表", status="live"),
+                    _i("r_open_orders", "未完成订单表", status="live"),
                     _i("r_sales_perf", "业务员业绩分析", status="live"),
+                    _i("r_sale_profit", "销售利润分析", status="live"),
+                    _i("r_sale_multi", "销售综合统计", status="live"),
                     _i("r_repurchase", "复购率统计", status="live"),
                     _i("r_dist_analysis", "铺货分析", status="live"),
                     _i("r_so_track", "销售订单跟踪表", status="live"),
@@ -310,13 +334,21 @@ FULL_MENU: list[dict[str, Any]] = [
                 "库存",
                 [
                     _i("r_stock", "库存查询", status="live"),
+                    _i("stock_warning", "库存预警", status="live"),
+                    _i("stock_warn_stats", "库存预警统计", status="live"),
+                    _i("negative_stock", "负库存查询", status="live"),
+                    _i("zero_stock", "零库存查询", status="live"),
                     _i("r_stock_hist", "历史库存查询", status="live"),
                     _i("r_transfer", "移仓单统计", status="live"),
                     _i("r_other_in_stats", "其他入库单统计", status="live"),
                     _i("r_other_out_stats", "其他出库单统计", status="live"),
                     _i("r_dist", "库存分布表", status="live"),
                     _i("r_turn", "库存周转率报表", status="live"),
+                    _i("stock_aging", "库存库龄分析", status="live"),
+                    _i("stock_abc", "库存ABC分析", status="live"),
+                    _i("slow_moving", "滞销/未销售分析", status="live"),
                     _i("rfid", "RFID报表", status="live"),
+                    _i("cost_report", "成本重算报告", status="live"),
                 ],
             ),
             _col(
@@ -327,8 +359,11 @@ FULL_MENU: list[dict[str, Any]] = [
                     _i("r_cf", "现金流量表", status="live"),
                     _i("r_partner_stats", "往来统计", status="live"),
                     _i("r_profit_analysis", "利润分析", status="live"),
+                    _i("r_sale_profit", "销售利润分析", status="live"),
                     _i("r_acct_io_old", "账户收支分析(旧)", status="live"),
                     _i("r_overdue", "超期应收应付查询", status="live"),
+                    _i("r_receipt_stats", "收款统计", status="live"),
+                    _i("r_payment_stats", "付款统计", status="live"),
                     _i("r_expense", "费用报表", status="live"),
                     _i("r_income", "收入报表", status="live"),
                     _i("r_paytong", "支付通对账单", status="live"),
@@ -381,6 +416,7 @@ FULL_MENU: list[dict[str, Any]] = [
         "staff",
         "员工",
         icon="👥",
+        status="live",
         flyout_title="员工管理",
         columns=[
             _col(
@@ -522,7 +558,7 @@ FULL_MENU: list[dict[str, Any]] = [
             ),
         ],
     ),
-    # —— AI智管：短信之后整组飞出（合同盖章在「销售 → 合同盖章new」）——
+    # -- AI智管:短信之后整组飞出(合同盖章在「销售 → 合同盖章new」)--
     _nav(
         "ai_smart",
         "AI智管",
@@ -552,27 +588,36 @@ FULL_MENU: list[dict[str, Any]] = [
             _col(
                 "决策组织",
                 [
+                    _i("smart_ai_center", "AI组织中枢", status="live", module="ai_center", badge="Org"),
                     _i("smart_cash", "资金风控", status="live", module="cash"),
                     _i("smart_command", "司令台", status="live", module="command"),
                     _i("smart_org", "组织人才", status="live", module="org"),
                 ],
             ),
+            # 原顶栏快捷:消息/资金/帮助/吸收管家婆 → 收进 AI智管,侧栏与右上入口共用
+            _col(
+                "快捷入口",
+                [
+                    _i("smart_msg", "消息", status="live", module="todo", score=False),
+                    _i("smart_fund_turn", "资金周转", status="live", module="cash", score=False),
+                    _i("smart_help", "帮助", status="live", module="onboard", score=False),
+                    _i("absorb_gjp", "吸收管家婆", status="live", score=False, badge="老板"),
+                ],
+            ),
         ],
     ),
-    # 菜单设置：渲染时钉在侧栏底部（对齐管家婆），不跟 AI智管混排
-    _nav(
-        "menu_settings",
-        "菜单设置",
-        icon="≡",
-        kind="footer",
-        status="live",
-        blurb="对齐管家婆底部菜单设置",
-    ),
-]
+]          
 
 
 def company_name(cfg: dict[str, Any] | None = None) -> str:
-    return str(((cfg or {}).get("erp") or {}).get("company_name") or COMPANY_NAME)
+    try:
+        from .config import load_config
+        from .erp_store import ErpStore
+        from .os_settings import company_display_name
+
+        return company_display_name(ErpStore(cfg or load_config()))
+    except Exception:  # noqa: BLE001
+        return str(((cfg or {}).get("erp") or {}).get("company_name") or COMPANY_NAME)
 
 
 def erp_menu_items() -> list[dict[str, Any]]:
@@ -602,10 +647,10 @@ def find_item(item_id: str) -> dict[str, Any] | None:
 
 
 def _filter_menu_for_user(menu: list[dict[str, Any]], user: str | None) -> list[dict[str, Any]]:
-    """按岗位分权裁剪 can_new；仅单据类显示可开/仅查看。"""
+    """按岗位分权裁剪 can_new;仅单据类显示可开/仅查看。"""
     from .erp_rbac import DOC_WRITE_PERM, can_view_item, can_write_doc, has_perm
 
-    # 菜单 id → 开单类型（无 doc_type 时）
+    # 菜单 id → 开单类型(无 doc_type 时)
     id_to_doc = {
         "price_adjust": "stock_adjust",
         "cost_adjust": "stock_adjust",
@@ -629,18 +674,18 @@ def _filter_menu_for_user(menu: list[dict[str, Any]], user: str | None) -> list[
                 if write_type and not dtype:
                     it2["doc_type"] = write_type
                     dtype = write_type
-                # 操作员：有 erp.operators 则上线
+                # 操作员:有 erp.operators 则上线
                 if item_id in {"operator", "salesperson"} and has_perm(user, "erp.operators"):
                     it2["status"] = "live"
                 visible = can_view_item(user, item_id, doc_type=dtype)
                 it2["hidden"] = not visible
-                # 仅「单据类」才谈 can_new；报表/档案不标只读
+                # 仅「单据类」才谈 can_new;报表/档案不标只读
                 if write_type:
                     it2["is_doc"] = True
                     it2["can_new"] = can_write_doc(user, write_type)
                 else:
                     it2["is_doc"] = False
-                    # 档案类「+ 新增」：商品/客户/供应商（对齐管家婆流程图红字）
+                    # 档案类「+ 新增」:商品/客户/供应商(对齐管家婆流程图红字)
                     if item_id == "goods_list":
                         it2["can_new"] = bool(
                             it2.get("can_new")
@@ -658,6 +703,25 @@ def _filter_menu_for_user(menu: list[dict[str, Any]], user: str | None) -> list[
             if items_out:
                 col2["items"] = items_out
                 cols_out.append(col2)
+        # 有任一 live 子项 → 左侧导航标 live(避免员工等父级卡在 soon 被误认未开通)
+        if cols_out and any(
+            (it.get("status") == "live")
+            for c in cols_out
+            for it in (c.get("items") or [])
+        ):
+            nav2["status"] = "live"
+        # 员工卡:有操作员权限时即使子项被裁光也保留入口(所有权帐号铁律)
+        if not cols_out and nav.get("id") == "staff" and has_perm(user, "erp.operators"):
+            cols_out = [
+                {
+                    "title": "员工管理",
+                    "items": [
+                        {"id": "operator", "title": "操作员", "status": "live", "can_new": False, "hidden": False, "is_doc": False},
+                        {"id": "salesperson", "title": "业务员", "status": "live", "can_new": False, "hidden": False, "is_doc": False},
+                    ],
+                }
+            ]
+            nav2["status"] = "live"
         if cols_out or not (nav.get("columns") or []):
             if cols_out:
                 nav2["columns"] = cols_out
@@ -668,7 +732,7 @@ def _filter_menu_for_user(menu: list[dict[str, Any]], user: str | None) -> list[
 
 
 def menu_for_api(cfg: dict[str, Any] | None = None, user: str | None = None) -> dict[str, Any]:
-    """给手机 / 外部应用的菜单树。骨架=管家婆；智管扩展仅在短信之后。按 user 岗位分权。"""
+    """给手机 / 外部应用的菜单树。骨架=管家婆;智管扩展仅在短信之后。按 user 岗位分权。"""
     from .erp_rbac import session_rbac
 
     raw = FULL_MENU
@@ -680,7 +744,7 @@ def menu_for_api(cfg: dict[str, Any] | None = None, user: str | None = None) -> 
     return {
         "ok": True,
         "company": company_name(cfg),
-        "thesis": "管家婆正本继续租；智管=同款菜单备份壳+智能层。双 App 可接受。",
+        "thesis": "管家婆正本继续租;智管=同款菜单备份壳+智能层。双 App 可接受。",
         "erp_ratio": round(len(erp) / max(len(FULL_MENU), 1), 2),
         "live_erp_top": live_erp,
         "menu": menu,
@@ -688,8 +752,8 @@ def menu_for_api(cfg: dict[str, Any] | None = None, user: str | None = None) -> 
         "smart": smart,
         "rbac": rbac,
         "dual_app": {
-            "primary": "管家婆iShop（正本·继续租用）",
-            "backup": "泽众智管（全量备份镜像+智能模块）",
+            "primary": "管家婆iShop(正本·继续租用)",
+            "backup": "泽众智管(全量备份镜像+智能模块)",
             "policy_doc": "docs/DUAL_APP_GUANJIAPO.md",
             "rbac_doc": "docs/ERP_RBAC_FROM_GRASP.md",
         },

@@ -1,0 +1,137 @@
+{
+  "updated_at": "2026-07-27 23:58",
+  "nodes": [
+    {
+      "id": "overview",
+      "type": "feature",
+      "label": "概况"
+    },
+    {
+      "id": "gjp_kpi",
+      "type": "module",
+      "path": "zezong/gjp_kpi.py"
+    },
+    {
+      "id": "overview_kpi",
+      "type": "fn",
+      "path": "zezong/gjp_kpi.py::overview_kpi"
+    },
+    {
+      "id": "dashboard",
+      "type": "fn",
+      "path": "zezong/erp_store.py::dashboard"
+    },
+    {
+      "id": "overview_api",
+      "type": "api",
+      "path": "GET /api/erp/overview"
+    },
+    {
+      "id": "overview_ui",
+      "type": "ui",
+      "path": "zezong/static/gjp_web.html#panelOverview"
+    },
+    {
+      "id": "sales_analysis",
+      "type": "feature",
+      "label": "销售分析"
+    },
+    {
+      "id": "sales_pure_kpi",
+      "type": "fn",
+      "path": "zezong/gjp_kpi.py::sales_pure_kpi"
+    },
+    {
+      "id": "analysis_api",
+      "type": "api",
+      "path": "GET /api/erp/analysis"
+    },
+    {
+      "id": "gjp_bill_sync",
+      "type": "module",
+      "path": "zezong/gjp_bill_sync.py"
+    },
+    {
+      "id": "erp_store",
+      "type": "module",
+      "path": "zezong/erp_store.py"
+    },
+    {
+      "id": "ai_org",
+      "type": "feature",
+      "label": "AI Organization"
+    },
+    {
+      "id": "ai_center",
+      "type": "dir",
+      "path": "ai-center/"
+    },
+    {
+      "id": "ai_org_runtime",
+      "type": "module",
+      "path": "zezong/ai_org_runtime.py"
+    }
+  ],
+  "edges": [
+    {
+      "from": "overview",
+      "to": "gjp_kpi",
+      "rel": "uses"
+    },
+    {
+      "from": "gjp_kpi",
+      "to": "overview_kpi",
+      "rel": "defines"
+    },
+    {
+      "from": "overview_kpi",
+      "to": "dashboard",
+      "rel": "called_by"
+    },
+    {
+      "from": "dashboard",
+      "to": "overview_api",
+      "rel": "serves"
+    },
+    {
+      "from": "overview_api",
+      "to": "overview_ui",
+      "rel": "renders"
+    },
+    {
+      "from": "sales_analysis",
+      "to": "sales_pure_kpi",
+      "rel": "uses"
+    },
+    {
+      "from": "sales_pure_kpi",
+      "to": "analysis_api",
+      "rel": "serves"
+    },
+    {
+      "from": "gjp_bill_sync",
+      "to": "erp_store",
+      "rel": "writes"
+    },
+    {
+      "from": "erp_store",
+      "to": "dashboard",
+      "rel": "owns"
+    },
+    {
+      "from": "erp_store",
+      "to": "sales_analysis",
+      "rel": "owns"
+    },
+    {
+      "from": "ai_org",
+      "to": "ai_center",
+      "rel": "lives_in"
+    },
+    {
+      "from": "ai_org",
+      "to": "ai_org_runtime",
+      "rel": "runtime"
+    }
+  ]
+}

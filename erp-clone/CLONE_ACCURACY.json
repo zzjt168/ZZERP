@@ -1,0 +1,366 @@
+{
+  "schema": "zzerp-clone-accuracy-v1",
+  "updated_at": "2026-07-28 12:36",
+  "kpi_name": "Clone Accuracy",
+  "pages": [
+    {
+      "page_id": "businessOverview",
+      "title": "经营概况",
+      "status": "verified",
+      "completion_pct": 90,
+      "consistency_pct": 72.0
+    },
+    {
+      "page_id": "goods_list",
+      "title": "商品信息",
+      "status": "verified",
+      "completion_pct": 90,
+      "consistency_pct": 72.0
+    },
+    {
+      "page_id": "payment_list",
+      "title": "付款单列表",
+      "status": "verified",
+      "completion_pct": 90,
+      "consistency_pct": 72.0
+    },
+    {
+      "page_id": "purchase_bill_list",
+      "title": "进货单列表",
+      "status": "verified",
+      "completion_pct": 90,
+      "consistency_pct": 72.0
+    },
+    {
+      "page_id": "purchase_order_list",
+      "title": "进货订单列表",
+      "status": "verified",
+      "completion_pct": 90,
+      "consistency_pct": 72.0
+    },
+    {
+      "page_id": "received_list",
+      "title": "收款单列表",
+      "status": "verified",
+      "completion_pct": 90,
+      "consistency_pct": 72.0
+    },
+    {
+      "page_id": "salesperson_performance_deep",
+      "title": "业务员业绩分析",
+      "status": "verified",
+      "completion_pct": 90,
+      "consistency_pct": 72.0
+    },
+    {
+      "page_id": "sell_analysis_deep",
+      "title": "销售分析",
+      "status": "verified",
+      "completion_pct": 90,
+      "consistency_pct": 72.0
+    },
+    {
+      "page_id": "sell_bill_list",
+      "title": "销售单列表",
+      "status": "verified",
+      "completion_pct": 90,
+      "consistency_pct": 72.0
+    },
+    {
+      "page_id": "sell_order_list",
+      "title": "销售订单列表",
+      "status": "verified",
+      "completion_pct": 90,
+      "consistency_pct": 72.0
+    },
+    {
+      "page_id": "accTitleBill_list",
+      "title": "会计科目",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "accTitleBill_list_2",
+      "title": "利润分析",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "accTitleBill_list_3",
+      "title": "业务员业绩分析",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "accVouchersBill_list",
+      "title": "会计凭证列表",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "accadjbill_list",
+      "title": "账户调整单列表",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "account_expenditure_analysis",
+      "title": "现金流量表",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "account_expenditure_analysisOld",
+      "title": "账户收支分析(旧)",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "acctranbill_list",
+      "title": "账户转款单列表",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "alipay_statement",
+      "title": "支付通对账单",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "assembly_bill_list",
+      "title": "拆装单列表",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "auditCenter",
+      "title": "审核中心",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "balance_payments_table",
+      "title": "往来统计",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "balance_sheet",
+      "title": "资产负债表",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "balance_sheet_deep",
+      "title": "资产负债表",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "barCode_list",
+      "title": "销售排行报表",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "barCode_rules",
+      "title": "资产负债表",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "billOrder_import_history_sell",
+      "title": "单据导入历史",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "billOrder_import_tool_sell",
+      "title": "单据导入",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "bill_import_history_sell",
+      "title": "单据导入历史",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "bill_import_tool_sell",
+      "title": "单据导入",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "bill_statistics",
+      "title": "单据综合统计",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "buyAndRenewal",
+      "title": "购买与续费",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "buy_smspackage",
+      "title": "购买短信套餐",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "cashflow_statement",
+      "title": "现金流量表",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "cashflow_statement_deep",
+      "title": "现金流量表",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "cashiers_daily",
+      "title": "操作员日报",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "checkTaskRadioModal",
+      "title": "盘点任务",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "check_stock_guide",
+      "title": "盘点向导",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "check_stock_heft_list",
+      "title": "分量盘点单列表",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "check_stock_list",
+      "title": "盘点单列表",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "costBill_list",
+      "title": "其他收入单列表",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "cost_adjust_list",
+      "title": "成本调整单列表",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "custom_reconciliation",
+      "title": "客户对账",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "customer_analysis",
+      "title": "客户分析报表",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "customer_analysis_deep",
+      "title": "客户销售分析",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "customer_class",
+      "title": "客户分类",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "customer_import",
+      "title": "客户导入",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "customer_import_history",
+      "title": "客户导入历史",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "customer_list",
+      "title": "客户列表",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    },
+    {
+      "page_id": "customer_report_printingHistory",
+      "title": "打单历史",
+      "status": "generated",
+      "completion_pct": 80,
+      "consistency_pct": null
+    }
+  ],
+  "pages_full_count": 178,
+  "summary": {
+    "total_indexed": 178,
+    "merged": 0,
+    "packaged": 3,
+    "avg_completion_pct": 79.9,
+    "avg_consistency_pct": 72.0,
+    "boss_one_liner": "Clone：已索引 178 页 · 已打包 3 · 已合入 0 · 平均完成度 79.9%"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "customer": "重庆乾美",
+  "customer_id_hint": null,
+  "history": {
+    "invoice_entity_share": {"le_zelian": 1.0},
+    "note_legacy": "以前备注：泽连发"
+  },
+  "proposed_entity": "le_zezong",
+  "ai_alert": {
+    "risk_stars": 5,
+    "suggest_entity": "le_zelian",
+    "message": "重庆乾美历史100%泽连；本次选泽众。建议切换泽连（合同主体一致）。",
+    "block_recommended": true
+  },
+  "resolved": {
+    "legal_entity_id": "le_zelian",
+    "invoice_entity_id": "le_zelian",
+    "contract_entity_id": "le_zelian",
+    "confidence": 0.99
+  }
+}

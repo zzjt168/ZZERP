@@ -1,0 +1,12 @@
+{
+  "feature_id": "gjp_sync",
+  "title": "吸收/同步管家婆",
+  "business_value": "一键把单据灌进本地，减少人工导表",
+  "time_saved_per_day": "45min",
+  "manual_steps_removed": ["手工导出 Excel", "分段导入", "对明细差错"],
+  "who_uses_it": ["老板", "Cursor/Codex（运维）"],
+  "customer_value": "迁移与双轨期核心降本；销售武器（Migration）的 Customer Zero 实证",
+  "estimated_usd_per_day": 25,
+  "measurement": "manual_estimate_v1",
+  "updated_at": "2026-07-28"
+}

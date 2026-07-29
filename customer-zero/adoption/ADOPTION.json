@@ -1,0 +1,43 @@
+{
+  "updated_at": "2026-07-28",
+  "schema": "zzerp-feature-adoption-v1",
+  "rule": "没人用 → 降级或删；越用越值钱优先于越加越多",
+  "features": {
+    "overview": {
+      "uses_7d": null,
+      "unique_users_7d": null,
+      "last_used_at": null,
+      "status": "instrument_pending",
+      "who_expected": ["老板"]
+    },
+    "sales_analysis": {
+      "uses_7d": null,
+      "unique_users_7d": null,
+      "last_used_at": null,
+      "status": "instrument_pending",
+      "who_expected": ["老板", "销售主管"]
+    },
+    "gjp_sync": {
+      "uses_7d": null,
+      "unique_users_7d": null,
+      "last_used_at": null,
+      "status": "instrument_pending",
+      "who_expected": ["老板"]
+    },
+    "semantic_review": {
+      "uses_7d": null,
+      "unique_users_7d": null,
+      "last_used_at": null,
+      "status": "cli_countable",
+      "who_expected": ["Cursor", "ChatGPT", "Codex"]
+    },
+    "brain": {
+      "uses_7d": null,
+      "unique_users_7d": null,
+      "last_used_at": null,
+      "status": "cli_countable",
+      "who_expected": ["全体 AI"]
+    }
+  },
+  "next_impl": "在 gjp_web 关键菜单/API 打点写入 adoption events（不阻塞本任务）"
+}

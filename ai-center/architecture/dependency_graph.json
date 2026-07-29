@@ -1,0 +1,80 @@
+{
+  "updated_at": "2026-07-27 23:58",
+  "note": "改一处 → 影响哪里。Architecture Guard / impact 查询用。",
+  "nodes": [
+    "zezong/gjp_bill_sync.py",
+    "zezong/erp_store.py",
+    "zezong/gjp_kpi.py",
+    "zezong/erp_api.py",
+    "zezong/static/gjp_web.html",
+    "zezong/static/gjp_web.css",
+    "overview",
+    "reports",
+    "sales_analysis",
+    "ai-center/",
+    "zezong/ai_org_runtime.py",
+    "scripts/ai_center.py"
+  ],
+  "edges": [
+    {
+      "from": "zezong/gjp_bill_sync.py",
+      "to": "zezong/erp_store.py",
+      "impact": "high"
+    },
+    {
+      "from": "zezong/erp_store.py",
+      "to": "overview",
+      "impact": "high"
+    },
+    {
+      "from": "zezong/erp_store.py",
+      "to": "reports",
+      "impact": "medium"
+    },
+    {
+      "from": "zezong/erp_store.py",
+      "to": "sales_analysis",
+      "impact": "high"
+    },
+    {
+      "from": "zezong/gjp_kpi.py",
+      "to": "overview",
+      "impact": "critical"
+    },
+    {
+      "from": "zezong/gjp_kpi.py",
+      "to": "sales_analysis",
+      "impact": "critical"
+    },
+    {
+      "from": "zezong/erp_api.py",
+      "to": "zezong/static/gjp_web.html",
+      "impact": "high"
+    },
+    {
+      "from": "overview",
+      "to": "zezong/static/gjp_web.html",
+      "impact": "high"
+    },
+    {
+      "from": "sales_analysis",
+      "to": "zezong/static/gjp_web.html",
+      "impact": "high"
+    },
+    {
+      "from": "zezong/ai_org_runtime.py",
+      "to": "ai-center/",
+      "impact": "high"
+    },
+    {
+      "from": "scripts/ai_center.py",
+      "to": "ai-center/",
+      "impact": "high"
+    },
+    {
+      "from": "scripts/ai_center.py",
+      "to": "zezong/ai_org_runtime.py",
+      "impact": "high"
+    }
+  ]
+}

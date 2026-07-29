@@ -1,0 +1,12 @@
+{
+  "feature_id": "ui_parity",
+  "title": "无感切换 UI",
+  "business_value": "员工不用重新学菜单位置，降低培训与抗拒",
+  "time_saved_per_day": "20min",
+  "manual_steps_removed": ["培训新界面", "找菜单求助"],
+  "who_uses_it": ["全员开单岗"],
+  "customer_value": "停租成功率↑；培训成本↓",
+  "estimated_usd_per_day": 12,
+  "measurement": "manual_estimate_v1",
+  "updated_at": "2026-07-28"
+}

@@ -1,0 +1,429 @@
+{
+  "ok": true,
+  "updated_at": "2026-07-27 23:58",
+  "brain": "AI·ChatGPT · CAO / Architecture Brain",
+  "boot_protocol": [
+    "1. context（本对象）",
+    "2. architecture/SYSTEM_MAP.md + dependency_graph.json",
+    "3. knowledge/graph.json + INDEX",
+    "4. decisions/DECISION_LOG.json",
+    "5. risk/RISK_REGISTER → runtime/risk.json",
+    "6. memory/lessons.json"
+  ],
+  "agent": {
+    "id": "chatgpt",
+    "account": "agent-chatgpt",
+    "name": "AI·ChatGPT",
+    "role": "CAO · Architecture Brain",
+    "owns": [
+      "architecture",
+      "knowledge",
+      "review",
+      "risk",
+      "memory",
+      "decision"
+    ],
+    "forbidden": [
+      "large-business-code"
+    ]
+  },
+  "board": {
+    "replace_ready": "50",
+    "menu_live_pct": "100.0",
+    "smoke": "43/43 ok=True",
+    "tests": "n/a",
+    "coverage": "n/a",
+    "commits": "e745da4 feat: P2-2概况页split双栏排行 KPI 3x2 + CSS圆角/间距/表头对齐管家婆视觉 · 2bb1748 fix: KPI卡片grid 3列均匀布局 · ae75e6e fix: sa-layout--split 改为grid两栏布局，概况页排行移到右侧 · 000a957 fix: 销售分析Tab切换后不丢失基础Tab HTML + 进货分析维度Tab无数据时也不丢失布局 · 86887c9 fix: card圆角4px+content间距增大，对齐管家婆视觉"
+  },
+  "themes_today": [
+    "UI/无感切换",
+    "概况"
+  ],
+  "changed_files_today": [
+    "\".codex-backups/\\346\\263\\275\\344\\274\\227ERP\\346\\212\\200\\346\\234\\257\\346\\211\\213\\345\\206\\214\\347\\263\\273\\347\\273\\237\\351\\200\\206\\345\\220\\221\\351\\207\\215\\346\\236\\204.md.20260727-codex-before-finish\"",
+    "\".codex-backups/ui-parity-round2-20260727/\\346\\263\\275\\344\\274\\227ERP\\346\\212\\200\\346\\234\\257\\346\\211\\213\\345\\206\\214\\347\\263\\273\\347\\273\\237\\351\\200\\206\\345\\220\\221\\351\\207\\215\\346\\236\\204.md\"",
+    "\"docs/ERP_CALC_\\345\\217\\243\\345\\276\\204.md\"",
+    "\"docs/FLYOUT_L2_GJP_DIFF_\\345\\274\\240\\346\\260\\270\\346\\230\\212.md\"",
+    "\"docs/FLYOUT_L2_SMOKE_\\345\\274\\240\\346\\260\\270\\346\\230\\212.md\"",
+    "\"docs/FLYOUT_L3_FORM_SMOKE_\\345\\274\\240\\346\\260\\270\\346\\230\\212.md\"",
+    "\"docs/MENU_L2_L3_GJP_PARITY_\\345\\274\\240\\346\\260\\270\\346\\230\\212.md\"",
+    "\"docs/\\346\\263\\275\\344\\274\\227ERP\\346\\212\\200\\346\\234\\257\\346\\211\\213\\345\\206\\214\\347\\263\\273\\347\\273\\237\\351\\200\\206\\345\\220\\221\\351\\207\\215\\346\\236\\204.md\"",
+    "\"ops/mac-desktop/Claude\\346\\234\\254\\345\\234\\260-\\345\\205\\250\\346\\235\\203.command\"",
+    "\"ops/mac-desktop/Claude\\346\\234\\254\\345\\234\\260.command\"",
+    ".codex-backups/ui-parity-20260727/gjp_web.css",
+    ".codex-backups/ui-parity-20260727/gjp_web.html",
+    ".codex-backups/ui-parity-round2-20260727/gjp_web.css",
+    ".codex-backups/ui-parity-round2-20260727/gjp_web.html",
+    ".cursorrules",
+    "README.md",
+    "docs/AI_DAILY_SCORE_LATEST.md",
+    "docs/CAPABILITY_TRUTH.md",
+    "docs/CUTOVER_LIVE_WEEK.md",
+    "docs/CUTOVER_PHASES.md",
+    "docs/DEEP_COMPARE_REPORT.md",
+    "docs/ERP_CORE_FLOW_AND_ER.md",
+    "docs/ERP_LOGIC_PRESSURE_TEST_2026-07-26.md",
+    "docs/FEATURE_CATALOG.md",
+    "docs/FLYOUT_GJP_STANDARD.md",
+    "docs/GITHUB_SSOT.md",
+    "docs/GJP_1TO1_BATTLE_PLAN.md",
+    "docs/GJP_PARITY_GAP_AUDIT.md",
+    "docs/MENU_CLOSURE_AUDIT.md",
+    "docs/OPEN_API.md",
+    "docs/PARTNER_CLASS_GJP_PARITY.md",
+    "docs/REPLACE_GJP_STRATEGY.md",
+    "docs/STOP_RENT_DIMENSIONS.md",
+    "docs/TRIAL_WEEK_CHECKLIST.md",
+    "docs/_pressure_arch_supplement.json",
+    "docs/gjp-learning/FORMULA_SSOT.md",
+    "docs/gjp-learning/OVERVIEW_KPI_SSOT.md",
+    "docs/gjp-learning/PARITY_ROADMAP.md",
+    "docs/gjp-learning/calc_ssot.json",
+    "docs/refs/SSM_ISHOP_GITHUB_VERDICT.md",
+    "docs/refs/deleted-desktop-test_server.py",
+    "docs/refs/ssm-ishop/TbItem.java",
+    "docs/refs/ssm-ishop/TbItemCat.java",
+    "docs/refs/ssm-ishop/TbOrder.java",
+    "docs/refs/ssm-ishop/TbOrderItem.java",
+    "docs/refs/ssm-ishop/generatorConfig.xml",
+    "docs/refs/ssm-ishop/ishop-sso_src_main_java_com_ishop_sso_controller_UserController.java",
+    "docs/refs/ssm-ishop/ishop-sso_src_main_java_com_ishop_sso_dao_impl_JedisClientSingle.java",
+    "docs/refs/ssm-ishop/ishop-sso_src_main_java_com_ishop_sso_service_impl_UserServiceImpl.java",
+    "graphify-out/cache/last_query_stamp",
+    "ops/mac-desktop/README.md",
+    "scripts/ai_daily_score.sh",
+    "scripts/ai_dispatch.py",
+    "scripts/cutover_3day_absorb.sh",
+    "scripts/cutover_forward.sh",
+    "scripts/erp_arch_pressure_supplement.py",
+    "scripts/flyout_l3_form_smoke_yonghao.py",
+    "scripts/gjp_360_cdp.sh",
+    "scripts/gjp_w4_deep_crawl.sh",
+    "scripts/seed_ai_agent_operators.py"
+  ],
+  "recent_commits": [
+    {
+      "hash": "e745da4",
+      "author": "runbangonline-ui",
+      "subject": "feat: P2-2概况页split双栏排行 KPI 3x2 + CSS圆角/间距/表头对齐管家婆视觉",
+      "at": "2026-07-27 21:43:29 +0800"
+    },
+    {
+      "hash": "2bb1748",
+      "author": "runbangonline-ui",
+      "subject": "fix: KPI卡片grid 3列均匀布局",
+      "at": "2026-07-27 21:33:44 +0800"
+    },
+    {
+      "hash": "ae75e6e",
+      "author": "runbangonline-ui",
+      "subject": "fix: sa-layout--split 改为grid两栏布局，概况页排行移到右侧",
+      "at": "2026-07-27 21:24:53 +0800"
+    },
+    {
+      "hash": "000a957",
+      "author": "runbangonline-ui",
+      "subject": "fix: 销售分析Tab切换后不丢失基础Tab HTML + 进货分析维度Tab无数据时也不丢失布局",
+      "at": "2026-07-27 21:18:18 +0800"
+    },
+    {
+      "hash": "86887c9",
+      "author": "runbangonline-ui",
+      "subject": "fix: card圆角4px+content间距增大，对齐管家婆视觉",
+      "at": "2026-07-27 21:09:17 +0800"
+    },
+    {
+      "hash": "4fa90d6",
+      "author": "runbangonline-ui",
+      "subject": "fix: 进货分析rank/Tab/layout前置隐藏排除purchase_analysis",
+      "at": "2026-07-27 21:07:48 +0800"
+    },
+    {
+      "hash": "5153065",
+      "author": "runbangonline-ui",
+      "subject": "fix: 进货分析KPI卡片旧代码覆盖问题，删除冗余覆盖行",
+      "at": "2026-07-27 21:03:45 +0800"
+    },
+    {
+      "hash": "72c3887",
+      "author": "runbangonline-ui",
+      "subject": "feat: 进货分析-维度Tab+KPI卡片，后端补进货qty/ret_amt/bills字段",
+      "at": "2026-07-27 20:43:29 +0800"
+    }
+  ],
+  "tasks_by_owner": {
+    "chatgpt": [
+      {
+        "id": "TASK-1001",
+        "title": "维护 knowledge 组织记忆（首周）",
+        "status": "open",
+        "kind": "knowledge",
+        "owner": "chatgpt",
+        "priority": "P0",
+        "created_at": "2026-07-27",
+        "path": "ai-center/tasks/open/TASK-1001.md"
+      },
+      {
+        "id": "TASK-1002",
+        "title": "审计单据编号进详情 + 订单详情页",
+        "status": "open",
+        "kind": "review",
+        "owner": "chatgpt",
+        "priority": "P0",
+        "created_at": "2026-07-27",
+        "path": "ai-center/tasks/open/TASK-1002.md"
+      },
+      {
+        "id": "TASK-1003",
+        "title": "停租真人试用周跟踪一页纸",
+        "status": "open",
+        "kind": "docs",
+        "owner": "chatgpt",
+        "priority": "P1",
+        "created_at": "2026-07-27",
+        "path": "ai-center/tasks/open/TASK-1003.md"
+      }
+    ],
+    "codex": [
+      {
+        "id": "TASK-1004",
+        "title": "cutover_forward 日检 + 冒烟回归",
+        "status": "open",
+        "kind": "test",
+        "owner": "codex",
+        "priority": "P1",
+        "created_at": "2026-07-27",
+        "path": "ai-center/tasks/open/TASK-1004.md"
+      }
+    ],
+    "cursor": [
+      {
+        "id": "TASK-1005",
+        "title": "UI 无感切换剩余差距（P1 列表）",
+        "status": "open",
+        "kind": "code",
+        "owner": "cursor",
+        "priority": "P1",
+        "created_at": "2026-07-27",
+        "path": "ai-center/tasks/open/TASK-1005.md"
+      },
+      {
+        "id": "TASK-CHATGPT-0001",
+        "title": "建立 ZZERP AI Organization Layer（AI 组织层）",
+        "status": "review",
+        "kind": "org",
+        "owner": "cursor",
+        "priority": "P0",
+        "created_at": "2026-07-27",
+        "path": "ai-center/tasks/review/TASK-CHATGPT-0001.md"
+      },
+      {
+        "id": "TASK-CHATGPT-0002",
+        "title": "AI Organization Runtime（组织运行时）",
+        "status": "review",
+        "kind": "org",
+        "owner": "cursor",
+        "priority": "P0",
+        "created_at": "2026-07-27",
+        "path": "ai-center/tasks/review/TASK-CHATGPT-0002.md"
+      }
+    ]
+  },
+  "review_waiting": [
+    {
+      "id": "TASK-CHATGPT-0001",
+      "title": "建立 ZZERP AI Organization Layer（AI 组织层）",
+      "status": "review",
+      "kind": "org",
+      "owner": "cursor",
+      "priority": "P0",
+      "created_at": "2026-07-27",
+      "path": "ai-center/tasks/review/TASK-CHATGPT-0001.md"
+    },
+    {
+      "id": "TASK-CHATGPT-0002",
+      "title": "AI Organization Runtime（组织运行时）",
+      "status": "review",
+      "kind": "org",
+      "owner": "cursor",
+      "priority": "P0",
+      "created_at": "2026-07-27",
+      "path": "ai-center/tasks/review/TASK-CHATGPT-0002.md"
+    }
+  ],
+  "high_risks": [
+    {
+      "id": "R-001",
+      "topic": "overview_kpi 口径混用（概况≠列表）",
+      "status": "open",
+      "owner": "ChatGPT+Cursor",
+      "mitigation": "knowledge + OVERVIEW_KPI_SSOT；改 KPI 必 Review"
+    },
+    {
+      "id": "R-002",
+      "topic": "replace_ready&lt;100 误停租",
+      "status": "open",
+      "owner": "ChatGPT+老板",
+      "mitigation": "Cutover.md；禁止对外宣称 100"
+    },
+    {
+      "id": "R-004",
+      "topic": "知识与手册打架",
+      "status": "open",
+      "owner": "ChatGPT",
+      "mitigation": "手册 SSOT；冲突回写"
+    },
+    {
+      "id": "R-005",
+      "topic": "AI 混用账号导致贡献失真",
+      "status": "open",
+      "owner": "全员",
+      "mitigation": "Permission.md 铁律"
+    },
+    {
+      "id": "R-006",
+      "topic": "GJP 会话缺 JWTModelToken",
+      "status": "open",
+      "owner": "Cursor",
+      "mitigation": "absorb 前检查 session"
+    },
+    {
+      "id": "R-007",
+      "topic": "Comfy Wan + oMLX 同载黑屏",
+      "status": "open",
+      "owner": "底座",
+      "mitigation": "勿叠载；见 OMLX_DUAL_FIX"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "DEC-0001",
+      "at": "2026-07-27",
+      "decision": "采用 ai-center/ 为 AI 组织接口；ChatGPT 任组织层",
+      "owner": "ChatGPT",
+      "reason": "老板不当传话筒；共享真相面",
+      "must_not_violate": [
+        "绕过 ai-center 用聊天当任务权威"
+      ]
+    },
+    {
+      "id": "DEC-0002",
+      "at": "2026-07-27",
+      "decision": "建立 AI Organization Runtime（JSON 给 AI，Markdown 给人）",
+      "owner": "ChatGPT",
+      "reason": "静态文档不足以支撑多 AI 自治开发",
+      "must_not_violate": [
+        "只改 md 不同步 runtime JSON",
+        "把业务码塞进 ai-center/"
+      ]
+    },
+    {
+      "id": "DEC-GJP-COPY",
+      "at": "2026-07-27",
+      "decision": "100% 复制管家婆交互与布局（无感切换）",
+      "owner": "Boss",
+      "reason": "降低培训成本；员工不用重新学位置",
+      "must_not_violate": [
+        "擅自发明不同菜单位置/开单流程",
+        "为“更好看”破坏对齐"
+      ]
+    },
+    {
+      "id": "DEC-SSOT-HANDBOOK",
+      "at": "2026-07-26",
+      "decision": "docs/泽众ERP技术手册系统逆向重构.md 为公司应用技术指南唯一 SSOT",
+      "owner": "Boss+Cursor",
+      "reason": "禁止平行总手册打架",
+      "must_not_violate": [
+        "另起总手册 v2",
+        "知识与手册冲突不回写"
+      ]
+    },
+    {
+      "id": "DEC-NO-FAKE-CUTOVER",
+      "at": "2026-07-27",
+      "decision": "replace_ready<100 禁止对外宣布正式停租",
+      "owner": "Boss",
+      "reason": "误停租是业务事故",
+      "must_not_violate": [
+        "对外宣称已停租",
+        "跳过真人试用周"
+      ]
+    }
+  ],
+  "lessons_top": [
+    {
+      "id": "L-001",
+      "topic": "overview",
+      "dont": "直接改 dashboard 里的 KPI 算法",
+      "do": "改 zezong/gjp_kpi.py::overview_kpi，再由 dashboard 调用",
+      "reason": "影响利润/成本/费用口径；概况≠列表合计",
+      "risk_stars": 4,
+      "refs": [
+        "docs/gjp-learning/OVERVIEW_KPI_SSOT.md",
+        "R-001"
+      ]
+    },
+    {
+      "id": "L-002",
+      "topic": "gjp_session",
+      "dont": "只存 jwtToken",
+      "do": "落盘 JWTModelToken（CDP sessionStorage.loginInfo）",
+      "reason": "否则 RetCode -1，吸收失败",
+      "risk_stars": 5,
+      "refs": [
+        "R-006"
+      ]
+    },
+    {
+      "id": "L-003",
+      "topic": "replace_ready",
+      "dont": "对外宣称停租 / replace_ready=100",
+      "do": "以 capability_audit + REPLACE_READY_GATE 为准；真人试用周过后再谈",
+      "reason": "误停租 = 业务事故",
+      "risk_stars": 5,
+      "refs": [
+        "R-002",
+        "docs/REPLACE_READY_GATE.md"
+      ]
+    },
+    {
+      "id": "L-004",
+      "topic": "ai_accounts",
+      "dont": "混用 Codex/Cursor/老板账号施工",
+      "do": "各自 agent-* / AI·* 登录",
+      "reason": "贡献失真、责任不清",
+      "risk_stars": 3,
+      "refs": [
+        "R-005"
+      ]
+    },
+    {
+      "id": "L-005",
+      "topic": "ai_org",
+      "dont": "把组织知识只写在聊天里",
+      "do": "回写 ai-center/knowledge + runtime JSON",
+      "reason": "多 AI 无法共享；会重复解释",
+      "risk_stars": 4,
+      "refs": [
+        "DEC-0001",
+        "DEC-0002"
+      ]
+    }
+  ],
+  "memory_daily": [
+    "成立 AI Organization Layer（TASK-CHATGPT-0001）",
+    "升级 Organization Runtime（TASK-CHATGPT-0002）：runtime JSON + Context Engine + Guard",
+    "ChatGPT = Architecture Brain；AI 启动先 `context` 不是 README",
+    "Lessons Learned / Decision Log / knowledge graph / dependency graph 上线",
+    "停租仍 50%；禁止伪停租宣称"
+  ],
+  "commands": {
+    "refresh": "PYTHONPATH=. python scripts/ai_center.py sync",
+    "board": "PYTHONPATH=. python scripts/ai_center.py board",
+    "context": "PYTHONPATH=. python scripts/ai_center.py context",
+    "impact": "PYTHONPATH=. python scripts/ai_center.py impact --of zezong/gjp_kpi.py",
+    "graph": "PYTHONPATH=. python scripts/ai_center.py graph --topic overview",
+    "guard": "PYTHONPATH=. python scripts/ai_center.py guard"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "page_id": "goods_allRoundImport",
+  "title": "导入工具",
+  "menu": "商品",
+  "packed_at": "2026-07-28 11:08",
+  "source_html": "catalog-minimal-stub",
+  "packaged_kind": "catalog-minimal",
+  "pipeline": "erp-clone-v1",
+  "route": "#/goods/allRoundImport"
+}

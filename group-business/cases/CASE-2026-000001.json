@@ -1,0 +1,25 @@
+{
+  "business_case_id": "CASE-2026-000001",
+  "title": "样例·重庆乾美连接器出货",
+  "customer_name": "重庆乾美",
+  "group_id": "grp_zezong",
+  "legal_entity_id": "le_zelian",
+  "status": "example",
+  "steps": [
+    {"step": "opportunity", "status": "done", "legal_entity_id": "le_zelian"},
+    {"step": "quote", "status": "done", "legal_entity_id": "le_zelian"},
+    {"step": "contract", "status": "done", "legal_entity_id": "le_zelian"},
+    {"step": "order", "status": "done", "legal_entity_id": "le_zelian"},
+    {"step": "delivery", "status": "done", "legal_entity_id": "le_zelian"},
+    {"step": "signoff", "status": "done", "legal_entity_id": "le_zelian"},
+    {"step": "invoice", "status": "pending", "legal_entity_id": "le_zelian"},
+    {"step": "payment", "status": "pending", "legal_entity_id": "le_zelian"}
+  ],
+  "four_flows": {
+    "contract": {"ok": true, "entity_id": "le_zelian", "ref": null},
+    "delivery": {"ok": true, "entity_id": "le_zelian", "ref": null},
+    "invoice": {"ok": false, "entity_id": "le_zelian", "ref": null, "gap": "待开票"},
+    "money": {"ok": false, "entity_id": "le_zelian", "ref": null, "gap": "待回款"}
+  },
+  "note": "契约样例，非生产数据"
+}

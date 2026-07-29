@@ -1,0 +1,10 @@
+{
+  "page_id": "dossier_subjectFiles_1",
+  "title": "结算账户",
+  "menu": "财务",
+  "packed_at": "2026-07-28 11:08",
+  "source_html": "catalog-minimal-stub",
+  "packaged_kind": "catalog-minimal",
+  "pipeline": "erp-clone-v1",
+  "route": "#/dossier/subjectFiles/1"
+}

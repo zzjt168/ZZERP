@@ -1,9 +1,14 @@
-# 泽众智管 ERP（ZZERP）
+# 泽众智管 · ZZERP
 
 **GitHub SSOT：** [zzjt168/ZZERP](https://github.com/zzjt168/ZZERP)
 
-公司智能工作台 + 进销存（对标管家婆 iShop）+ 合同盖章/扫描 + 人效薪酬等智管扩展。  
-**本仓库是代码权威源**：日常改代码 → 提交推送本库；本机运行目录与此同步。
+> **愿景**：Measurable AI Native ERP / AI Native Business OS。  
+> [`docs/VISION.md`](docs/VISION.md) · [`docs/PROJECT_RULE_001.md`](docs/PROJECT_RULE_001.md) · [`customer-zero/`](customer-zero/)  
+> **泽众是第一位客户（Customer Zero），而不是唯一客户。**  
+> **精力**：70% Customer Zero / 30% 产品+平台 · **Q3**：不依赖管家婆  
+
+**Replace**：`python scripts/ai_center.py replace` · 网页 `/ai` 默认 Replace  
+**集团**：[`group-business/`](group-business/) · `python scripts/ai_center.py group`  
 
 ---
 

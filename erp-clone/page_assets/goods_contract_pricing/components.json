@@ -1,0 +1,25 @@
+{
+  "layout": [
+    "search_bar",
+    "toolbar",
+    "main_table",
+    "pagination"
+  ],
+  "table_headers": [
+    "序号",
+    "名称",
+    "备注"
+  ],
+  "buttons": [
+    "导出",
+    "打印",
+    "新增",
+    "分享",
+    "刷新",
+    "收起",
+    "更多",
+    "筛选",
+    "编辑"
+  ],
+  "inferred_from": "catalog-minimal-stub"
+}

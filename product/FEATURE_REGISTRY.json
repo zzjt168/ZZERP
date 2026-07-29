@@ -1,0 +1,245 @@
+{
+  "updated_at": "2026-07-28",
+  "schema": "zzerp-feature-registry-v2",
+  "rule": "登记 edition/ai/plugin；核心功能必须挂 roi_card；卖的是 ROI 不是功能名",
+  "features": {
+    "inventory": {
+      "title": "库存",
+      "edition": "basic",
+      "ai": false,
+      "plugin": false,
+      "billable": false,
+      "entity": "inventory"
+    },
+    "purchase": {
+      "title": "进货",
+      "edition": "basic",
+      "ai": false,
+      "plugin": false,
+      "billable": false,
+      "entity": "purchase"
+    },
+    "sales": {
+      "title": "销售开单",
+      "edition": "basic",
+      "ai": false,
+      "plugin": false,
+      "billable": false,
+      "entity": "sales"
+    },
+    "overview": {
+      "title": "概况 KPI",
+      "edition": "basic",
+      "ai": false,
+      "plugin": false,
+      "billable": false,
+      "entity": "overview",
+      "business_value": "首页收入/成本/费用/利润对齐管家婆口径，减少口径争论",
+      "time_saved_per_day": "10min",
+      "manual_steps_removed": [
+        "对拍管家婆首页",
+        "解释列表合计≠卡片"
+      ],
+      "who_uses_it": [
+        "老板"
+      ],
+      "customer_value": "少吵口径；信任本地系统",
+      "roi_card": "customer-zero/roi/overview.json"
+    },
+    "ui_parity": {
+      "title": "管家婆无感 UI",
+      "edition": "basic",
+      "ai": false,
+      "plugin": false,
+      "billable": false,
+      "entity": "ui_parity",
+      "business_value": "员工不用重新学菜单位置，降低培训与抗拒",
+      "time_saved_per_day": "20min",
+      "manual_steps_removed": [
+        "培训新界面",
+        "找菜单求助"
+      ],
+      "who_uses_it": [
+        "全员开单岗"
+      ],
+      "customer_value": "停租成功率↑；培训成本↓",
+      "roi_card": "customer-zero/roi/ui_parity.json"
+    },
+    "gjp_sync": {
+      "title": "管家婆同步/吸收",
+      "edition": "professional",
+      "ai": false,
+      "plugin": false,
+      "billable": false,
+      "entity": "gjp_sync",
+      "business_value": "一键把单据灌进本地，减少人工导表",
+      "time_saved_per_day": "45min",
+      "manual_steps_removed": [
+        "手工导出 Excel",
+        "分段导入",
+        "对明细差错"
+      ],
+      "who_uses_it": [
+        "老板",
+        "Cursor/Codex（运维）"
+      ],
+      "customer_value": "迁移与双轨期核心降本；销售武器（Migration）的 Customer Zero 实证",
+      "roi_card": "customer-zero/roi/gjp_sync.json"
+    },
+    "migration.gjp": {
+      "title": "管家婆一键迁移",
+      "edition": "professional",
+      "ai": false,
+      "plugin": false,
+      "billable": true,
+      "entity": "gjp_sync",
+      "business_value": "一键把单据灌进本地，减少人工导表",
+      "time_saved_per_day": "45min",
+      "manual_steps_removed": [
+        "手工导出 Excel",
+        "分段导入",
+        "对明细差错"
+      ],
+      "who_uses_it": [
+        "老板",
+        "Cursor/Codex（运维）"
+      ],
+      "customer_value": "迁移与双轨期核心降本；销售武器（Migration）的 Customer Zero 实证",
+      "roi_card": "customer-zero/roi/gjp_sync.json"
+    },
+    "ai_org": {
+      "title": "AI 组织中枢",
+      "edition": "professional",
+      "ai": true,
+      "plugin": false,
+      "billable": false,
+      "entity": "ai_org",
+      "business_value": "改代码前自动说清影响面，减少错误上线与返工",
+      "time_saved_per_day": "35min",
+      "manual_steps_removed": [
+        "人工猜影响范围",
+        "漏测回归",
+        "跨人口头传话 Review"
+      ],
+      "who_uses_it": [
+        "Cursor",
+        "ChatGPT(CPO/CAO)",
+        "Codex"
+      ],
+      "customer_value": "交付更稳；未来可卖 AI Review SKU 的实证",
+      "roi_card": "customer-zero/roi/semantic_review.json"
+    },
+    "semantic_review": {
+      "title": "Semantic Review",
+      "edition": "professional",
+      "ai": true,
+      "plugin": false,
+      "billable": true,
+      "entity": "project_brain",
+      "business_value": "改代码前自动说清影响面，减少错误上线与返工",
+      "time_saved_per_day": "35min",
+      "manual_steps_removed": [
+        "人工猜影响范围",
+        "漏测回归",
+        "跨人口头传话 Review"
+      ],
+      "who_uses_it": [
+        "Cursor",
+        "ChatGPT(CPO/CAO)",
+        "Codex"
+      ],
+      "customer_value": "交付更稳；未来可卖 AI Review SKU 的实证",
+      "roi_card": "customer-zero/roi/semantic_review.json"
+    },
+    "brain": {
+      "title": "Project Brain",
+      "edition": "enterprise",
+      "ai": true,
+      "plugin": false,
+      "billable": true,
+      "entity": "project_brain",
+      "business_value": "改代码前自动说清影响面，减少错误上线与返工",
+      "time_saved_per_day": "35min",
+      "manual_steps_removed": [
+        "人工猜影响范围",
+        "漏测回归",
+        "跨人口头传话 Review"
+      ],
+      "who_uses_it": [
+        "Cursor",
+        "ChatGPT(CPO/CAO)",
+        "Codex"
+      ],
+      "customer_value": "交付更稳；未来可卖 AI Review SKU 的实证",
+      "roi_card": "customer-zero/roi/semantic_review.json"
+    },
+    "multi_tenant": {
+      "title": "多租户",
+      "edition": "enterprise",
+      "ai": false,
+      "plugin": false,
+      "billable": true,
+      "entity": "api",
+      "status": "planned"
+    },
+    "plugin_sdk": {
+      "title": "Plugin SDK",
+      "edition": "enterprise",
+      "ai": false,
+      "plugin": true,
+      "billable": true,
+      "status": "skeleton"
+    },
+    "marketplace": {
+      "title": "AI Marketplace",
+      "edition": "enterprise",
+      "ai": true,
+      "plugin": false,
+      "billable": true,
+      "status": "catalog"
+    },
+    "license_center": {
+      "title": "License Center",
+      "edition": "enterprise",
+      "ai": false,
+      "plugin": false,
+      "billable": true,
+      "status": "model"
+    },
+    "billing_engine": {
+      "title": "Billing Engine",
+      "edition": "enterprise",
+      "ai": false,
+      "plugin": false,
+      "billable": true,
+      "status": "model"
+    },
+    "ai_employees": {
+      "title": "AI Employees Layer",
+      "edition": "enterprise",
+      "ai": true,
+      "plugin": false,
+      "billable": true,
+      "entity": "ai_employees",
+      "status": "vision"
+    },
+    "group_business": {
+      "title": "集团经营 Multi Legal Entity",
+      "edition": "enterprise",
+      "ai": true,
+      "plugin": false,
+      "billable": true,
+      "entity": "sales",
+      "status": "contract",
+      "roi_card": "customer-zero/roi/group_business.json",
+      "business_value": "消灭备注当路由；开票主体自动对齐",
+      "time_saved_per_day": "40min",
+      "who_uses_it": [
+        "老板",
+        "开单员",
+        "财务"
+      ],
+      "customer_value": "业务走对；集团经营可卖点"
+    }
+  }
+}

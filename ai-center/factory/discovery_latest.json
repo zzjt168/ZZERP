@@ -1,0 +1,113 @@
+{
+  "updated_at": "2026-07-28 16:26",
+  "ollama": {
+    "up": true,
+    "note": "http_200",
+    "models": [
+      "deepseek-r1:32b",
+      "qwen2.5:14b",
+      "nomic-embed-text:latest",
+      "qwen2.5:32b"
+    ]
+  },
+  "omlx": {
+    "up": true,
+    "note": "auth_required"
+  },
+  "registry": {
+    "schema": "zzerp-model-registry-v1",
+    "updated_at": "2026-07-28",
+    "machine": "Mac Studio M3 Ultra 96GB",
+    "layers": {
+      "cloud_think": [
+        {
+          "id": "chatgpt",
+          "provider": "cloud",
+          "role": "产品架构Review决策",
+          "gpu": false
+        },
+        {
+          "id": "claude",
+          "provider": "cloud",
+          "role": "业务分析流程",
+          "gpu": false
+        },
+        {
+          "id": "gemini",
+          "provider": "cloud",
+          "role": "竞品研究",
+          "gpu": false
+        }
+      ],
+      "local_produce": [
+        {
+          "id": "omlx_main",
+          "provider": "omlx",
+          "endpoint": "http://127.0.0.1:8000",
+          "role": "主推理/Agent调度",
+          "lane": "L1",
+          "autoload": "manual_keep"
+        },
+        {
+          "id": "qwen_zh",
+          "provider": "ollama",
+          "models": [
+            "qwen2.5:14b",
+            "qwen2.5:32b"
+          ],
+          "role": "中文业务助手",
+          "lane": "L3_standby",
+          "autoload": false
+        },
+        {
+          "id": "deepseek_route",
+          "provider": "ollama|omlx",
+          "models": [
+            "deepseek-r1:14b"
+          ],
+          "role": "Routing/规则推理",
+          "lane": "L3_standby",
+          "autoload": false
+        },
+        {
+          "id": "nomic_embed",
+          "provider": "ollama",
+          "models": [
+            "nomic-embed-text"
+          ],
+          "role": "Embedding/RAG",
+          "lane": "L2",
+          "autoload": true
+        }
+      ],
+      "vision": [
+        {
+          "id": "comfyui",
+          "provider": "local",
+          "role": "图片/批处理",
+          "lane": "VISION",
+          "forbidden_with": [
+            "omlx_warm_wan"
+          ],
+          "status": "cold_lane"
+        },
+        {
+          "id": "ocr",
+          "provider": "local",
+          "role": "发票合同快递单",
+          "status": "planned"
+        },
+        {
+          "id": "pdf_parse",
+          "provider": "local",
+          "role": "合同报价结构化",
+          "status": "planned"
+        }
+      ]
+    },
+    "discovery": {
+      "ollama_tags": "http://127.0.0.1:11434/api/tags",
+      "omlx_models": "http://127.0.0.1:8000/v1/models"
+    }
+  }
+}

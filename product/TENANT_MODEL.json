@@ -1,0 +1,24 @@
+{
+  "updated_at": "2026-07-28",
+  "schema": "zzerp-tenant-model-v1",
+  "hierarchy": ["Tenant", "Company", "Department", "User", "AISeat"],
+  "tenants": [
+    {
+      "tenant_id": "ten_zezong",
+      "name": "泽众",
+      "role": "first_customer",
+      "companies": [
+        {
+          "company_id": "co_default",
+          "name": "海南润邦电子有限公司（当前账套）"
+        }
+      ]
+    }
+  ],
+  "isolation": {
+    "data": "per_tenant",
+    "ai_capabilities": "shared_standards",
+    "ai_customer_data": "never_shared_across_tenants"
+  },
+  "status": "model_first_impl_later"
+}

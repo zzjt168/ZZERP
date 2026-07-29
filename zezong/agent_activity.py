@@ -44,6 +44,28 @@ ARTIFACT_CATALOG: dict[str, list[dict[str, str]]] = {
             "area": "审计",
         },
     ],
+    "chatgpt": [
+        {
+            "rel": "docs/CHATGPT_ONBOARDING.md",
+            "title": "ChatGPT入职卡",
+            "area": "文档",
+        },
+        {
+            "rel": "ai-center/knowledge/INDEX.md",
+            "title": "AI组织知识库",
+            "area": "组织层",
+        },
+        {
+            "rel": "ai-center/BOARD.md",
+            "title": "AI Center看板",
+            "area": "组织层",
+        },
+        {
+            "rel": "docs/CHATGPT_BOSS_BRIEF_2026-07-27.md",
+            "title": "停租老板一页纸",
+            "area": "文档",
+        },
+    ],
 }
 
 # 应用日志目录：当日有 substantial 写入即算「在线干活」

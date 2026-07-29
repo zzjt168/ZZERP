@@ -1,0 +1,48 @@
+{
+  "updated_at": "2026-07-28",
+  "schema": "zzerp-ai-capability-registry-v1",
+  "rule": "客户可替换 AI 提供方；能力绑定 role，不绑定单一厂商账号",
+  "providers": {
+    "chatgpt": {
+      "role": "Chief Architecture Officer",
+      "replaceable": true,
+      "abilities": ["review", "brain", "risk", "decision", "vision", "constitution"]
+    },
+    "cursor": {
+      "role": "Implementation Engineer",
+      "replaceable": true,
+      "abilities": ["code", "absorb", "ui", "productization_impl"]
+    },
+    "codex": {
+      "role": "Verification Engineer",
+      "replaceable": true,
+      "abilities": ["test", "smoke", "fix", "regression"]
+    },
+    "claude": {
+      "role": "Research Analyst",
+      "replaceable": true,
+      "abilities": ["research", "longform"]
+    },
+    "marvis": {
+      "role": "Automation Operator",
+      "replaceable": true,
+      "abilities": ["browser", "screenshot", "cron"]
+    },
+    "qclaw": {
+      "role": "Crawler Operator",
+      "replaceable": true,
+      "abilities": ["crawl", "vps"]
+    }
+  },
+  "marketplace_bindings": {
+    "ai.review": ["review", "brain"],
+    "ai.ceo_assistant": ["decision", "risk", "vision"],
+    "ai.sales": ["sales_assist"],
+    "ai.purchasing": ["purchase_assist"]
+  },
+  "swap_protocol": [
+    "1. 在 License 中指定 provider",
+    "2. 能力仍从 abilities 解析",
+    "3. 业务代码禁止 if model==chatgpt 写死分支"
+  ]
+}

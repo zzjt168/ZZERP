@@ -640,6 +640,7 @@ class GoodsStore:
         only_enabled: bool = True,
         limit: int = 500,
         offset: int = 0,
+        search_fields: list[str] | None = None,
     ) -> dict[str, Any]:
         where_p = ["1=1"]
         args_p: list[Any] = []
@@ -685,11 +686,39 @@ class GoodsStore:
         if cat_clauses:
             where_p.append("(" + " OR ".join(cat_clauses) + ")")
         if q.strip():
-            where_p.append(
-                "(p.sku LIKE ? OR p.name LIKE ? OR IFNULL(p.barcode,'') LIKE ? OR IFNULL(p.mem_code,'') LIKE ?)"
-            )
+            fields = search_fields
+            if not fields:
+                try:
+                    from .erp_store import ErpStore
+                    from .os_settings import product_search_fields
+
+                    fields = product_search_fields(ErpStore(self.cfg))
+                except Exception:  # noqa: BLE001
+                    fields = []
+            field_map = {
+                "name": "p.name",
+                "code": "p.sku",
+                "barcode": "IFNULL(p.barcode,'')",
+                "mem": "IFNULL(p.mem_code,'')",
+                "spec": "IFNULL(p.spec,'')",
+                "model": "IFNULL(p.model,'')",
+                "brand": "IFNULL(p.brand,'')",
+                "supplier": "IFNULL(p.supplier,'')",
+                "spec_name": "IFNULL(p.spec,'')",
+                "length": "IFNULL(p.note,'')",  # 尺寸列未独立建档时降级扫备注
+                "width": "IFNULL(p.note,'')",
+                "height": "IFNULL(p.note,'')",
+                "weight": "IFNULL(p.note,'')",
+            }
+            use = [field_map[f] for f in fields if f in field_map]
+            if not use:
+                use = ["p.sku", "p.name", "IFNULL(p.barcode,'')", "IFNULL(p.mem_code,'')"]
+            # 去重保序
+            seen_f: set[str] = set()
+            use = [c for c in use if not (c in seen_f or seen_f.add(c))]
+            where_p.append("(" + " OR ".join([f"{c} LIKE ?" for c in use]) + ")")
             qq = f"%{q.strip()}%"
-            args_p.extend([qq, qq, qq, qq])
+            args_p.extend([qq] * len(use))
         sql_where_p = " AND ".join(where_p)
         with self._conn() as con:
             total = con.execute(
@@ -704,10 +733,10 @@ class GoodsStore:
             ).fetchone()["s"]
             rows = con.execute(
                 f"""SELECT p.id, p.sku, p.name, p.unit, p.cost, p.price, p.trade_price, p.barcode, p.category,
-                           p.supplier, p.is_stop,
+                           p.supplier, p.is_stop, p.goods_type,
                            COALESCE(p.stock_qty,
                              (SELECT SUM(i2.qty) FROM inventory i2 WHERE i2.product_id=p.id), 0) AS stock_qty,
-                           p.image, p.use_multi_unit, p.note, p.spec, p.brand, p.gjp_id
+                           p.image, p.use_multi_unit, p.note, p.spec, p.brand, p.model, p.gjp_id
                     FROM products p
                     WHERE {sql_where_p}
                     ORDER BY p.sku LIMIT ? OFFSET ?""",
@@ -751,7 +780,41 @@ class GoodsStore:
         name = str(data.get("name") or "").strip()
         if not sku or not name:
             raise ValueError("货号和品名必填")
+        barcode = str(data.get("barcode") or "").strip()
+        force_dup_name = bool(data.get("force_dup_name"))
+        force_dup_barcode = bool(data.get("force_dup_barcode"))
+        try:
+            from .erp_store import ErpStore
+            from .os_settings import dup_barcode_mode, dup_name_mode
+
+            erp = ErpStore(self.cfg)
+            n_mode = dup_name_mode(erp)
+            b_mode = dup_barcode_mode(erp)
+        except Exception:  # noqa: BLE001
+            n_mode, b_mode = "deny", "deny"
         with self._conn() as con:
+            if n_mode != "allow":
+                row = con.execute(
+                    "SELECT id, sku FROM products WHERE name=? AND id!=? LIMIT 1",
+                    (name, pid),
+                ).fetchone()
+                if row:
+                    tip = f"品名「{name}」已存在（货号 {row['sku']}）"
+                    if n_mode == "deny":
+                        raise ValueError(tip + "，基础设置不允许重复")
+                    if not force_dup_name:
+                        raise ValueError(f"NEED_CONFIRM:dup_name:{tip}，确认仍要保存？")
+            if barcode and b_mode != "allow":
+                row = con.execute(
+                    "SELECT id, sku FROM products WHERE IFNULL(barcode,'')=? AND id!=? LIMIT 1",
+                    (barcode, pid),
+                ).fetchone()
+                if row:
+                    tip = f"条码「{barcode}」已存在（货号 {row['sku']}）"
+                    if b_mode == "deny":
+                        raise ValueError(tip + "，基础设置不允许重复")
+                    if not force_dup_barcode:
+                        raise ValueError(f"NEED_CONFIRM:dup_barcode:{tip}，确认仍要保存？")
             if pid:
                 con.execute(
                     """UPDATE products SET sku=?, name=?, unit=?, barcode=?, mem_code=?, category=?,

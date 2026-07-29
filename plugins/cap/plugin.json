@@ -1,0 +1,9 @@
+{
+  "id": "cap",
+  "name": "Cap Industry",
+  "edition_min": "enterprise",
+  "status": "skeleton",
+  "hooks": [],
+  "entities": [],
+  "description": "帽子行业插件占位 · 禁止写死进 zezong 内核"
+}

@@ -1,0 +1,12 @@
+{
+  "feature_id": "sales_analysis",
+  "title": "销售分析",
+  "business_value": "老板一眼看清本期销货/毛利结构，少翻多张报表与 Excel",
+  "time_saved_per_day": "15min",
+  "manual_steps_removed": ["打开多张销售报表", "手工汇总热销", "来回切管家婆对拍"],
+  "who_uses_it": ["老板", "销售主管"],
+  "customer_value": "每天少点约 15 分钟；决策更快；停租后仍能看到经营结构",
+  "estimated_usd_per_day": 8,
+  "measurement": "manual_estimate_v1",
+  "updated_at": "2026-07-28"
+}

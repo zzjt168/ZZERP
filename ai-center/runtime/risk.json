@@ -1,0 +1,106 @@
+{
+  "updated_at": "2026-07-28 16:26",
+  "risks": [
+    {
+      "id": "R-001",
+      "topic": "overview_kpi 口径混用（概况≠列表）",
+      "status": "open",
+      "owner": "ChatGPT+Cursor",
+      "mitigation": "knowledge + OVERVIEW_KPI_SSOT；改 KPI 必 Review"
+    },
+    {
+      "id": "R-002",
+      "topic": "replace_ready&lt;100 误停租",
+      "status": "open",
+      "owner": "ChatGPT+老板",
+      "mitigation": "Cutover.md；禁止对外宣称 100"
+    },
+    {
+      "id": "R-003",
+      "topic": "ChatGPT 不能常驻监听",
+      "status": "accepted",
+      "owner": "Cursor",
+      "mitigation": "文件协议 ai-center；可选 git hook"
+    },
+    {
+      "id": "R-004",
+      "topic": "知识与手册打架",
+      "status": "open",
+      "owner": "ChatGPT",
+      "mitigation": "手册 SSOT；冲突回写"
+    },
+    {
+      "id": "R-005",
+      "topic": "AI 混用账号导致贡献失真",
+      "status": "open",
+      "owner": "全员",
+      "mitigation": "Permission.md 铁律"
+    },
+    {
+      "id": "R-006",
+      "topic": "GJP 会话缺 JWTModelToken",
+      "status": "open",
+      "owner": "Cursor",
+      "mitigation": "absorb 前检查 session"
+    },
+    {
+      "id": "R-007",
+      "topic": "Comfy Wan + oMLX 同载黑屏",
+      "status": "open",
+      "owner": "底座",
+      "mitigation": "勿叠载；见 OMLX_DUAL_FIX"
+    },
+    {
+      "id": "R-008",
+      "topic": "详情同步把已过账降成草稿",
+      "status": "mitigated",
+      "owner": "Codex/Cursor",
+      "mitigation": "禁止缺 StateText 时降级"
+    }
+  ],
+  "open": [
+    {
+      "id": "R-001",
+      "topic": "overview_kpi 口径混用（概况≠列表）",
+      "status": "open",
+      "owner": "ChatGPT+Cursor",
+      "mitigation": "knowledge + OVERVIEW_KPI_SSOT；改 KPI 必 Review"
+    },
+    {
+      "id": "R-002",
+      "topic": "replace_ready&lt;100 误停租",
+      "status": "open",
+      "owner": "ChatGPT+老板",
+      "mitigation": "Cutover.md；禁止对外宣称 100"
+    },
+    {
+      "id": "R-004",
+      "topic": "知识与手册打架",
+      "status": "open",
+      "owner": "ChatGPT",
+      "mitigation": "手册 SSOT；冲突回写"
+    },
+    {
+      "id": "R-005",
+      "topic": "AI 混用账号导致贡献失真",
+      "status": "open",
+      "owner": "全员",
+      "mitigation": "Permission.md 铁律"
+    },
+    {
+      "id": "R-006",
+      "topic": "GJP 会话缺 JWTModelToken",
+      "status": "open",
+      "owner": "Cursor",
+      "mitigation": "absorb 前检查 session"
+    },
+    {
+      "id": "R-007",
+      "topic": "Comfy Wan + oMLX 同载黑屏",
+      "status": "open",
+      "owner": "底座",
+      "mitigation": "勿叠载；见 OMLX_DUAL_FIX"
+    }
+  ],
+  "ssot": "ai-center/risk/RISK_REGISTER.md"
+}

@@ -1,0 +1,12 @@
+{
+  "feature_id": "semantic_review",
+  "title": "Semantic Review / AI Review",
+  "business_value": "改代码前自动说清影响面，减少错误上线与返工",
+  "time_saved_per_day": "35min",
+  "manual_steps_removed": ["人工猜影响范围", "漏测回归", "跨人口头传话 Review"],
+  "who_uses_it": ["Cursor", "ChatGPT(CPO/CAO)", "Codex"],
+  "customer_value": "交付更稳；未来可卖 AI Review SKU 的实证",
+  "estimated_usd_per_day": 20,
+  "measurement": "manual_estimate_v1",
+  "updated_at": "2026-07-28"
+}

@@ -1,0 +1,10 @@
+{
+  "page_id": "report_price-tracking_sell_import_history",
+  "title": "模板导入历史",
+  "menu": "销售",
+  "packed_at": "2026-07-28 11:08",
+  "source_html": "catalog-minimal-stub",
+  "packaged_kind": "catalog-minimal",
+  "pipeline": "erp-clone-v1",
+  "route": "#/report/price-tracking/sell/import/history"
+}

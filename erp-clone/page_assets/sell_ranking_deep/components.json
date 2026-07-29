@@ -1,0 +1,20 @@
+{
+  "layout": [
+    "search_bar",
+    "toolbar",
+    "main_table",
+    "pagination"
+  ],
+  "table_headers": [
+    "序号",
+    "名称",
+    "备注"
+  ],
+  "buttons": [
+    "查询",
+    "新增",
+    "导出",
+    "更多"
+  ],
+  "inferred_from": "catalog-minimal-stub"
+}

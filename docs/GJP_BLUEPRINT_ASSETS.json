@@ -1,0 +1,216 @@
+{
+  "source_root": "/Users/admin/.qclaw/workspace/gjp-blueprints",
+  "index": "/Users/admin/.qclaw/workspace/gjp-blueprints/index.html",
+  "note": "各页为 singlefile 全内联捕获：CSS/图片内嵌，无外部 CSS/JS 引用",
+  "pages": [
+    {
+      "name": "业务概况",
+      "html": "/Users/admin/.qclaw/workspace/gjp-blueprints/businessOverview.full.html",
+      "css": [
+        "/Users/admin/.qclaw/workspace/gjp-blueprints/businessOverview.full.html#inline<style>"
+      ],
+      "scripts": [],
+      "images": [
+        "(inline data:image × 95)"
+      ],
+      "fonts": [
+        "(inline @font-face × 5)"
+      ],
+      "targetRoute": "/ai 或侧栏概况",
+      "targetComponent": "panelOverview / refreshOverview",
+      "docType": "overview",
+      "bytes": 1244905,
+      "blueprintTitle": "iShop-概况"
+    },
+    {
+      "name": "工作台",
+      "html": "/Users/admin/.qclaw/workspace/gjp-blueprints/workSpace.full.html",
+      "css": [
+        "/Users/admin/.qclaw/workspace/gjp-blueprints/workSpace.full.html#inline<style>"
+      ],
+      "scripts": [],
+      "images": [
+        "(inline data:image × 102)"
+      ],
+      "fonts": [
+        "(inline @font-face × 5)"
+      ],
+      "targetRoute": "工作台",
+      "targetComponent": "panelHome",
+      "docType": "home",
+      "bytes": 1139770,
+      "blueprintTitle": "iShop-我的工作台"
+    },
+    {
+      "name": "商品列表",
+      "html": "/Users/admin/.qclaw/workspace/gjp-blueprints/goods_list.full.html",
+      "css": [
+        "/Users/admin/.qclaw/workspace/gjp-blueprints/goods_list.full.html#inline<style>"
+      ],
+      "scripts": [],
+      "images": [
+        "(inline data:image × 18)"
+      ],
+      "fonts": [
+        "(inline @font-face × 5)"
+      ],
+      "targetRoute": "商品信息",
+      "targetComponent": "panelGoods / loadGoods",
+      "docType": "goods",
+      "bytes": 942403,
+      "blueprintTitle": "iShop-商品信息"
+    },
+    {
+      "name": "销售订单",
+      "html": "/Users/admin/.qclaw/workspace/gjp-blueprints/sell_order_list.full.html",
+      "css": [
+        "/Users/admin/.qclaw/workspace/gjp-blueprints/sell_order_list.full.html#inline<style>"
+      ],
+      "scripts": [],
+      "images": [
+        "(inline data:image × 93)"
+      ],
+      "fonts": [
+        "(inline @font-face × 5)"
+      ],
+      "targetRoute": "销售订单列表",
+      "targetComponent": "panelDocs docsType=so",
+      "docType": "so",
+      "bytes": 1372889,
+      "blueprintTitle": "iShop-销售订单列表"
+    },
+    {
+      "name": "销售单",
+      "html": "/Users/admin/.qclaw/workspace/gjp-blueprints/sell_bill_list.full.html",
+      "css": [
+        "/Users/admin/.qclaw/workspace/gjp-blueprints/sell_bill_list.full.html#inline<style>"
+      ],
+      "scripts": [],
+      "images": [
+        "(inline data:image × 93)"
+      ],
+      "fonts": [
+        "(inline @font-face × 5)"
+      ],
+      "targetRoute": "销售单列表",
+      "targetComponent": "panelDocs docsType=outbound",
+      "docType": "outbound",
+      "bytes": 1425035,
+      "blueprintTitle": "iShop-销售单列表"
+    },
+    {
+      "name": "采购订单",
+      "html": "/Users/admin/.qclaw/workspace/gjp-blueprints/purchase_order_list.full.html",
+      "css": [
+        "/Users/admin/.qclaw/workspace/gjp-blueprints/purchase_order_list.full.html#inline<style>"
+      ],
+      "scripts": [],
+      "images": [
+        "(inline data:image × 88)"
+      ],
+      "fonts": [
+        "(inline @font-face × 5)"
+      ],
+      "targetRoute": "进货订单列表",
+      "targetComponent": "panelDocs docsType=po",
+      "docType": "po",
+      "bytes": 1356925,
+      "blueprintTitle": "iShop-进货订单列表"
+    },
+    {
+      "name": "采购单",
+      "html": "/Users/admin/.qclaw/workspace/gjp-blueprints/purchase_bill_list.full.html",
+      "css": [
+        "/Users/admin/.qclaw/workspace/gjp-blueprints/purchase_bill_list.full.html#inline<style>"
+      ],
+      "scripts": [],
+      "images": [
+        "(inline data:image × 87)"
+      ],
+      "fonts": [
+        "(inline @font-face × 5)"
+      ],
+      "targetRoute": "进货单列表",
+      "targetComponent": "panelDocs docsType=inbound",
+      "docType": "inbound",
+      "bytes": 1291034,
+      "blueprintTitle": "iShop-进货单列表"
+    },
+    {
+      "name": "收款单",
+      "html": "/Users/admin/.qclaw/workspace/gjp-blueprints/received_list.full.html",
+      "css": [
+        "/Users/admin/.qclaw/workspace/gjp-blueprints/received_list.full.html#inline<style>"
+      ],
+      "scripts": [],
+      "images": [
+        "(inline data:image × 87)"
+      ],
+      "fonts": [
+        "(inline @font-face × 5)"
+      ],
+      "targetRoute": "收款单列表",
+      "targetComponent": "panelDocs docsType=receipt",
+      "docType": "receipt",
+      "bytes": 1388666,
+      "blueprintTitle": "iShop-收款单列表"
+    },
+    {
+      "name": "付款单",
+      "html": "/Users/admin/.qclaw/workspace/gjp-blueprints/payment_list.full.html",
+      "css": [
+        "/Users/admin/.qclaw/workspace/gjp-blueprints/payment_list.full.html#inline<style>"
+      ],
+      "scripts": [],
+      "images": [
+        "(inline data:image × 84)"
+      ],
+      "fonts": [
+        "(inline @font-face × 5)"
+      ],
+      "targetRoute": "付款单列表",
+      "targetComponent": "panelDocs docsType=payment",
+      "docType": "payment",
+      "bytes": 1381294,
+      "blueprintTitle": "iShop-付款单列表"
+    },
+    {
+      "name": "销售分析",
+      "html": "/Users/admin/.qclaw/workspace/gjp-blueprints/sell_analysis_deep.full.html",
+      "css": [
+        "/Users/admin/.qclaw/workspace/gjp-blueprints/sell_analysis_deep.full.html#inline<style>"
+      ],
+      "scripts": [],
+      "images": [
+        "(inline data:image × 83)"
+      ],
+      "fonts": [
+        "(inline @font-face × 5)"
+      ],
+      "targetRoute": "销售分析",
+      "targetComponent": "panelReport analysis",
+      "docType": "sales_analysis",
+      "bytes": 1418365,
+      "blueprintTitle": "iShop-销售分析"
+    },
+    {
+      "name": "业务员业绩",
+      "html": "/Users/admin/.qclaw/workspace/gjp-blueprints/salesperson_performance_deep.full.html",
+      "css": [
+        "/Users/admin/.qclaw/workspace/gjp-blueprints/salesperson_performance_deep.full.html#inline<style>"
+      ],
+      "scripts": [],
+      "images": [
+        "(inline data:image × 78)"
+      ],
+      "fonts": [
+        "(inline @font-face × 5)"
+      ],
+      "targetRoute": "业务员业绩",
+      "targetComponent": "panelReport / biz-report operators",
+      "docType": "salesperson",
+      "bytes": 1336061,
+      "blueprintTitle": "iShop-业务员业绩分析"
+    }
+  ]
+}

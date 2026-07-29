@@ -1,0 +1,60 @@
+{
+  "ok": true,
+  "verdict": "pass",
+  "updated_at": "2026-07-28 00:12",
+  "files": [
+    "zezong/gjp_kpi.py"
+  ],
+  "fails": [],
+  "warns": [
+    {
+      "id": "AG-005",
+      "name": "改 KPI 必带 knowledge/risk 意识",
+      "msg": "改 gjp_kpi 时应同步 Review Object / 引用 L-001"
+    }
+  ],
+  "semantic": {
+    "boss_one_liner": "本次影响 9 个模块节点 · 风险 High · 建议勿急 Merge",
+    "risk": "High",
+    "modules_count": 9,
+    "entities": [
+      {
+        "slug": "ai_org",
+        "uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+        "label": "AI Organization / Runtime"
+      },
+      {
+        "slug": "overview",
+        "uuid": "c73074b7-ccd0-54e9-8068-c7d434258233",
+        "label": "概况"
+      },
+      {
+        "slug": "sales_analysis",
+        "uuid": "03f4f0fb-99a3-5428-9a8c-98833b212e04",
+        "label": "销售分析"
+      },
+      {
+        "slug": "ui_parity",
+        "uuid": "03dd313a-ffac-5a80-85f5-5b13d96966c4",
+        "label": "管家婆无感切换"
+      }
+    ],
+    "can_merge": true
+  },
+  "decisions_count": 6,
+  "review": {
+    "task": "GUARD",
+    "files": [
+      "zezong/gjp_kpi.py"
+    ],
+    "risk": [],
+    "impact": [
+      "AG-005"
+    ],
+    "need_tests": [
+      "cutover_smoke"
+    ],
+    "verdict": "pass",
+    "reviewer": "architecture-guard"
+  }
+}

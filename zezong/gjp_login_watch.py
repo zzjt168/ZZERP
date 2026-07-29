@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """看守：检测到管家婆网页登录后，自动灌空明细 + 探针退货。
 
+⚠️ 登录唯一入口：Cursor 右侧浏览器（防互挤下线）。
+不要再跑 gjp_chrome_cdp.sh 去扫码。本模块只从已有会话/CDP 读 token。
+
 用法：
-  bash scripts/gjp_chrome_cdp.sh
-  # 微信扫码登录后保持 Chrome 开着
+  # 先在 Cursor 右侧登录管家婆
   PYTHONPATH=. python -m zezong.gjp_login_watch --once   # 试一次
   PYTHONPATH=. python -m zezong.gjp_login_watch --loop   # 后台轮询
 """

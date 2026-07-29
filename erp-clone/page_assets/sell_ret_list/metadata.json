@@ -1,0 +1,10 @@
+{
+  "page_id": "sell_ret_list",
+  "title": "销售退货单列表",
+  "menu": "销售",
+  "packed_at": "2026-07-28 11:08",
+  "source_html": "catalog-minimal-stub",
+  "packaged_kind": "catalog-minimal",
+  "pipeline": "erp-clone-v1",
+  "route": "#/sell/ret/list"
+}

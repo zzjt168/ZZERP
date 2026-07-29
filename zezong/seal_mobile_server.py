@@ -148,8 +148,23 @@ class SealMobileHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         u = urlparse(self.path)
-        if u.path in {"/", "/index.html", "/web", "/web/"}:
+        if u.path in {"/", "/index.html", "/web", "/web/", "/ai", "/ai/", "/zh", "/zh/"}:
             self._html(load_index_html())
+            return
+        # PWA Service Worker：必须挂在站点根，scope=/
+        if u.path == "/sw.js":
+            path = STATIC_DIR / "sw.js"
+            if not path.is_file():
+                self._json(404, {"ok": False, "error": "sw missing"})
+                return
+            data = path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/javascript; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Service-Worker-Allowed", "/")
+            self.end_headers()
+            self.wfile.write(data)
             return
         # 单据分享只读页（无需登录 · 对齐管家婆 nwx share）
         if u.path.startswith("/share/"):

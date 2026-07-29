@@ -7,6 +7,10 @@
   GET  /api/erp/menu
   GET  /api/erp/warehouses
   GET  /api/erp/operators
+  POST /api/erp/operators            # upsert
+  POST /api/erp/operators/delete     {account}  # 所有权帐号委外审计不可删
+  POST /api/erp/operators/reset-password {account}
+  POST /api/erp/operators/enable     {account, enabled}
   GET  /api/erp/posts/{code}/permissions
   GET  /api/erp/salespeople?q=
   POST /api/erp/salespeople          {id?, code?, name, ...}
@@ -48,7 +52,7 @@ from __future__ import annotations
 from typing import Any
 
 from .erp_menu import company_name, find_item, menu_for_api
-from .erp_store import DOC_TYPES, ErpStore
+from .erp_store import DOC_TYPES, ErpStore, OrderHouseBlockError
 from .goods_store import GoodsStore
 
 
@@ -91,6 +95,14 @@ def handle_erp_get(
 ) -> dict[str, Any]:
     from .erp_rbac import require_perm
 
+    # AI Organization Center（只读 · 与业务解耦）
+    if path.startswith("/api/erp/ai-center"):
+        from .ai_center_api import handle_ai_center_get
+
+        out = handle_ai_center_get(path, query, user)
+        if out is not None:
+            return out
+
     if path == "/api/erp/menu":
         return menu_for_api(cfg, user=user)
 
@@ -116,30 +128,63 @@ def handle_erp_get(
         try:
             products = (_goods(cfg).list_products(q=q, limit=12, offset=0).get("rows") or [])[:12]
         except Exception:  # noqa: BLE001
-            products = [
-                p
-                for p in store.list_products()
-                if ql in str(p.get("sku") or "").lower() or ql in str(p.get("name") or "").lower()
-            ][:12]
+            products = []
         partners = [
-            p
-            for p in store.list_partners()
-            if ql in str(p.get("name") or "").lower()
-            or ql in str(p.get("phone") or "").lower()
-            or ql in str(p.get("contact") or "").lower()
+            r
+            for r in store.list_partners(None)
+            if ql in str(r.get("name") or "").lower()
+            or ql in str(r.get("phone") or "").lower()
         ][:12]
-        return {
-            "ok": True,
-            "q": q,
-            "docs": docs,
-            "products": products,
-            "partners": partners,
-            "user": user,
-        }
+        return {"ok": True, "q": q, "docs": docs, "products": products, "partners": partners, "user": user}
+
+    if path == "/api/erp/last-price":
+        store = _store(cfg)
+        try:
+            from .os_settings import bring_last_price_enabled
+
+            if not bring_last_price_enabled(store):
+                return {"ok": True, "enabled": False, "price": None, "note": "基础设置未启用「默认带入上次价格」"}
+            side = _q1(query, "side", "sell") or "sell"
+            partner_id = int(_q1(query, "partner_id", "0") or 0) or None
+            product_id = int(_q1(query, "product_id", "0") or 0) or None
+            data = store.last_trade_price(
+                doc_side=side,
+                partner_id=partner_id,
+                partner_name=_q1(query, "partner", "") or "",
+                product_id=product_id,
+                sku=_q1(query, "sku", "") or "",
+            )
+            if isinstance(data, dict):
+                data["enabled"] = True
+            return data
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/price-history":
+        store = _store(cfg)
+        try:
+            side = _q1(query, "side", "sell") or "sell"
+            partner_id = int(_q1(query, "partner_id", "0") or 0) or None
+            product_id = int(_q1(query, "product_id", "0") or 0) or None
+            limit = int(_q1(query, "limit", "8") or 8)
+            return store.trade_price_history(
+                doc_side=side,
+                partner_id=partner_id,
+                partner_name=_q1(query, "partner", "") or "",
+                product_id=product_id,
+                sku=_q1(query, "sku", "") or "",
+                limit=limit,
+            )
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
 
     if path == "/api/erp/low-stock":
-        rows = _store(cfg).low_stock_rows(limit=int(_q1(query, "limit", "50") or 50))
-        return {"ok": True, "rows": rows, "count": len(rows), "user": user}
+        limit = int(_q1(query, "limit", "50") or 50)
+        store = _store(cfg)
+        rows = store.low_stock_rows(limit=max(1, min(limit, 2000)))
+        # 总数不能被 limit 截断（首页横幅要对齐管家婆「有 N 个商品低于预警线」）
+        count = int(store._low_stock_count() or len(rows))
+        return {"ok": True, "rows": rows, "count": count, "threshold": 10, "user": user}
 
     if path == "/api/erp/overview":
         store = _store(cfg)
@@ -151,7 +196,7 @@ def handle_erp_get(
         if recent_period not in _PERIODS:
             recent_period = period
         lite = (_q1(query, "lite", "") or "").strip() in ("1", "true", "yes")
-        d = store.dashboard(period=period, lite=lite)
+        d = store.dashboard(period=period, lite=lite, user=user)
         revenue = float(d.get("sales_amt") or 0)
         sales_cost = float(d.get("sales_cost") or 0)
         expense_amt = float(d.get("expense_amt") or 0)
@@ -265,6 +310,35 @@ def handle_erp_get(
         data["user"] = user
         return data
 
+    if path == "/api/erp/price-track":
+        denied = require_perm(user, "erp.reports.view")
+        if denied:
+            return denied
+        store = _store(cfg)
+        data = store.price_track_list(
+            side=_q1(query, "side", "buy") or "buy",
+            partner=_q1(query, "partner", "") or "",
+            product=_q1(query, "product", "") or "",
+            page=int(_q1(query, "page", "1") or 1),
+            page_size=int(_q1(query, "page_size", "50") or 50),
+        )
+        data["user"] = user
+        return data
+
+    if path == "/api/erp/price-track/detail":
+        denied = require_perm(user, "erp.reports.view")
+        if denied:
+            return denied
+        data = _store(cfg).price_track_detail(
+            side=_q1(query, "side", "buy") or "buy",
+            partner=_q1(query, "partner", "") or "",
+            sku=_q1(query, "sku", "") or "",
+            product_name=_q1(query, "product_name", "") or "",
+            limit=int(_q1(query, "limit", "100") or 100),
+        )
+        data["user"] = user
+        return data
+
     if path == "/api/erp/finance-statements":
         denied = require_perm(user, "erp.finance.view")
         if denied:
@@ -314,6 +388,15 @@ def handle_erp_get(
         data["user"] = user
         return data
 
+    if path == "/api/erp/profit-analysis":
+        dim = _q1(query, "dim", "salesperson") or "salesperson"
+        period = _q1(query, "period", "month") or "month"
+        data = _store(cfg).profit_analysis(
+            dim, period=period, limit=int(_q1(query, "limit", "500") or 500)
+        )
+        data["user"] = user
+        return data
+
     if path == "/api/erp/partner-categories":
         from .partner_class_store import PartnerClassStore
 
@@ -338,8 +421,23 @@ def handle_erp_get(
         kind = _q1(query, "kind", "sales") or "sales"
         period = _q1(query, "period", "month") or "month"
         dim = _q1(query, "dim", "overview") or "overview"
-        data = _store(cfg).analysis_summary(kind, period=period, dim=dim)
+        warehouse = _q1(query, "warehouse", "") or ""
+        data = _store(cfg).analysis_summary(kind, period=period, dim=dim, warehouse=warehouse)
         return {"ok": True, **data, "user": user}
+
+    if path == "/api/erp/legal-entities":
+        from .group_business import load_entities, route_preview
+
+        ents = load_entities()
+        customer = _q1(query, "customer", "") or ""
+        preview = route_preview(customer) if customer else None
+        return {
+            "ok": True,
+            "group": ents.get("group"),
+            "rows": ents.get("legal_entities") or [],
+            "route_preview": preview,
+            "user": user,
+        }
 
     if path == "/api/erp/sales-report":
         kind = _q1(query, "kind", "daily") or "daily"
@@ -347,7 +445,41 @@ def handle_erp_get(
         limit = int(_q1(query, "limit", "500") or 500)
         biz_type = _q1(query, "biz_type", "") or ""
         granularity = _q1(query, "granularity", "day") or "day"
-        data = _store(cfg).sales_report(kind, period=period, limit=limit, biz_type=biz_type, granularity=granularity)
+        rank_dim = _q1(query, "rank_dim", "product") or "product"
+        order_by = _q1(query, "order_by", "amt") or "amt"
+        data = _store(cfg).sales_report(
+            kind,
+            period=period,
+            limit=limit,
+            biz_type=biz_type,
+            granularity=granularity,
+            rank_dim=rank_dim,
+            order_by=order_by,
+        )
+        data["user"] = user
+        return data
+
+    if path == "/api/erp/purchase-report":
+        kind = _q1(query, "kind", "daily") or "daily"
+        period = _q1(query, "period", "month") or "month"
+        limit = int(_q1(query, "limit", "500") or 500)
+        granularity = _q1(query, "granularity", "day") or "day"
+        data = _store(cfg).purchase_report(kind, period=period, limit=limit, granularity=granularity)
+        data["user"] = user
+        return data
+
+    if path == "/api/erp/flow-stats":
+        dtype = _q1(query, "type", "inbound") or "inbound"
+        dim = _q1(query, "dim", "product") or "product"
+        period = _q1(query, "period", "month") or "month"
+        tag = _q1(query, "tag", "") or ""
+        data = _store(cfg).flow_stats(
+            dtype,
+            dim=dim,
+            period=period,
+            tag=tag,
+            limit=int(_q1(query, "limit", "500") or 500),
+        )
         data["user"] = user
         return data
 
@@ -394,6 +526,42 @@ def handle_erp_get(
         return {"ok": True, "type": dtype or "all", "status": status or "all", "label": label, "rows": rows, "user": user}
 
     if path.startswith("/api/erp/docs/"):
+        parts = [p for p in path.strip("/").split("/") if p]
+        # parts: api / erp / docs / {id} / [action] / ...
+        if len(parts) >= 4 and parts[3].isdigit():
+            doc_id = int(parts[3])
+            action = parts[4] if len(parts) >= 5 else ""
+            if action == "attach":
+                try:
+                    file_id = parts[5] if len(parts) >= 6 else ""
+                    return _store(cfg).read_document_attachment(doc_id, file_id)
+                except KeyError as e:
+                    return {"ok": False, "error": str(e)}
+                except FileNotFoundError as e:
+                    return {"ok": False, "error": str(e)}
+                except Exception as e:  # noqa: BLE001
+                    return {"ok": False, "error": str(e)}
+            if action == "links":
+                try:
+                    return _store(cfg).doc_link_query(doc_id)
+                except KeyError as e:
+                    return {"ok": False, "error": str(e)}
+                except Exception as e:  # noqa: BLE001
+                    return {"ok": False, "error": str(e)}
+            if action in {"oplog", "op-log", "ops"}:
+                try:
+                    return _store(cfg).doc_operation_log(doc_id)
+                except KeyError as e:
+                    return {"ok": False, "error": str(e)}
+                except Exception as e:  # noqa: BLE001
+                    return {"ok": False, "error": str(e)}
+            if not action:
+                try:
+                    doc = _store(cfg).get_document(doc_id)
+                    return {"ok": True, "doc": doc, "user": user}
+                except KeyError as e:
+                    return {"ok": False, "error": str(e)}
+        # 兼容旧写法 /api/erp/docs/{id}
         raw_id = path.rsplit("/", 1)[-1]
         if raw_id.isdigit():
             try:
@@ -402,14 +570,36 @@ def handle_erp_get(
             except KeyError as e:
                 return {"ok": False, "error": str(e)}
 
+    if path == "/api/erp/sku-stock":
+        store = _store(cfg)
+        try:
+            return store.sku_stock_snapshot(
+                _q1(query, "sku", "") or "",
+                warehouse=_q1(query, "warehouse", "") or "",
+            )
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/partner-hint":
+        store = _store(cfg)
+        try:
+            return store.partner_open_hint(
+                _q1(query, "name", "") or _q1(query, "partner", "") or "",
+                kind=_q1(query, "kind", "customer") or "customer",
+            )
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
     if path == "/api/erp/inventory":
         rows = _store(cfg).inventory_rows()
-        q = _q1(query, "q").strip().lower()
+        q = (_q1(query, "q") or "").strip().lower()
         if q:
             rows = [
                 r
                 for r in rows
-                if q in str(r.get("sku") or "").lower() or q in str(r.get("name") or "").lower()
+                if q in str(r.get("sku") or "").lower()
+                or q in str(r.get("name") or "").lower()
+                or q in str(r.get("warehouse") or "").lower()
             ]
         return {"ok": True, "rows": rows, "user": user}
 
@@ -626,6 +816,12 @@ def handle_erp_get(
         )
         return {"ok": True, "settings": data if isinstance(data, dict) else {}, "user": user}
 
+    if path == "/api/erp/settings/os":
+        from .os_settings import load_os_settings
+
+        data = load_os_settings(_store(cfg))
+        return {"ok": True, "settings": data, "user": user}
+
     if path == "/api/erp/addon":
         from .addon_store import AddonStore, MENU_TO_KIND
 
@@ -704,6 +900,20 @@ def handle_erp_post(
             )
         except ValueError as e:
             return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/price-track/hide":
+        denied = require_perm(user, "erp.reports.view")
+        if denied:
+            return denied
+        keys = body.get("keys") if isinstance(body.get("keys"), list) else []
+        hide = bool(body.get("hide", True))
+        data = store.price_track_hide(
+            side=str(body.get("side") or "buy"),
+            keys=keys,
+            hide=hide,
+        )
+        data["user"] = user
+        return data
 
     if path == "/api/erp/opening/import":
         from .erp_rbac import has_perm
@@ -809,6 +1019,11 @@ def handle_erp_post(
                 remark=note,
                 created_by=user,
                 total_amt_override=amt,
+                legal_entity_id=str(body.get("legal_entity_id") or ""),
+                business_case_id=str(body.get("business_case_id") or ""),
+                logistics_name=str(body.get("logistics_name") or ""),
+                waybill_no=str(body.get("waybill_no") or body.get("logistics_no") or ""),
+                salesperson=str(body.get("salesperson") or body.get("salesman") or ""),
             )
         else:
             lines_in = body.get("lines") or []
@@ -825,6 +1040,11 @@ def handle_erp_post(
                         "price": float(ln.get("price") or 0),
                         "unit": str(ln.get("unit") or "").strip() or "PCS",
                         "warehouse": str(ln.get("warehouse") or "").strip(),
+                        "note": str(ln.get("note") or ln.get("remark") or "").strip(),
+                        "is_gift": 1 if ln.get("is_gift") in (1, True, "1", "true", "True", "是", "Y", "y") else 0,
+                        "discount": float(ln.get("discount") if ln.get("discount") is not None else 1),
+                        "discount_price": ln.get("discount_price"),
+                        "amount": ln.get("amount"),
                     }
                 )
             if not lines:
@@ -837,6 +1057,22 @@ def handle_erp_post(
                 remark=note,
                 created_by=user,
                 lines=lines,
+                legal_entity_id=str(body.get("legal_entity_id") or ""),
+                business_case_id=str(body.get("business_case_id") or ""),
+                logistics_name=str(body.get("logistics_name") or ""),
+                waybill_no=str(body.get("waybill_no") or body.get("logistics_no") or ""),
+                salesperson=str(body.get("salesperson") or body.get("salesman") or ""),
+                discount_amt=float(body.get("discount_amt") or body.get("discount") or 0),
+                due_date=str(body.get("due_date") or body.get("pay_due_date") or ""),
+                settle_account=str(
+                    body.get("settle_account") or body.get("account") or body.get("pay_account") or ""
+                ),
+                discount_alloc=str(body.get("discount_alloc") or body.get("preferential_alloc") or ""),
+                doc_date=str(body.get("doc_date") or "").strip()[:10] or None,
+                paid_amt=float(body.get("paid_amt") or body.get("receipt_amt") or 0),
+                pay_date=str(body.get("pay_date") or body.get("receipt_date") or ""),
+                fee_total=float(body.get("fee_total") or body.get("fee") or 0),
+                delivery_date=str(body.get("delivery_date") or body.get("deliver_date") or ""),
             )
         return {"ok": True, "doc": doc}
 
@@ -882,6 +1118,10 @@ def handle_erp_post(
                             "unit": str(ln.get("unit") or "").strip() or "PCS",
                             "warehouse": str(ln.get("warehouse") or "").strip(),
                             "note": str(ln.get("note") or ""),
+                            "is_gift": 1 if ln.get("is_gift") in (1, True, "1", "true", "True", "是", "Y", "y") else 0,
+                            "discount": float(ln.get("discount") if ln.get("discount") is not None else 1),
+                            "discount_price": ln.get("discount_price"),
+                            "amount": ln.get("amount"),
                         }
                     )
             doc = store.update_draft_document(
@@ -894,8 +1134,149 @@ def handle_erp_post(
                 lines=lines_arg,
                 total_amt_override=amt_override,
                 user=user,
+                logistics_name=str(body["logistics_name"]) if "logistics_name" in body else None,
+                waybill_no=(
+                    str(body["waybill_no"])
+                    if "waybill_no" in body
+                    else (str(body["logistics_no"]) if "logistics_no" in body else None)
+                ),
+            )
+            if "discount_amt" in body or "discount" in body:
+                try:
+                    disc = float(body.get("discount_amt") if body.get("discount_amt") is not None else body.get("discount") or 0)
+                    with store._conn() as con:
+                        con.execute("UPDATE documents SET discount_amt=? WHERE id=?", (max(0.0, disc), doc_id))
+                    doc = store.get_document(doc_id)
+                except Exception:  # noqa: BLE001
+                    pass
+            if "due_date" in body or "pay_due_date" in body:
+                try:
+                    due = str(body.get("due_date") or body.get("pay_due_date") or "").strip()[:10]
+                    with store._conn() as con:
+                        con.execute("UPDATE documents SET due_date=? WHERE id=?", (due or None, doc_id))
+                    doc = store.get_document(doc_id)
+                except Exception:  # noqa: BLE001
+                    pass
+            if "settle_account" in body or "account" in body or "pay_account" in body:
+                try:
+                    acct = str(
+                        body.get("settle_account") or body.get("account") or body.get("pay_account") or ""
+                    ).strip()
+                    with store._conn() as con:
+                        con.execute("UPDATE documents SET settle_account=? WHERE id=?", (acct or None, doc_id))
+                    doc = store.get_document(doc_id)
+                except Exception:  # noqa: BLE001
+                    pass
+            if "discount_alloc" in body or "preferential_alloc" in body:
+                try:
+                    alloc = str(body.get("discount_alloc") or body.get("preferential_alloc") or "").strip().lower()
+                    if alloc in {"to_product", "product", "line", "分摊到商品"}:
+                        alloc = "to_product"
+                    else:
+                        alloc = "none"
+                    with store._conn() as con:
+                        con.execute("UPDATE documents SET discount_alloc=? WHERE id=?", (alloc, doc_id))
+                    doc = store.get_document(doc_id)
+                except Exception:  # noqa: BLE001
+                    pass
+            if "paid_amt" in body or "receipt_amt" in body or "pay_date" in body or "receipt_date" in body:
+                try:
+                    paid = float(
+                        body.get("paid_amt") if body.get("paid_amt") is not None else body.get("receipt_amt") or 0
+                    )
+                    pay_d = str(body.get("pay_date") or body.get("receipt_date") or "").strip()[:10]
+                    with store._conn() as con:
+                        con.execute(
+                            "UPDATE documents SET paid_amt=?, pay_date=? WHERE id=?",
+                            (max(0.0, paid), pay_d or None, doc_id),
+                        )
+                    doc = store.get_document(doc_id)
+                except Exception:  # noqa: BLE001
+                    pass
+            if "fee_total" in body or "fee" in body:
+                try:
+                    fee = float(body.get("fee_total") if body.get("fee_total") is not None else body.get("fee") or 0)
+                    with store._conn() as con:
+                        con.execute("UPDATE documents SET fee_total=? WHERE id=?", (max(0.0, fee), doc_id))
+                    doc = store.get_document(doc_id)
+                except Exception:  # noqa: BLE001
+                    pass
+            if "delivery_date" in body or "deliver_date" in body:
+                try:
+                    ddv = str(body.get("delivery_date") or body.get("deliver_date") or "").strip()[:10]
+                    with store._conn() as con:
+                        con.execute("UPDATE documents SET delivery_date=? WHERE id=?", (ddv or None, doc_id))
+                    doc = store.get_document(doc_id)
+                except Exception:  # noqa: BLE001
+                    pass
+            return {"ok": True, "doc": doc}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/docs/shipping":
+        from .erp_rbac import require_doc_write
+
+        try:
+            doc_id = int(body.get("id") or 0)
+            existing = store.get_document(doc_id)
+            denied = require_doc_write(user, str(existing.get("doc_type") or ""))
+            if denied:
+                return denied
+            ship_body = body.get("shipping") if isinstance(body.get("shipping"), dict) else None
+            doc = store.update_document_shipping(
+                doc_id,
+                logistics_name=str(body["logistics_name"]) if "logistics_name" in body else None,
+                waybill_no=(
+                    str(body["waybill_no"])
+                    if "waybill_no" in body
+                    else (str(body["logistics_no"]) if "logistics_no" in body else None)
+                ),
+                shipping=ship_body,
+                user=user,
             )
             return {"ok": True, "doc": doc}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/docs/attach":
+        from .erp_rbac import require_doc_write
+
+        try:
+            doc_id = int(body.get("id") or 0)
+            existing = store.get_document(doc_id)
+            denied = require_doc_write(user, str(existing.get("doc_type") or ""))
+            if denied:
+                return denied
+            doc = store.add_document_attachment(
+                doc_id,
+                name=str(body.get("name") or "附件"),
+                content_b64=str(body.get("content_b64") or body.get("data") or ""),
+                mime=str(body.get("mime") or ""),
+                user=user,
+                kind=str(body.get("kind") or body.get("flow") or "other"),
+            )
+            return {
+                "ok": True,
+                "doc": doc,
+                "attachments": doc.get("attachments") or [],
+                "four_flow": doc.get("four_flow") or {},
+            }
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/docs/attach/delete":
+        from .erp_rbac import require_doc_write
+
+        try:
+            doc_id = int(body.get("id") or 0)
+            existing = store.get_document(doc_id)
+            denied = require_doc_write(user, str(existing.get("doc_type") or ""))
+            if denied:
+                return denied
+            doc = store.remove_document_attachment(
+                doc_id, str(body.get("file_id") or body.get("attach_id") or ""), user=user
+            )
+            return {"ok": True, "doc": doc, "attachments": doc.get("attachments") or []}
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": str(e)}
 
@@ -906,7 +1287,13 @@ def handle_erp_post(
             denied = require_doc_write(user, str(existing.get("doc_type") or ""))
             if denied:
                 return denied
-            doc = store.confirm_document(doc_id, user=user)
+            doc = store.confirm_document(
+                doc_id,
+                user=user,
+                force_negative_stock=bool(body.get("force_negative_stock")),
+                force_zero_amount=bool(body.get("force_zero_amount")),
+                force_below_cost=bool(body.get("force_below_cost")),
+            )
             try:
                 from .webhook import emit_event
 
@@ -937,6 +1324,11 @@ def handle_erp_post(
                 pass
             return {"ok": True, "doc": doc}
         except Exception as e:  # noqa: BLE001
+            from .os_settings import parse_need_confirm
+
+            nc = parse_need_confirm(e)
+            if nc:
+                return {"ok": False, "need_confirm": nc[0], "error": nc[1]}
             return {"ok": False, "error": str(e)}
 
     if path == "/api/erp/docs/void":
@@ -1076,6 +1468,16 @@ def handle_erp_post(
                 return denied
             doc = store.recall_order(doc_id, user=user)
             return {"ok": True, "doc": doc}
+        except OrderHouseBlockError as e:
+            return {
+                "ok": False,
+                "error": str(e),
+                "code": "ORDER_HAS_CHILD_BILLS",
+                "action": e.action,
+                "order_no": e.order_no,
+                "order_type": e.order_type,
+                "children": e.children,
+            }
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": str(e)}
 
@@ -1155,6 +1557,16 @@ def handle_erp_post(
                 return denied
             result = store.force_delete_document(doc_id, user=user)
             return {"ok": True, **result}
+        except OrderHouseBlockError as e:
+            return {
+                "ok": False,
+                "error": str(e),
+                "code": "ORDER_HAS_CHILD_BILLS",
+                "action": e.action,
+                "order_no": e.order_no,
+                "order_type": e.order_type,
+                "children": e.children,
+            }
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": str(e)}
 
@@ -1379,6 +1791,11 @@ def handle_erp_post(
             product = _goods(cfg).save_product(body if isinstance(body, dict) else {})
             return {"ok": True, "product": product, "user": user}
         except (ValueError, KeyError) as e:
+            from .os_settings import parse_need_confirm
+
+            nc = parse_need_confirm(e)
+            if nc:
+                return {"ok": False, "need_confirm": nc[0], "error": nc[1]}
             return {"ok": False, "error": str(e)}
 
     if path == "/api/erp/products/delete":
@@ -1452,6 +1869,16 @@ def handle_erp_post(
         )
         cur["note"] = str(body.get("note") if body.get("note") is not None else cur.get("note") or "")
         saved = store.set_setting("return_rate", cur)
+        return {"ok": True, "settings": saved, "user": user}
+
+    if path == "/api/erp/settings/os":
+        from .erp_rbac import has_perm
+        from .os_settings import save_os_settings
+
+        if not (has_perm(user, "erp.operators") or has_perm(user, "erp.archives.write")):
+            return {"ok": False, "error": "无基础设置保存权限", "need": "erp.operators"}
+        patch = body.get("settings") if isinstance(body.get("settings"), dict) else body
+        saved = save_os_settings(store, patch if isinstance(patch, dict) else {}, actor=user)
         return {"ok": True, "settings": saved, "user": user}
 
     if path == "/api/erp/addon":
@@ -1620,6 +2047,44 @@ def handle_erp_post(
             )
             return {"ok": True, "operator": row, "user": user}
         except (ValueError, KeyError) as e:
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/operators/delete":
+        from .erp_rbac import require_perm
+        from .operators_store import OperatorsStore
+
+        denied = require_perm(user, "erp.operators")
+        if denied:
+            return denied
+        try:
+            row = OperatorsStore(store).delete(str(body.get("account") or ""), actor=user)
+            return {"ok": True, "operator": row, "deleted": True, "user": user}
+        except (ValueError, KeyError) as e:
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/operators/reset-password":
+        from .auth_passwords import reset_password_to_default
+        from .erp_rbac import require_perm
+        from .operators_store import OperatorsStore
+
+        denied = require_perm(user, "erp.operators")
+        if denied:
+            return denied
+        acc = str(body.get("account") or "").strip()
+        op = OperatorsStore(store).get_by_account(acc)
+        if not op:
+            return {"ok": False, "error": f"操作员不存在: {acc}"}
+        try:
+            plain = reset_password_to_default(str(op.get("name") or ""), cfg)
+            return {
+                "ok": True,
+                "account": acc,
+                "name": op.get("name"),
+                "password": plain,
+                "hint": "已重置为默认口令；请通知本人登录后尽快修改",
+                "user": user,
+            }
+        except Exception as e:
             return {"ok": False, "error": str(e)}
 
     if path == "/api/erp/salespeople":

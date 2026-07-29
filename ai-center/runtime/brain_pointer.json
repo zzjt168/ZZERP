@@ -1,0 +1,5 @@
+{
+  "read": "ai-center/brain/brain.json",
+  "cli": "PYTHONPATH=. python scripts/ai_center.py brain",
+  "updated_at": "2026-07-28 16:26"
+}

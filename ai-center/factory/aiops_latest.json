@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "schema": "zzerp-aiops-metrics-v1",
+  "updated_at": "2026-07-28 16:26",
+  "availability_pct": 100.0,
+  "utilization_pct": 80.0,
+  "latency_ms_ollama_tags": 1.8,
+  "customer_zero_support_pct": 68.7,
+  "honest": "v1 探针估算；完整请求级延迟/Token 成本待 Benchmark 工位补齐",
+  "boss_one_liner": "可用率 100.0% · 利用率 80.0% · 延迟 1.8ms · CZ支撑 68.7%"
+}

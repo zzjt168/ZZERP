@@ -1,0 +1,137 @@
+{
+  "ok": true,
+  "updated_at": "2026-07-28 16:26",
+  "schema": "zzerp-group-business-v1",
+  "model": "multi_legal_entity",
+  "not": "multi_tenant_isolation",
+  "slogan": "管业务走没走对，不是只管账记没记对",
+  "group": {
+    "group_id": "grp_zezong",
+    "name": "泽众集团（老板主体）",
+    "customer_zero": true,
+    "note": "一个老板，多法人，多资金主体；业务对象可共享"
+  },
+  "legal_entity_count": 5,
+  "legal_entities": [
+    {
+      "entity_id": "le_zezong",
+      "short_name": "泽众",
+      "full_name": "泽众（贸易主体·待核法定全称）",
+      "kind": "trade",
+      "roles": [
+        "sales",
+        "invoice",
+        "contract"
+      ],
+      "status": "active",
+      "banks": [],
+      "aliases": [
+        "泽众",
+        "zezong"
+      ]
+    },
+    {
+      "entity_id": "le_zelian",
+      "short_name": "泽连",
+      "full_name": "泽连（贸易主体·待核法定全称）",
+      "kind": "trade",
+      "roles": [
+        "sales",
+        "invoice",
+        "contract",
+        "ship"
+      ],
+      "status": "active",
+      "banks": [],
+      "aliases": [
+        "泽连",
+        "zelian"
+      ]
+    },
+    {
+      "entity_id": "le_gangyuan",
+      "short_name": "港源",
+      "full_name": "港源（工厂主体·待核法定全称）",
+      "kind": "factory",
+      "roles": [
+        "produce",
+        "ship"
+      ],
+      "status": "active",
+      "banks": [],
+      "aliases": [
+        "港源",
+        "gangyuan"
+      ]
+    },
+    {
+      "entity_id": "le_hk",
+      "short_name": "香港公司",
+      "full_name": "香港主体（待核）",
+      "kind": "overseas",
+      "roles": [
+        "trade",
+        "invoice"
+      ],
+      "status": "planned",
+      "banks": [],
+      "aliases": [
+        "香港",
+        "HK"
+      ]
+    },
+    {
+      "entity_id": "le_pack",
+      "short_name": "包装公司",
+      "full_name": "包装主体（待核）",
+      "kind": "packaging",
+      "roles": [
+        "produce",
+        "service"
+      ],
+      "status": "planned",
+      "banks": [],
+      "aliases": [
+        "包装"
+      ]
+    }
+  ],
+  "boss_home": {
+    "cases_running": 1,
+    "pending_invoice": 1,
+    "pending_payment": 1,
+    "exceptions_open": 1,
+    "ai_suggestions": 1
+  },
+  "exceptions_open": [
+    {
+      "exception_id": "EX-2026-0001",
+      "business_case_id": "CASE-2026-000001",
+      "code": "E-FLOW-GAP",
+      "severity": "medium",
+      "title": "待开票",
+      "detail": "重庆乾美样例：交付完成，发票流未关闭",
+      "legal_entity_id": "le_zelian",
+      "ai_suggestion": "按泽连主体开票；勿改泽众",
+      "status": "open",
+      "created_at": "2026-07-28"
+    }
+  ],
+  "cases": [
+    {
+      "id": "CASE-2026-000001",
+      "title": "样例·重庆乾美连接器出货",
+      "entity": "le_zelian"
+    }
+  ],
+  "paths": {
+    "readme": "group-business/README.md",
+    "entities": "group-business/LEGAL_ENTITIES.json",
+    "routing": "group-business/ENTITY_ROUTING.md",
+    "case": "group-business/BUSINESS_CASE.md",
+    "four_flows": "group-business/FOUR_FLOWS.md",
+    "exceptions": "group-business/EXCEPTION_CENTER.md",
+    "boss_home": "group-business/BOSS_HOME_GROUP.md"
+  },
+  "constitution_article": 13
+}

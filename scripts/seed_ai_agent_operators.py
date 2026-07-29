@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""为公司应用（泽众智管）批量开通本机 AI 管理员账号。
+"""为公司应用（泽众智管）批量开通本机 AI · IT 部账号。
 
 用法：
   cd /Users/admin/AI_Workspace/zezong-zhiguan
   source .venv/bin/activate
   PYTHONPATH=. python scripts/seed_ai_agent_operators.py
 
-账号出现在「操作员」里；单据 created_by / 施工日志用「AI·xxx」真名。
+账号出现在「操作员 → 岗位：IT部」；单据 created_by / 施工日志用「AI·xxx」真名。
 初始密码写入资料库 `_系统/zezong_ai_agents.local.txt`（勿提交 git）。
 """
 from __future__ import annotations
@@ -25,73 +25,97 @@ from zezong.auth_passwords import set_password  # noqa: E402
 from zezong.config import load_config  # noqa: E402
 from zezong.operators_store import OperatorsStore  # noqa: E402
 
-# 口径：本机 AI = 公司 IT 部；Cursor 总指挥，其余协助。岗位一律老板/owner，正规后再收权。
+# 口径：本机 AI = 公司 IT 部；Cursor 总指挥，其余协助。岗位码 it（非所有权）。
 AGENTS: list[dict[str, str]] = [
     {
         "account": "agent-cursor",
         "name": "AI·Cursor",
-        "role_post": "owner",
+        "role_post": "it",
         "remark": "IT总指挥 · 代码/吸收/手册/分派",
-    },
-    {
-        "account": "agent-openclaw",
-        "name": "AI·OpenClaw",
-        "role_post": "owner",
-        "remark": "IT协助 · 本机自动化/收件箱/吸收",
-    },
-    {
-        "account": "agent-hermes",
-        "name": "AI·Hermes",
-        "role_post": "owner",
-        "remark": "IT协助 · 编排（老板少用CLI）",
-    },
-    {
-        "account": "agent-qclaw",
-        "name": "AI·QClaw",
-        "role_post": "owner",
-        "remark": "IT协助 · 部署/VPS/生产同步",
-    },
-    {
-        "account": "agent-kodee",
-        "name": "AI·Kodee",
-        "role_post": "owner",
-        "remark": "IT协助 · 巡检自修复",
     },
     {
         "account": "agent-codex",
         "name": "AI·Codex",
-        "role_post": "owner",
-        "remark": "IT协助 · Bug/探针/代码卫生",
+        "role_post": "it",
+        "remark": "IT协助 · Codex桌面端落码主责（进销存/UI/停租）",
+    },
+    {
+        "account": "agent-qclaw",
+        "name": "AI·QClaw",
+        "role_post": "it",
+        "remark": "IT协助 · 部署/VPS/生产同步",
+    },
+    {
+        "account": "agent-openclaw",
+        "name": "AI·OpenClaw",
+        "role_post": "it",
+        "remark": "IT协助 · 本机自动化/收件箱/吸收",
     },
     {
         "account": "agent-chatgpt",
         "name": "AI·ChatGPT",
-        "role_post": "owner",
-        "remark": "IT协助 · 战略拆解/文档",
+        "role_post": "it",
+        "remark": "IT协助 · ChatGPT Classic · Work项目模式 · 战略/文档/一页纸",
+    },
+    {
+        "account": "agent-claude",
+        "name": "AI·Claude",
+        "role_post": "it",
+        "remark": "IT协助 · 本地大模型对话",
     },
     {
         "account": "agent-marvis",
         "name": "AI·Marvis",
-        "role_post": "owner",
+        "role_post": "it",
         "remark": "IT协助 · 浏览器自动化/定时任务",
     },
     {
         "account": "agent-workbuddy",
         "name": "AI·WorkBuddy",
-        "role_post": "owner",
+        "role_post": "it",
         "remark": "IT协助 · 管家婆1:1审计（沃克）",
     },
     {
-        "account": "agent-claude",
-        "name": "AI·Claude",
-        "role_post": "owner",
-        "remark": "IT协助 · 本地大模型对话",
+        "account": "agent-hermes",
+        "name": "AI·Hermes",
+        "role_post": "it",
+        "remark": "IT协助 · 编排（老板少用CLI）",
+    },
+    {
+        "account": "agent-kodee",
+        "name": "AI·Kodee",
+        "role_post": "it",
+        "remark": "IT协助 · 巡检自修复",
     },
     {
         "account": "agent-omlx",
         "name": "AI·oMLX",
-        "role_post": "owner",
+        "role_post": "it",
         "remark": "IT底座 · 本机大模型服务",
+    },
+    {
+        "account": "agent-gemini",
+        "name": "AI·Gemini",
+        "role_post": "it",
+        "remark": "IT协助 · Gemini 日报/多模态",
+    },
+    {
+        "account": "agent-deepseek",
+        "name": "AI·DeepSeek",
+        "role_post": "it",
+        "remark": "IT协助 · DeepSeek 日报/推理",
+    },
+    {
+        "account": "agent-qwen",
+        "name": "AI·Qwen",
+        "role_post": "it",
+        "remark": "IT协助 · 通义千问",
+    },
+    {
+        "account": "agent-ollama",
+        "name": "AI·Ollama",
+        "role_post": "it",
+        "remark": "IT底座 · 本机 Ollama 服务",
     },
 ]
 
@@ -104,9 +128,10 @@ def main() -> int:
     handoff.parent.mkdir(parents=True, exist_ok=True)
 
     lines = [
-        "泽众智管 · AI 管理员账号（勿发群、勿提交 git）",
+        "泽众智管 · AI · IT 部账号（勿发群、勿提交 git）",
         f"生成日：{date.today().isoformat()}",
         "登录：账号或姓名均可；密码默认已写入哈希库（试用期可不校验密码）",
+        "岗位：IT部（it）· 全模块施工权 · 非所有权帐号",
         "施工日志：操作员页 / API /api/erp/agent_worklog",
         "",
         "账号\t姓名\t初始密码\t备注",
@@ -128,7 +153,7 @@ def main() -> int:
                 "mobile": "",
                 "phone": "",
             },
-            actor="张正博",
+            actor="AI·Cursor",
         )
         set_password(a["name"], password, cfg)
         lines.append(f"{a['account']}\t{a['name']}\t{password}\t{a['remark']}")
@@ -143,11 +168,11 @@ def main() -> int:
 
     append_worklog(
         agent="AI·Cursor",
-        title="开通公司 IT 部（本机 AI）老板岗账号",
+        title="开通岗位「IT部」并挂载本机全部 AI 账号",
         detail=(
             f"已开通：{', '.join(created)}。"
-            "Cursor=总指挥，其余=协助；岗位一律老板/owner，正规后再收权。"
-            "操作员页顶部可见名单与施工日志。"
+            "Cursor=总指挥，其余=协助；岗位码 it（IT部），全模块施工权，非所有权帐号。"
+            "操作员页可见「岗位：IT部」卡片与施工日志。"
         ),
         area="账号/权限",
         status="done",

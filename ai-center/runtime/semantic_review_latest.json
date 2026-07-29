@@ -1,0 +1,211 @@
+{
+  "ok": true,
+  "verdict": "pass",
+  "type": "semantic",
+  "updated_at": "2026-07-28 00:12",
+  "agent": "cursor",
+  "files": [
+    "zezong/gjp_kpi.py"
+  ],
+  "impact_score": {
+    "updated_at": "2026-07-28 00:12",
+    "files": [
+      "zezong/gjp_kpi.py"
+    ],
+    "impact": {
+      "modules_count": 9,
+      "entities_count": 4,
+      "apis_count": 2,
+      "uis_count": 2
+    },
+    "risk": "High",
+    "suggest": [
+      "增加 Regression（cutover_smoke + 相关 KPI 对拍）",
+      "ChatGPT Semantic Review 必过",
+      "禁止直接改 dashboard 算法；走 gjp_kpi.overview_kpi（L-001）"
+    ],
+    "entities": [
+      {
+        "slug": "ai_org",
+        "uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+        "label": "AI Organization / Runtime"
+      },
+      {
+        "slug": "overview",
+        "uuid": "c73074b7-ccd0-54e9-8068-c7d434258233",
+        "label": "概况"
+      },
+      {
+        "slug": "sales_analysis",
+        "uuid": "03f4f0fb-99a3-5428-9a8c-98833b212e04",
+        "label": "销售分析"
+      },
+      {
+        "slug": "ui_parity",
+        "uuid": "03dd313a-ffac-5a80-85f5-5b13d96966c4",
+        "label": "管家婆无感切换"
+      }
+    ],
+    "apis": [
+      "GET /api/erp/analysis?kind=sales",
+      "GET /api/erp/overview"
+    ],
+    "uis": [
+      "zezong/static/gjp_web.html#panelOverview",
+      "zezong/static/gjp_web.html#sales_analysis"
+    ],
+    "tests": [
+      "analysis sales dims",
+      "tests related to overview KPI / cutover_smoke"
+    ],
+    "risks": [
+      "R-001"
+    ],
+    "lessons": [
+      "L-001"
+    ],
+    "four_questions": {
+      "architecture": [
+        "AICenter",
+        "ERP",
+        "Inventory",
+        "Organization",
+        "Overview",
+        "Presentation",
+        "Sales",
+        "SalesAnalysis",
+        "UI"
+      ],
+      "knowledge_entities": [
+        {
+          "slug": "ai_org",
+          "uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+          "label": "AI Organization / Runtime"
+        },
+        {
+          "slug": "overview",
+          "uuid": "c73074b7-ccd0-54e9-8068-c7d434258233",
+          "label": "概况"
+        },
+        {
+          "slug": "sales_analysis",
+          "uuid": "03f4f0fb-99a3-5428-9a8c-98833b212e04",
+          "label": "销售分析"
+        },
+        {
+          "slug": "ui_parity",
+          "uuid": "03dd313a-ffac-5a80-85f5-5b13d96966c4",
+          "label": "管家婆无感切换"
+        }
+      ],
+      "modules": [
+        "arch:ERP",
+        "arch:Inventory",
+        "arch:Overview",
+        "arch:Sales",
+        "arch:SalesAnalysis",
+        "overview",
+        "sales_analysis",
+        "zezong/gjp_kpi.py",
+        "zezong/static/gjp_web.html"
+      ],
+      "decisions": [
+        "DEC-GJP-COPY",
+        "DEC-SSOT-HANDBOOK"
+      ]
+    },
+    "can_merge": true,
+    "merge_block_reason": null,
+    "boss_one_liner": "本次影响 9 个模块节点 · 风险 High · 建议勿急 Merge"
+  },
+  "semantic": [
+    "影响 Entity: overview + sales_analysis",
+    "影响：利润（overview_kpi）",
+    "影响：销售分析（sales_pure_kpi）",
+    "影响：API overview + analysis",
+    "必跑：Regression + L-001 对照"
+  ],
+  "ownership_fails": [],
+  "entities": [
+    {
+      "slug": "ai_org",
+      "uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+      "label": "AI Organization / Runtime"
+    },
+    {
+      "slug": "overview",
+      "uuid": "c73074b7-ccd0-54e9-8068-c7d434258233",
+      "label": "概况"
+    },
+    {
+      "slug": "sales_analysis",
+      "uuid": "03f4f0fb-99a3-5428-9a8c-98833b212e04",
+      "label": "销售分析"
+    },
+    {
+      "slug": "ui_parity",
+      "uuid": "03dd313a-ffac-5a80-85f5-5b13d96966c4",
+      "label": "管家婆无感切换"
+    }
+  ],
+  "boss_one_liner": "本次影响 9 个模块节点 · 风险 High · 建议勿急 Merge",
+  "four_questions": {
+    "architecture": [
+      "AICenter",
+      "ERP",
+      "Inventory",
+      "Organization",
+      "Overview",
+      "Presentation",
+      "Sales",
+      "SalesAnalysis",
+      "UI"
+    ],
+    "knowledge_entities": [
+      {
+        "slug": "ai_org",
+        "uuid": "dac72720-f7e0-5c45-8390-ede985f44c2c",
+        "label": "AI Organization / Runtime"
+      },
+      {
+        "slug": "overview",
+        "uuid": "c73074b7-ccd0-54e9-8068-c7d434258233",
+        "label": "概况"
+      },
+      {
+        "slug": "sales_analysis",
+        "uuid": "03f4f0fb-99a3-5428-9a8c-98833b212e04",
+        "label": "销售分析"
+      },
+      {
+        "slug": "ui_parity",
+        "uuid": "03dd313a-ffac-5a80-85f5-5b13d96966c4",
+        "label": "管家婆无感切换"
+      }
+    ],
+    "modules": [
+      "arch:ERP",
+      "arch:Inventory",
+      "arch:Overview",
+      "arch:Sales",
+      "arch:SalesAnalysis",
+      "overview",
+      "sales_analysis",
+      "zezong/gjp_kpi.py",
+      "zezong/static/gjp_web.html"
+    ],
+    "decisions": [
+      "DEC-GJP-COPY",
+      "DEC-SSOT-HANDBOOK"
+    ]
+  },
+  "need_tests": [
+    "analysis sales dims",
+    "tests related to overview KPI / cutover_smoke"
+  ],
+  "suggest": [
+    "增加 Regression（cutover_smoke + 相关 KPI 对拍）",
+    "ChatGPT Semantic Review 必过",
+    "禁止直接改 dashboard 算法；走 gjp_kpi.overview_kpi（L-001）"
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "task": "TASK-CHATGPT-0002",
+  "files": [
+    "zezong/ai_org_runtime.py",
+    "zezong/ai_center_api.py",
+    "scripts/ai_center.py",
+    "ai-center/runtime/",
+    "ai-center/knowledge/graph.json",
+    "ai-center/architecture/dependency_graph.json",
+    "ai-center/memory/lessons.json",
+    "ai-center/decisions/DECISION_LOG.json",
+    "zezong/static/gjp_web.html"
+  ],
+  "risk": [
+    "runtime 与 md 不同步 → 已在 board/sync 强制对齐",
+    "Guard 误报 → 规则先严后松；AG-005 为 warn"
+  ],
+  "impact": [
+    "所有 AI 启动协议变更（先 context）",
+    "/ai 导航增加 Context / Decisions",
+    "Review 升级为 Object（Codex 可直接读）"
+  ],
+  "need_tests": [
+    "python scripts/ai_center.py sync",
+    "python scripts/ai_center.py context --agent chatgpt",
+    "python scripts/ai_center.py graph --topic overview",
+    "python scripts/ai_center.py impact --of zezong/gjp_kpi.py",
+    "python scripts/ai_center.py guard",
+    "curl /api/erp/ai-center/context（需登录）"
+  ],
+  "verdict": "pass",
+  "reviewer": "cursor",
+  "note": "施工自检通过；请 ChatGPT CAO 签收架构一致性",
+  "updated_at": "2026-07-27 23:58"
+}

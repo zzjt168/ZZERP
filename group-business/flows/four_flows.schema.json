@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FourFlows",
+  "type": "object",
+  "required": ["business_case_id", "contract", "money", "delivery", "invoice"],
+  "properties": {
+    "business_case_id": {"type": "string"},
+    "contract": {
+      "type": "object",
+      "required": ["ok", "legal_entity_id"],
+      "properties": {
+        "ok": {"type": "boolean"},
+        "legal_entity_id": {"type": "string"},
+        "ref": {}
+      }
+    },
+    "money": {
+      "type": "object",
+      "required": ["ok", "legal_entity_id"],
+      "properties": {
+        "ok": {"type": "boolean"},
+        "legal_entity_id": {"type": "string"},
+        "ref": {}
+      }
+    },
+    "delivery": {
+      "type": "object",
+      "required": ["ok", "legal_entity_id"],
+      "properties": {
+        "ok": {"type": "boolean"},
+        "legal_entity_id": {"type": "string"},
+        "ref": {}
+      }
+    },
+    "invoice": {
+      "type": "object",
+      "required": ["ok", "legal_entity_id"],
+      "properties": {
+        "ok": {"type": "boolean"},
+        "legal_entity_id": {"type": "string"},
+        "ref": {}
+      }
+    }
+  }
+}

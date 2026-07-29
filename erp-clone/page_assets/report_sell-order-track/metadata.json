@@ -1,0 +1,10 @@
+{
+  "page_id": "report_sell-order-track",
+  "title": "销售订单跟踪表",
+  "menu": "销售",
+  "packed_at": "2026-07-28 11:08",
+  "source_html": "catalog-minimal-stub",
+  "packaged_kind": "catalog-minimal",
+  "pipeline": "erp-clone-v1",
+  "route": "#/report/sell-order-track"
+}

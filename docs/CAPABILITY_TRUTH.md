@@ -52,7 +52,7 @@ PYTHONPATH=. python -m zezong.sim_pollution list
 ## 过渡期铁律
 
 **双开；replace_ready&lt;100 别停租。**  
-下一关：填管家婆昨日销额/库存数，连跑双轨对账 ≥7 天；老板确认真人日常后抬到 100。试用帐号 **张永昊/zzgfdsa 保留**。
+下一关：填管家婆昨日销额/库存数，连跑双轨对账 ≥7 天；老板确认真人日常后抬到 100。老板登录用所有权帐号 **委外审计 / 19315214308**（本机别名张正博、试用号张永昊已从操作员名册删除）。
 期初开账：`PYTHONPATH=. python -m zezong.opening_import --from payload.json`  
 双轨对账：`PYTHONPATH=. python -m zezong.dual_track_recon --gjp-sales … --gjp-qty …`  
 维度清单：`docs/STOP_RENT_DIMENSIONS.md`

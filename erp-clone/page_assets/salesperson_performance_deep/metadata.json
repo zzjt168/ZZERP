@@ -1,0 +1,10 @@
+{
+  "page_id": "salesperson_performance_deep",
+  "title": "业务员业绩分析",
+  "menu": "销售",
+  "packed_at": "2026-07-28 11:08",
+  "source_html": "/Users/admin/ai-hq/泽众人效管理系统/_系统/gjp-learning/crawl4ai/html-skeletons/salesperson_performance_deep.full.html",
+  "packaged_kind": "skeleton",
+  "pipeline": "erp-clone-v1",
+  "route": "#/sell/staff/achievement"
+}

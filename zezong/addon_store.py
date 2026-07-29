@@ -17,22 +17,64 @@ ADDON_KINDS: dict[str, dict[str, Any]] = {
     "goods_combo": {
         "key": "addon_goods_combo",
         "title": "套餐商品",
-        "columns": ["name", "skus", "price", "note", "status"],
-        "labels": {"name": "套餐名", "skus": "含货号(逗号)", "price": "套餐价", "note": "备注", "status": "状态"},
+        "columns": [
+            "code",
+            "name",
+            "unit",
+            "cost",
+            "price",
+            "trade_price",
+            "trade21",
+            "trade22",
+            "trade23",
+            "status",
+            "created_at",
+            "note",
+        ],
+        "labels": {
+            "code": "套餐编号",
+            "name": "套餐名称",
+            "unit": "基本单位",
+            "cost": "进价(元)",
+            "price": "零售价(元)",
+            "trade_price": "批发价(元)",
+            "trade21": "21+批发价(元)",
+            "trade22": "22+批发价(元)",
+            "trade23": "23+批发价(元)",
+            "status": "状态",
+            "created_at": "创建时间",
+            "note": "备注",
+        },
         "seed": [],
     },
     "barcode_mgr": {
         "key": "addon_barcodes",
         "title": "条码管理",
-        "columns": ["barcode", "sku", "name", "note"],
-        "labels": {"barcode": "条码", "sku": "货号", "name": "品名", "note": "备注"},
+        "columns": ["barcode", "sku", "name", "unit", "category", "brand", "status", "note"],
+        "labels": {
+            "barcode": "条码",
+            "sku": "货号",
+            "name": "品名",
+            "unit": "单位",
+            "category": "分类",
+            "brand": "品牌",
+            "status": "状态",
+            "note": "备注",
+        },
         "seed": [],
     },
     "barcode_map": {
         "key": "addon_barcode_map",
         "title": "条码对照表",
-        "columns": ["barcode", "sku", "name", "pack", "note"],
-        "labels": {"barcode": "条码", "sku": "货号", "name": "品名", "pack": "包装", "note": "备注"},
+        "columns": ["barcode", "sku", "name", "pack", "unit", "note"],
+        "labels": {
+            "barcode": "条码",
+            "sku": "货号",
+            "name": "品名",
+            "pack": "包装",
+            "unit": "基本单位",
+            "note": "备注",
+        },
         "seed": [],
     },
     "barcode_plan": {
@@ -45,8 +87,40 @@ ADDON_KINDS: dict[str, dict[str, Any]] = {
     "goods_agree": {
         "key": "addon_goods_agree",
         "title": "商品协议价格管理",
-        "columns": ["partner", "sku", "name", "price", "note"],
-        "labels": {"partner": "客户/供应商", "sku": "货号", "name": "品名", "price": "协议价", "note": "备注"},
+        "columns": [
+            "partner",
+            "name",
+            "price",
+            "price_start",
+            "price_end",
+            "brand",
+            "spec",
+            "model",
+            "unit",
+            "batch",
+            "spec_price",
+            "spec_price_start",
+            "spec_price_end",
+            "discount",
+            "note",
+        ],
+        "labels": {
+            "partner": "客户名称",
+            "name": "商品名称",
+            "price": "统一协议价（元）",
+            "price_start": "统一协议价-开始时间",
+            "price_end": "统一协议价-结束时间",
+            "brand": "品牌",
+            "spec": "规格",
+            "model": "型号",
+            "unit": "所选单位",
+            "batch": "批次",
+            "spec_price": "特殊规格协议价（元）",
+            "spec_price_start": "特殊规格协议价-开始时间",
+            "spec_price_end": "特殊规格协议价-结束时间",
+            "discount": "折扣",
+            "note": "备注",
+        },
         "seed": [],
     },
     "goods_unit": {
@@ -172,13 +246,20 @@ ADDON_KINDS: dict[str, dict[str, Any]] = {
     },
     "member_levels": {
         "key": "addon_member_levels",
-        "title": "会员等级",
-        "columns": ["name", "discount", "points_rate", "note"],
-        "labels": {"name": "等级", "discount": "折扣%", "points_rate": "积分倍率", "note": "备注"},
+        "title": "会员",
+        "columns": ["code", "name", "discount", "points_rate", "status", "note"],
+        "labels": {
+            "code": "等级编号",
+            "name": "会员等级",
+            "discount": "统一折扣%",
+            "points_rate": "积分倍率",
+            "status": "状态",
+            "note": "备注",
+        },
         "seed": [
-            {"name": "普通", "discount": "100", "points_rate": "1", "note": ""},
-            {"name": "银卡", "discount": "95", "points_rate": "1.2", "note": ""},
-            {"name": "金卡", "discount": "90", "points_rate": "1.5", "note": ""},
+            {"code": "M01", "name": "普通", "discount": "100", "points_rate": "1", "status": "启用", "note": ""},
+            {"code": "M02", "name": "银卡", "discount": "95", "points_rate": "1.2", "status": "启用", "note": ""},
+            {"code": "M03", "name": "金卡", "discount": "90", "points_rate": "1.5", "status": "启用", "note": ""},
         ],
     },
     "ws_list": {
@@ -460,24 +541,156 @@ class AddonStore:
                 "can_add": False,
                 "note": "按发送明细汇总；发送走本地台账。",
             }
-        # 条码：若空则从商品档案抽一版只读补充
-        if meta["kind"] == "barcode_mgr" and not rows:
+        # 条码：优先从商品档案同步（对齐管家婆条码管理列）
+        if meta["kind"] == "barcode_mgr":
             try:
-                products = self.store.list_products()[:200]
+                products = self.store.list_products()[:800]
+                seeded = []
+                for p in products:
+                    bc = str(p.get("barcode") or "").strip()
+                    if not bc:
+                        continue
+                    seeded.append(
+                        {
+                            "id": f"p{p.get('id')}",
+                            "barcode": bc,
+                            "sku": p.get("sku") or "",
+                            "name": p.get("name") or "",
+                            "unit": p.get("unit") or "",
+                            "category": p.get("category") or "",
+                            "brand": p.get("brand") or "",
+                            "status": p.get("status") or "启用",
+                            "note": "来自商品档案",
+                            "created_at": _now(),
+                        }
+                    )
+                if seeded:
+                    rows = seeded
+            except Exception:  # noqa: BLE001
+                pass
+        if meta["kind"] == "barcode_map" and not rows:
+            try:
+                products = self.store.list_products()[:800]
                 for p in products:
                     bc = str(p.get("barcode") or "").strip()
                     if not bc:
                         continue
                     rows.append(
                         {
-                            "id": f"p{p.get('id')}",
+                            "id": f"m{p.get('id')}",
                             "barcode": bc,
-                            "sku": p.get("sku"),
-                            "name": p.get("name"),
+                            "sku": p.get("sku") or "",
+                            "name": p.get("name") or "",
+                            "pack": p.get("unit") or "PCS",
+                            "unit": p.get("unit") or "",
                             "note": "来自商品档案",
                             "created_at": _now(),
                         }
                     )
+            except Exception:  # noqa: BLE001
+                pass
+        if meta["kind"] == "goods_unit" and len(rows) <= 2:
+            try:
+                units = set()
+                for p in self.store.list_products()[:2000]:
+                    u = str(p.get("unit") or "").strip()
+                    if u:
+                        units.add(u)
+                if units:
+                    rows = [
+                        {"id": f"u{i}", "name": u, "rate": "1", "note": "来自商品档案", "created_at": _now()}
+                        for i, u in enumerate(sorted(units), start=1)
+                    ]
+            except Exception:  # noqa: BLE001
+                pass
+        if meta["kind"] == "goods_spec":
+            try:
+                specs: dict[str, set[str]] = {}
+                for p in self.store.list_products()[:2000]:
+                    for field, label in (
+                        ("spec", "规格"),
+                        ("specification", "规格"),
+                        ("model", "型号"),
+                        ("brand", "品牌"),
+                    ):
+                        sp = str(p.get(field) or "").strip()
+                        if sp:
+                            specs.setdefault(label, set()).add(sp)
+                if specs:
+                    rows = [
+                        {
+                            "id": f"sp{i}",
+                            "name": name,
+                            "values": "、".join(sorted(vals)[:40]),
+                            "note": f"来自商品档案·{len(vals)}种",
+                            "created_at": _now(),
+                        }
+                        for i, (name, vals) in enumerate(sorted(specs.items()), start=1)
+                    ]
+            except Exception:  # noqa: BLE001
+                pass
+        if meta["kind"] == "price_type" and (not rows or len(rows) <= 3):
+            try:
+                names = {"零售价": "retail", "批发价": "wholesale", "进价": "cost"}
+                for p in self.store.list_products()[:800]:
+                    for k in ("sale_price_name", "price_type", "default_price"):
+                        n = str(p.get(k) or "").strip()
+                        if n and n not in names:
+                            names[n] = "custom"
+                rows = [
+                    {"id": f"pt{i}", "name": n, "code": c, "note": "来自商品档案/默认", "created_at": _now()}
+                    for i, (n, c) in enumerate(names.items(), start=1)
+                ]
+            except Exception:  # noqa: BLE001
+                pass
+        if meta["kind"] == "goods_nature":
+            try:
+                natures: dict[str, int] = {}
+                for p in self.store.list_products()[:2000]:
+                    n = str(p.get("nature") or p.get("goods_nature") or p.get("product_nature") or "").strip()
+                    if not n:
+                        n = "普通商品"
+                    natures[n] = natures.get(n, 0) + 1
+                if natures:
+                    rows = [
+                        {
+                            "id": f"gn{i}",
+                            "name": name,
+                            "code": f"n{i}",
+                            "note": f"商品数 {cnt} · 来自档案",
+                            "created_at": _now(),
+                        }
+                        for i, (name, cnt) in enumerate(sorted(natures.items(), key=lambda x: -x[1]), start=1)
+                    ]
+            except Exception:  # noqa: BLE001
+                pass
+        if meta["kind"] == "rfid" and (not rows or len(rows) < 3):
+            try:
+                with self.store._conn() as con:  # noqa: SLF001
+                    stock = [
+                        dict(r)
+                        for r in con.execute(
+                            """
+                            SELECT p.sku, p.name, i.warehouse, ROUND(COALESCE(i.qty,0),4) AS qty
+                            FROM inventory i JOIN products p ON p.id=i.product_id
+                            WHERE ABS(COALESCE(i.qty,0)) > 0.0001
+                            ORDER BY ABS(i.qty) DESC LIMIT 300
+                            """
+                        ).fetchall()
+                    ]
+                if stock:
+                    rows = [
+                        {
+                            "id": f"rf{i}",
+                            "epc": f"ZZ-{(str(r.get('sku') or i).replace(' ', ''))[:18]}",
+                            "sku": r.get("sku") or "",
+                            "warehouse": r.get("warehouse") or "",
+                            "qty": r.get("qty") or 0,
+                            "note": (r.get("name") or "库存对照")[:40],
+                            "created_at": _now(),
+                        }
+                        for i, r in enumerate(stock, start=1)
+                    ]
             except Exception:  # noqa: BLE001
                 pass
         return {

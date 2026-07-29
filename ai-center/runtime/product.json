@@ -1,0 +1,532 @@
+{
+  "ok": true,
+  "updated_at": "2026-07-28 16:26",
+  "schema": "zzerp-productization-v1",
+  "slogan": "泽众是第一位客户，而不是唯一客户。",
+  "phase": "Product Native",
+  "constitution": "product/CONSTITUTION.md",
+  "vision": "docs/VISION.md",
+  "hundred_companies_question": "如果明天卖给 100 家企业，这个设计还能成立吗？",
+  "feature_count": 17,
+  "features": {
+    "inventory": {
+      "title": "库存",
+      "edition": "basic",
+      "ai": false,
+      "plugin": false,
+      "billable": false,
+      "entity": "inventory"
+    },
+    "purchase": {
+      "title": "进货",
+      "edition": "basic",
+      "ai": false,
+      "plugin": false,
+      "billable": false,
+      "entity": "purchase"
+    },
+    "sales": {
+      "title": "销售开单",
+      "edition": "basic",
+      "ai": false,
+      "plugin": false,
+      "billable": false,
+      "entity": "sales"
+    },
+    "overview": {
+      "title": "概况 KPI",
+      "edition": "basic",
+      "ai": false,
+      "plugin": false,
+      "billable": false,
+      "entity": "overview",
+      "business_value": "首页收入/成本/费用/利润对齐管家婆口径，减少口径争论",
+      "time_saved_per_day": "10min",
+      "manual_steps_removed": [
+        "对拍管家婆首页",
+        "解释列表合计≠卡片"
+      ],
+      "who_uses_it": [
+        "老板"
+      ],
+      "customer_value": "少吵口径；信任本地系统",
+      "roi_card": "customer-zero/roi/overview.json"
+    },
+    "ui_parity": {
+      "title": "管家婆无感 UI",
+      "edition": "basic",
+      "ai": false,
+      "plugin": false,
+      "billable": false,
+      "entity": "ui_parity",
+      "business_value": "员工不用重新学菜单位置，降低培训与抗拒",
+      "time_saved_per_day": "20min",
+      "manual_steps_removed": [
+        "培训新界面",
+        "找菜单求助"
+      ],
+      "who_uses_it": [
+        "全员开单岗"
+      ],
+      "customer_value": "停租成功率↑；培训成本↓",
+      "roi_card": "customer-zero/roi/ui_parity.json"
+    },
+    "gjp_sync": {
+      "title": "管家婆同步/吸收",
+      "edition": "professional",
+      "ai": false,
+      "plugin": false,
+      "billable": false,
+      "entity": "gjp_sync",
+      "business_value": "一键把单据灌进本地，减少人工导表",
+      "time_saved_per_day": "45min",
+      "manual_steps_removed": [
+        "手工导出 Excel",
+        "分段导入",
+        "对明细差错"
+      ],
+      "who_uses_it": [
+        "老板",
+        "Cursor/Codex（运维）"
+      ],
+      "customer_value": "迁移与双轨期核心降本；销售武器（Migration）的 Customer Zero 实证",
+      "roi_card": "customer-zero/roi/gjp_sync.json"
+    },
+    "migration.gjp": {
+      "title": "管家婆一键迁移",
+      "edition": "professional",
+      "ai": false,
+      "plugin": false,
+      "billable": true,
+      "entity": "gjp_sync",
+      "business_value": "一键把单据灌进本地，减少人工导表",
+      "time_saved_per_day": "45min",
+      "manual_steps_removed": [
+        "手工导出 Excel",
+        "分段导入",
+        "对明细差错"
+      ],
+      "who_uses_it": [
+        "老板",
+        "Cursor/Codex（运维）"
+      ],
+      "customer_value": "迁移与双轨期核心降本；销售武器（Migration）的 Customer Zero 实证",
+      "roi_card": "customer-zero/roi/gjp_sync.json"
+    },
+    "ai_org": {
+      "title": "AI 组织中枢",
+      "edition": "professional",
+      "ai": true,
+      "plugin": false,
+      "billable": false,
+      "entity": "ai_org",
+      "business_value": "改代码前自动说清影响面，减少错误上线与返工",
+      "time_saved_per_day": "35min",
+      "manual_steps_removed": [
+        "人工猜影响范围",
+        "漏测回归",
+        "跨人口头传话 Review"
+      ],
+      "who_uses_it": [
+        "Cursor",
+        "ChatGPT(CPO/CAO)",
+        "Codex"
+      ],
+      "customer_value": "交付更稳；未来可卖 AI Review SKU 的实证",
+      "roi_card": "customer-zero/roi/semantic_review.json"
+    },
+    "semantic_review": {
+      "title": "Semantic Review",
+      "edition": "professional",
+      "ai": true,
+      "plugin": false,
+      "billable": true,
+      "entity": "project_brain",
+      "business_value": "改代码前自动说清影响面，减少错误上线与返工",
+      "time_saved_per_day": "35min",
+      "manual_steps_removed": [
+        "人工猜影响范围",
+        "漏测回归",
+        "跨人口头传话 Review"
+      ],
+      "who_uses_it": [
+        "Cursor",
+        "ChatGPT(CPO/CAO)",
+        "Codex"
+      ],
+      "customer_value": "交付更稳；未来可卖 AI Review SKU 的实证",
+      "roi_card": "customer-zero/roi/semantic_review.json"
+    },
+    "brain": {
+      "title": "Project Brain",
+      "edition": "enterprise",
+      "ai": true,
+      "plugin": false,
+      "billable": true,
+      "entity": "project_brain",
+      "business_value": "改代码前自动说清影响面，减少错误上线与返工",
+      "time_saved_per_day": "35min",
+      "manual_steps_removed": [
+        "人工猜影响范围",
+        "漏测回归",
+        "跨人口头传话 Review"
+      ],
+      "who_uses_it": [
+        "Cursor",
+        "ChatGPT(CPO/CAO)",
+        "Codex"
+      ],
+      "customer_value": "交付更稳；未来可卖 AI Review SKU 的实证",
+      "roi_card": "customer-zero/roi/semantic_review.json"
+    },
+    "multi_tenant": {
+      "title": "多租户",
+      "edition": "enterprise",
+      "ai": false,
+      "plugin": false,
+      "billable": true,
+      "entity": "api",
+      "status": "planned"
+    },
+    "plugin_sdk": {
+      "title": "Plugin SDK",
+      "edition": "enterprise",
+      "ai": false,
+      "plugin": true,
+      "billable": true,
+      "status": "skeleton"
+    },
+    "marketplace": {
+      "title": "AI Marketplace",
+      "edition": "enterprise",
+      "ai": true,
+      "plugin": false,
+      "billable": true,
+      "status": "catalog"
+    },
+    "license_center": {
+      "title": "License Center",
+      "edition": "enterprise",
+      "ai": false,
+      "plugin": false,
+      "billable": true,
+      "status": "model"
+    },
+    "billing_engine": {
+      "title": "Billing Engine",
+      "edition": "enterprise",
+      "ai": false,
+      "plugin": false,
+      "billable": true,
+      "status": "model"
+    },
+    "ai_employees": {
+      "title": "AI Employees Layer",
+      "edition": "enterprise",
+      "ai": true,
+      "plugin": false,
+      "billable": true,
+      "entity": "ai_employees",
+      "status": "vision"
+    },
+    "group_business": {
+      "title": "集团经营 Multi Legal Entity",
+      "edition": "enterprise",
+      "ai": true,
+      "plugin": false,
+      "billable": true,
+      "entity": "sales",
+      "status": "contract",
+      "roi_card": "customer-zero/roi/group_business.json",
+      "business_value": "消灭备注当路由；开票主体自动对齐",
+      "time_saved_per_day": "40min",
+      "who_uses_it": [
+        "老板",
+        "开单员",
+        "财务"
+      ],
+      "customer_value": "业务走对；集团经营可卖点"
+    }
+  },
+  "editions": [
+    "basic",
+    "professional",
+    "enterprise"
+  ],
+  "plugins": [
+    {
+      "id": "cap",
+      "name": "Cap Industry",
+      "edition_min": "enterprise",
+      "status": "skeleton",
+      "hooks": [],
+      "entities": [],
+      "description": "帽子行业插件占位 · 禁止写死进 zezong 内核"
+    },
+    {
+      "id": "connector",
+      "name": "Connector Industry",
+      "edition_min": "enterprise",
+      "status": "skeleton",
+      "hooks": [],
+      "entities": [],
+      "description": "连接器/电子行业插件占位"
+    },
+    {
+      "id": "warehouse",
+      "name": "Warehouse Plus",
+      "edition_min": "professional",
+      "status": "skeleton",
+      "hooks": [],
+      "entities": [
+        "inventory"
+      ],
+      "description": "仓配增强插件占位"
+    }
+  ],
+  "marketplace": {
+    "updated_at": "2026-07-28",
+    "schema": "zzerp-marketplace-catalog-v1",
+    "items": [
+      {
+        "id": "ai.purchasing",
+        "title": "AI Purchasing",
+        "price_usd_month": 39,
+        "edition_min": "professional"
+      },
+      {
+        "id": "ai.sales",
+        "title": "AI Sales",
+        "price_usd_month": 39,
+        "edition_min": "professional"
+      },
+      {
+        "id": "ai.qc",
+        "title": "AI QC",
+        "price_usd_month": 29,
+        "edition_min": "professional"
+      },
+      {
+        "id": "ai.finance",
+        "title": "AI Finance",
+        "price_usd_month": 49,
+        "edition_min": "professional"
+      },
+      {
+        "id": "ai.ceo_assistant",
+        "title": "AI CEO Assistant",
+        "price_usd_month": 99,
+        "edition_min": "enterprise"
+      },
+      {
+        "id": "ai.customer_service",
+        "title": "AI Customer Service",
+        "price_usd_month": 39,
+        "edition_min": "professional"
+      },
+      {
+        "id": "ai.warehouse",
+        "title": "AI Warehouse",
+        "price_usd_month": 29,
+        "edition_min": "professional"
+      },
+      {
+        "id": "ai.review",
+        "title": "AI Review",
+        "price_usd_month": 29,
+        "edition_min": "professional"
+      },
+      {
+        "id": "ai.factory",
+        "title": "AI Factory",
+        "price_usd_month": 49,
+        "edition_min": "enterprise"
+      }
+    ]
+  },
+  "license_model": {
+    "updated_at": "2026-07-28",
+    "schema": "zzerp-license-model-v1",
+    "flow": [
+      "Tenant",
+      "Subscription",
+      "Edition",
+      "AI Seats"
+    ],
+    "example_tenant": {
+      "tenant_id": "ten_zezong",
+      "name": "泽众（第一客户）",
+      "subscription": {
+        "edition": "enterprise",
+        "status": "internal_comp",
+        "ai_seats": [
+          {
+            "sku": "ai.review",
+            "seats": 1,
+            "assignee": "agent-chatgpt"
+          },
+          {
+            "sku": "ai.ceo_assistant",
+            "seats": 1,
+            "assignee": "agent-chatgpt"
+          }
+        ],
+        "plugins_enabled": []
+      }
+    },
+    "rules": [
+      "Edition 决定功能门闸（FEATURE_REGISTRY）",
+      "AI Seats 决定 Marketplace SKU 可登录数",
+      "内部 $0 也必须有 License 记录，防止产品分叉"
+    ]
+  },
+  "billing_model": {
+    "updated_at": "2026-07-28",
+    "schema": "zzerp-billing-model-v1",
+    "principle": "ERP 容器可低价；AI 订阅是利润",
+    "edition_prices_usd_month": {
+      "basic": 0,
+      "professional": 79,
+      "enterprise": 199
+    },
+    "ai_sku_prices_usd_month": {
+      "ai.sales": 39,
+      "ai.purchasing": 39,
+      "ai.warehouse": 29,
+      "ai.review": 29,
+      "ai.finance": 49,
+      "ai.qc": 29,
+      "ai.customer_service": 39,
+      "ai.ceo_assistant": 99,
+      "ai.factory": 49
+    },
+    "engine_status": "model_only",
+    "next_impl": [
+      "subscription state machine",
+      "invoice stub",
+      "entitlement check middleware"
+    ]
+  },
+  "tenant_model": {
+    "updated_at": "2026-07-28",
+    "schema": "zzerp-tenant-model-v1",
+    "hierarchy": [
+      "Tenant",
+      "Company",
+      "Department",
+      "User",
+      "AISeat"
+    ],
+    "tenants": [
+      {
+        "tenant_id": "ten_zezong",
+        "name": "泽众",
+        "role": "first_customer",
+        "companies": [
+          {
+            "company_id": "co_default",
+            "name": "海南润邦电子有限公司（当前账套）"
+          }
+        ]
+      }
+    ],
+    "isolation": {
+      "data": "per_tenant",
+      "ai_capabilities": "shared_standards",
+      "ai_customer_data": "never_shared_across_tenants"
+    },
+    "status": "model_first_impl_later"
+  },
+  "ai_capabilities": {
+    "updated_at": "2026-07-28",
+    "schema": "zzerp-ai-capability-registry-v1",
+    "rule": "客户可替换 AI 提供方；能力绑定 role，不绑定单一厂商账号",
+    "providers": {
+      "chatgpt": {
+        "role": "Chief Architecture Officer",
+        "replaceable": true,
+        "abilities": [
+          "review",
+          "brain",
+          "risk",
+          "decision",
+          "vision",
+          "constitution"
+        ]
+      },
+      "cursor": {
+        "role": "Implementation Engineer",
+        "replaceable": true,
+        "abilities": [
+          "code",
+          "absorb",
+          "ui",
+          "productization_impl"
+        ]
+      },
+      "codex": {
+        "role": "Verification Engineer",
+        "replaceable": true,
+        "abilities": [
+          "test",
+          "smoke",
+          "fix",
+          "regression"
+        ]
+      },
+      "claude": {
+        "role": "Research Analyst",
+        "replaceable": true,
+        "abilities": [
+          "research",
+          "longform"
+        ]
+      },
+      "marvis": {
+        "role": "Automation Operator",
+        "replaceable": true,
+        "abilities": [
+          "browser",
+          "screenshot",
+          "cron"
+        ]
+      },
+      "qclaw": {
+        "role": "Crawler Operator",
+        "replaceable": true,
+        "abilities": [
+          "crawl",
+          "vps"
+        ]
+      }
+    },
+    "marketplace_bindings": {
+      "ai.review": [
+        "review",
+        "brain"
+      ],
+      "ai.ceo_assistant": [
+        "decision",
+        "risk",
+        "vision"
+      ],
+      "ai.sales": [
+        "sales_assist"
+      ],
+      "ai.purchasing": [
+        "purchase_assist"
+      ]
+    },
+    "swap_protocol": [
+      "1. 在 License 中指定 provider",
+      "2. 能力仍从 abilities 解析",
+      "3. 业务代码禁止 if model==chatgpt 写死分支"
+    ]
+  },
+  "paths": {
+    "spec": "product/PRODUCT_SPEC.md",
+    "constitution": "product/CONSTITUTION.md",
+    "pricing": "product/PRICING.md",
+    "roadmap": "product/ROADMAP.md"
+  }
+}

@@ -1,0 +1,155 @@
+{
+  "ok": true,
+  "updated_at": "2026-07-28 16:26",
+  "schema": "zzerp-ai-factory-v1",
+  "ssot": "ai-center/AI_FACTORY.md",
+  "principle": "任何硬件不能空闲，任何 AI 不能空闲——分车道吃满 M3 Ultra",
+  "north_star": "提高管家婆真实替代率，直到泽众集团稳定脱离管家婆",
+  "layers": {
+    "L1_cloud_think": [
+      "chatgpt",
+      "claude",
+      "gemini"
+    ],
+    "L2_local_produce": [
+      "omlx",
+      "qwen",
+      "deepseek",
+      "nomic-embed"
+    ],
+    "L3_vision": [
+      "comfyui_cold",
+      "ocr",
+      "pdf"
+    ],
+    "L4_automation": [
+      "marvis",
+      "openclaw",
+      "aiops",
+      "rag",
+      "benchmark"
+    ]
+  },
+  "new_roles": [
+    {
+      "id": "rag",
+      "account": "agent-rag",
+      "name": "RAG Engineer",
+      "layer": "local_produce",
+      "kpi": "知识新鲜度 / 冲突清零率",
+      "owns": [
+        "ingest",
+        "version_index",
+        "conflict_detect",
+        "handbook_sync"
+      ],
+      "forbidden": [
+        "stale_kb_silent"
+      ]
+    },
+    {
+      "id": "benchmark",
+      "account": "agent-benchmark",
+      "name": "Benchmark Engineer",
+      "layer": "automation",
+      "kpi": "模型动态分配命中率",
+      "owns": [
+        "daily_bench",
+        "recommend_router"
+      ],
+      "forbidden": [
+        "fixed_model_dogma"
+      ]
+    },
+    {
+      "id": "aiops",
+      "account": "agent-aiops",
+      "name": "AIOps",
+      "layer": "automation",
+      "kpi": "工厂可用率",
+      "owns": [
+        "availability",
+        "utilization",
+        "latency",
+        "cz_support"
+      ],
+      "forbidden": [
+        "feature_dev",
+        "business_coding"
+      ],
+      "permanent": true
+    }
+  ],
+  "hardware_daily": {
+    "ok": true,
+    "schema": "zzerp-hardware-daily-v1",
+    "date": "2026-07-28",
+    "updated_at": "2026-07-28 16:26",
+    "title": "Hardware Daily Report",
+    "cpu": "Apple M3 Ultra",
+    "gpu": "Apple M3 Ultra (unified · Metal)",
+    "memory": {
+      "ram_gb": 96.0,
+      "free_pages_est_gb": 39.4
+    },
+    "disk": {
+      "total_gb": 1858.2,
+      "used_gb": 1264.3,
+      "free_gb": 593.9,
+      "used_pct": 68.0
+    },
+    "temperature": "n/a_via_cli_v1",
+    "running_models": [
+      "deepseek-r1:32b",
+      "qwen2.5:14b",
+      "nomic-embed-text:latest",
+      "qwen2.5:32b"
+    ],
+    "services": {
+      "ollama": true,
+      "omlx": true,
+      "marvis": true
+    },
+    "idle_services": [],
+    "recommendation": [
+      "工厂健康：保持 L1+L2；视觉任务另开 VISION 窗口并先卸 oMLX"
+    ],
+    "discovery": {
+      "ollama_up": true,
+      "omlx_up": true
+    },
+    "boss_one_liner": "工厂健康 · 内存余约 39.4GB · 盘余 593.9GB · 模型 4 个在册"
+  },
+  "aiops": {
+    "ok": true,
+    "schema": "zzerp-aiops-metrics-v1",
+    "updated_at": "2026-07-28 16:26",
+    "availability_pct": 100.0,
+    "utilization_pct": 80.0,
+    "latency_ms_ollama_tags": 1.8,
+    "customer_zero_support_pct": 68.7,
+    "honest": "v1 探针估算；完整请求级延迟/Token 成本待 Benchmark 工位补齐",
+    "boss_one_liner": "可用率 100.0% · 利用率 80.0% · 延迟 1.8ms · CZ支撑 68.7%"
+  },
+  "discovery": {
+    "ollama_models": [
+      "deepseek-r1:32b",
+      "qwen2.5:14b",
+      "nomic-embed-text:latest",
+      "qwen2.5:32b"
+    ],
+    "ollama_up": true,
+    "omlx_up": true
+  },
+  "marvis_install_queue": [
+    "统一模型注册中心",
+    "统一日志中心",
+    "性能监控",
+    "模型缓存管理",
+    "一键恢复脚本"
+  ],
+  "boss_home": {
+    "factory_health": "工厂健康 · 内存余约 39.4GB · 盘余 593.9GB · 模型 4 个在册",
+    "aiops": "可用率 100.0% · 利用率 80.0% · 延迟 1.8ms · CZ支撑 68.7%"
+  }
+}

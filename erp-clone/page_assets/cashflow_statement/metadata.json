@@ -1,0 +1,10 @@
+{
+  "page_id": "cashflow_statement",
+  "title": "现金流量表",
+  "menu": "财务",
+  "packed_at": "2026-07-28 11:08",
+  "source_html": "catalog-minimal-stub",
+  "packaged_kind": "catalog-minimal",
+  "pipeline": "erp-clone-v1",
+  "route": "#/account/expenditure/analysis"
+}

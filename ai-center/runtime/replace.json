@@ -1,0 +1,178 @@
+{
+  "ok": true,
+  "updated_at": "2026-07-28 16:26",
+  "schema": "zzerp-replace-snapshot-v1",
+  "task": "TASK-CUSTOMER-0001",
+  "goal": "Replace 管家婆 100%",
+  "q3_goal": "泽众集团不依赖管家婆稳定运行 ZZERP",
+  "rule": "PROJECT_RULE_001",
+  "principle": "我们不是在开发一款 ERP，而是在逐步替换一家公司的经营方式。",
+  "energy_split": {
+    "lane_a_customer_zero": 70,
+    "lane_b_c_product_platform": 30
+  },
+  "replace_rate": {
+    "overall_pct": 78.8,
+    "delta_today": 6.3,
+    "boss_one_liner": "管家婆替代率：78.8%  今天：+6.3%",
+    "replace_ready_gate": 50,
+    "honest": "replace_ready 闸门仍见 docs/REPLACE_READY_GATE.md；替代率≠已可停租。"
+  },
+  "modules": [
+    {
+      "id": "purchase",
+      "label": "采购",
+      "pct": 100,
+      "status": "ok",
+      "blocker": null,
+      "lane": "A",
+      "bar": "██████████",
+      "display": "采购 ██████████ 100%"
+    },
+    {
+      "id": "sales",
+      "label": "销售",
+      "pct": 91,
+      "status": "gap",
+      "blocker": "客户分析未交易天数筛选+日报环比同比已齐；Clone Vue 合入仍欠",
+      "lane": "A",
+      "bar": "█████████░",
+      "display": "销售 █████████░ 91%"
+    },
+    {
+      "id": "inventory",
+      "label": "库存",
+      "pct": 95,
+      "status": "gap",
+      "blocker": "个别对账边角与多单位历史脏数据",
+      "lane": "A",
+      "bar": "██████████",
+      "display": "库存 ██████████ 95%"
+    },
+    {
+      "id": "ar",
+      "label": "应收",
+      "pct": 82,
+      "status": "gap",
+      "blocker": "超期天数筛选已齐；全员只开泽众闭环仍欠",
+      "lane": "A",
+      "bar": "████████░░",
+      "display": "应收 ████████░░ 82%"
+    },
+    {
+      "id": "ap",
+      "label": "应付",
+      "pct": 74,
+      "status": "gap",
+      "blocker": "进货单→付款联动已齐；供应商对账偶回仍欠",
+      "lane": "A",
+      "bar": "███████░░░",
+      "display": "应付 ███████░░░ 74%"
+    },
+    {
+      "id": "gl",
+      "label": "总账",
+      "pct": 45,
+      "status": "gap",
+      "blocker": "仅经营轧差三大表（非完整会计/结账）；管家婆财务数据亦薄，不追伪1:1化妆",
+      "lane": "A",
+      "bar": "████░░░░░░",
+      "display": "总账 ████░░░░░░ 45%"
+    },
+    {
+      "id": "invoice",
+      "label": "发票",
+      "pct": 55,
+      "status": "gap",
+      "blocker": "开票主体/Entity Routing 未闭环；财务薄数据下不虚报替代率",
+      "lane": "A",
+      "bar": "██████░░░░",
+      "display": "发票 ██████░░░░ 55%"
+    },
+    {
+      "id": "legal_entity",
+      "label": "集团法人",
+      "pct": 42,
+      "status": "contract",
+      "blocker": "开单可选 Legal Entity 并写库；四流异常中心与偏好路由仍欠",
+      "lane": "A",
+      "bar": "████░░░░░░",
+      "display": "集团法人 ████░░░░░░ 42%"
+    }
+  ],
+  "business_coverage": [
+    {
+      "id": "purchase",
+      "label": "采购",
+      "pct": 100,
+      "state": "ok",
+      "bar": "██████████",
+      "display": "采购 ██████████ 100%"
+    },
+    {
+      "id": "sales",
+      "label": "销售",
+      "pct": 84,
+      "state": "okish",
+      "bar": "████████░░",
+      "display": "销售 ████████░░ 84%"
+    },
+    {
+      "id": "warehouse",
+      "label": "仓库",
+      "pct": 93,
+      "state": "okish",
+      "bar": "█████████░",
+      "display": "仓库 █████████░ 93%"
+    },
+    {
+      "id": "finance",
+      "label": "财务",
+      "pct": 80,
+      "state": "gap",
+      "bar": "████████░░",
+      "display": "财务 ████████░░ 80%"
+    },
+    {
+      "id": "multi_entity",
+      "label": "多法人",
+      "pct": 20,
+      "state": "contract",
+      "bar": "██░░░░░░░░",
+      "display": "多法人 ██░░░░░░░░ 20%"
+    },
+    {
+      "id": "four_flows",
+      "label": "四流合一",
+      "pct": 10,
+      "state": "contract",
+      "bar": "█░░░░░░░░░",
+      "display": "四流合一 █░░░░░░░░░ 10%"
+    },
+    {
+      "id": "ai_ops",
+      "label": "AI 自动经营",
+      "pct": 5,
+      "state": "seed",
+      "bar": "░░░░░░░░░░",
+      "display": "AI 自动经营 ░░░░░░░░░░ 5%"
+    }
+  ],
+  "replication_path": [
+    "泽众",
+    "泽连",
+    "港源",
+    "香港",
+    "对外销售"
+  ],
+  "primary_kpis": [
+    "管家婆替代率",
+    "Business Coverage",
+    "距离卸载管家婆"
+  ],
+  "secondary_kpis": [
+    "Smoke",
+    "Code Coverage",
+    "Review 形式"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "updated_at": "2026-07-28",
+  "schema": "zzerp-marketplace-catalog-v1",
+  "items": [
+    {"id": "ai.purchasing", "title": "AI Purchasing", "price_usd_month": 39, "edition_min": "professional"},
+    {"id": "ai.sales", "title": "AI Sales", "price_usd_month": 39, "edition_min": "professional"},
+    {"id": "ai.qc", "title": "AI QC", "price_usd_month": 29, "edition_min": "professional"},
+    {"id": "ai.finance", "title": "AI Finance", "price_usd_month": 49, "edition_min": "professional"},
+    {"id": "ai.ceo_assistant", "title": "AI CEO Assistant", "price_usd_month": 99, "edition_min": "enterprise"},
+    {"id": "ai.customer_service", "title": "AI Customer Service", "price_usd_month": 39, "edition_min": "professional"},
+    {"id": "ai.warehouse", "title": "AI Warehouse", "price_usd_month": 29, "edition_min": "professional"},
+    {"id": "ai.review", "title": "AI Review", "price_usd_month": 29, "edition_min": "professional"},
+    {"id": "ai.factory", "title": "AI Factory", "price_usd_month": 49, "edition_min": "enterprise"}
+  ]
+}

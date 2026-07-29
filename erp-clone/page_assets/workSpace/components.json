@@ -1,0 +1,15 @@
+{
+  "layout": [
+    "search_bar",
+    "toolbar",
+    "main_table",
+    "pagination"
+  ],
+  "table_headers": [],
+  "buttons": [
+    "新增",
+    "保存",
+    "打印"
+  ],
+  "inferred_from": "workSpace.full.html"
+}

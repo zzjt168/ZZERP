@@ -413,13 +413,25 @@ def customer_analysis_rows(
     return out
 
 
-def purchase_product_rows(con: Any, d0: str | None, d1: str | None, *, limit: int = 200) -> list[dict[str, Any]]:
+def purchase_product_rows(
+    con: Any,
+    d0: str | None,
+    d1: str | None,
+    *,
+    limit: int = 200,
+    warehouse: str = "",
+) -> list[dict[str, Any]]:
     """进货分析商品维 11 列。"""
     date_sql = ""
     args: list[Any] = []
     if d0 and d1:
         date_sql = " AND d.doc_date>=? AND d.doc_date<=?"
         args.extend([d0, d1])
+    wh = (warehouse or "").strip()
+    wh_sql = ""
+    if wh:
+        wh_sql = " AND COALESCE(NULLIF(TRIM(d.warehouse),''),'默认仓') = ?"
+        args.append(wh)
     # goods DB may be separate — try join products in same erp db first
     sql = f"""
     SELECT COALESCE(NULLIF(TRIM(l.sku),''),'(无货号)') AS sku,
@@ -434,7 +446,7 @@ def purchase_product_rows(con: Any, d0: str | None, d1: str | None, *, limit: in
                              ELSE 0 END),0) AS cost_amt
     FROM document_lines l
     JOIN documents d ON d.id=l.document_id
-    WHERE d.status='confirmed' AND d.doc_type IN ('inbound','purchase_return'){date_sql}
+    WHERE d.status='confirmed' AND d.doc_type IN ('inbound','purchase_return'){date_sql}{wh_sql}
     GROUP BY 1
     ORDER BY amt DESC
     LIMIT ?

@@ -1,0 +1,15 @@
+{
+  "layout": [
+    "search_bar",
+    "toolbar",
+    "main_table",
+    "pagination"
+  ],
+  "table_headers": [],
+  "buttons": [
+    "新增",
+    "保存",
+    "打印"
+  ],
+  "inferred_from": "/Users/admin/ai-hq/泽众人效管理系统/_系统/gjp-learning/crawl4ai/html-skeletons/salesperson_performance_deep.full.html"
+}

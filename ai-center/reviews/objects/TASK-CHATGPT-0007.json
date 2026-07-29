@@ -1,0 +1,16 @@
+{
+  "task": "TASK-CHATGPT-0007",
+  "type": "group_business",
+  "files": ["group-business/", "zezong/group_business.py", "product/CONSTITUTION.md"],
+  "risk": ["写库未落地——不可宣称已自动路由上线"],
+  "impact": ["group_business", "customer_zero"],
+  "need_tests": [
+    "python scripts/ai_center.py group",
+    "python scripts/ai_center.py group --route-customer 重庆乾美"
+  ],
+  "verdict": "pass",
+  "reviewer": "cursor",
+  "note": "业务架构契约完成；实现跟 Customer Zero 排期",
+  "roi_card": "customer-zero/roi/group_business.json",
+  "updated_at": "2026-07-28 00:55"
+}

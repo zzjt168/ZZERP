@@ -1,0 +1,10 @@
+{
+  "page_id": "business_history",
+  "title": "经营历程",
+  "menu": "其他",
+  "packed_at": "2026-07-28 11:08",
+  "source_html": "catalog-minimal-stub",
+  "packaged_kind": "catalog-minimal",
+  "pipeline": "erp-clone-v1",
+  "route": "#/business/history/:id*"
+}

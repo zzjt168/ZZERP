@@ -1,0 +1,37 @@
+{
+  "date": "2026-07-28",
+  "schema": "zzerp-ai-usage-daily-v1",
+  "note": "Customer Zero 人工种子；后续由 timeline + CLI 自动累加",
+  "agents": {
+    "chatgpt": {
+      "role": "CPO+CAO",
+      "actions": [
+        {"kind": "review", "count": 3, "detail": "签收 0003/0004/0005"},
+        {"kind": "strategy", "count": 2, "detail": "VISION + Product Native + Customer Zero"}
+      ],
+      "time_saved_hours_est": 1.5
+    },
+    "cursor": {
+      "role": "Implementation",
+      "actions": [
+        {"kind": "implement", "count": 4, "detail": "Native/Product/CustomerZero 落盘"},
+        {"kind": "semantic_review", "count": 2, "detail": "CLI semantic-review"}
+      ],
+      "time_saved_hours_est": 2.0
+    },
+    "codex": {
+      "role": "Verification",
+      "actions": [
+        {"kind": "archive_test_done", "count": 3, "detail": "0003/0004/0005 test-done"}
+      ],
+      "time_saved_hours_est": 0.5
+    }
+  },
+  "totals": {
+    "tasks_auto_completed": 9,
+    "time_saved_hours_est": 4.0,
+    "repeat_ops_removed_est": 12,
+    "estimated_usd": 80
+  },
+  "boss_one_liner": "今天 AI 协作约节约 4.0 小时（估），完成组织/产品/Customer Zero 关键任务 9 项"
+}

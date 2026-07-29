@@ -1,0 +1,162 @@
+{
+  "updated_at": "2026-07-28 16:26",
+  "reviews": [
+    {
+      "task": "SEMANTIC",
+      "type": "semantic",
+      "files": [
+        "zezong/gjp_kpi.py"
+      ],
+      "risk": [
+        "R-001"
+      ],
+      "impact": [
+        "ai_org",
+        "overview",
+        "sales_analysis",
+        "ui_parity"
+      ],
+      "need_tests": [
+        "analysis sales dims",
+        "tests related to overview KPI / cutover_smoke"
+      ],
+      "impact_score": {
+        "modules_count": 9,
+        "risk": "High",
+        "can_merge": true
+      },
+      "verdict": "pass",
+      "reviewer": "semantic-engine",
+      "note": "本次影响 9 个模块节点 · 风险 High · 建议勿急 Merge",
+      "updated_at": "2026-07-28 00:12"
+    },
+    {
+      "task": "TASK-CHATGPT-0002",
+      "files": [
+        "zezong/ai_org_runtime.py",
+        "zezong/ai_center_api.py",
+        "scripts/ai_center.py",
+        "ai-center/runtime/",
+        "ai-center/knowledge/graph.json",
+        "ai-center/architecture/dependency_graph.json",
+        "ai-center/memory/lessons.json",
+        "ai-center/decisions/DECISION_LOG.json",
+        "zezong/static/gjp_web.html"
+      ],
+      "risk": [
+        "runtime 与 md 不同步 → 已在 board/sync 强制对齐",
+        "Guard 误报 → 规则先严后松；AG-005 为 warn"
+      ],
+      "impact": [
+        "所有 AI 启动协议变更（先 context）",
+        "/ai 导航增加 Context / Decisions",
+        "Review 升级为 Object（Codex 可直接读）"
+      ],
+      "need_tests": [
+        "python scripts/ai_center.py sync",
+        "python scripts/ai_center.py context --agent chatgpt",
+        "python scripts/ai_center.py graph --topic overview",
+        "python scripts/ai_center.py impact --of zezong/gjp_kpi.py",
+        "python scripts/ai_center.py guard",
+        "curl /api/erp/ai-center/context（需登录）"
+      ],
+      "verdict": "pass",
+      "reviewer": "cursor",
+      "note": "施工自检通过；请 ChatGPT CAO 签收架构一致性",
+      "updated_at": "2026-07-27 23:58"
+    },
+    {
+      "task": "TASK-CHATGPT-0003",
+      "files": [],
+      "risk": [],
+      "impact": [],
+      "need_tests": [
+        "cutover_smoke"
+      ],
+      "verdict": "pass",
+      "reviewer": "chatgpt",
+      "note": "CAO signed PASS",
+      "updated_at": "2026-07-28 00:19"
+    },
+    {
+      "task": "TASK-CHATGPT-0004",
+      "files": [],
+      "risk": [],
+      "impact": [],
+      "need_tests": [
+        "cutover_smoke"
+      ],
+      "verdict": "pass",
+      "reviewer": "chatgpt",
+      "note": "CAO signed PASS strategic",
+      "updated_at": "2026-07-28 00:19"
+    },
+    {
+      "task": "TASK-CHATGPT-0005",
+      "files": [],
+      "risk": [],
+      "impact": [],
+      "need_tests": [
+        "cutover_smoke"
+      ],
+      "verdict": "pass",
+      "reviewer": "chatgpt",
+      "note": "CAO/CPO signed PASS",
+      "updated_at": "2026-07-28 00:34"
+    },
+    {
+      "task": "TASK-CHATGPT-0006",
+      "files": [],
+      "risk": [],
+      "impact": [],
+      "need_tests": [
+        "cutover_smoke"
+      ],
+      "verdict": "pass",
+      "reviewer": "chatgpt",
+      "note": "CPO signed PASS",
+      "updated_at": "2026-07-28 00:47"
+    },
+    {
+      "task": "TASK-CHATGPT-0007",
+      "type": "group_business",
+      "files": [
+        "group-business/",
+        "zezong/group_business.py",
+        "product/CONSTITUTION.md"
+      ],
+      "risk": [
+        "写库未落地——不可宣称已自动路由上线"
+      ],
+      "impact": [
+        "group_business",
+        "customer_zero"
+      ],
+      "need_tests": [
+        "python scripts/ai_center.py group",
+        "python scripts/ai_center.py group --route-customer 重庆乾美"
+      ],
+      "verdict": "pass",
+      "reviewer": "cursor",
+      "note": "业务架构契约完成；实现跟 Customer Zero 排期",
+      "roi_card": "customer-zero/roi/group_business.json",
+      "updated_at": "2026-07-28 00:55"
+    }
+  ],
+  "markdown_legacy": [
+    {
+      "task": "TASK-CHATGPT-0001",
+      "path": "reviews/TASK-CHATGPT-0001.md",
+      "format": "markdown-legacy"
+    }
+  ],
+  "schema": {
+    "task": "TASK-xxxx",
+    "files": [],
+    "risk": [],
+    "impact": [],
+    "need_tests": [],
+    "verdict": "pass|revise|block",
+    "reviewer": "chatgpt"
+  }
+}

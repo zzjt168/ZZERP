@@ -1,0 +1,23 @@
+{
+  "updated_at": "2026-07-28",
+  "schema": "zzerp-license-model-v1",
+  "flow": ["Tenant", "Subscription", "Edition", "AI Seats"],
+  "example_tenant": {
+    "tenant_id": "ten_zezong",
+    "name": "泽众（第一客户）",
+    "subscription": {
+      "edition": "enterprise",
+      "status": "internal_comp",
+      "ai_seats": [
+        {"sku": "ai.review", "seats": 1, "assignee": "agent-chatgpt"},
+        {"sku": "ai.ceo_assistant", "seats": 1, "assignee": "agent-chatgpt"}
+      ],
+      "plugins_enabled": []
+    }
+  },
+  "rules": [
+    "Edition 决定功能门闸（FEATURE_REGISTRY）",
+    "AI Seats 决定 Marketplace SKU 可登录数",
+    "内部 $0 也必须有 License 记录，防止产品分叉"
+  ]
+}

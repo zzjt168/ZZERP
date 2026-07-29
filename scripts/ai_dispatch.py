@@ -156,12 +156,16 @@ SSOT：`docs/GJP_1TO1_BATTLE_PLAN.md`
     {
         "slug": "chatgpt",
         "name": "AI·ChatGPT",
-        "title": "文档/战略把关",
-        "body": """# ChatGPT · 文档把关
+        "title": "停租一页纸",
+        "body": """# ChatGPT · 停租一页纸
 
 **From**: cursor · **To**: chatgpt · **{day}**
 
-改手册/写结论时施工日志记 **AI·ChatGPT**；进 `:8765` 用 `agent-chatgpt`。
+**登录**：`AI·ChatGPT`（`agent-chatgpt`）· ChatGPT Classic Work 打开仓库。
+
+读 `docs/CHATGPT_ONBOARDING.md`，产出 `docs/CHATGPT_BOSS_BRIEF_{day}.md`（能不能停租 + 还差 3 件 + 明天三人做什么）。
+
+编码归 **AI·Codex**；你做文档与验收口径。
 """,
     },
     {

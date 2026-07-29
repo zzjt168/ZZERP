@@ -17,9 +17,8 @@ from typing import Any
 from .roles import APPOINTMENTS
 
 # 登录别名 → 真名（兼容旧入口；权威源见 operators_store）
+# 所有权帐号仅「委外审计」；本机别名张正博 / 试用号张永昊已从名册删除，不再映射登录
 LOGIN_ALIASES: dict[str, str] = {
-    "zzgfdsa": "张永昊",
-    "18071566168": "张正博",
     "19315214308": "委外审计",
     "yunyingbu": "唐冲",
 }
@@ -92,7 +91,6 @@ PUBLIC_MODULES: frozenset[str] = frozenset(
         "advisor",  # 经营参谋（策略/人员/薪酬建议；财务数字对非授权脱敏）
         "sales",
         "seal",
-        "org",
         "supply",
         "warehouse",
         "production",
@@ -149,8 +147,8 @@ AUDIT_ROLES: frozenset[str] = frozenset({"委外审计管理员", "老板"})
 DEPT_EXTRA_MODULES: dict[str, frozenset[str]] = {
     "财务部": FINANCE_MODULES | ERP_MODULE,
     "销售部": frozenset({"sales", "seal", "ops", "erp"}),
-    "生产部": frozenset({"production", "warehouse", "supply", "erp", "org"}),
-    "总经理": frozenset({"command", "org", "ops"}),
+    "生产部": frozenset({"production", "warehouse", "supply", "erp"}),
+    "总经理": frozenset({"command", "ops"}),
     "委外审计部": PUBLIC_MODULES | FINANCE_MODULES,
 }
 
@@ -237,7 +235,8 @@ def visible_modules(person_name: str | None, cfg: dict[str, Any] | None = None) 
     mods: set[str] = set(PUBLIC_MODULES)
 
     if roles & EXEC_ROLES or roles & AUDIT_ROLES:
-        return set(PUBLIC_MODULES) | set(FINANCE_MODULES)
+        extra = {"org"} if roles & AUDIT_ROLES else set()
+        return set(PUBLIC_MODULES) | set(FINANCE_MODULES) | extra
 
     if roles & FINANCE_ROLES:
         mods |= set(FINANCE_MODULES)

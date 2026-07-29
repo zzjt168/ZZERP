@@ -1,0 +1,10 @@
+{
+  "page_id": "profit_analysis_table",
+  "title": "利润分析",
+  "menu": "财务",
+  "packed_at": "2026-07-28 11:08",
+  "source_html": "catalog-minimal-stub",
+  "packaged_kind": "catalog-minimal",
+  "pipeline": "erp-clone-v1",
+  "route": "#/profit/analysis/table"
+}

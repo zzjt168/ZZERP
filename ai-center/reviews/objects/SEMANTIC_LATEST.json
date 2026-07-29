@@ -1,0 +1,29 @@
+{
+  "task": "SEMANTIC",
+  "type": "semantic",
+  "files": [
+    "zezong/gjp_kpi.py"
+  ],
+  "risk": [
+    "R-001"
+  ],
+  "impact": [
+    "ai_org",
+    "overview",
+    "sales_analysis",
+    "ui_parity"
+  ],
+  "need_tests": [
+    "analysis sales dims",
+    "tests related to overview KPI / cutover_smoke"
+  ],
+  "impact_score": {
+    "modules_count": 9,
+    "risk": "High",
+    "can_merge": true
+  },
+  "verdict": "pass",
+  "reviewer": "semantic-engine",
+  "note": "本次影响 9 个模块节点 · 风险 High · 建议勿急 Merge",
+  "updated_at": "2026-07-28 00:12"
+}

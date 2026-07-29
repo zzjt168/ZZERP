@@ -1,0 +1,12 @@
+{
+  "exception_id": "EX-2026-0001",
+  "business_case_id": "CASE-2026-000001",
+  "code": "E-FLOW-GAP",
+  "severity": "medium",
+  "title": "待开票",
+  "detail": "重庆乾美样例：交付完成，发票流未关闭",
+  "legal_entity_id": "le_zelian",
+  "ai_suggestion": "按泽连主体开票；勿改泽众",
+  "status": "open",
+  "created_at": "2026-07-28"
+}

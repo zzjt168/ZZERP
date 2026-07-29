@@ -1,0 +1,63 @@
+{
+  "updated_at": "2026-07-27 23:58",
+  "lessons": [
+    {
+      "id": "L-001",
+      "topic": "overview",
+      "dont": "直接改 dashboard 里的 KPI 算法",
+      "do": "改 zezong/gjp_kpi.py::overview_kpi，再由 dashboard 调用",
+      "reason": "影响利润/成本/费用口径；概况≠列表合计",
+      "risk_stars": 4,
+      "refs": [
+        "docs/gjp-learning/OVERVIEW_KPI_SSOT.md",
+        "R-001"
+      ]
+    },
+    {
+      "id": "L-002",
+      "topic": "gjp_session",
+      "dont": "只存 jwtToken",
+      "do": "落盘 JWTModelToken（CDP sessionStorage.loginInfo）",
+      "reason": "否则 RetCode -1，吸收失败",
+      "risk_stars": 5,
+      "refs": [
+        "R-006"
+      ]
+    },
+    {
+      "id": "L-003",
+      "topic": "replace_ready",
+      "dont": "对外宣称停租 / replace_ready=100",
+      "do": "以 capability_audit + REPLACE_READY_GATE 为准；真人试用周过后再谈",
+      "reason": "误停租 = 业务事故",
+      "risk_stars": 5,
+      "refs": [
+        "R-002",
+        "docs/REPLACE_READY_GATE.md"
+      ]
+    },
+    {
+      "id": "L-004",
+      "topic": "ai_accounts",
+      "dont": "混用 Codex/Cursor/老板账号施工",
+      "do": "各自 agent-* / AI·* 登录",
+      "reason": "贡献失真、责任不清",
+      "risk_stars": 3,
+      "refs": [
+        "R-005"
+      ]
+    },
+    {
+      "id": "L-005",
+      "topic": "ai_org",
+      "dont": "把组织知识只写在聊天里",
+      "do": "回写 ai-center/knowledge + runtime JSON",
+      "reason": "多 AI 无法共享；会重复解释",
+      "risk_stars": 4,
+      "refs": [
+        "DEC-0001",
+        "DEC-0002"
+      ]
+    }
+  ]
+}

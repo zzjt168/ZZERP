@@ -1,0 +1,26 @@
+{
+  "layout": [
+    "search_bar",
+    "toolbar",
+    "main_table",
+    "pagination"
+  ],
+  "table_headers": [],
+  "buttons": [
+    "新增",
+    "保存",
+    "打印",
+    "重置",
+    "过账",
+    "分享",
+    "列表自定义",
+    "刷新",
+    "导出",
+    "批量操作",
+    "更多",
+    "筛选",
+    "还原默认",
+    "高级查询"
+  ],
+  "inferred_from": "payment_list.full.html"
+}

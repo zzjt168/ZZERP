@@ -1,0 +1,12 @@
+{
+  "feature_id": "gjp_replace",
+  "title": "管家婆替代率 / Replace Checklist",
+  "business_value": "老板每天看见距离卸载管家婆还差多少；团队 70% 精力对准真业务缺口",
+  "time_saved_per_day": "25min",
+  "manual_steps_removed": ["猜进度", "会议对口径", "平台任务挤占替换工期"],
+  "who_uses_it": ["老板", "CPO", "Cursor"],
+  "customer_value": "Q3 唯一目标可视化；续费/停租决策有尺子",
+  "estimated_usd_per_day": 15,
+  "measurement": "manual_estimate_v1",
+  "updated_at": "2026-07-28"
+}

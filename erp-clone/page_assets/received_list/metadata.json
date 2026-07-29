@@ -1,0 +1,8 @@
+{
+  "page_id": "received_list",
+  "title": "收款单列表",
+  "menu": "其他",
+  "packed_at": "2026-07-28 12:36",
+  "source_html": "/Users/admin/ai-hq/泽众人效管理系统/_系统/gjp-learning/crawl4ai/html-skeletons/received_list.full.html",
+  "pipeline": "erp-clone-v1"
+}
