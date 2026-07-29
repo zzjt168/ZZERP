@@ -1378,11 +1378,21 @@
           </div>
           <button type="button" class="btn-ghost" id="btnReportRefresh">刷新</button>
         </div>
-        <div id="reportSaTabs" class="sa-tabs" style="display:none">
+        <div id="reportSaTabs" class="sa-tabs sa-dim-tabs" style="display:none">
           <button type="button" data-sa-dim="overview">概况</button>
-          <button type="button" data-sa-dim="partner" class="on">按客户统计</button>
-          <button type="button" data-sa-dim="partner_category">按客户分类统计</button>
-          <button type="button" data-sa-dim="partner_product">按客户商品统计</button>
+          <button type="button" data-sa-dim="partner" class="on">客户</button>
+          <button type="button" data-sa-dim="operator">业务员</button>
+          <button type="button" data-sa-dim="product">商品</button>
+        </div>
+        <div class="sa-date-bar" id="reportSaDateBar" style="display:none">
+          <button type="button" class="sa-date-btn on" data-range="all">全部时间</button>
+          <button type="button" class="sa-date-btn" data-range="yesterday">昨日</button>
+          <button type="button" class="sa-date-btn" data-range="today">今日</button>
+          <button type="button" class="sa-date-btn" data-range="this_week">本周</button>
+          <button type="button" class="sa-date-btn" data-range="this_month">本月</button>
+          <button type="button" class="sa-date-btn" data-range="this_quarter">本季</button>
+          <button type="button" class="sa-date-btn" data-range="this_year">本年</button>
+          <button type="button" class="sa-date-btn" data-range="custom">自定义</button>
         </div>
         <p id="reportSaHint" class="sa-hint" style="display:none"></p>
         <div class="sa-kpi-row" id="reportKpis" style="display:none"></div>
@@ -1587,6 +1597,7 @@
   let reportSaRankMetric = 'sales_amt'; // sales_amt | qty | gross_profit
   let reportSaPage = 1;
   let reportSaPageSize = 50;
+  let reportSaDateRange = 'all'; // 销售分析日期快捷筛选（all/yesterday/today/this_week/this_month/this_quarter/this_year/custom）
   let _reportSaRowsCache = [];
   let _reportSaTotalsCache = {};
   let _reportSaPaintTable = null;
@@ -1603,6 +1614,42 @@
 
   function periodLabelZh(p) {
     return ({ all: '全部', today: '今日', yesterday: '昨日', week: '本周', month: '本月', quarter: '本季', year: '本年' })[p] || p;
+  }
+
+  /** 计算销售分析日期快捷筛选的起止日期，返回 {from:'YYYY-MM-DD', to:'YYYY-MM-DD'} 或 null（全部时间） */
+  function getSaDateRange(range) {
+    if (!range || range === 'all') return null;
+    const now = new Date();
+    const fmt = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    if (range === 'today') {
+      const s = fmt(now);
+      return { from: s, to: s };
+    }
+    if (range === 'yesterday') {
+      const d = new Date(now); d.setDate(d.getDate() - 1);
+      const s = fmt(d);
+      return { from: s, to: s };
+    }
+    if (range === 'this_week') {
+      const day = now.getDay();
+      const monday = new Date(now); monday.setDate(now.getDate() - (day === 0 ? 6 : day - 1));
+      const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6);
+      return { from: fmt(monday), to: fmt(sunday) };
+    }
+    if (range === 'this_month') {
+      const first = new Date(now.getFullYear(), now.getMonth(), 1);
+      return { from: fmt(first), to: fmt(now) };
+    }
+    if (range === 'this_quarter') {
+      const q = Math.floor(now.getMonth() / 3);
+      const first = new Date(now.getFullYear(), q * 3, 1);
+      return { from: fmt(first), to: fmt(now) };
+    }
+    if (range === 'this_year') {
+      const first = new Date(now.getFullYear(), 0, 1);
+      return { from: fmt(first), to: fmt(now) };
+    }
+    return null; // custom 先兜底为全部，后续可扩展日期选择器
   }
   let _soonLoadSeq = 0;
   let _archLoadSeq = 0;
@@ -4288,6 +4335,7 @@
     if ($('reportSaTableHd')) $('reportSaTableHd').style.display = 'none';
     if ($('reportSaPager')) $('reportSaPager').style.display = 'none';
     if ($('reportSaTabs') && reportMode !== 'sales_analysis' && reportMode !== 'purchase_analysis') $('reportSaTabs').style.display = 'none';
+    if ($('reportSaDateBar') && reportMode !== 'sales_analysis') $('reportSaDateBar').style.display = 'none';
     if ($('reportRank') && reportMode !== 'sales_analysis' && reportMode !== 'purchase_analysis') {
       $('reportRank').style.display = 'none';
       $('reportRank').innerHTML = '';
@@ -5838,11 +5886,17 @@
             saTabs.style.display = '';
             saTabs.innerHTML = `
               <button type="button" data-sa-dim="overview">概况</button>
-              <button type="button" data-sa-dim="partner" class="on">按客户统计</button>
-              <button type="button" data-sa-dim="partner_category">按客户分类统计</button>
-              <button type="button" data-sa-dim="partner_product">按客户商品统计</button>`;
+              <button type="button" data-sa-dim="partner">客户</button>
+              <button type="button" data-sa-dim="operator">业务员</button>
+              <button type="button" data-sa-dim="product">商品</button>`;
             saTabs.querySelectorAll('button').forEach((b) => {
               b.classList.toggle('on', b.dataset.saDim === (reportSaDim || 'partner'));
+            });
+          }
+          if ($('reportSaDateBar')) {
+            $('reportSaDateBar').style.display = '';
+            $('reportSaDateBar').querySelectorAll('.sa-date-btn').forEach((b) => {
+              b.classList.toggle('on', (b.dataset.range || 'all') === (reportSaDateRange || 'all'));
             });
           }
         } else if (saTabs) {
@@ -5863,7 +5917,12 @@
         const whQ = (kind === 'purchase' && window._purchaseWh)
           ? ('&warehouse=' + encodeURIComponent(window._purchaseWh))
           : '';
-        const j = await api('/api/erp/analysis?kind=' + kind + '&period=' + encodeURIComponent(usePeriod) + dimQ + whQ);
+        let dateQ = '';
+        if (kind === 'sales' && reportSaDateRange && reportSaDateRange !== 'all') {
+          const dr = getSaDateRange(reportSaDateRange);
+          if (dr) dateQ = '&from_date=' + encodeURIComponent(dr.from) + '&to_date=' + encodeURIComponent(dr.to);
+        }
+        const j = await api('/api/erp/analysis?kind=' + kind + '&period=' + encodeURIComponent(usePeriod) + dimQ + whQ + dateQ);
         if (!beginPaint()) return;
         const k = j.kpis || {};
         kpis.style.display = '';
@@ -16353,6 +16412,18 @@
       reportSaPage = 1;
       reportSaFilterText = '';
       if ($('reportSaFilter')) $('reportSaFilter').value = '';
+      loadReport().catch((err) => alert(err.message));
+    };
+  }
+  if ($('reportSaDateBar')) {
+    $('reportSaDateBar').onclick = (e) => {
+      const b = e.target.closest('.sa-date-btn');
+      if (!b) return;
+      reportSaDateRange = b.dataset.range || 'all';
+      reportSaPage = 1;
+      $('reportSaDateBar').querySelectorAll('.sa-date-btn').forEach((bb) => {
+        bb.classList.toggle('on', (bb.dataset.range || 'all') === reportSaDateRange);
+      });
       loadReport().catch((err) => alert(err.message));
     };
   }
