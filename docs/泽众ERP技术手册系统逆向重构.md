@@ -219,6 +219,7 @@ Physical Inventory（仓里有多少）＝ Σ Company Ownership Inventory（货�
 ### 2.2 本机服务（网关 + ERP 壳）
 
 - **统一入口**：`http://127.0.0.1:8765/`（`zezong.seal_mobile_server`）  
+- **登录页品牌标语**（`seal_mobile.html` `.sub`）："打造全球首个真正面向集团经营的 AI Native Group Operating System，让一个经营团队管理多个公司主体，实现共享经营、共享仓库、共享 AI，同时保证每个公司主体独立核算、独立纳税、独立合规，并通过 AI 持续检查五流一致性与经营风险。"  
 - **电脑 / 手机同 WiFi**：`http://<本机IP>:8765/`（IP 以当日局域网为准，勿写死过期地址）  
 - **职责**：进销存网页壳 + 开放 API + 盖章/扫描相关接口 + 管家婆会话复用  
 - **仓库根**：开发机默认 `/Users/admin/AI_Workspace/zezong-zhiguan`；克隆后用相对路径 `docs/…`、`PYTHONPATH=.`，资料库路径读 `config.json` 的 `data_hub`
