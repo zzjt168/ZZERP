@@ -1628,6 +1628,16 @@
     const sign = n > 0 ? '+' : '';
     return '月环比 ' + sign + n.toFixed(2) + '%';
   };
+  // 带颜色箭头的趋势文本（HTML），用于首页 KPI 卡片
+  const trendHtml = (label, v) => {
+    if (v == null || Number.isNaN(Number(v))) return label + ' —';
+    const n = Number(v);
+    if (n === 0) return label + ' <span style="opacity:0.6">0.00%</span>';
+    const dir = n > 0 ? 'up' : 'down';
+    const arrow = n > 0 ? '&#9650;' : '&#9660;';
+    const sign = n > 0 ? '+' : '';
+    return label + ' <span class="trend--' + dir + '">' + arrow + ' ' + sign + n.toFixed(2) + '%</span>';
+  };
   const pctPlain = (v) => {
     if (v == null || Number.isNaN(Number(v))) return '—';
     const n = Number(v);
@@ -10022,9 +10032,7 @@
         sub.textContent = '月环比 **** · 年同比 ****';
         return;
       }
-      const momBit = '月环比 ' + (momText(mom[key]).replace(/^月环比\s*/, '') || '—');
-      const yoyBit = '年同比 ' + (yoy[key] != null ? momText(yoy[key]).replace(/^月环比\s*/, '') : '—');
-      sub.textContent = momBit + ' · ' + yoyBit;
+      sub.innerHTML = trendHtml('月环比', mom[key]) + ' · ' + trendHtml('年同比', yoy[key]);
     });
     if ($('kpiRefreshedAt')) {
       const now = new Date();

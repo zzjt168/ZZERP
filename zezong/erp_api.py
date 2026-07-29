@@ -217,6 +217,7 @@ def handle_erp_get(
             "expense": expense_amt,
             "profit": profit_amt,
             "mom": d.get("mom") or {},
+            "yoy": d.get("yoy") or {},
             "cost_missing": bool(d.get("cost_missing")),
             "cost_basis": d.get("cost_basis") or "",
             "kpi_basis": d.get("kpi_basis") or "gjp_business_realtime_survey",

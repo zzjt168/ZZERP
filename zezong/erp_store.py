@@ -4286,6 +4286,7 @@ class ErpStore:
 
         low_stock = 0 if lite else self._low_stock_count()
         mom = {} if lite else self._kpi_mom(period)
+        yoy = {} if lite else self._kpi_yoy(period)
 
         return {
             "counts": counts,
@@ -4315,6 +4316,7 @@ class ErpStore:
                 "other_out_amt": kpi.get("other_out_amt"),
             },
             "mom": mom,
+            "yoy": yoy,
             "product_count": 0 if lite else self._product_count(),
             "trend": [] if lite else self._sales_trend_months(8),
             "hot_products": [] if lite else self._hot_products(8),
@@ -4398,6 +4400,70 @@ class ErpStore:
             "sales_cost": _mom(cost, cost_p),
             "expense": _mom(exp, exp_p),
             "profit": _mom(profit, profit_p),
+        }
+
+    def _kpi_yoy(self, period: str) -> dict[str, float | None]:
+        """年同比：对本月 KPI 对比去年同月；其余时段暂返回 None。"""
+        if period not in {"month", "all"}:
+            return {"revenue": None, "sales_cost": None, "expense": None, "profit": None}
+        today = date.today()
+        y, m = today.year, today.month
+        py, pm = y - 1, m  # 去年同月
+
+        def _month_sum(doc_type: str, yy: int, mm: int) -> float:
+            d0 = f"{yy:04d}-{mm:02d}-01"
+            if mm == 12:
+                d1 = f"{yy + 1:04d}-01-01"
+            else:
+                d1 = f"{yy:04d}-{mm + 1:02d}-01"
+            with self._conn() as con:
+                row = con.execute(
+                    "SELECT COALESCE(SUM(total_amt),0) AS s FROM documents "
+                    "WHERE doc_type=? AND status='confirmed' AND doc_date>=? AND doc_date<?",
+                    (doc_type, d0, d1),
+                ).fetchone()
+            return float(row["s"] or 0)
+
+        def _yoy(cur: float, prev: float) -> float | None:
+            if prev == 0:
+                return None
+            return round((cur - prev) / abs(prev) * 100, 2)
+
+        def _month_net_rev(yy: int, mm: int) -> float:
+            return (
+                _month_sum("outbound", yy, mm)
+                - _month_sum("sales_return", yy, mm)
+                + _month_sum("other_in", yy, mm)
+            )
+
+        def _month_cogs(yy: int, mm: int) -> float:
+            d0 = f"{yy:04d}-{mm:02d}-01"
+            d1 = f"{yy + 1:04d}-01-01" if mm == 12 else f"{yy:04d}-{mm + 1:02d}-01"
+            with self._conn() as con:
+                out_c = con.execute(
+                    "SELECT COALESCE(SUM(cost_total),0) AS s FROM documents "
+                    "WHERE doc_type='outbound' AND status='confirmed' AND doc_date>=? AND doc_date<?",
+                    (d0, d1),
+                ).fetchone()
+                ret_c = con.execute(
+                    "SELECT COALESCE(SUM(cost_total),0) AS s FROM documents "
+                    "WHERE doc_type='sales_return' AND status='confirmed' AND doc_date>=? AND doc_date<?",
+                    (d0, d1),
+                ).fetchone()
+            return max(0.0, float(out_c["s"] or 0) - float(ret_c["s"] or 0))
+
+        def _month_expense(yy: int, mm: int) -> float:
+            return _month_sum("other_expense", yy, mm) + _month_sum("other_out", yy, mm)
+
+        rev, rev_p = _month_net_rev(y, m), _month_net_rev(py, pm)
+        cost, cost_p = _month_cogs(y, m), _month_cogs(py, pm)
+        exp, exp_p = _month_expense(y, m), _month_expense(py, pm)
+        profit, profit_p = rev - cost - exp, rev_p - cost_p - exp_p
+        return {
+            "revenue": _yoy(rev, rev_p),
+            "sales_cost": _yoy(cost, cost_p),
+            "expense": _yoy(exp, exp_p),
+            "profit": _yoy(profit, profit_p),
         }
 
     def _sales_trend_months(self, n: int = 8) -> list[dict[str, Any]]:

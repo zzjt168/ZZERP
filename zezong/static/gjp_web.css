@@ -1073,7 +1073,9 @@ textarea.os-text { height: auto; padding: 8px 10px; }
 }
 .kpi .lab { font-size: 0.82rem; opacity: 0.92; }
 .kpi .val { font-size: 1.45rem; font-weight: 700; margin-top: 8px; letter-spacing: 0.01em; }
-.kpi .sub { font-size: 0.75rem; margin-top: 8px; opacity: 0.85; }
+.kpi .sub { font-size: 0.75rem; margin-top: 8px; opacity: 0.85; line-height: 1.5; }
+.kpi .sub .trend--up { color: #86efac; font-weight: 600; }
+.kpi .sub .trend--down { color: #fecaca; font-weight: 600; }
 .kpi.blue { background: linear-gradient(135deg, #3b82f6, #2563eb); }
 .kpi.green { background: linear-gradient(135deg, #34d399, #059669); }
 .kpi.orange { background: linear-gradient(135deg, #fbbf24, #d97706); }
