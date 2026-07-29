@@ -7,7 +7,7 @@
 > **实现仓库**：`/Users/admin/AI_Workspace/zezong-zhiguan`（GitHub：`zzjt168/ZZERP`）  
 > **资料库（不进 Git）**：`config.json` → `data_hub`（本机：`/Users/admin/ai-hq/泽众人效管理系统/`）  
 > **维护节奏**：**每日维护**（有改动就当天写进本文；无改动也在当日结束前核对文首日期与 §7）  
-> **最近修订**：2026-07-27（停租前进：replace_ready=50 复验 43/43 · 真人试用周 07-28 启动 · cutover_forward 日检）
+> **最近修订**：2026-07-29（基础设置**闸门接通**：负库存/零金额/低成本/条码品名重复/开单合并/复购异常天数；价格跟踪；委外审计全权；PWA）
 
 本文是**可执行技术手册**：战略路径来自底稿，细节以本仓库真实代码与当日落地为准。  
 「还不能停租」的尺子见 `docs/REPLACE_READY_GATE.md`。  
@@ -20,13 +20,14 @@
 
 > 公司内部 ERP 技术复盘摘要。细节见后文章节；本页只钉**背景、亮点、避坑**，避免口头传说漂移。
 
-### 0.1 项目背景（清晰三条）
+### 0.1 项目背景（清晰四条）
 
 | 项 | 口径 |
 |----|------|
 | **痛点** | 管家婆 iShop 是封闭 SaaS，官方不卖断完整 API，数据所有权与自家系统脱节 |
 | **策略** | 逆向协议层 → 自建 **泽众智管（ZZERP）** → 顶栏「吸收管家婆」由老板节奏逐步切换 |
-| **里程碑** | `replace_ready=50`（门槛 1–5 自动化全绿）→ 真人试用 ≥7 天无致命翻车 → `replace_ready=100` 才建议正式停租 |
+| **终局灵魂（V2.0）** | 不是「单公司 ERP / 多公司拼接」，而是 **Group Operating System（集团经营操作系统）**：一套经营团队 · 多主体独立核算合规 · 共享仓与所有权库存 · AI 五流检查（见 §1.0 · `docs/GROUP_OPERATING_SYSTEM.md`） |
+| **里程碑** | **P1** 先把管家婆能力蒸馏到可停租 → **P2** 再全面落地 Group OS；`replace_ready=50`→真人试用无翻车→`100` 才建议正式停租 |
 
 ### 0.2 技术亮点
 
@@ -61,21 +62,59 @@
 
 ## 1. 项目概述与战略路径
 
+### 1.0 ZZERP V2.0 核心战略：Group Operating System（集团经营操作系统）
+
+> **TASK-ZZERP-0010** · 2026-07-28 老板定稿。  
+> **旧称废弃**：勿再把本项目叫「ERP 多公司」。正式灵魂名 = **集团经营操作系统（Group Operating System, GOS）**。  
+> **全文分册**：`docs/GROUP_OPERATING_SYSTEM.md`（背景 / 三层模型 / 双层库存 / 内部交易 / 五流 / AI / 驾驶舱）。
+
+#### 1.0.1 使命（一句话）
+
+**一套经营团队，管理多个公司主体：统一经营 + 独立核算 + 独立纳税 + 独立合规；AI 持续检查五流一致性。**
+
+#### 1.0.2 阶段锁（强制 · 防飘）
+
+| 阶段 | 做什么 | 验收尺子 |
+|------|--------|----------|
+| **P1 · 当前** | **完全理解、消化、学习管家婆**，把管家婆能力 **100% 集成**进 ZZERP（1:1 对拍 + 能力矩阵 + 停租闸门） | `GJP_*` 台账 · `replace_ready` · Customer Zero 替代率 |
+| **P2** | 落地 GOS：物理库存 ≠ 主体所有权库存；内部交易自动链；集团驾驶舱；五流（含所有权流） | `group-business/` + GOS 分册验收项 |
+| **P3** | AI 集团经营协调器（发现/建议；主体与税务仍人工确认） | Exception Center · 五流日检 |
+
+**P1 未完成前**：可以预留 `legal_entity_id` / ownership 字段，**禁止**用「先做集团架构」跳过管家婆蒸馏与页面 1:1。
+
+#### 1.0.3 三层 + 双层库存（钉死）
+
+```text
+Group（泽众集团）→ Company Entity（泽众/泽连/港源/香港/包装…）→ Business（业务属集团，再挂主体）
+
+Physical Inventory（仓里有多少）＝ Σ Company Ownership Inventory（货属于谁）
+```
+
+不相等 → AI 报警。共享物理仓、分清所有权——这是 GOS 相对「单公司 ERP」的分水岭。
+
+#### 1.0.4 开发原则（P2 起强制；P1 以蒸馏为准）
+
+新模块默认：多主体 · 集团经营 · 共享团队 · 共享物理仓 · 主体所有权库存 · 内部交易可自动生成 · AI 五流检查。  
+**不允许**新模块按「单公司 ERP」思维设计（P2+）。
+
+---
+
 ### 1.1 目标
 
 原系统为 **管家婆 iShop SaaS**（`web.graspishop.com` / `*.graspishop.com`），官方不愿把完整 API 卖断给我们。泽众路径：
 
 1. **协议层偷师**：抓登录态与业务接口，把主数据 + 单据灌进本地库。  
-2. **自建 ERP**：泽众智管（ZZERP）自带开放 API，给人效 / 盖章 / 司令台调用。  
-3. **完全替代**：团队无感切换后，停点「吸收管家婆」，日常只开泽众。
+2. **自建 ERP（P1）**：泽众智管（ZZERP）先做到管家婆能力可替代；自带开放 API，给人效 / 盖章 / 司令台调用。  
+3. **完全替代（P1 末）**：团队无感切换后，停点「吸收管家婆」，日常只开泽众。  
+4. **Group OS（P2+）**：在可停租的真系统上，升级为集团经营操作系统（§1.0）。
 
-### 1.2 三阶段（底稿 + 现状）
+### 1.2 三阶段（底稿 + 现状 · 对齐 GOS）
 
-| 阶段 | 目标 | 当前口径（2026-07-26） |
+| 阶段 | 目标 | 当前口径（2026-07-28） |
 |------|------|------------------------|
-| **逻辑复制** | 菜单、单据、库存、分类、权限尽量对齐管家婆 | 侧栏飞出叶子 **150** 已接通（live）；经营历程倒推 + 库存/商品吸收已跑通主路径 |
-| **优化超越** | 性能、自家 API、手机/Mac/网页一套壳 | `docs/OPEN_API.md` 已通；三端同壳迭代中 |
-| **完全替代** | 停租管家婆 | **尚未正式停租**：`replace_ready≈50`（门槛 1–5 自动化全绿，等人试一周）；须老板确认「真人一周无翻车」→ **100** |
+| **逻辑复制（P1 主航道）** | 菜单、单据、库存、分类、权限 **100% 消化管家婆** | 侧栏 **150** live；蒸馏明白度 / 能力矩阵见 `GJP_DISTILL_SCORE.md`；**未宣称 100%** |
+| **优化超越** | 性能、自家 API、手机/Mac/网页一套壳；预留 GOS 字段 | `docs/OPEN_API.md`；`legal_entity` / 四流填写位已起步 |
+| **完全替代 → Group OS** | 停租管家婆后，全面落地双层库存 / 内部交易 / 五流 / 集团驾驶舱 | **尚未正式停租**：`replace_ready≈50`；GOS 全文见分册 |
 
 ### 1.2.1 功能数量口径（防打架 · 强制）
 
@@ -237,7 +276,7 @@ PYTHONPATH=. python -m zezong.sim_pollution purge
 
 ### 3.2 单据状态机（泽众实现口径）
 
-主路径：草稿 → 过账（确认）→ 可作废回滚。  
+主路径：草稿 → 过账（确认）→ 可红冲留痕（正式单不用「已作废」作列表档）。  
 单号字头对齐管家婆（见经营历程倒推）：
 
 | 字头 | 含义 |
@@ -247,6 +286,17 @@ PYTHONPATH=. python -m zezong.sim_pollution purge
 | XSTH / JHTD | 销售退货 / 进货退货 |
 | SKD / FKD | 收款 / 付款 |
 | QTRK / QTCK / YCD / PDD / KCTZ | 其它入出 / 移仓 / 盘点 / 调整 |
+
+**高级查询「单据状态」必须分列表（管家婆原样，勿混）：**
+
+| 列表 | 状态勾选 |
+|------|----------|
+| 进货订单 / 销售订单 | 草稿 · 已过账 · **部分调用** · 已完成 |
+| 进货单 | 草稿 · 已过账 · 已结算 · 已红冲（**无**部分调用） |
+| 销售单 | 草稿 · 已过账 · 已结算 · 已红冲 · **超期单据** |
+
+说明：「部分调用」只属于**订单转单执行态**（一单可分多次转进货单/销售单）；进货单/销售单是按批次入库/出库的正式单，没有「半成品」状态。  
+悬停备注（泽众口径）：**已红冲**＝「该单据已通过退货单或红字单据进行冲销」；**超期单据**＝「超过3个月未收到款的单据」（筛选按业务日≥3个月且未结算）。
 
 红冲：账务抵消；退货：物理回库 + 应收冲减——勿混用。
 
@@ -469,7 +519,7 @@ Base：`http://127.0.0.1:8765`（或 `http://<本机IP>:8765`）
 | 现象 | 处理 |
 |------|------|
 | Token / 泽众登录失效 | 服务是否重启过 → 重新 `POST /api/login` |
-| 管家婆会话失效 | 微信重新登录管家婆网页 → 刷新 `gjp_web_session.local.json` → 再跑吸收 |
+| 管家婆会话失效 | **只在 Cursor 右侧**重新登录管家婆 → 如需吸收再导出刷新 `gjp_web_session.local.json`；勿另开浏览器扫码（会挤下线） |
 | HTTP 405 | 改走 CDP / `gjp_browser_sync`，勿盲换 IP（见 §2.3） |
 | 手机无商品 | 确认访问本机 `:8765` 且同库；验证见下 |
 | 侧栏怪分类 `TRIAL-…` | `python -m zezong.sim_pollution purge`（已含分类清理） |
@@ -511,6 +561,77 @@ cp -a "$HUB/_系统/zezong_erp.db" "$HUB/_系统/backups/zezong_erp.$STAMP.db"
 - **测试污染**：只 purge `SIM-`/`TRIAL-`，勿手删生产单据。  
 - 可执行停租操作：`docs/CUTOVER_EXECUTABLE.md` · 冒烟：`python -m zezong.cutover_smoke`
 
+### 5.4 部署同步链路（三端一致）
+
+> **维护**：2026-07-29 建立，Marvis 主责。  
+> **目标**：Mac 本机开发 → GitHub → VPS 生产，一次改动三端生效（桌面端 erp.zzjt.net / 手机端 / 全国电脑端）。
+
+#### 5.4.1 完整链路
+
+```
+Mac 开发机（本机）
+  ├── /Users/admin/AI_Workspace/zezong-zhiguan/  ← Git 仓库（SSOT）
+  │   ├── git push origin main → GitHub zzjt168/ZZERP
+  │   └── scp 直推 VPS（实时生效，无需 git pull）
+  │
+  ├── /Users/admin/ai-hq/泽众人效管理系统/  ← 资料库副本（不进 Git）
+  │   └── cp 对齐 Git 仓库（每次改完代码后执行）
+  │
+  └── Cloudflared Tunnel: mac-studio → erp.zzjt.net → localhost:8080 (nginx → 127.0.0.1:8765)
+
+VPS 生产机（Windows Server · 31.220.60.129）
+  ├── SSH: ssh vps (直连) / ssh vps-ts (Tailscale)
+  ├── /srv/zzerp/zezong/static/gjp_web.html  ← scp 从此处接收
+  ├── /srv/zzerp/zezong/static/gjp_web.css
+  ├── 服务: zzerp.service（systemctl） → /srv/zzerp/venv/bin/python -m zezong.seal_mobile_server
+  └── 静态文件修改无需重启服务，刷新即生效
+
+Tailscale 信任网格
+  ├── mac-ts: adminmac-studio.tailea82db.ts.net
+  ├── vps-ts: vps-zzjt.tailea82db.ts.net
+  └── win-ts: desktop-q3gaqfc.tailea82db.ts.net
+```
+
+#### 5.4.2 标准同步命令（Marvis / 团队 AI 执行）
+
+```bash
+# 1. Git 提交并推送
+cd /Users/admin/AI_Workspace/zezong-zhiguan
+git add zezong/static/gjp_web.html zezong/static/gjp_web.css
+git commit -m "feat: xxx"
+git push origin main
+
+# 2. 同步到 VPS（scp 直推，实时生效）
+scp zezong/static/gjp_web.html vps:/srv/zzerp/zezong/static/gjp_web.html
+scp zezong/static/gjp_web.css  vps:/srv/zzerp/zezong/static/gjp_web.css
+
+# 3. 同步到本地资料库副本
+cp zezong/static/gjp_web.html "/Users/admin/ai-hq/泽众人效管理系统/zezong/static/gjp_web.html"
+cp zezong/static/gjp_web.css  "/Users/admin/ai-hq/泽众人效管理系统/zezong/static/gjp_web.css"
+
+# 4. 验证 VPS 已更新
+ssh vps "head -1 /srv/zzerp/zezong/static/gjp_web.html"
+```
+
+#### 5.4.3 同步纪律
+
+| 规则 | 说明 |
+|------|------|
+| **先 Git，后 scp** | 代码变动以 GitHub 为权威备份；scp 只是部署动作 |
+| **静态文件不重启** | HTML/CSS/JS 修改直接 scp 覆盖，VPS 服务无需重启 |
+| **Python 文件需重启** | 改 `erp_store.py` / `erp_api.py` 等后端文件后，需 `ssh vps "systemctl restart zzerp"` |
+| **资料库副本对齐** | 每次改完代码后 `cp` 到 `ai-hq/泽众人效管理系统/`，确保 RAGFlow 索引到最新版本 |
+| **数据库不动** | `zezong_erp.db` 不进 Git、不 scp；VPS 和本机各有独立生产库 |
+
+#### 5.4.4 网络拓扑
+
+```
+用户浏览器 → erp.zzjt.net (Cloudflare DNS → Cloudflared Tunnel)
+  ├── 桌面端：Cloudflare → Tunnel mac-studio → nginx :8080 → :8765 本机
+  ├── 手机端：同上（通过互联网走 Tunnel）
+  └── VPS 端：独立域名（待确认），或直接访问 VPS 本机 IP:8765
+```
+
 ---
 
 ## 6. FAQ
@@ -547,7 +668,15 @@ RPA 怕改版、秒级慢；协议层毫秒级、可批灌。405 时再用浏览
 
 ---
 
-## 7. 近三日对话沉淀（2026-07-24 → 07-27）
+## 7. 近三日对话沉淀（2026-07-24 → 07-29）
+- **2026-07-29 基础设置全树（SET-001）**：按管家婆截图落地 `panelOsSettings`——左侧五页（基础设置/商品参数/任我行打印/行业特性/公司信息）+ 档案·进销存·通用三标签；API `/api/erp/settings/os` 可保存；「带入上次价」与 last-price 闸门接通；公司名称驱动侧栏品牌。**闸门接通**：负库存 / 金额为0 / 低于成本出库 / 品名条码重复（允许并提示可强制）/ 开单同行合并 / 开单查询字段 / 复购异常天数进复购报表。
+- **2026-07-29 价格跟踪报表（RPT-006）**：去掉「暂借价格等级」占位；独立页 `panelPriceTrack`，进货/销售双页签、往来方·商品筛选、分页、查看明细、本机隐藏删除、导出；API `/api/erp/price-track`（列表/明细/hide）。口径=已过账进货单/销售单按往来方+商品取最近单价。
+- **2026-07-29 所有权全权 + PWA**：`委外审计` 铁定为 `owner` 全权限（含左侧「员工」/操作员），不再并上只读 `audit` 岗；网页端补齐 manifest + `/sw.js` + Apple meta，手机可「添加到主屏幕」。
+- **2026-07-29 岗位 IT部**：岗位码 `it`，操作员页独立卡片；本机 AI（Cursor 总指挥 + 14 协助）全部挂 IT 部，全模块施工权、非所有权；开通脚本 `scripts/seed_ai_agent_operators.py`。
+- **2026-07-28 管家婆登录唯一入口**：账号只能一处在线，互开会挤下线。定案：**只在 Cursor 右侧浏览器登录管家婆**；禁止 Chrome/Safari/微信浏览器/`:9226` CDP 窗扫码。对拍用 `cursor-ide-browser`。规则：`.cursor/rules/gjp-single-login-cursor-side.mdc`；`gjp_chrome_cdp.sh` 默认拒绝启动登录窗。
+- **2026-07-28 四流合一填写位**：销售订单/销售单详情按管家婆附件样式，分出合同流（订单合同/月结对账单）、资金流（打款流水）、发票流（发票）、服务流（物流商+物流单号）；附件 `kind` 入库；`four_flow.complete` 可检是否齐套。
+- **2026-07-28 财务诚实**：管家婆财务数据薄；泽众三大表按进销存经营轧差计分，不追伪完整总账；双 KPI 重心在进销存+收付。
+- **2026-07-28 双 KPI**：`erp-clone/` Clone Accuracy 与 `customer-zero/replace/` 并行推进；销售日报/明细 KPI 已出真实环比/同比；MENU_CATALOG 标题污染已修。对拍与抓取优先复用 Cursor 右侧已登录态（勿另开 Chrome 登录）。
 
 按老板原话与落地结果归档，便于手册续写。
 
@@ -610,13 +739,22 @@ RPA 怕改版、秒级慢；协议层毫秒级、可批灌。405 时再用浏览
 | 会话 | CDP 读 `sessionStorage.loginInfo` → 必须落盘 **`JWTModelToken`**（`jwtToken` 会 RetCode -1）；`auth_from_cdp` 已按此修 |
 | 注意 | 跳过慢 Excel；**勿开** `do_refresh_states=True`（全量订单状态刷新易 98% CPU 卡死） |
 
+### 2026-07-29 · 岗位「IT部」正式挂牌
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| 岗位码 | **`it`** · 显示名 **IT部**（操作员页独立卡片，紧挨老板/CEO） |
+| 权限 | 全模块施工权（含操作员分权、吸收管家婆）= OWNER 能力；**非所有权帐号**（可删/可重置，所有权仍仅委外审计） |
+| 名册（15） | Cursor（总指挥）· Codex · QClaw · OpenClaw · ChatGPT · Claude · Marvis · WorkBuddy · Hermes · Kodee · oMLX · Gemini · DeepSeek · Qwen · Ollama |
+| 开通 | `PYTHONPATH=. python scripts/seed_ai_agent_operators.py` · 口令仅写 `_系统/zezong_ai_agents.local.txt` |
+
 ### 2026-07-27 · 本机 AI = 公司 IT 部（操作员账号）
 
 | 议题 | 结论 / 动作 |
 |------|-------------|
-| 口径 | **Cursor 总指挥**；其余协助；一律先挂 **老板/CEO（owner）**，正规后再收权 |
-| 名册（11） | Cursor · Codex · QClaw · OpenClaw · Marvis · WorkBuddy · Hermes · Claude · Kodee · ChatGPT · oMLX |
-| 账号 | `agent-*` / 姓名 `AI·*`；施工日志 + 操作员页 |
+| 口径 | **Cursor 总指挥**；其余协助；**2026-07-29 起挂岗位 IT部（it）**（此前临时挂老板/owner） |
+| 名册 | 见上节 07-29（由 11 → 15，补 Gemini/DeepSeek/Qwen/Ollama） |
+| 账号 | `agent-*` / 姓名 `AI·*`；施工日志 + 操作员页「岗位：IT部」 |
 | **每日评比** | `python -m zezong.ai_daily_score` · 每晚 21:00 LaunchAgent `com.zezong.ai-daily-score` · 报告 `_系统/ai_daily_scores/latest.md` |
 | **调度** | `python scripts/ai_dispatch.py` · `--broadcast-accounts` 全员 ZZERP 自用账号铁律 · 任务包 `mailbox/inbox/{agent}/` · 客观产出 `zezong/agent_activity.py` |
 | **定成果** | **铁律（2026-07-27）**：进 `:8765` / 改 `zezong-zhiguan` 必用各自 `agent-*` / `AI·*`；禁止混用 Codex/Cursor/老板账号；单据 `created_by` + 施工日志 + 强度日报按真名记账 |
@@ -702,6 +840,186 @@ RPA 怕改版、秒级慢；协议层毫秒级、可批灌。405 时再用浏览
 | **记账** | 单据 `created_by`、施工日志 `agent`、强度日报贡献分 — 一律 `AI·xxx` 真名 |
 | **禁止** | 借用 Codex/Cursor/老板真人账号顶替（日报失真） |
 
+### 2026-07-27 · AI 组织接口（ai-center）
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| **问题** | 老板不当传话筒；要像开发组织，不是多个聊天机器人 |
+| **方案** | 仓库内 **`ai-center/`**：BOARD / AGENTS / architecture / knowledge / reviews / **risk** / memory / tasks / templates |
+| **角色** | Cursor=施工 · Codex=本地执行 · **ChatGPT=CAO**（Architecture/Knowledge/Review/Risk/Memory）· Claude=Research · Marvis=Automation · QClaw=Crawler |
+| **调度** | `scripts/ai_center.py`：`board` / `review` / `memory` / `risk` + new/claim/finish/review-done/test-done |
+| **网页** | **`/ai`** · 面板「AI组织中枢」· 菜单 AI智管→决策组织；**AI·ChatGPT 登录默认落地此处** |
+| **API** | 只读 `GET /api/erp/ai-center/{index,board,doc}`（白名单 md）；写任务仍走文件/`ai_center.py` |
+| **任务** | `TASK-CHATGPT-0001` 组织层 · `TASK-CHATGPT-0002` **Runtime**（context/graph/guard/lessons/decisions） |
+| **Git hook** | 可选 `bash scripts/install_ai_center_git_hooks.sh` + `AI_CENTER_HOOK=1`；Guard：`bash scripts/ai_center_guard.sh` |
+| **裁决** | `DEC-0001` 组织接口 · `DEC-0002` Runtime · 原则：判断建立在工程质量上，不建立在「老板喜欢」 |
+
+### 2026-07-27 · AI Organization Runtime（TASK-CHATGPT-0002）
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| **目标** | 静态文档 → **活的** Organization Runtime；AI 可自治开发 |
+| **双轨** | Markdown 给人；`ai-center/runtime/*.json` 给 AI |
+| **启动** | 所有 AI 第一调用：`python scripts/ai_center.py context --agent <me>`（或 `GET /api/erp/ai-center/context`） |
+| **图** | `knowledge/graph.json` · `architecture/dependency_graph.json` · CLI `graph` / `impact` |
+| **Review** | Object：`reviews/objects/*.json`（files/risk/impact/need_tests） |
+| **记忆** | `memory/lessons.json` Lessons Learned |
+| **决策** | `decisions/DECISION_LOG.json`；Cursor 不得违反 must_not_violate |
+| **Guard** | `ai_center.py guard`；违反 Architecture → Review Fail（exit 2） |
+| **BOARD** | **禁止手改**；仅 `board` 命令自动重生 |
+| **Brain** | ChatGPT = 唯一 Architecture Brain |
+
+### 2026-07-28 · AI Native Engineering（TASK-CHATGPT-0003）
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| **评价文化** | Architecture Review 看「能否长期演进」；0002 = **PASS (Conditional)** |
+| **目标** | Runtime → **AI Native**；共享机器可理解知识，不是 Markdown |
+| **Entity** | 稳定 UUID（uuid5）· `knowledge/entities.json` |
+| **Arch Index** | File→Layer→Domain→Entity · `architecture/architecture_index.json` |
+| **Ownership** | `ownership.json`；乱改归属 Guard Fail |
+| **Semantic Review** | `ai_center.py semantic-review`（影响面，非 Diff） |
+| **Impact Score** | 模块数 + 风险 + 建议；老板一句话 `boss_one_liner` |
+| **Timeline** | `ai-center/timeline/*.jsonl` |
+| **Project Brain** | `brain/brain.json` · 启动第一步 · Layer 5 Intelligence |
+| **五层** | Business / Platform / Presentation / Organization / **Intelligence** |
+| **铁律** | Merge 前四问：Architecture · Knowledge(UUID) · Module · Decision |
+| **裁决** | `DEC-0003` |
+
+### 2026-07-28 · 终极定位：AI Native Business OS（TASK-CHATGPT-0004）
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| **重定位** | 不是「做/卖 ERP」；是 **AI Native Business OS**；卖 **AI 员工** |
+| **分册** | `docs/VISION.md`（战略愿景 · 非第二总手册） |
+| **口号** | 今天给泽众做 ERP；五年后卖 AI 员工与 AI 原生企业操作系统 |
+| **三原则** | ①永远先服务泽众 ②能力可封装 ③AI 可替代真实岗位 |
+| **五年** | Serve Ourselves → AI Company → Multi Company → Plugin → Monetize AI |
+| **AI First** | 订单 → Context → Knowledge → AI → 数据库（禁止 ERP First 思维定式） |
+| **六层** | Business / Platform / Presentation / Organization / Project Brain / **AI Employees** |
+| **裁决** | `DEC-0004`；Layer 5 懂工程，Layer 6 顶岗位 |
+| **防飘** | 愿景拉五年；交付仍按阶段 1 + `REPLACE_READY_GATE` 验收 |
+
+### 2026-07-28 · Product Native（TASK-CHATGPT-0005）
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| **阶段** | 能跑 → AI Native → **Product Native** |
+| **口号** | 泽众是第一位客户，而不是唯一客户 |
+| **百企拷问** | 卖给 100 家企业还成立吗？否 → 不做泽众专用死结 |
+| **目录** | `product/`（规格+Registry）· `plugins/`（行业骨架） |
+| **宪法** | `product/CONSTITUTION.md` · Guard AG-CONST-* · `DEC-0005` |
+| **Feature Registry** | `FEATURE_REGISTRY.json`（edition / ai / plugin） |
+| **Tenant** | 模型先定：Tenant→Company→Department→User；写库渐进 |
+| **Marketplace / License / Billing** | 目录与模型已立；收款/安装 UI **未实现**（诚实） |
+| **Migration** | 规格：`product/MIGRATION.md`；泽众吸收=Tenant#1 实现 |
+| **CLI** | `ai_center.py product` · `feature --id brain` |
+
+### 2026-07-28 · PHASE 4 Customer Zero（TASK-CHATGPT-0006）
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| **风险** | 为了未来设计未来 / 平台开发平台 — **停止堆架构层** |
+| **角色** | ChatGPT = **CPO + CAO**；任务必问成交/续费/降交付成本 |
+| **定位** | Measurable AI Native ERP（可量化价值） |
+| **Customer Zero** | 泽众 = 第一家正式客户；目录 `customer-zero/` |
+| **ROI** | 每模块五字段 + `roi/*.json`；无 ROI → Guard Fail |
+| **Dashboard** | 老板看节约小时/$；CLI `roi`；`/ai` 默认 ROI |
+| **Adoption / AI Usage** | 种子已立；菜单打点后续 |
+| **优先级** | 1 Customer Zero · 2 ROI · 3 Productization · 4 Marketplace |
+| **裁决** | `DEC-0006` |
+
+### 2026-07-28 · Group Business Engine（TASK-CHATGPT-0007）
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| **痛点** | 一个老板多法人（泽众/泽连/港源/香港/包装）；靠备注「泽连发」易开错票 |
+| **纠偏** | **不是** Multi Tenant；**是** Multi Legal Entity（业务共享、财务主体不同） |
+| **层级** | Group → Legal Entity → Department → Warehouse → User |
+| **中心** | **Business Case**（不是订单/发票）；再挂 Legal Entity；最后才凭证 |
+| **四流** | 合同 / 资金 / 交付(物流单号) / 发票 —— 单据详情已留填写位；不一致进 Exception Center |
+| **单据落地** | `attachments_json.kind`=`contract|payment|invoice`；`waybill_no`/`logistics_name`=服务流；UI=`buildFourFlowHtml` |
+| **路由** | Entity Routing + AI 拦截（历史泽连、本次泽众 → 阻） |
+| **宪法** | §13 Business Case 优先；§2 修订集团法人 |
+| **分水岭** | 管家婆管账记对；ZZERP 管业务走对 |
+| **入口** | `group-business/` · CLI `group` · `/ai` Group |
+| **裁决** | `DEC-0007` |
+| **诚实** | 写库字段渐进；法人全称待核 |
+
+### 2026-07-28 · Project Rule-001 / Replace 管家婆（TASK-CUSTOMER-0001）
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| **拐点** | 底层（Org/Runtime/Brain/Product/CZ/Group）已够；**不下 TASK-0008** |
+| **精力** | **70% Customer Zero / 30% 产品+平台** |
+| **泳道** | A=今天能干 · B=100家都要 · C=A/B无阻塞才做 |
+| **主 KPI** | 管家婆替代率 + Business Coverage（不是 Smoke 叙事） |
+| **原则** | 替换经营方式 → 复制兄弟公司 → 再对外卖 |
+| **Q3** | 泽众集团不依赖管家婆稳定跑 ZZERP |
+| **入口** | `docs/PROJECT_RULE_001.md` · `customer-zero/replace/` · CLI `replace` · `/ai` Replace |
+| **裁决** | `DEC-0008` · 宪法 §14 |
+| **诚实** | 替代率≠停租；闸门仍见 `REPLACE_READY_GATE`（当前 50） |
+
+### 2026-07-28 · Group Operating System（TASK-ZZERP-0010）
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| **更名** | 废弃「ERP 多公司」口头叫法；正式灵魂 = **Group Operating System（集团经营操作系统）** |
+| **使命** | 一套经营团队管理多主体：统一经营 + 独立核算/纳税/合规 |
+| **库存** | 物理库存 ≠ 主体所有权库存；两者总和必须相等，否则 AI 报警 |
+| **五流** | 合同 / 资金 / 物流服务 / 发票 / **主体库存所有权流** |
+| **阶段锁** | **P1＝管家婆 100% 蒸馏（当前）** → P2＝GOS 骨架 → P3＝AI 协调器 |
+| **分册** | `docs/GROUP_OPERATING_SYSTEM.md`；总手册 §1.0 |
+| **防飘** | 未完成 P1 前，禁止用 GOS 跳过管家婆 1:1 |
+
+### 2026-07-28 · AI 战时生产线（DEC-0009）
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| **原则** | 同一目标（替代管家婆）、不同工位；禁止多 AI 抢同一活 |
+| **工位** | ChatGPT CPO/CAO · Cursor 实现→90% · Codex 验证 · Claude 业务分析 · Gemini 竞品 · Qwen 中文库 · DeepSeek 路由推理 · OpenClaw 编排 · Ollama 值班 · **Marvis 硬件安装+对拍** |
+| **KPI** | 谁推动 Customer Zero 最快（不是谁写码最多） |
+| **日报/周报** | `ai-center/daily/` · `ai-center/weekly/`（老板看替代率曲线） |
+| **Rule-002** | 24h 无任务 → 自动领 `customer-zero/backlog/` 最高优 |
+| **硬件** | M3 Ultra 96GB 分车道：`HARDWARE_CAPACITY.md` · `wartime --hardware`；禁 oMLX+Wan 叠载 |
+| **入口** | `ai-center/WARTIME_Q3.md` · CLI `wartime` · `/ai` Wartime |
+| **裁决** | `DEC-0009` · 宪法 §15 |
+
+### 2026-07-28 · AI Factory 算力工厂（DEC-0010）
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| **升级** | 工位 → **算力工厂**；硬件与 AI 皆不可无目标空闲 |
+| **四层** | 云端思考 / 本地生产 / 视觉独立 / 自动化+AIOps |
+| **新工位** | RAG · Benchmark · **AIOps（永久）**；Marvis=Automation Engineer |
+| **老板看** | `/ai` Factory · Hardware Daily · 可用率/利用率/延迟/CZ支撑率 |
+| **禁** | oMLX + Comfy Wan 同载；固定模型教条拒绝动态推荐 |
+| **入口** | `ai-center/AI_FACTORY.md` · CLI `factory` |
+| **裁决** | `DEC-0010` · 宪法 §16 |
+
+### 2026-07-28 · ERP Clone Pipeline（DEC-0011）
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| **弃** | 截图 → AI 猜布局（默认主路径） |
+| **统一** | Render HTML → page_assets（fields/components/prompt）→ Vue3 |
+| **目录** | `erp-clone/` · `PAGE_INDEX.json` · Clone Accuracy |
+| **Marvis** | ERP Clone Engineer：日抓包打包 |
+| **KPI** | Clone Accuracy 与替代率并行 |
+| **入口** | `python3 scripts/erp_clone_pipeline.py` |
+| **裁决** | `DEC-0011` · 宪法 §17 |
+
+### 2026-07-27 · Codex / ChatGPT 身份拆清
+
+| 议题 | 结论 / 动作 |
+|------|-------------|
+| **老板口径** | 进销存落码功劳归 **AI·Codex**；另新开 **AI·ChatGPT** 独立服务项目 |
+| **Codex** | `agent-codex` · Codex.app · 落码主责（UI/停租/冒烟） |
+| **ChatGPT** | `agent-chatgpt` · ChatGPT Classic · Work 项目模式 · 战略/文档/一页纸 |
+| **脚本** | `python scripts/fix_chatgpt_codex_split.py` |
+| **入职卡** | `docs/CHATGPT_ONBOARDING.md` · mailbox `inbox/chatgpt/*chatgpt-join-zzerp.md` |
+| **首份任务** | 产出 `docs/CHATGPT_BOSS_BRIEF_YYYY-MM-DD.md`（能不能停租 + 还差 3 件 + 明天三人做什么） |
+
 ### 2026-07-27 · 向停租前进（50→100）
 
 | 议题 | 结论 / 动作 |
@@ -769,7 +1087,19 @@ cp -a "$HUB/_系统/zezong_erp.db" "$HUB/_系统/backups/zezong_erp.$(date +%Y%m
 
 | 文档 | 用途 |
 |------|------|
-| `README.md` | 仓库总览 / 资料库边界 / 指向本 SSOT |
+| `docs/VISION.md` | **战略愿景**：AI Native Business OS → 灵魂升级为 **Group Operating System** |
+| `docs/GROUP_OPERATING_SYSTEM.md` | **TASK-ZZERP-0010** 集团经营操作系统全文（P1=管家婆 100% 蒸馏优先） |
+| `product/PRODUCT_SPEC.md` | **产品化层**规格 |
+| `product/CONSTITUTION.md` | **产品宪法**（Guard 强制） |
+| `customer-zero/README.md` | **Customer Zero** 运营与 ROI |
+| `group-business/README.md` | **集团经营引擎**（GOS 落地契约；Multi Legal Entity，非多租户） |
+| `docs/PROJECT_RULE_001.md` | **三泳道 70/30** · Q3 替换管家婆 |
+| `ai-center/WARTIME_Q3.md` | **AI 战时生产线** · 工位 KPI · Rule-002 |
+| `ai-center/AI_FACTORY.md` | **AI 算力工厂** 四层 · AIOps · Hardware Daily |
+| `erp-clone/README.md` | **ERP Clone** 数字孪生流水线 · PAGE_INDEX · Clone Accuracy |
+| `ai-center/HARDWARE_CAPACITY.md` | **M3 Ultra 96GB 内存车道** · Marvis 装机 |
+| `customer-zero/replace/README.md` | Replace Checklist / 替代率 / Business Coverage |
+| `README.md` | 仓库总览 / 资料库边界 / 指向本 SSOT + VISION |
 | `docs/REPLACE_READY_GATE.md` | 停租门槛与 `replace_ready` 分数 |
 | `docs/CUTOVER_EXECUTABLE.md` | 停租可执行操作 |
 | `docs/CAPABILITY_TRUTH.md` | 能力诚实口径（须跟本文数字） |
@@ -780,6 +1110,12 @@ cp -a "$HUB/_系统/zezong_erp.db" "$HUB/_系统/backups/zezong_erp.$(date +%Y%m
 | `docs/ERP_CALC_口径.md` | 实际/可用/成本 / **概况四卡公式** |
 | `docs/OPENING_AND_COST_ACCEPTANCE.md` | 期初与成本验收 |
 | `docs/GJP_REPLACE_STRATEGY.md` · `REPLACE_GJP_STRATEGY.md` | 双轨取代 |
+| `docs/GJP_ZZERP_PAGE_AUDIT.md` | **蓝图 11 页 → ZZERP 逐页复刻审计**（完成度表；禁止口头「已抄进」） |
+| `docs/GJP_BLUEPRINT_ASSETS.json` | 蓝图页资产清单（html/css/images/targetRoute） |
+| `docs/GJP_SELL_BILL_VISUAL_DIFF.md` | **销售单**截图对拍差异清单（本轮 P0） |
+| `docs/GJP_FEATURE_BACKLOG.md` | **发现即记录** Feature 台账（每轮只认领一个编号） |
+| `docs/GJP_CAPABILITY_MATRIX.md` | **能力矩阵**（老板一眼：模块深度% + 回合更新规矩） |
+| `docs/audit-screenshots/` | 蓝图/ZZERP 销售单验收截图 |
 | `docs/TRIAL_SIM_FINDINGS.md` | 试用挖坑 |
 | `docs/DATA_NOT_ON_GITHUB.md` | 丢机复原 / 备份边界 |
 | `docs/ERP_LOGIC_PRESSURE_TEST_2026-07-26.md` | 压力测试实报 |
@@ -790,6 +1126,13 @@ cp -a "$HUB/_系统/zezong_erp.db" "$HUB/_系统/backups/zezong_erp.$(date +%Y%m
 | `docs/gjp-learning/OVERVIEW_KPI_SSOT.md` | **概况四卡偷师全文**（与本文 §3.5 同主题分册） |
 | `docs/gjp-learning/calc_ssot.json` | 2026-07 对拍数字快照 |
 | `zezong/gjp_kpi.py` | 概况 / 纯销货 KPI 实现 |
+| `ai-center/README.md` | **AI Organization Layer / Runtime**（组织中枢 · 非 ERP 模块） |
+| `ai-center/architecture/SYSTEM_MAP.md` | 新人/新 AI 30 分钟架构图 |
+| `ai-center/runtime/` | 机器可读组织状态（agents/tasks/context/…） |
+| `ai-center/brain/brain.json` | **Project Brain（Layer 5）** · AI 启动第一步 |
+| `ai-center/knowledge/entities.json` | Entity UUID Knowledge Graph |
+| `zezong/ai_org_runtime.py` | Context Engine · Guard · graph/impact |
+| `zezong/ai_native.py` | AI Native · Semantic Review · Impact Score · Timeline |
 
 ---
 
@@ -878,3 +1221,94 @@ cp -a "$HUB/_系统/zezong_erp.db" "$HUB/_系统/backups/zezong_erp.$(date +%Y%m
 | 修后 | 两张假超转恢复 100%；保留 `JHDD2606020004` 真实 4025→5025 超收警告，交采购人工核 |
 | 停租日检 | `cutover_forward` 已跑：全量测试 43/43、停租冒烟 43/43、菜单 live 100%、`replace_ready=50` |
 | 唯一硬门槛 | 07-28 起销售/仓库/财务真人连续 7 天只走泽众；未完成前不把分数写成 100、不正式停租 |
+
+### 2026-07-27 · Codex 停租阻塞：转单禁用原生 prompt
+
+| 项 | 结果 |
+|---|---|
+| 现场症状 | 进货订单点“生成进货单”右下角报 `prompt() is not supported.`，核心转单无法继续 |
+| 修复 | 改为应用内居中确认框；默认全部剩余，也可逐行填写本次到货/发货数量 |
+| 顺手封堵 | 订单退货数量确认复用同一组件，不再触发原生 `prompt()` |
+| 无写入实测 | `JHDD2607270004` 显示剩余 1 和商品明细后取消；数据库确认正式子单数仍为 0 |
+| 回归 | JS 语法通过、全量测试 43/43、停租冒烟 43/43、服务健康 |
+
+### 2026-07-27 · Codex 单据列表三态排序
+
+| 项 | 结果 |
+|---|---|
+| 对齐目标 | 所有通用单据列表的可排序列统一显示管家婆式双箭头，并按“不排序 → 升序 → 降序 → 不排序”循环 |
+| 日期语义 | 业务日期/日期首击为“由远到近”，再次点击为“由近到远”，第三次恢复接口原始顺序；当前箭头使用品牌红色提示 |
+| 覆盖列 | 单号、仓库、备注、日期、状态、业务员、往来单位/客户/供应商、类型、数量、金额；各单据按实际表头自动启用 |
+| 全历史保证 | 列表读取上限由 2000 提升至 50000，排序作用于完整筛选结果而非当前页；页面仍只渲染当前 20/50/100 行 |
+| 管家婆对照 | 进货订单实测完整载入 2209 张；由远到近首张 `JHDD2301270001 / 2023-01-27`，由近到远首张 `JHDD2607270005 / 2026-07-27`，与管家婆截图边界一致 |
+| 回归 | 内联 JS 语法通过、全量测试 43/43、停租冒烟 43/43；浏览器三态循环及恢复默认通过，无页面异常提示 |
+
+### 2026-07-27 · Codex 单据列宽拖拽
+
+| 项 | 结果 |
+|---|---|
+| 根因 | 单据表原为自动列布局，超长备注参与浏览器宽度计算，会把备注列和整张表异常撑宽 |
+| 默认布局 | 改为固定列布局；备注默认 160px，长内容单行省略；单号、仓库、日期、往来、数量、金额、操作等按业务语义给出独立默认宽度 |
+| 管家婆交互 | 除最后一列外，各表头右边界均有短竖线把手；悬浮显示左右拖动光标，按下出现贯穿可视表格的红色参考线，拖动跟随，松开应用新宽度 |
+| 记忆与恢复 | 列宽按单据类型写入浏览器本地存储，刷新后保留；双击列边界恢复该列默认宽度；限制 56–720px，防止误拖到不可用 |
+| 覆盖范围 | 与通用单据表头生成器绑定，进货订单、进货单、销售订单、销售单、退货、收付款、库存及财务单据共用，无需逐页复制 |
+| 验证 | 新版固定布局已在 `:8765` 加载且控制台无错误；内联 JS 语法通过、全量测试 43/43、停租冒烟 43/43、模拟污染清除。共享浏览器被另一任务持续切页，本轮未把完整鼠标拖拽录像列为通过证据 |
+
+### 2026-07-27 · Codex 单据排序偏好记忆
+
+| 项 | 结果 |
+|---|---|
+| 管家婆行为 | 用户最后一次选择的单据排序字段与方向会在关闭页签、刷新、退出登录后保留，下次进入同一单据页自动恢复 |
+| 隔离维度 | 使用“登录用户 + 单据页签”作为存储键；不同员工互不覆盖，不同单据页面互不串状态 |
+| 三态完整性 | 升序、降序都会持久化；第三次点击回到“不排序”时也会写入空状态，不会在下次进入时复活旧排序 |
+| 同类偏好 | 列宽记忆同步升级为“用户 + 单据页”隔离，避免同一台电脑多人轮班时互相覆盖 |
+| 实机验证 | `AI·Codex` 进货订单设为业务日期由近到远；刷新及退出重登后均恢复 `descending`，首行 `2026-07-27`，共 2209 条 |
+
+### 2026-07-28 · Codex 单据三段式横向滚动
+
+| 项 | 结果 |
+|---|---|
+| 管家婆精髓 | 单据表分为左固定区、中间滚动区、右固定区；底部横向滚动条只控制中间业务内容 |
+| 左固定区 | 勾选列和序号列使用粘性定位；横向滚动时始终可见，便于随时选单和核对行号 |
+| 右固定区 | 操作列固定在表格右侧；查看备注、供应商、数量、金额等远端字段时，打印、分享、更多仍在原位 |
+| 中间区域 | 单号、仓库、备注、日期、状态、业务员、往来、数量、金额随底部滚轮横向移动；滚轮加粗并提升对比度 |
+| 兼容性 | 首列改宽时序号列冻结偏移同步更新；不影响列宽拖拽、三态排序、排序记忆、纵向固定表头、合计和分页 |
+| 实机证据 | 进货订单横向滚动 `0→260px`：业务日期列 x 坐标 `771→511`；勾选列 `189`、序号列 `245`、操作列 `1061` 均不变 |
+| 回归 | 内联 JS 语法、`git diff --check`、全量测试 43/43、停租冒烟 43/43；完整 2209 张进货订单加载，排序记忆仍为 `desc` |
+
+### 2026-07-28 · Codex 管家婆十项列表效率包
+
+| 项 | 结果 |
+|---|---|
+| 复盘 | 过去偏重金额、字段和按钮是否存在，漏看“用户一天连续操作几百次时是否省动作”。后续对照固定检查视觉、鼠标、键盘、记忆、批量、恢复六个维度 |
+| 列表自定义 | 新增显示列配置；选择、序号、操作为保护列，其余列可显隐；配置按员工和单据页隔离保存 |
+| 个人视图 | 新增“还原默认值”；同时清除当前页排序、列宽、列显隐、每页条数和高级查询展开偏好，不影响其它员工或其它页面 |
+| 记忆 | 每页 20/50/100 条及订单高级查询展开/收起状态，刷新、关页和重新登录后继续沿用 |
+| 键盘连续作业 | ↑/↓ 移动当前行；空格勾选/取消；Enter 打开单据；当前行用浅黄色明确标识 |
+| 批量效率 | Shift+单击连续选择区间；勾选后工具栏实时显示“已选 N 张”；全选同步支持半选状态 |
+| 快速开单 | 双击行的非按钮区域直接打开详情，按钮、链接、复选框仍保持各自行为 |
+| 通用覆盖 | 能力挂在通用单据列表渲染器，进销存、退货、收付款、库存及财务类同类列表共用 |
+| 实机验证 | 进货订单完整 2209 张；备注列隐藏/恢复成功；勾选一张显示“已选 1 张”；控制台零错误 |
+| 回归 | 内联 JavaScript 语法通过、全量测试 43/43、停租冒烟 43/43，模拟污染已清 |
+
+### 2026-07-28 · Codex 百项体验审计与第二批落地
+
+| 项 | 结果 |
+|---|---|
+| 百项台账 | 新增 `docs/GJP_100_UX_SPARKS.md`，100 项按七类登记证据与落地状态，不用纯视觉装饰凑数 |
+| 跨页选择 | 单据选择集合独立于当前页；翻页仍累计“已选 N 张”，回到原页复选框自动恢复 |
+| 清空选择 | 点击“已选 N 张”立即清空跨页选择，避免逐页取消 |
+| 分页增强 | 增加首页、末页、输入页码直达；保留上/下页、总页数、总条数、每页条数记忆 |
+| 键盘效率 | `/` 聚焦搜索；Esc 清空；Home/End 首尾；PageUp/PageDown 翻页；Ctrl/Cmd+A 选择当前页 |
+| 实机证据 | 进货订单 2209 张/45 页；第1页选择后第2页仍显示1张；输入45直达末页并自动禁用末页按钮 |
+
+### 2026-07-28 · 蓝图→ZZERP 销售单复刻审计（停散改）
+
+| 项 | 结果 |
+|---|---|
+| 交付 | `docs/GJP_ZZERP_PAGE_AUDIT.md`（11 页对照）· `docs/GJP_BLUEPRINT_ASSETS.json` · `docs/GJP_SELL_BILL_VISUAL_DIFF.md` · `docs/audit-screenshots/` |
+| 正式页 | 改的是 `:8765` 壳 `gjp_web.html` 的 `#panelDocs` outbound，不是另起演示页；资料库只作副本 |
+| 销售单列 | 与蓝图同序补齐单据来源 / 收款账户 / 过账人；金额列带 `(元)`；空账户显示 `-` |
+| 完成度 | 列 ~100% · 综合 ~88%；**11 页未宣称全部迁移** |
+| 下一轮 | **只继续销售单**（物流打印点测 + 批量/打印下拉）；不并行进货/收付款/概况 |
+
