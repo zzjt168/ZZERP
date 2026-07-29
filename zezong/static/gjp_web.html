@@ -6299,17 +6299,35 @@
             `<button type="button" class="sa-link" data-sa-detail="${String(label || '').replace(/"/g, '&quot;')}">查看详情</button>`;
           const filterEsc = (reportSaFilterText || '').replace(/"/g, '&quot;');
 
+          // 排行榜内嵌条形图：计算当前 metric 最大值，生成每行 bar-cell
+          const barMetric = reportSaRankMetric || 'sales_amt';
+          const barMaxVal = Math.max(...filtered.map(r => metricVal(r, barMetric)), 1);
+          const fmtBarVal = (v) => barMetric === 'qty'
+            ? Number(v || 0).toLocaleString('zh-CN', { maximumFractionDigits: 2 })
+            : ('¥' + fmtMetric(v, barMetric));
+          const barCellHtml = (r) => {
+            const v = metricVal(r, barMetric);
+            const pct = Math.max(Math.round(v / barMaxVal * 100), 2);
+            return `<td class="sa-bar-cell num">
+              <div class="sa-bar-inline">
+                <div class="sa-bar-inline-fill" style="width:${pct}%"></div>
+                <span class="sa-bar-inline-val">${fmtBarVal(v)}</span>
+              </div>
+            </td>`;
+          };
+          const barCellEmpty = '<td class="sa-bar-cell"></td>';
+
           // 业务员维：1:1 管家婆列（去掉销售金额/退货/占比噪音）
           if (dim === 'salesperson') {
             head.innerHTML = `<tr>
                 <th>#</th><th>业务员</th><th class="num">销售笔数</th><th class="num">实际销售数量</th>
                 <th class="num">实际销售金额(元)</th><th class="num">销售毛利(元)</th>
-                <th class="num">应收(元)</th><th class="num">销售折扣额(元)</th><th>操作</th>
+                <th class="num">应收(元)</th><th class="num">销售折扣额(元)</th><th class="num">图表</th><th>操作</th>
               </tr>
               <tr class="sa-col-filter">
                 <th></th>
                 <th><input type="search" id="saColFilterName" placeholder="" value="${filterEsc}" /></th>
-                <th></th><th></th><th></th><th></th><th></th><th></th><th></th>
+                <th></th><th></th><th></th><th></th><th></th><th></th><th></th><th></th>
               </tr>`;
             tb.innerHTML = '';
             pageRows.forEach((r, i) => {
@@ -6321,6 +6339,7 @@
                 <td class="num">${fmtGross(r.gross_profit)}</td>
                 <td class="num">${money(r.ar_balance)}</td>
                 <td class="num">${money(r.discount_amt)}</td>
+                ${barCellHtml(r)}
                 <td>${detailBtn(label)}</td>`;
               tb.appendChild(tr);
             });
@@ -6334,11 +6353,12 @@
                 <td class="num">${fmtGross(tot.gross_profit)}</td>
                 <td class="num">${money(tot.ar_balance)}</td>
                 <td class="num">${money(tot.discount_amt)}</td>
+                ${barCellEmpty}
                 <td></td>`;
               tb.appendChild(tr);
             }
             if (!filtered.length) {
-              tb.innerHTML = `<tr><td colspan="9" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
+              tb.innerHTML = `<tr><td colspan="10" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
             }
           } else if (dim === 'partner') {
             // 管家婆 1:1 客户维表头（对拍 sell_analysis_deep.md）
@@ -6346,11 +6366,11 @@
                 <th>#</th><th>客户分类</th><th>客户名称</th><th class="num">销售笔数</th><th class="num">实际销售数量</th>
                 <th class="num">实际销售金额(元)</th><th class="num">销售金额(元)</th><th class="num">退货金额(元)</th>
                 <th class="num">销售数量</th><th class="num">退货数量</th><th class="num">销售毛利(元)</th>
-                <th class="num">应收(元)</th><th class="num">销售回款(元)</th><th>操作</th>
+                <th class="num">应收(元)</th><th class="num">销售回款(元)</th><th class="num">图表</th><th>操作</th>
               </tr>
               <tr class="sa-col-filter">
                 <th></th><th></th><th><input type="search" id="saColFilterName" placeholder="" value="${filterEsc}" /></th>
-                <th colspan="11"></th>
+                <th colspan="12"></th>
               </tr>`;
             tb.innerHTML = '';
             pageRows.forEach((r, i) => {
@@ -6362,6 +6382,7 @@
                 <td class="num">${fmtQty(r.out_qty)}</td><td class="num">${fmtQty(r.ret_qty)}</td>
                 <td class="num">${fmtGross(r.gross_profit)}</td>
                 <td class="num">${money(r.ar_balance)}</td><td class="num">${money(r.receipt_amt)}</td>
+                ${barCellHtml(r)}
                 <td>${detailBtn(label)}</td>`;
               tb.appendChild(tr);
             });
@@ -6372,17 +6393,19 @@
                 <td class="num">${fmtQty(tot.qty)}</td><td class="num">${money(tot.sales_amt)}</td>
                 <td class="num">${money(tot.out_amt)}</td><td class="num">${money(tot.ret_amt)}</td>
                 <td colspan="2"></td><td class="num">${fmtGross(tot.gross_profit)}</td>
-                <td class="num">${money(tot.ar_balance)}</td><td class="num">${money(tot.receipt_amt)}</td><td></td>`;
+                <td class="num">${money(tot.ar_balance)}</td><td class="num">${money(tot.receipt_amt)}</td>
+                ${barCellEmpty}
+                <td></td>`;
               tb.appendChild(tr);
             }
             if (!filtered.length) {
-              tb.innerHTML = `<tr><td colspan="14" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
+              tb.innerHTML = `<tr><td colspan="15" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
             }
           } else if (dim === 'partner_category') {
             head.innerHTML = `<tr>
                 <th>#</th><th>客户分类</th><th class="num">销售笔数</th><th class="num">实际销售数量</th>
                 <th class="num">实际销售金额(元)</th><th class="num">销售金额(元)</th><th class="num">退货金额(元)</th>
-                <th class="num">销售数量</th><th class="num">退货数量</th><th class="num">销售毛利(元)</th><th>操作</th>
+                <th class="num">销售数量</th><th class="num">退货数量</th><th class="num">销售毛利(元)</th><th class="num">图表</th><th>操作</th>
               </tr>`;
             tb.innerHTML = '';
             pageRows.forEach((r, i) => {
@@ -6393,6 +6416,7 @@
                 <td class="num">${money(r.sales_amt)}</td><td class="num">${money(r.out_amt)}</td><td class="num">${money(r.ret_amt)}</td>
                 <td class="num">${fmtQty(r.out_qty)}</td><td class="num">${fmtQty(r.ret_qty)}</td>
                 <td class="num">${fmtGross(r.gross_profit)}</td>
+                ${barCellHtml(r)}
                 <td>${detailBtn(label)}</td>`;
               tb.appendChild(tr);
             });
@@ -6402,11 +6426,13 @@
               tr.innerHTML = `<td></td><td>合计</td><td class="num">${tot.sales_count || 0}</td>
                 <td class="num">${fmtQty(tot.qty)}</td><td class="num">${money(tot.sales_amt)}</td>
                 <td class="num">${money(tot.out_amt)}</td><td class="num">${money(tot.ret_amt)}</td>
-                <td colspan="2"></td><td class="num">${fmtGross(tot.gross_profit)}</td><td></td>`;
+                <td colspan="2"></td><td class="num">${fmtGross(tot.gross_profit)}</td>
+                ${barCellEmpty}
+                <td></td>`;
               tb.appendChild(tr);
             }
             if (!filtered.length) {
-              tb.innerHTML = `<tr><td colspan="11" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
+              tb.innerHTML = `<tr><td colspan="12" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
             }
           } else if (dim === 'partner_product') {
             // 管家婆 1:1 按客户商品统计（客户×商品交叉展开）
@@ -6414,12 +6440,12 @@
                 <th>#</th><th>客户分类</th><th>客户名称</th><th>货号</th><th>商品名称</th>
                 <th class="num">销售笔数</th><th class="num">实际销售数量</th>
                 <th class="num">实际销售金额(元)</th><th class="num">销售毛利(元)</th>
-                <th class="num">占比</th><th>操作</th>
+                <th class="num">占比</th><th class="num">图表</th><th>操作</th>
               </tr>
               <tr class="sa-col-filter">
                 <th></th><th></th>
                 <th><input type="search" id="saColFilterName" placeholder="" value="${filterEsc}" /></th>
-                <th colspan="3"></th><th></th><th></th><th></th><th></th><th></th>
+                <th colspan="4"></th><th></th><th></th><th></th><th></th><th></th>
               </tr>`;
             tb.innerHTML = '';
             pageRows.forEach((r, i) => {
@@ -6436,6 +6462,7 @@
                 <td class="num">${money(r.sales_amt)}</td>
                 <td class="num">${fmtGross(r.gross_profit)}</td>
                 <td class="num">${share}</td>
+                ${barCellHtml(r)}
                 <td>${detailBtn(label)}</td>`;
               tb.appendChild(tr);
             });
@@ -6447,11 +6474,13 @@
                 <td class="num">${fmtQty(tot.qty)}</td>
                 <td class="num">${money(tot.sales_amt)}</td>
                 <td class="num">${fmtGross(tot.gross_profit)}</td>
-                <td class="num">100%</td><td></td>`;
+                <td class="num">100%</td>
+                ${barCellEmpty}
+                <td></td>`;
               tb.appendChild(tr);
             }
             if (!filtered.length) {
-              tb.innerHTML = `<tr><td colspan="11" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
+              tb.innerHTML = `<tr><td colspan="12" class="empty">${q ? '无匹配筛选结果' : '本期间暂无销售数据'}</td></tr>`;
             }
           }
 
