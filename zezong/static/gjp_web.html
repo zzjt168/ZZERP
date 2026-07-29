@@ -357,6 +357,8 @@
           </select>
           <input type="search" id="goodsQ" class="goods-search" placeholder="输入商品编号、名称、助记码、条形码、默认供应商、品牌…"/>
           <button type="button" class="link-red" id="btnAdvGoods">高级查询</button>
+          <button type="button" class="btn-toolbar" onclick="exportProductCSV()" title="导出CSV"><i>&#128229;</i> 导出</button>
+          <button type="button" class="btn-toolbar" onclick="printProductTable()" title="打印"><i>&#128424;</i> 打印</button>
         </div>
         <div class="toolbar goods-subbar">
           <button type="button" class="btn-ghost" id="btnBulkGoods">批量操作</button>
@@ -443,6 +445,8 @@
           <label class="stock-filter-tog" title="对齐管家婆库存查询"><input type="checkbox" id="stockShowNeg" checked/> 显示负库存</label>
           <button type="button" class="btn-ghost" id="btnStockNegOnly" title="只看负库存">只看负库存</button>
           <button type="button" class="btn-ghost" id="btnStockRefresh">刷新</button>
+          <button type="button" class="btn-toolbar" onclick="exportStockCSV()" title="导出CSV"><i>&#128229;</i> 导出</button>
+          <button type="button" class="btn-toolbar" onclick="printStockTable()" title="打印"><i>&#128424;</i> 打印</button>
         </div>
         <div class="sa-date-bar" id="stockDateBar">
           <button type="button" class="sa-date-btn on" data-range="all">全部时间</button>
@@ -10341,6 +10345,7 @@
     let rows = j.rows || [];
     if (en === 'stop') rows = rows.filter((r) => Number(r.is_stop || 0) === 1);
     goodsTotal = Number(j.total || rows.length || 0);
+    window._goodsRows = rows;
     const tb = $('goodsTable').querySelector('tbody');
     tb.innerHTML = '';
     $('goodsStockSum').textContent = Number(j.stock_sum || 0).toLocaleString('zh-CN');
@@ -10900,6 +10905,7 @@
         return d >= fromD && d <= toD;
       });
     }
+    window._stockRows = rows;
     const tb = $('stockTable').querySelector('tbody');
     const foot = $('stockTableFoot');
     tb.innerHTML = '';
@@ -17068,6 +17074,49 @@
   window.__zezongOpenItem = openItem;
   window.showMsgCenter = showMsgCenter;
   window.printLogisticsWaybills = printLogisticsWaybills;
+
+  // 导出/打印工具栏（库存 & 商品）
+  function downloadCSV(filename, headers, rows) {
+    const csv = ['\ufeff' + headers.join(','), ...rows.map(r => r.map(c => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  window.exportStockCSV = function () {
+    const rows = window._stockRows || [];
+    if (!rows.length) return alert('暂无库存数据可导出');
+    const headers = ['仓库', '商品名称', '商品编号', '库存量', '成本均价', '库存金额', '单位'];
+    const data = rows.map(r => {
+      const qty = Number(r.stock_qty != null ? r.stock_qty : r.qty || 0);
+      const cost = Number(r.cost || r.avg_cost || 0);
+      return [r.warehouse || '', r.name || '', r.sku || '', qty, cost.toFixed(2), (qty * cost).toFixed(2), r.unit || ''];
+    });
+    downloadCSV('库存报表.csv', headers, data);
+  };
+
+  window.printStockTable = function () { window.print(); };
+
+  window.exportProductCSV = function () {
+    const rows = window._goodsRows || [];
+    if (!rows.length) return alert('暂无商品数据可导出');
+    const headers = ['商品编号', '商品名称', '品牌', '规格', '型号', '库存数量', '状态', '默认供应商', '进价(元)', '零售价(元)', '批发价(元)', '商品性质'];
+    const data = rows.map(r => [
+      r.sku || '', r.name || '', r.brand || '', r.spec || '', r.model || '',
+      Number(r.stock_qty != null ? r.stock_qty : 0),
+      r.status_text || (Number(r.is_stop) ? '停用' : '启用'),
+      r.supplier || '',
+      Number(r.cost || 0).toFixed(2),
+      Number(r.price || 0).toFixed(2),
+      Number(r.trade_price || 0).toFixed(2),
+      r.goods_type || '普通商品'
+    ]);
+    downloadCSV('商品列表.csv', headers, data);
+  };
+
+  window.printProductTable = function () { window.print(); };
 })();
 </script>
 </body>
