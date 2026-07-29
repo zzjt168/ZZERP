@@ -14,7 +14,7 @@
   --gjp-green: #10b981;
   --gjp-orange: #f59e0b;
   --gjp-red: #ef4444;
-  --gjp-side-w: 150px;
+  --gjp-side-w: 75px;
   --gjp-font: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --gjp-edge: 14px;
   --gjp-fav-zebra: #f7f8fa;
@@ -163,15 +163,17 @@ a { color: inherit; text-decoration: none; }
   box-shadow: 0 0 0 3px rgba(19, 181, 194, 0.15);
 }
 .login-card .remember-row {
-  display: flex; align-items: center; justify-content: space-between;
-  font-size: 13px; color: #64748b; margin-top: 2px;
+  display: flex; align-items: center; gap: 12px;
+  font-size: 13px; color: #64748b; margin-top: 6px;
 }
 .login-card .remember-row .lp-remember {
   display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  white-space: nowrap;
 }
 .login-card .remember-row .lp-remember input { width: 14px; height: 14px; accent-color: #13b5c2; }
 .login-card .remember-row .lp-forgot {
   color: #0a6e79; text-decoration: none;
+  margin-left: auto;
 }
 .login-card .btn-primary {
   width: 100%; margin-top: 14px; padding: 12px;
@@ -184,6 +186,13 @@ a { color: inherit; text-decoration: none; }
 }
 .login-card .btn-primary:hover { box-shadow: 0 12px 24px rgba(19, 181, 194, 0.4); }
 .login-card .btn-primary:active { transform: translateY(1px); }
+/* 表格内嵌登录按钮（红框位置） */
+.login-card .remember-row .btn-inline {
+  width: auto; padding: 6px 18px; margin: 0 0 0 auto;
+  font-size: 14px; letter-spacing: 2px;
+  border-radius: 6px; box-shadow: 0 4px 12px rgba(19, 181, 194, 0.28);
+  flex-shrink: 0;
+}
 .login-card .form-pane .alt-entries {
   display: flex; align-items: center; justify-content: center;
   gap: 0; margin-top: 18px;
@@ -550,10 +559,12 @@ textarea.os-text { height: auto; padding: 8px 10px; }
 .side-foot .nav-item { font-size: 0.88rem; color: #cbd5e1; }
 .nav-item {
   width: 100%; border: none; background: transparent; color: #d1d5db;
-  display: flex; align-items: center; gap: 8px;
-  padding: 10px 12px; cursor: pointer; text-align: left; font-size: 0.88rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px;
+  padding: 9px 4px; cursor: pointer; text-align: center; font-size: 0.72rem;
   border-left: 3px solid transparent;
   transition: background .12s ease, color .12s ease;
+  line-height: 1.15;
 }
 /* 管家婆：悬浮 / 选中 = 亮蓝底，无红条 */
 .nav-item:hover,
@@ -566,7 +577,16 @@ textarea.os-text { height: auto; padding: 8px 10px; }
   color: #fff;
   border-left-color: transparent;
 }
-.nav-item .ico { width: 1.4em; text-align: center; }
+.nav-item .ico { font-size: 18px; line-height: 1; width: auto; text-align: center; }
+.nav-item .lbl {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  font-size: 0.7rem;
+  letter-spacing: 0.2px;
+}
 .status-chips { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
 .status-chips .chip {
   border: 1px solid var(--gjp-line); background: #fff; color: var(--gjp-muted);
