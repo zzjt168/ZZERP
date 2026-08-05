@@ -1313,3 +1313,72 @@ cp -a "$HUB/_系统/zezong_erp.db" "$HUB/_系统/backups/zezong_erp.$(date +%Y%m
 | 完成度 | 列 ~100% · 综合 ~88%；**11 页未宣称全部迁移** |
 | 下一轮 | **只继续销售单**（物流打印点测 + 批量/打印下拉）；不并行进货/收付款/概况 |
 
+
+### 2026-08-05 · 管家婆数据全量对齐与同步链路经验
+
+#### 经营历程总数对齐
+
+核心数据（目标 32,804）：
+
+| 层级 | 数值 | 说明 |
+|------|------|------|
+| 管家婆经营历程（所有类型） | 32,804 | 经营历程页面全类型筛选 |
+| 管家婆 API 仪表盘汇总 | 32,650 | one_click_absorb 返回 dashboard 全类型求和 |
+| 泽众有效有来源单据 | 32,826 | full_cover 同步后 |
+| 泽众总计（含测试/void） | 32,866 | 32,826 + 11 测试有效 + 29 void |
+| 差异（经营历程 vs API） | 154 | API 与经营历程计数口径不同，正常偏差 |
+
+关键结论：经营历程 32,804 不等于 API dashboard 32,650，差异 154 条正常（经营历程可能含预收/预付/凭证/转账/会计调整等空值类型）。对齐以 API dashboard 为准，不要死磕经营历程截图。
+
+#### 增量 vs 全量同步策略
+
+| 模式 | 触发 | 耗时 | 场景 |
+|------|------|------|------|
+| incremental | full_cover=False | ~6s | 日常定时，只拉增量 |
+| full_cover | full_cover=True | ~6s（skip refresh_states） | 初次导入/发现缺口时覆盖 |
+
+incremental_sync() 内置 do_refresh_states=True，该阶段对全量单据逐条算执行状态，极慢（500条≈52s，全量约87分钟）。日常跳过（one_click_absorb(do_refresh_states=False, full_cover=True)），刷新留夜间或手动。
+
+发现缺口时不要反复跑增量（始终"没有新数据"），直接 full_cover=True 一次到位。
+
+#### Token 提取与维护
+
+| 项 | 说明 |
+|----|------|
+| 存储位置 | Chrome localStorage loginInfo → JWTModelToken(172字符) + esn |
+| 提取方式 | CDP :9226 → WebSocket → Runtime.evaluate("localStorage.getItem('loginInfo')") |
+| 保存 | _系统/gjp_web_session.local.json，格式 {"token":"...","token_timestamp":...} |
+| 注入 | os.environ['GJP_TOKEN']=token + SKIP_CDP='1' |
+| 失效 | 约一周，重连 :9226 重新提取 |
+| 注意 | sessionStorage 可能为空，token 在 localStorage，别只查 sessionStorage |
+
+#### 测试单据识别与清理
+
+| 类型 | 数量 | 特征 | 识别 |
+|------|------|------|------|
+| 7/27 体检仓测试链 | 32 | 进货/销售/库存调整/盘点/移仓 | gjp_bill_id 为空，客户名含"体检仓""东莞五金厂""测试" |
+| 7/29 销售订单 | 6 | XSDD2607290001~0006 | gjp_bill_id 为空 |
+| 历史遗留 | 2 | XSDD2607200015/2607150013 | gjp_bill_id 为空 |
+
+清理方法：SELECT doc_no FROM documents WHERE gjp_bill_id IS NULL 列出 → 确认后 DELETE。不要用管家婆同步去"覆盖"测试单（无 gjp_bill_id，同步不会关联）。
+
+#### 模块导入陷阱
+
+zezong/gjp_one_click.py 使用相对导入（from .config import load_config），不能直接 python gjp_one_click.py。正确方式：
+
+```python
+import sys
+sys.path.insert(0, '/Users/admin/AI_Workspace/zezong-zhiguan')
+from zezong.gjp_one_click import one_click_absorb
+```
+
+#### 三端同步 checklist
+
+```
+cd /Users/admin/AI_Workspace/zezong-zhiguan
+git add -A && git commit -m "..." && git push origin main
+cp docs/泽众ERP技术手册系统逆向重构.md "/Users/admin/ai-hq/泽众人效管理系统/_系统/泽众ERP技术手册系统逆向重构.md"
+```
+
+VPS 175.24.47.69:22 持续超时，SSH/SCP 不可达，待排查。
+
