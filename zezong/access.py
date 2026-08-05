@@ -43,16 +43,31 @@ def resolve_login_user(raw: str) -> str:
     return LOGIN_ALIASES.get(u) or LOGIN_ALIASES.get(u.lower()) or u
 
 
-def login_choices() -> list[dict[str, str]]:
-    """登录下拉：优先操作员账号名册。"""
+import time as _time
+
+_login_choices_cache: list[dict[str, str]] | None = None
+_login_choices_cache_ts: float = 0.0
+_LOGIN_CHOICES_TTL: float = 300.0  # 5 分钟缓存
+
+
+def login_choices(force_refresh: bool = False) -> list[dict[str, str]]:
+    """登录下拉：优先操作员账号名册（缓存 5 分钟避免每次重建 ErpStore）。"""
+    global _login_choices_cache, _login_choices_cache_ts
+    now = _time.time()
+    if (not force_refresh) and _login_choices_cache is not None and (now - _login_choices_cache_ts) < _LOGIN_CHOICES_TTL:
+        return _login_choices_cache
+    out: list[dict[str, str]] = []
     try:
         from .config import load_config
         from .operators_store import OperatorsStore
 
-        return OperatorsStore(cfg=load_config()).login_choices()
+        out = OperatorsStore(cfg=load_config()).login_choices()
+        _login_choices_cache = out
+        _login_choices_cache_ts = now
+        return out
     except Exception:  # noqa: BLE001
-        pass
-    out: list[dict[str, str]] = []
+        if _login_choices_cache is not None:
+            return _login_choices_cache
     alias_of = {v: k for k, v in LOGIN_ALIASES.items()}
     for name in sorted(APPOINTMENTS.keys()):
         row = {"name": name, "label": name, "value": name, "account": alias_of.get(name, name)}
@@ -61,6 +76,8 @@ def login_choices() -> list[dict[str, str]]:
             row["value"] = alias_of[name]
             row["label"] = f"{name}（{alias_of[name]}）"
         out.append(row)
+    _login_choices_cache = out
+    _login_choices_cache_ts = now
     return out
 
 

@@ -558,6 +558,20 @@ FULL_MENU: list[dict[str, Any]] = [
             ),
         ],
     ),
+    _nav(
+        "info",
+        "信息",
+        icon="ℹ️",
+        flyout_title="信息",
+        columns=[
+            _col(
+                "单据同步",
+                [
+                    _i("gjp_sync_passthru", "单据同步穿透", status="live"),
+                ],
+            ),
+        ],
+    ),
     # -- AI智管:短信之后整组飞出(合同盖章在「销售 → 合同盖章new」)--
     _nav(
         "ai_smart",

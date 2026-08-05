@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import datetime as _dt
+import gzip
 import json
 import mimetypes
 import re
@@ -99,11 +100,29 @@ class SealMobileHandler(BaseHTTPRequestHandler):
         raw = html.encode("utf-8")
         self.send_response(int(code) or 200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
+        if self._should_gzip():
+            raw = gzip.compress(raw)
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
         self.send_header("Pragma", "no-cache")
         self.end_headers()
         self.wfile.write(raw)
+
+    def _should_gzip(self) -> bool:
+        ae = self.headers.get("Accept-Encoding", "")
+        return "gzip" in ae
+
+    def _send_file(self, data: bytes, content_type: str, cache_control: str = "no-cache") -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        if self._should_gzip():
+            data = gzip.compress(data)
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", cache_control)
+        self.end_headers()
+        self.wfile.write(data)
 
     def _read_json(self) -> dict[str, Any]:
         n = int(self.headers.get("Content-Length") or 0)
@@ -160,6 +179,9 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             data = path.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "application/javascript; charset=utf-8")
+            if self._should_gzip():
+                data = gzip.compress(data)
+                self.send_header("Content-Encoding", "gzip")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-cache")
             self.send_header("Service-Worker-Allowed", "/")
@@ -220,6 +242,9 @@ class SealMobileHandler(BaseHTTPRequestHandler):
                 ctype = "application/manifest+json"
             self.send_response(200)
             self.send_header("Content-Type", ctype)
+            if self._should_gzip():
+                data = gzip.compress(data)
+                self.send_header("Content-Encoding", "gzip")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-cache")
             self.end_headers()
@@ -240,15 +265,23 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             from .access import login_choices
 
             choices = login_choices()
-            self._json(
-                200,
+            raw = json.dumps(
                 {
                     "ok": True,
                     "users": [c.get("name") for c in choices],
                     "choices": choices,
                     "require_password": passwords_enabled(_cfg()),
                 },
-            )
+                ensure_ascii=False,
+            ).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Zezong-Token")
+            self.send_header("Cache-Control", "public, max-age=300")
+            self.end_headers()
+            self.wfile.write(raw)
             return
         if u.path == "/api/me":
             user = self._user()
@@ -899,6 +932,14 @@ def main(port: int = PORT) -> None:
     from .seal_stamp import sync_static_seals
 
     n = len(sync_static_seals(cfg))
+    # 预热 login_choices 缓存，避免首个 /api/users 请求慢
+    try:
+        from .access import login_choices
+
+        pre = login_choices()
+        print(f"预热登录名单：{len(pre)} 个账号")
+    except Exception:
+        pass
     httpd = ThreadingHTTPServer((HOST, port), SealMobileHandler)
     print(f"泽众智管手机服务已启动：http://127.0.0.1:{port}")
     print(f"集团印章已装入 App：{n} 枚")

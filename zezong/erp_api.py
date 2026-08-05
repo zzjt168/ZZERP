@@ -784,6 +784,73 @@ def handle_erp_get(
                 )
         return {"ok": True, "rows": out, "user": user}
 
+    if path == "/api/erp/gjp/sync_status":
+        """管家婆单据同步穿透状态：覆盖率 + 最近同步单据列表。"""
+        store = _store(cfg)
+        kinds = [
+            "po", "inbound", "so", "outbound",
+            "sales_return", "purchase_return", "receipt", "payment",
+            "other_expense", "other_in", "other_out",
+            "stock_transfer", "stock_adjust", "stock_check",
+        ]
+        KIND_LABELS = {
+            "po": "进货订单(JHDD)", "inbound": "进货单(JHD)", "so": "销售订单(XSDD)", "outbound": "销售单(XSD)",
+            "sales_return": "销售退货单(XSTH)", "purchase_return": "进货退货单(JHTD)",
+            "receipt": "收款单(SKD)", "payment": "付款单(FKD)",
+            "other_expense": "其他费用单(FYD)", "other_in": "其他入库单(QTRK)", "other_out": "其他出库单(QTCK)",
+            "stock_transfer": "移仓单(YCD)", "stock_adjust": "库存调整单(KCTZ)", "stock_check": "盘点单(PDD)",
+        }
+        coverage = []
+        total_bills = 0
+        total_with_lines = 0
+        with store._conn() as con:  # noqa: SLF001
+            for k in kinds:
+                total = con.execute(
+                    "SELECT COUNT(*) c FROM documents WHERE doc_type=? AND status!='void'", (k,)
+                ).fetchone()["c"]
+                empty = con.execute(
+                    """SELECT COUNT(*) c FROM documents d WHERE d.doc_type=? AND d.status!='void'
+                       AND NOT EXISTS(SELECT 1 FROM document_lines l WHERE l.document_id=d.id)""",
+                    (k,),
+                ).fetchone()["c"]
+                lined = total - empty
+                total_bills += total
+                total_with_lines += lined
+                last_sync = con.execute(
+                    "SELECT MAX(created_at) t FROM documents WHERE doc_type=? AND gjp_bill_id IS NOT NULL AND gjp_bill_id!=''",
+                    (k,),
+                ).fetchone()["t"]
+                coverage.append({
+                    "kind": k,
+                    "label": KIND_LABELS.get(k, k),
+                    "total": total,
+                    "with_lines": lined,
+                    "empty": empty,
+                    "cover_pct": round(100.0 * lined / total, 1) if total else 100.0,
+                    "last_sync": str(last_sync)[:19] if last_sync else None,
+                })
+            limit = int(_q1(query, "limit", "50") or 50)
+            recent = con.execute(
+                """SELECT d.id, d.doc_no, d.doc_type, d.doc_date, d.partner_name, d.status,
+                   d.created_at, d.gjp_state, d.total_amt, d.total_qty
+                   FROM documents d
+                   WHERE d.gjp_bill_id IS NOT NULL AND d.gjp_bill_id!=''
+                   ORDER BY d.created_at DESC
+                   LIMIT ?""",
+                (limit,),
+            ).fetchall()
+        return {
+            "ok": True,
+            "coverage": coverage,
+            "summary": {
+                "total_bills": total_bills,
+                "with_lines": total_with_lines,
+                "cover_pct": round(100.0 * total_with_lines / total_bills, 1) if total_bills else 100.0,
+            },
+            "recent": [dict(r) for r in recent],
+            "user": user,
+        }
+
     if path == "/api/erp/product-categories":
         rows = _goods(cfg).list_categories()
         return {"ok": True, "rows": rows, "user": user}

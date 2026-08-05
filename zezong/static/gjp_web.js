@@ -5876,8 +5876,8 @@
     const useSt = stSet.size > 0 && stSet.size < allSt.size;
     const src = new Set(f.sources || []);
     const srcAll = isStockBillDocsList() && docsType === 'outbound'
-      ? ['manual', 'mall_sub', 'mall_order']
-      : ['manual', 'mall'];
+      ? ['manual', 'mall_sub', 'mall_order', 'gjp']
+      : ['manual', 'mall', 'gjp'];
     const useSrc = !cashLike && src.size > 0 && src.size < srcAll.length;
     const alloc = new Set(f.alloc || []);
     const useAlloc = isStockBillDocsList() && alloc.size > 0 && alloc.size < 2;
@@ -5933,14 +5933,17 @@
         const isMallSub = /子订单|mall_sub|suborder/i.test(srcRaw + remark);
         const isMallOrder = /微商城订单|mall_order/i.test(srcRaw + remark) && !isMallSub;
         const isMall = isMallSub || isMallOrder || /微商城|商城下单|mall/i.test(srcRaw + remark);
+        const isGjp = /管家婆同步|gjp_sync|\bgjp\b/i.test(srcRaw);
         if (docsType === 'outbound') {
           if (isMallSub && !src.has('mall_sub')) return false;
           if (isMallOrder && !src.has('mall_order')) return false;
-          if (!isMall && !src.has('manual')) return false;
+          if (isGjp && !src.has('gjp')) return false;
+          if (!isMall && !isGjp && !src.has('manual')) return false;
           if (isMall && !isMallSub && !isMallOrder && !(src.has('mall_sub') || src.has('mall_order'))) return false;
         } else {
           if (isMall && !src.has('mall')) return false;
-          if (!isMall && !src.has('manual')) return false;
+          if (isGjp && !src.has('gjp')) return false;
+          if (!isMall && !isGjp && !src.has('manual')) return false;
         }
       }
       if (useAlloc) {

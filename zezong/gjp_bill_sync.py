@@ -222,8 +222,8 @@ def apply_list_header(store: ErpStore, row: dict[str, Any], doc_type: str) -> st
             con.execute(
                 """INSERT INTO documents(
                     doc_type,doc_no,doc_date,partner_name,status,total_qty,total_amt,warehouse,warehouse_to,
-                    remark,created_by,created_at,salesperson,gjp_bill_id,gjp_state
-                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    remark,created_by,created_at,salesperson,gjp_bill_id,gjp_state,bill_source
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (
                     doc_type,
                     billno,
@@ -240,6 +240,7 @@ def apply_list_header(store: ErpStore, row: dict[str, Any], doc_type: str) -> st
                     emp,
                     str(billid) if billid is not None else None,
                     gjp_state,
+                    "管家婆同步",
                 ),
             )
         else:
