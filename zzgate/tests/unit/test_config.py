@@ -37,6 +37,11 @@ def test_yaml_placeholder_ok() -> None:
     assert s.biz_daily.schedule_cron == "0 8 * * *"
     assert s.biz_daily.timezone == "Asia/Shanghai"
     assert s.stock_low.default_safety_qty == 50.0
+    assert s.circuit_breaker.failure_threshold == 5
+    assert s.circuit_breaker.recovery_timeout_seconds == 60.0
+    assert s.retention.audit_days == 180
+    assert s.retention.dead_letter_days == 90
+    assert s.retention.dry_run is True
 
 
 def test_reject_master_key_in_yaml(tmp_path: Path) -> None:

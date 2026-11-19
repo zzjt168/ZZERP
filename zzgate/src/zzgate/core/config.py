@@ -102,6 +102,24 @@ class StockLowConfig:
 
 
 @dataclass(frozen=True)
+class CircuitBreakerConfig:
+    """管家婆适配器熔断（包 H）。"""
+
+    failure_threshold: int = 5
+    recovery_timeout_seconds: float = 60.0
+    enabled: bool = True
+
+
+@dataclass(frozen=True)
+class RetentionConfig:
+    """审计 / 死信保留期（包 H；清理默认 dry-run）。"""
+
+    audit_days: int = 180
+    dead_letter_days: int = 90
+    dry_run: bool = True
+
+
+@dataclass(frozen=True)
 class Settings:
     env: str
     db_url: str
@@ -112,6 +130,8 @@ class Settings:
     tenant: DemoTenantSettings = field(default_factory=DemoTenantSettings)
     biz_daily: BizDailyConfig = field(default_factory=BizDailyConfig)
     stock_low: StockLowConfig = field(default_factory=StockLowConfig)
+    circuit_breaker: CircuitBreakerConfig = field(default_factory=CircuitBreakerConfig)
+    retention: RetentionConfig = field(default_factory=RetentionConfig)
     mapping_path: str = ""
     extra: dict[str, Any] = field(default_factory=dict)
 
@@ -259,6 +279,36 @@ def load_settings(
         default_safety_qty=float(stock_raw.get("default_safety_qty", 50.0)),
     )
 
+    cb_raw = file_cfg.get("circuit_breaker") or {}
+    cb_enabled_raw = cb_raw.get("enabled", True)
+    if isinstance(cb_enabled_raw, str):
+        cb_enabled = cb_enabled_raw.strip().lower() in {"1", "true", "yes", "on"}
+    else:
+        cb_enabled = bool(cb_enabled_raw)
+    circuit_breaker = CircuitBreakerConfig(
+        failure_threshold=int(cb_raw.get("failure_threshold", 5)),
+        recovery_timeout_seconds=float(cb_raw.get("recovery_timeout_seconds", 60.0)),
+        enabled=cb_enabled,
+    )
+    if circuit_breaker.failure_threshold < 1:
+        raise ValueError("circuit_breaker.failure_threshold must be >= 1")
+    if circuit_breaker.recovery_timeout_seconds < 0:
+        raise ValueError("circuit_breaker.recovery_timeout_seconds must be >= 0")
+
+    ret_raw = file_cfg.get("retention") or {}
+    ret_dry_raw = ret_raw.get("dry_run", True)
+    if isinstance(ret_dry_raw, str):
+        ret_dry = ret_dry_raw.strip().lower() in {"1", "true", "yes", "on"}
+    else:
+        ret_dry = bool(ret_dry_raw)
+    retention = RetentionConfig(
+        audit_days=int(ret_raw.get("audit_days", 180)),
+        dead_letter_days=int(ret_raw.get("dead_letter_days", 90)),
+        dry_run=ret_dry,
+    )
+    if retention.audit_days < 1 or retention.dead_letter_days < 1:
+        raise ValueError("retention.*_days must be >= 1")
+
     return Settings(
         env=env.get("ZZ_ENV") or str(file_cfg.get("env") or "dev"),
         db_url=db_url,
@@ -269,6 +319,8 @@ def load_settings(
         tenant=tenant,
         biz_daily=biz_daily,
         stock_low=stock_low,
+        circuit_breaker=circuit_breaker,
+        retention=retention,
         mapping_path=mapping_path,
         extra={
             k: v
@@ -283,6 +335,8 @@ def load_settings(
                 "tenant",
                 "biz_daily",
                 "stock_low",
+                "circuit_breaker",
+                "retention",
             }
         },
     )

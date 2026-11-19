@@ -1,4 +1,4 @@
-"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F 交付运维 / 包 G 接入对账。
+"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F 交付运维 / 包 G 接入对账 / 包 H 稳态。
 
 用法：
   python -m zzgate.cli data-health --format json
@@ -12,6 +12,7 @@
   python -m zzgate.cli provision-tenant --code acme-demo --name "演示商户"
   python -m zzgate.cli sync-reconcile --format markdown
   python -m zzgate.cli sync-dry-run --entity doc_header
+  python -m zzgate.cli retention-cleanup --format text
 """
 
 from __future__ import annotations
@@ -136,6 +137,32 @@ def _cmd_mapping_wizard(args: argparse.Namespace) -> int:
 def _cmd_backup_drill(args: argparse.Namespace) -> int:
     dry_run = not args.live
     report = run_backup_restore_drill(dry_run=dry_run, backup_dir=args.dir)
+    text = report.to_json() if args.format == "json" else report.to_text()
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0 if report.ok else 1
+
+
+def _cmd_retention_cleanup(args: argparse.Namespace) -> int:
+    from zzgate.api.deps import get_ops_runtime
+    from zzgate.services.audit import get_audit_sink
+    from zzgate.services.retention_cleanup import (
+        RetentionSettings,
+        run_retention_cleanup,
+    )
+
+    settings = RetentionSettings(
+        audit_days=args.audit_days,
+        dead_letter_days=args.dead_letter_days,
+        dry_run=not args.apply,
+    )
+    report = run_retention_cleanup(
+        audit_store=get_audit_sink(),
+        dead_letter_store=get_ops_runtime().dead_letters,
+        settings=settings,
+    )
     text = report.to_json() if args.format == "json" else report.to_text()
     if args.out:
         Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
@@ -367,6 +394,21 @@ def build_parser() -> argparse.ArgumentParser:
     p_dry.add_argument("--samples", type=int, default=5)
     p_dry.add_argument("--out", default="")
     p_dry.set_defaults(func=_cmd_sync_dry_run)
+
+    p_ret = sub.add_parser(
+        "retention-cleanup",
+        help="审计/死信按保留期清理（默认 dry-run；包 H）",
+    )
+    p_ret.add_argument("--audit-days", type=int, default=180)
+    p_ret.add_argument("--dead-letter-days", type=int, default=90)
+    p_ret.add_argument(
+        "--apply",
+        action="store_true",
+        help="真正删除；默认只预演",
+    )
+    p_ret.add_argument("--format", choices=("json", "text"), default="text")
+    p_ret.add_argument("--out", default="")
+    p_ret.set_defaults(func=_cmd_retention_cleanup)
 
     return parser
 

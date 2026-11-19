@@ -14,6 +14,7 @@ from zzgate.api.v1.health import router as health_router
 from zzgate.api.v1.m0_checklist import router as m0_checklist_router
 from zzgate.api.v1.mapping_wizard import router as mapping_wizard_router
 from zzgate.api.v1.meta import router as meta_router
+from zzgate.api.v1.metrics import router as metrics_router
 from zzgate.api.v1.movements import router as movements_router
 from zzgate.api.v1.ops_report import router as ops_report_router
 from zzgate.api.v1.orders import router as orders_router
@@ -31,6 +32,7 @@ from zzgate.api.v1.webhooks import router as webhooks_router
 
 api_v1_router = APIRouter(prefix="/api/v1")
 api_v1_router.include_router(health_router)
+api_v1_router.include_router(metrics_router)
 api_v1_router.include_router(data_health_router)
 api_v1_router.include_router(products_router)
 api_v1_router.include_router(stock_router)
