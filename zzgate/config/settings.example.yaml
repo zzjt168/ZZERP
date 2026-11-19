@@ -65,7 +65,10 @@ retention:
 
 # API 网关 — 非密钥配置；密钥只用环境变量
 api:
-  rate_limit_per_minute: 600
+  rate_limit_per_minute: 600       # 也可用 ZZ_RATE_LIMIT_PER_MINUTE
+  daily_quota: 100000              # 也可用 ZZ_DAILY_QUOTA；超限 code=42901
   auth_skew_seconds: 300
+  key_rotation_grace_hours: 48     # 新旧 Key 并存窗口（包 K）
   # Webhook 签名与投递见 zzgate.services.webhook（#10）
   # Prometheus 指标：GET /api/v1/metrics（免鉴权）
+  # 作用域 / 配额看板：GET /api/v1/ops/scopes · /api/v1/ops/quota

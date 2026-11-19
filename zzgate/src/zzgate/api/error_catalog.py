@@ -77,8 +77,8 @@ def assert_catalog_covers_error_code_class() -> list[int]:
 
 
 def assert_catalog_covers_runtime_auth_codes() -> list[int]:
-    """鉴权 / 限流运行时信封 code。"""
-    required = {1001, 1002, 1003, 1004, 1005, 1006, 1007, 42900}
+    """鉴权 / 限流 / scopes / 日配额运行时信封 code。"""
+    required = {1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 42900, 42901}
     catalog_codes = {int(r["code"]) for r in list_error_codes()}
     return sorted(required - catalog_codes)
 

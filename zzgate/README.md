@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）+ **必做包 J 对账与日切**（昨日单据核对 / 应收日切 / 水位健康分）+ **必做包 L 可观测与交付**（请求日志导出 / 死信摘要工单 / schema diff / 演示剧本）。
+当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）+ **必做包 J 对账与日切**（昨日单据核对 / 应收日切 / 水位健康分）+ **必做包 K 权限与配额**（只读 scopes / 配额看板 / 密钥双轨轮换）+ **必做包 L 可观测与交付**（请求日志导出 / 死信摘要工单 / schema diff / 演示剧本）。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6–§9：API、安全、部署）。
 
@@ -22,7 +22,7 @@ zzgate/
     services/             # health / soft_delete / openapi_export / metrics / retention /
                           # tenant_provision / sync_reconcile / sync_dry_run / …
     tasks/                # APScheduler 同步调度
-    core/                 # 配置 / 密钥 / 演示凭证 / 吊销 / 租户上下文
+    core/                 # 配置 / 密钥 / 演示凭证 / 吊销 / scopes / 双轨轮换 / 租户上下文
   tests/{unit,security}/
   deploy/                 # docker-compose + start_local.sh
 ```
@@ -169,6 +169,8 @@ curl -sS -H 'X-Request-ID: demo-1' http://127.0.0.1:8000/api/v1/health
 | `ZZ_DEMO_TENANT_ID` | `00000000-0000-4000-8000-000000000001` |
 | `ZZ_DEMO_API_KEY_B` | `demo_api_key_b_not_real`（跨租户越权用例） |
 | `ZZ_DEMO_API_SECRET_B` | `demo_hmac_secret_b_not_real` |
+| `ZZ_DEMO_API_KEY_RO` | `demo_api_key_readonly_not_real`（包 K · catalog scopes） |
+| `ZZ_DEMO_API_SECRET_RO` | `demo_hmac_secret_readonly_not_real` |
 
 数据源：内存 fixture `examples/api_readonly_fixture.json`（脱敏样例）。租户 B 为隔离独立视图。
 
@@ -460,6 +462,33 @@ python scripts/sync_watermark_health.py --lag-seconds 4000 --gap-count 2 --forma
 
 HMAC：`POST /api/v1/ops/sync/yesterday-check`、`GET|POST /api/v1/ops/sync/watermark-health`、`POST /api/v1/ops/ar-daycut/freeze`、`GET /api/v1/ops/ar-daycut/recall?as_of=`。
 
+## 必做包 K · 权限与配额
+
+进程内可测；旁路只读；无真实密钥。配置见 `config/settings.example.yaml`（`api.daily_quota` / `api.key_rotation_grace_hours`）。
+
+| 能力 | 入口 |
+|------|------|
+| 只读角色 API 作用域 | `zzgate.core.scopes`；密钥绑 scopes；缺 scope → `code=1008` HTTP 403；`GET /api/v1/ops/scopes` |
+| 租户配额与限流看板 | `GET /api/v1/ops/quota` → QPS / 分钟剩余 / 日调用 / 超限计数；日配额超限 `code=42901` |
+| 密钥轮换双轨 | `POST /api/v1/ops/credentials/rotate`（新旧并存）；`GET …/rotations`（到期 tip）；`POST …/rotate/complete`（旧 Key 退役 `code=1009`） |
+
+角色预设：`full`（`*`）/ `readonly`（全部 `*:read`）/ `catalog`（商品·库存·往来）/ `finance` / `ops`。演示只读钥默认 `catalog`。
+
+```bash
+# 作用域目录 + 当前密钥
+# GET /api/v1/ops/scopes   （HMAC）
+
+# 配额看板（默认当前租户；?tenant_id=all 看进程内全部）
+# GET /api/v1/ops/quota
+
+# 启动双轨轮换（grace_hours 默认 48；新 secret 仅返回一次）
+# POST /api/v1/ops/credentials/rotate  body: {"grace_hours":48}
+# GET  /api/v1/ops/credentials/rotations
+# POST /api/v1/ops/credentials/rotate/complete  body: {"rotation_id":"rot_…"}
+```
+
+环境变量：`ZZ_RATE_LIMIT_PER_MINUTE`（默认 600）、`ZZ_DAILY_QUOTA`（默认 100000）。
+
 ## 必做包 L · 可观测与交付
 
 进程内可测；旁路只读；无真实密钥。与包 B 审计并列：请求日志存 HTTP 结构化字段，按 `request_id` 检索导出。
@@ -514,6 +543,8 @@ curl -sS 'http://127.0.0.1:8000/api/v1/data-health?format=markdown'
 ### 限流 / 幂等 / 审计（Sprint 3.1 增量）
 
 - 限流：鉴权通过后按租户滑动窗口计数，默认 **600 次/分钟**（`ZZ_RATE_LIMIT_PER_MINUTE`）；超限 `code=42900` HTTP 429
+- 日配额：默认 **100000 次/天**（`ZZ_DAILY_QUOTA`）；超限 `code=42901`
+- scopes：路径按资源要求 `*:read` / `ops:admin`；缺权 `code=1008`
 - 幂等：写方法可带 `Idempotency-Key`（进程内缓存骨架；持久化 TODO）
 - 审计：受保护 `/api/v1/*` 调用写入内存 sink 事件 **`api.call`**（库表见 `db/sql/006_audit_api_call.sql`）
 
@@ -536,6 +567,7 @@ cd zzgate && pytest -q
 - 稳态运行（包 H）：`pytest -q tests/unit/test_circuit_breaker.py tests/unit/test_retention_cleanup.py tests/unit/test_metrics.py`
 - 集成友好（包 I）：`pytest -q tests/unit/test_package_i_integrate.py`
 - 对账与日切（包 J）：`pytest -q tests/unit/test_package_j_daycut.py`
+- 权限与配额（包 K）：`pytest -q tests/unit/test_package_k_auth.py`
 - 可观测与交付（包 L）：`pytest -q tests/unit/test_package_l_observe.py`
 - 安全：`pytest -q tests/security/`（跨租户越权 + SQL 护栏）
 
@@ -552,23 +584,26 @@ cd zzgate && pytest -q
 9. `src/zzgate/services/sync_reconcile.py` / `sync_dry_run.py` — 对账与预演；`api/v1/sync_ops.py`
 10. `src/zzgate/adapters/circuit_breaker.py` — 管家婆熔断；开闸钩子 `sync.failed`
 11. `src/zzgate/services/retention_cleanup.py` / `services/metrics.py` — 保留期清理 / Prometheus 指标
-12. `examples/api_readonly_fixture.json` — 脱敏样例数据
-13. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录
-14. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
-15. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
-16. `services/yesterday_doc_check.py` / `ar_daycut.py` / `sync_watermark_health.py` — 包 J；`api/v1/sync_ops.py` + `ar_daycut.py`
-17. `db/sql/010_ar_daycut.sql` — 日切冻结列与 `ar_daycut_run`
-18. `src/zzgate/services/request_log.py` / `api/v1/request_logs.py` — 结构化请求日志；中间件写入（包 L）
-19. `src/zzgate/services/sync_failure_ticket.py` — 死信聚合工单 Markdown（包 L）
-20. `src/zzgate/services/demo_playbook.py` — 客户演示固定 5 步 CLI（包 L）
-21. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
-22. `tests/security/` — 跨租户 / 注入 / 护栏用例
-23. `README.md` — curl / 签名示例补一行
+12. `src/zzgate/core/scopes.py` — 资源 scopes / 角色预设；路径门闸在 `api/auth.py`（包 K）
+13. `src/zzgate/core/key_rotation.py` — 双轨轮换；`api/v1/credentials.py` rotate 端点（包 K）
+14. `src/zzgate/api/rate_limit.py` + `services/quota_board.py` — 分钟限流 / 日配额 / 看板（包 K）
+15. `services/yesterday_doc_check.py` / `ar_daycut.py` / `sync_watermark_health.py` — 包 J；`api/v1/sync_ops.py` + `ar_daycut.py`
+16. `db/sql/010_ar_daycut.sql` — 日切冻结列与 `ar_daycut_run`
+17. `src/zzgate/services/request_log.py` / `api/v1/request_logs.py` — 结构化请求日志；中间件写入（包 L）
+18. `src/zzgate/services/sync_failure_ticket.py` — 死信聚合工单 Markdown（包 L）
+19. `src/zzgate/services/demo_playbook.py` — 客户演示固定 5 步 CLI（包 L）
+20. `examples/api_readonly_fixture.json` — 脱敏样例数据
+21. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录（含 1008/1009/42901）
+22. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
+23. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
+24. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
+25. `tests/security/` — 跨租户 / 注入 / 护栏用例
+26. `README.md` — curl / 签名示例补一行
 
 ## 安全注意
 
 - 禁止提交真实密钥、客户连接串、客户数据
-- 演示 `ZZ_DEMO_*` / `demo_*_not_real` / `demo-webhook-secret` 仅为本地与 CI 占位
+- 演示 `ZZ_DEMO_*` / `demo_*_not_real` / `demo_api_key_readonly_not_real` / `demo-webhook-secret` 仅为本地与 CI 占位
 - 适配器旁路只读（`assert_readonly_sql` 拒绝 INSERT/UPDATE/DELETE/EXEC）
 - AI SQL 护栏：仅 SELECT、白名单 `v_ai_*`、强制 tenant_id、LIMIT（`sql_guardrail`）
 - `/api/v1/health`、`/api/v1/metrics`、`/api/v1/data-health`、`/api/v1/meta/error-codes` 免鉴权；其余核心 API、`/data-health/auth` 与 `/api/v1/ops/*` 需 HMAC

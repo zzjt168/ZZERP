@@ -22,9 +22,11 @@ from zzgate.api.v1.ops_report import router as ops_report_router
 from zzgate.api.v1.orders import router as orders_router
 from zzgate.api.v1.partners import router as partners_router
 from zzgate.api.v1.products import router as products_router
+from zzgate.api.v1.quota import router as quota_router
 from zzgate.api.v1.request_logs import router as request_logs_router
 from zzgate.api.v1.sale_preview import router as sale_preview_router
 from zzgate.api.v1.schema_diff import router as schema_diff_router
+from zzgate.api.v1.scopes import router as scopes_router
 from zzgate.api.v1.stock import router as stock_router
 from zzgate.api.v1.stock_low import router as stock_low_router
 from zzgate.api.v1.summary import router as summary_router
@@ -64,6 +66,8 @@ api_v1_router.include_router(stock_low_router)
 api_v1_router.include_router(biz_daily_router)
 api_v1_router.include_router(sync_status_router)
 api_v1_router.include_router(credentials_router)
+api_v1_router.include_router(quota_router)
+api_v1_router.include_router(scopes_router)
 api_v1_router.include_router(mapping_wizard_router)
 api_v1_router.include_router(m0_checklist_router)
 api_v1_router.include_router(tenants_router)
