@@ -1,0 +1,232 @@
+"""In-memory / fixture-backed read model for core APIs (no live ERP required)."""
+
+from __future__ import annotations
+
+import json
+from copy import deepcopy
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+from zzgate.core.demo_credentials import DEMO_TENANT_ID
+
+_ROOT = Path(__file__).resolve().parents[3]
+_DEFAULT_FIXTURE = _ROOT / "examples" / "api_readonly_fixture.json"
+
+
+def _load_raw(path: Path) -> dict[str, Any]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"fixture root must be object: {path}")
+    return data
+
+
+@lru_cache(maxsize=4)
+def load_fixture(path: str | None = None) -> dict[str, Any]:
+    p = Path(path) if path else _DEFAULT_FIXTURE
+    return _load_raw(p)
+
+
+def reload_fixture(path: str | None = None) -> dict[str, Any]:
+    load_fixture.cache_clear()
+    return load_fixture(path)
+
+
+class ReadonlyStore:
+    """Tenant-scoped views over fixture data."""
+
+    def __init__(self, fixture: dict[str, Any] | None = None) -> None:
+        self._data = fixture if fixture is not None else load_fixture()
+
+    @property
+    def tenant_id(self) -> UUID:
+        raw = (self._data.get("_meta") or {}).get("tenant_id") or str(DEMO_TENANT_ID)
+        return UUID(str(raw))
+
+    def products(self, *, q: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+        rows = deepcopy(self._data.get("products") or [])
+        if q:
+            needle = q.lower()
+            rows = [
+                r
+                for r in rows
+                if needle in str(r.get("sku_code", "")).lower()
+                or needle in str(r.get("name", "")).lower()
+            ]
+        return rows[: max(1, min(limit, 500))]
+
+    def partners(
+        self,
+        *,
+        role: str | None = None,
+        q: str | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        rows = deepcopy(self._data.get("partners") or [])
+        if role:
+            rows = [r for r in rows if r.get("partner_role") in {role, "both"}]
+        if q:
+            needle = q.lower()
+            rows = [
+                r
+                for r in rows
+                if needle in str(r.get("partner_code", "")).lower()
+                or needle in str(r.get("name", "")).lower()
+            ]
+        return rows[: max(1, min(limit, 500))]
+
+    def stock(self, *, sku_code: str | None = None, warehouse_code: str | None = None) -> list[dict[str, Any]]:
+        rows = deepcopy(self._data.get("stock") or [])
+        if sku_code:
+            rows = [r for r in rows if r.get("sku_code") == sku_code]
+        if warehouse_code:
+            rows = [r for r in rows if r.get("warehouse_code") == warehouse_code]
+        return rows
+
+    def orders(
+        self,
+        *,
+        doc_type: str | None = None,
+        partner_code: str | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        rows = deepcopy(self._data.get("orders") or [])
+        if doc_type:
+            rows = [r for r in rows if r.get("doc_type") == doc_type]
+        if partner_code:
+            rows = [r for r in rows if r.get("partner_code") == partner_code]
+        return rows[: max(1, min(limit, 500))]
+
+    def balances(
+        self,
+        *,
+        balance_side: str | None = "AR",
+        partner_code: str | None = None,
+    ) -> list[dict[str, Any]]:
+        rows = deepcopy(self._data.get("balances") or [])
+        if balance_side:
+            rows = [r for r in rows if r.get("balance_side") == balance_side]
+        if partner_code:
+            rows = [r for r in rows if r.get("partner_code") == partner_code]
+        return rows
+
+    def finance(self) -> dict[str, Any]:
+        return deepcopy(self._data.get("finance") or {})
+
+    def movements(
+        self,
+        *,
+        sku_code: str | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        rows = deepcopy(self._data.get("movements") or [])
+        if sku_code:
+            rows = [r for r in rows if r.get("sku_code") == sku_code]
+        return rows[: max(1, min(limit, 500))]
+
+    def summary(self) -> dict[str, Any]:
+        finance = self.finance()
+        stock_rows = self.stock()
+        bal = self.balances(balance_side="AR")
+        return {
+            "as_of_date": finance.get("as_of_date"),
+            "sales_fen": finance.get("period_sales_fen", 0),
+            "gross_profit_fen": finance.get("period_gross_profit_fen", 0),
+            "ar_fen": finance.get("ar_fen", sum(int(b.get("closing_fen") or 0) for b in bal)),
+            "sku_count": len(self.products(limit=500)),
+            "partner_count": len(self.partners(limit=500)),
+            "stock_sku_count": len(stock_rows),
+            "open_order_count": len(
+                [o for o in self.orders(limit=500) if o.get("status") == "posted"]
+            ),
+            "metric_schema_version": None,  # filled by route
+        }
+
+    def top_selling(self, *, limit: int = 10) -> list[dict[str, Any]]:
+        """Aggregate posted sale_out lines by sku (net of sale_return)."""
+        qty: dict[str, float] = {}
+        amount: dict[str, int] = {}
+        for order in self.orders(limit=500):
+            dtype = order.get("doc_type")
+            sign = 1
+            if dtype == "sale_return":
+                sign = -1
+            elif dtype != "sale_out":
+                continue
+            if order.get("status") != "posted":
+                continue
+            for line in order.get("lines") or []:
+                if line.get("line_type") == "gift":
+                    continue
+                sku = str(line.get("sku_code") or "")
+                if not sku:
+                    continue
+                qty[sku] = qty.get(sku, 0.0) + sign * float(line.get("qty") or 0)
+                amount[sku] = amount.get(sku, 0) + sign * int(line.get("amount_fen") or 0)
+
+        names = {p["sku_code"]: p.get("name") for p in self.products(limit=500)}
+        ranked = sorted(amount.items(), key=lambda kv: kv[1], reverse=True)
+        out: list[dict[str, Any]] = []
+        for sku, amt in ranked[: max(1, min(limit, 100))]:
+            out.append(
+                {
+                    "sku_code": sku,
+                    "name": names.get(sku),
+                    "qty": qty.get(sku, 0.0),
+                    "sales_amount_fen": amt,
+                }
+            )
+        return out
+
+    def sale_preview(
+        self,
+        *,
+        sku_code: str,
+        qty: float,
+        warehouse_code: str | None = None,
+    ) -> dict[str, Any]:
+        rows = self.stock(sku_code=sku_code, warehouse_code=warehouse_code)
+        if not rows:
+            return {
+                "sku_code": sku_code,
+                "requested_qty": qty,
+                "ok": False,
+                "reason": "sku_not_in_stock",
+                "qty_available": 0.0,
+                "qty_after": 0.0,
+            }
+        # Prefer matching warehouse; else first row
+        row = rows[0]
+        available = float(row.get("qty_available") or 0)
+        after = available - float(qty)
+        product = next((p for p in self.products(limit=500) if p.get("sku_code") == sku_code), None)
+        unit_price = int((product or {}).get("list_price_fen") or 0)
+        unit_cost = int(row.get("unit_cost_fen") or (product or {}).get("unit_cost_fen") or 0)
+        return {
+            "sku_code": sku_code,
+            "warehouse_code": row.get("warehouse_code"),
+            "requested_qty": qty,
+            "qty_available": available,
+            "qty_after": after,
+            "ok": after >= 0,
+            "reason": None if after >= 0 else "insufficient_stock",
+            "preview_amount_fen": int(round(unit_price * float(qty))),
+            "preview_cost_fen": int(round(unit_cost * float(qty))),
+            "preview_gross_profit_fen": int(round((unit_price - unit_cost) * float(qty))),
+        }
+
+
+_default_store: ReadonlyStore | None = None
+
+
+def get_store() -> ReadonlyStore:
+    global _default_store
+    if _default_store is None:
+        _default_store = ReadonlyStore()
+    return _default_store
+
+
+def set_store(store: ReadonlyStore | None) -> None:
+    global _default_store
+    _default_store = store
