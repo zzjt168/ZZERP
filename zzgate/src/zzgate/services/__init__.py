@@ -43,6 +43,7 @@ from zzgate.services.ops_report import (
 )
 from zzgate.services.readonly_data import ReadonlyStore, get_store
 from zzgate.services.sql_guardrail import SqlGuardrailError, validate_ai_sql
+from zzgate.services.daily_sync import DailyDocSyncRunner, DailySyncResult, run_daily_sync_once
 from zzgate.services.sync_pipeline import SyncBatchResult, SyncPipeline
 from zzgate.services.webhook import (
     WEBHOOK_EVENTS,
@@ -59,7 +60,9 @@ __all__ = [
     "AuditEvent",
     "CleanseReject",
     "DEFAULT_THRESHOLDS",
+    "DailyDocSyncRunner",
     "DailyOpsReport",
+    "DailySyncResult",
     "DataHealthReport",
     "DemoPack",
     "METRIC_SCHEMA_VERSION",
@@ -93,6 +96,7 @@ __all__ = [
     "mask_phone",
     "report_to_json",
     "report_to_markdown",
+    "run_daily_sync_once",
     "sign_payload",
     "validate_ai_sql",
     "write_demo_pack",

@@ -53,7 +53,13 @@ class SyncPipeline:
         self.sync_state = sync_state or MemorySyncStateStore()
         self.dead_letters = dead_letters or MemoryDeadLetterStore()
 
-    def run_entity(self, tenant_id: str, entity: str) -> SyncBatchResult:
+    def run_entity(
+        self,
+        tenant_id: str,
+        entity: str,
+        *,
+        doc_types: set[str] | None = None,
+    ) -> SyncBatchResult:
         sync_id = str(uuid.uuid4())
         prior = self.sync_state.get(tenant_id, entity)
         since = prior.watermark if prior else None
@@ -67,6 +73,7 @@ class SyncPipeline:
         good: list[dict[str, Any]] = []
         dlq_count = 0
         quality: dict[str, Any] = {}
+        allowed_types = doc_types
 
         for row in mapped:
             quality = row.get("_quality") or quality
@@ -82,6 +89,13 @@ class SyncPipeline:
                     sync_id=sync_id,
                 )
                 dlq_count += 1
+                continue
+            if (
+                entity == "doc_header"
+                and allowed_types is not None
+                and str(row.get("doc_type") or "") not in allowed_types
+            ):
+                # 非核心 doc_type：跳过，不进死信、不 upsert
                 continue
             # strip internal keys before upsert
             clean = {k: v for k, v in row.items() if not str(k).startswith("_")}

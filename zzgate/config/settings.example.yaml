@@ -13,19 +13,36 @@ security:
   master_key_env: ZZ_MASTER_KEY
   crypto_backend: fernet   # 或 aesgcm
 
-mapping_path: config/mapping.example.yaml
+mapping_path: config/mapping.gjp.example.yaml
+
+# 单租户演示（无密码/DSN；真实管家婆连接仅环境变量 ZZ_GJP_DSN）
+tenant:
+  tenant_id: "00000000-0000-4000-8000-000000000001"
+  tenant_code: demo
+  timezone: Asia/Shanghai
+  adapter_type: gjp
+  mock_fixture: examples/gjp_mock_rows.json
+  mapping_path: config/mapping.gjp.example.yaml
 
 sync:
-  per_tenant_concurrency: 1   # 租户串行（不可改 >1）
-  global_concurrency: 3       # 全局并发硬顶 ≤3
+  enabled: true                 # 总开关；false 时调度跳过
+  timezone: Asia/Shanghai       # cron / 当日窗口按此时区
+  schedule_cron: "30 17 * * *"  # 每天北京时间 17:30
+  per_tenant_concurrency: 1     # 租户串行（不可改 >1）
+  global_concurrency: 3         # 全局并发硬顶 ≤3
   batch_size: 5000
   timeout_seconds: 120
-  window_start_hour: 0        # 同步窗口 [start, end) 本地小时
+  window_start_hour: 0          # 同步窗口 [start, end) 本地小时
   window_end_hour: 24
-  schedule_cron: "*/15 * * * *"
+  overlap_minutes: 5            # 增量水位重叠
+  doc_types:                    # 核心单据（只读拉取）
+    - sale_out
+    - sale_return
+    - purchase_in
+    - purchase_return
 
-# API 网关（Sprint 3）— 非密钥配置；密钥只用环境变量
+# API 网关 — 非密钥配置；密钥只用环境变量
 api:
   rate_limit_per_minute: 600
   auth_skew_seconds: 300
-  # TODO: webhook 签名与投递（Sprint 3 后半）
+  # Webhook 签名与投递见 zzgate.services.webhook（#10）

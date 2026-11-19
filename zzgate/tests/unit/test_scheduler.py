@@ -18,7 +18,9 @@ def test_sync_settings_defaults() -> None:
     assert s.sync.global_concurrency == 3
     assert s.sync.window_start_hour == 0
     assert s.sync.window_end_hour == 24
-    assert s.sync.schedule_cron == "*/15 * * * *"
+    assert s.sync.schedule_cron == "30 17 * * *"
+    assert s.sync.timezone == "Asia/Shanghai"
+    assert s.sync.enabled is True
 
 
 def test_window_outside_skips() -> None:

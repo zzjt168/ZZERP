@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  ZZGate 每日 17:30（Asia/Shanghai）管家婆→泽众单据同步 · LaunchAgent
+
+  安装：bash zzgate/deploy/install_daily_sync_launchd.sh
+  前提：本机时区建议设为 Asia/Shanghai；或系统已正确映射本地墙钟。
+  StartCalendarInterval 使用「本机本地时间」的 17:30。
+  旁路只读：不写管家婆。真实 DSN 用环境变量 ZZ_GJP_DSN（勿写入本文件）。
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.zzgate.daily-sync</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__ZZGATE_PYTHON__</string>
+    <string>-u</string>
+    <string>-m</string>
+    <string>zzgate.tasks.scheduler</string>
+    <string>--once</string>
+    <string>--daily</string>
+    <string>--config</string>
+    <string>__ZZGATE_CONFIG__</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__ZZGATE_ROOT__</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PYTHONPATH</key>
+    <string>__ZZGATE_ROOT__/src</string>
+    <key>TZ</key>
+    <string>Asia/Shanghai</string>
+    <key>ZZ_CONFIG_YAML</key>
+    <string>__ZZGATE_CONFIG__</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>17</integer>
+    <key>Minute</key>
+    <integer>30</integer>
+  </dict>
+  <key>RunAtLoad</key>
+  <false/>
+  <key>StandardOutPath</key>
+  <string>/tmp/zzgate_daily_sync.out</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/zzgate_daily_sync.err</string>
+  <key>Nice</key>
+  <integer>10</integer>
+</dict>
+</plist>

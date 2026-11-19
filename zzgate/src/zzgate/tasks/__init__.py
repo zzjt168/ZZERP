@@ -1,4 +1,4 @@
-"""Background tasks (APScheduler)."""
+"""Background tasks (APScheduler / launchd daily sync)."""
 
 from zzgate.tasks.scheduler import SyncScheduler, TenantSyncGate
 

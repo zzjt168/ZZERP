@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（限流 / 幂等 / `api.call`，#8）+ **必做包 B 运维闭环**（Webhook / 死信台 / 审计导出 / 运维日报）+ **必做包 C**（数据健康 / 演示样例 / 跨租户安全测试 / 一键起服）。
+当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步**（Asia/Shanghai / launchd）。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6–§9：API、安全、部署）。
 
@@ -76,14 +76,30 @@ print(SyncPipeline(adapter=a).run_entity('00000000-0000-4000-8000-000000000001',
 - 清洗：金额分、空值、四种日期、UTF-8、去重、NUMERIC、质量计数
 - 重复同步单据数不变；脏数据进 `sync_dead_letter`，不挡同批
 
-### 调度（Sprint 2.5）
+### 调度（Sprint 2.5）+ 每日 17:30 同步
 
-租户串行、全局并发 ≤3；窗口与 cron 见 `config/settings.example.yaml`（默认全天 + `*/15`）。
+租户串行、全局并发 ≤3。默认 **Asia/Shanghai `30 17 * * *`**（每天 17:30），配置见 `config/settings.example.yaml`（`sync.enabled` / `timezone` / `schedule_cron` / `doc_types`）。
 
 ```bash
-python -m zzgate.tasks.scheduler --once --tenants 00000000-0000-4000-8000-000000000001 \
-  --config config/settings.example.yaml
+# 手动补跑（mock 管家婆，旁路只读）
+python -m zzgate sync-once --config config/settings.example.yaml --force
+python -m zzgate.tasks.scheduler --once --daily --force --config config/settings.example.yaml
+
+# 看今天是否同步成功（进程内 sync_log；launchd 另查 /tmp/zzgate_daily_sync.out）
+python -m zzgate sync-status --config config/settings.example.yaml
 ```
+
+**Mac 单机推荐 launchd（落地优先）**：
+
+```bash
+bash deploy/install_daily_sync_launchd.sh install    # 装 17:30
+bash deploy/install_daily_sync_launchd.sh run-once   # 立刻补跑
+bash deploy/install_daily_sync_launchd.sh uninstall
+```
+
+日志：`/tmp/zzgate_daily_sync.out` / `.err`。真实管家婆只读 DSN 仅环境变量 `ZZ_GJP_DSN`（禁止写入 YAML/plist）。失败写 `sync_log` + 死信，并打日志；已注册 Webhook 时投递 `sync.failed`（复用 #10 `WebhookDispatcher`）。
+
+也可常驻 APScheduler：`python -m zzgate.tasks.scheduler --daily --config config/settings.example.yaml`。
 
 ### 账龄与应收（Sprint 2.6）
 
