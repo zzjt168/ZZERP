@@ -50,6 +50,7 @@ class DeliveryStatus(str, Enum):
     SUCCESS = "success"
     FAILED = "failed"
     PAUSED = "paused"
+    SILENCED = "silenced"  # 维护期静默窗口（包 R）
     DEAD = "dead"  # 耗尽重试
 
 
@@ -221,7 +222,7 @@ def _default_transport(url: str, body: bytes, headers: Mapping[str, str]) -> tup
 
 @dataclass
 class WebhookDispatcher:
-    """投递编排：签名 → POST → 退避重试 → 连续失败暂停。"""
+    """投递编排：签名 → POST → 退避重试 → 连续失败暂停；维护期静默（包 R）。"""
 
     endpoints: MutableMapping[str, WebhookEndpoint] = field(default_factory=dict)
     deliveries: list[DeliveryRecord] = field(default_factory=list)
@@ -230,6 +231,8 @@ class WebhookDispatcher:
     max_attempts: int = WEBHOOK_MAX_ATTEMPTS
     pause_after: int = WEBHOOK_PAUSE_AFTER_FAILURES
     retry_base: float = WEBHOOK_RETRY_BASE_SECONDS
+    # 可选注入；默认读全局 MemorySilenceStore
+    silence_store: Any = None
 
     def register(self, endpoint: WebhookEndpoint) -> WebhookEndpoint:
         self.endpoints[endpoint.endpoint_id] = endpoint
@@ -247,6 +250,17 @@ class WebhookDispatcher:
         ep.consecutive_failures = 0
         ep.pause_reason = None
         return ep
+
+    def _active_silence(self, tenant_id: str) -> Any:
+        store = self.silence_store
+        if store is None:
+            try:
+                from zzgate.services.alert_silence import get_silence_store
+
+                store = get_silence_store()
+            except Exception:  # noqa: BLE001
+                return None
+        return store.is_silenced(tenant_id=tenant_id)
 
     def enqueue(
         self,
@@ -277,6 +291,22 @@ class WebhookDispatcher:
         return out
 
     def _deliver(self, rec: DeliveryRecord, ep: WebhookEndpoint) -> None:
+        silence = self._active_silence(rec.tenant_id)
+        if silence is not None:
+            rec.status = DeliveryStatus.SILENCED
+            rec.updated_at = utc_now_iso()
+            rec.attempts.append(
+                DeliveryAttempt(
+                    attempt=0,
+                    status_code=None,
+                    error=f"silenced:{getattr(silence, 'window_id', 'unknown')}"
+                    f":{getattr(silence, 'reason', 'maintenance')}",
+                    at=utc_now_iso(),
+                    delay_seconds=0.0,
+                )
+            )
+            return
+
         if ep.paused:
             rec.status = DeliveryStatus.PAUSED
             rec.updated_at = utc_now_iso()
