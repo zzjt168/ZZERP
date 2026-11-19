@@ -69,3 +69,6 @@ mobile/**/local.properties
 
 # 用户临时测试章（不进 SSOT）
 zezong/static/seals/user_seal_*.png
+
+# ZZGate backup drill markers
+zzgate/var/

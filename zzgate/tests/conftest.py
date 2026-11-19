@@ -16,6 +16,16 @@ def pytest_configure(config: pytest.Config) -> None:
     )
 
 
+@pytest.fixture(autouse=True)
+def _reset_credential_revocations() -> None:
+    """包 F：避免吊销态泄漏到其它用例。"""
+    from zzgate.core.credential_revoke import reset_revocation_store
+
+    reset_revocation_store()
+    yield
+    reset_revocation_store()
+
+
 @pytest.fixture(scope="session")
 def sql_dir() -> Path:
     return SQL_DIR

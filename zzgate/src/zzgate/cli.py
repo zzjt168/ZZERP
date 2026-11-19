@@ -1,10 +1,14 @@
-"""ZZGate CLI — 数据健康 / 演示包 / 每日同步补跑与状态。
+"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F 交付运维。
 
 用法：
   python -m zzgate.cli data-health --format json
   python -m zzgate.cli seed-demo --out examples/demo_tenant_pack.json
   python -m zzgate.cli sync-once --config config/settings.example.yaml
   python -m zzgate.cli sync-status --config config/settings.example.yaml
+  python -m zzgate.cli mapping-wizard --probe examples/gjp_mock_schema.json \\
+      --mapping config/mapping.gjp.aligned.example.yaml
+  python -m zzgate.cli backup-drill --dry-run
+  python -m zzgate.cli m0-checklist --format markdown
 """
 
 from __future__ import annotations
@@ -14,6 +18,7 @@ import json
 import sys
 from pathlib import Path
 
+from zzgate.services.backup_drill import run_backup_restore_drill
 from zzgate.services.data_health import (
     assert_report_desensitized,
     build_data_health_report,
@@ -21,6 +26,12 @@ from zzgate.services.data_health import (
     report_to_markdown,
 )
 from zzgate.services.demo_tenant import build_demo_pack, write_demo_pack
+from zzgate.services.m0_checklist import (
+    build_m0_checklist_report,
+    report_to_json as m0_to_json,
+    report_to_markdown as m0_to_markdown,
+)
+from zzgate.services.mapping_wizard import run_mapping_wizard
 
 
 def _cmd_data_health(args: argparse.Namespace) -> int:
@@ -102,6 +113,59 @@ def _cmd_sync_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_mapping_wizard(args: argparse.Namespace) -> int:
+    report = run_mapping_wizard(
+        mapping_path=args.mapping,
+        probe_path=args.probe,
+    )
+    if args.format == "text":
+        text = report.to_text()
+    else:
+        text = json.dumps(report.as_dict(), ensure_ascii=False, indent=2) + "\n"
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0 if report.ok else 1
+
+
+def _cmd_backup_drill(args: argparse.Namespace) -> int:
+    dry_run = not args.live
+    report = run_backup_restore_drill(dry_run=dry_run, backup_dir=args.dir)
+    text = report.to_json() if args.format == "json" else report.to_text()
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0 if report.ok else 1
+
+
+def _cmd_m0_checklist(args: argparse.Namespace) -> int:
+    checked_ids: list[str] = []
+    notes: dict[str, str] = {}
+    checked_map: dict[str, bool] | None = None
+    if args.input:
+        payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
+        checked_ids = list(payload.get("checked_ids") or [])
+        notes = dict(payload.get("notes") or {})
+        if payload.get("checked_map") is not None:
+            checked_map = {str(k): bool(v) for k, v in payload["checked_map"].items()}
+    if args.checked.strip():
+        checked_ids.extend(x.strip() for x in args.checked.split(",") if x.strip())
+    report = build_m0_checklist_report(
+        tenant_code=args.tenant,
+        checked_ids=checked_ids,
+        notes=notes,
+        checked_map=checked_map,
+    )
+    text = m0_to_markdown(report) if args.format == "markdown" else m0_to_json(report)
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="zzgate", description="ZZGate CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -154,6 +218,31 @@ def build_parser() -> argparse.ArgumentParser:
     p_status.add_argument("--config", default="", help="settings YAML（无密钥）")
     p_status.add_argument("--tenant", default="", help="tenant UUID；默认演示租户")
     p_status.set_defaults(func=_cmd_sync_status)
+
+    p_map = sub.add_parser(
+        "mapping-wizard",
+        help="管家婆字段映射向导：探测报告 → 映射校验",
+    )
+    p_map.add_argument("--probe", required=True, help="GjpProbe mock schema JSON")
+    p_map.add_argument("--mapping", required=True, help="mapping YAML")
+    p_map.add_argument("--format", choices=("json", "text"), default="text")
+    p_map.add_argument("--out", default="", help="写入文件；默认 stdout")
+    p_map.set_defaults(func=_cmd_mapping_wizard)
+
+    p_drill = sub.add_parser("backup-drill", help="备份恢复一键演练（默认 dry-run）")
+    p_drill.add_argument("--dir", default="var/backup_drill")
+    p_drill.add_argument("--live", action="store_true", help="尝试 live dump（需 ZZ_DB_URL）")
+    p_drill.add_argument("--format", choices=("json", "text"), default="text")
+    p_drill.add_argument("--out", default="")
+    p_drill.set_defaults(func=_cmd_backup_drill)
+
+    p_m0 = sub.add_parser("m0-checklist", help="客户接入 M0 勘查 10 项勾选报告")
+    p_m0.add_argument("--tenant", default="demo-tenant")
+    p_m0.add_argument("--checked", default="", help="逗号分隔已勾选 id")
+    p_m0.add_argument("--input", default="", help="JSON 勾选输入")
+    p_m0.add_argument("--format", choices=("json", "markdown"), default="markdown")
+    p_m0.add_argument("--out", default="")
+    p_m0.set_defaults(func=_cmd_m0_checklist)
 
     return parser
 

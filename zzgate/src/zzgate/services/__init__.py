@@ -20,6 +20,7 @@ from zzgate.services.audit import (
     emit_api_call,
     export_audit,
 )
+from zzgate.services.backup_drill import BackupDrillReport, run_backup_restore_drill
 from zzgate.services.cleanse import (
     CleanseReject,
     QualityCounters,
@@ -37,6 +38,17 @@ from zzgate.services.demo_tenant import (
     DemoPack,
     build_demo_pack,
     write_demo_pack,
+)
+from zzgate.services.m0_checklist import (
+    M0_CHECKLIST_VERSION,
+    M0_ITEMS,
+    M0ChecklistReport,
+    build_m0_checklist_report,
+)
+from zzgate.services.mapping_wizard import (
+    MappingWizardReport,
+    run_mapping_wizard,
+    validate_mapping_against_probe,
 )
 from zzgate.services.metric_schema import METRIC_SCHEMA_VERSION, build_metric_schema
 from zzgate.services.biz_daily import (
@@ -80,6 +92,7 @@ from zzgate.services.webhook import (
 __all__ = [
     "AUDIT_EVENT_TYPES",
     "AuditEvent",
+    "BackupDrillReport",
     "BizDailyReport",
     "BizDailyScheduler",
     "BizDailySettings",
@@ -92,7 +105,11 @@ __all__ = [
     "DailySyncResult",
     "DataHealthReport",
     "DemoPack",
+    "M0_CHECKLIST_VERSION",
+    "M0_ITEMS",
+    "M0ChecklistReport",
     "METRIC_SCHEMA_VERSION",
+    "MappingWizardReport",
     "MemoryAuditSink",
     "MemoryAuditStore",
     "OpsThresholds",
@@ -115,6 +132,7 @@ __all__ = [
     "build_daily_report",
     "build_data_health_report",
     "build_demo_pack",
+    "build_m0_checklist_report",
     "build_metric_schema",
     "build_sync_status_board",
     "cleanse_batch",
@@ -132,12 +150,15 @@ __all__ = [
     "push_biz_daily",
     "report_to_json",
     "report_to_markdown",
+    "run_backup_restore_drill",
     "run_daily_sync_once",
+    "run_mapping_wizard",
     "scan_and_push",
     "scan_low_stock",
     "sign_payload",
     "summarize_stock_by_sku",
     "validate_ai_sql",
+    "validate_mapping_against_probe",
     "write_demo_pack",
     "write_report",
     "yuan_to_fen",

@@ -1,0 +1,33 @@
+# 与 examples/gjp_mock_schema.json 对齐的映射（向导绿通样例；无真实密钥）
+adapter_type: gjp
+version: 1
+
+entities:
+  md_product:
+    source: Ptype
+    fields:
+      sku_code: usercode
+      name: fullname
+      barcode: standard
+      list_price_fen:
+        source: preprice1
+      source_ref: typeid
+
+  md_partner:
+    source: Btype
+    fields:
+      partner_code: usercode
+      name: fullname
+      partner_role: typeid
+      phone_masked: tel
+      source_ref: typeid
+
+  doc_header:
+    source: DlySale
+    fields:
+      doc_no: vchcode
+      doc_type: btypeid
+      biz_date: date
+      total_amount_fen:
+        source: total
+      source_ref: vchcode

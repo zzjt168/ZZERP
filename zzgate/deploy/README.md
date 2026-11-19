@@ -31,6 +31,17 @@ kill "$(cat .zzgate_api.pid)"
 | `ZZ_MASTER_KEY` | 脚本内本地演示值 |
 | `ZZ_DB_URL` | compose 密码 `zzgate_dev_only` |
 
+## 备份恢复演练（必做包 F）
+
+```bash
+cd zzgate
+python scripts/backup_restore_drill.py --dry-run --format text
+# 或
+python -m zzgate backup-drill --dir var/backup_drill --format json
+```
+
+默认 dry-run：只写计划标记（`DRY_RUN_*.json`），不执行真实 dump/restore，不打印密码。
+
 ## Compose
 
 本地开发用 `docker compose up -d` 起 Postgres 16。
