@@ -166,7 +166,9 @@ def test_boss_health_daily_plain_chinese() -> None:
     assert warn.as_dict()["report"] == "boss_health_daily"
 
 
-def test_package_o_apis_and_cli(tmp_path: Path) -> None:
+def test_package_o_apis_and_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # 全量 pytest 时环境可能残留 ZZ_MASTER_KEY；档案接口断言「无密钥」需隔离
+    monkeypatch.delenv("ZZ_MASTER_KEY", raising=False)
     reset_auth()
     reset_ops_runtime()
     client = TestClient(create_app())
