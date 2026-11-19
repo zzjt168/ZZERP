@@ -102,6 +102,24 @@
       "total_qty": 10.0,
       "total_amount_fen": 19800,
       "tax_amount_fen": 0,
+      "waybill_no": "YTDEMO0001001",
+      "attachments": [
+        {
+          "attachment_id": "att-demo-001",
+          "filename": "waybill-YTDEMO0001001.pdf",
+          "content_type": "application/pdf",
+          "size_bytes": 24576,
+          "uploaded_at": "2026-11-10T08:30:00Z",
+          "sha256": "demo_sha256_not_real_001"
+        },
+        {
+          "attachment_id": "att-demo-002",
+          "filename": "packing-list-001.jpg",
+          "content_type": "image/jpeg",
+          "size_bytes": 102400,
+          "uploaded_at": "2026-11-10T08:31:00Z"
+        }
+      ],
       "lines": [
         {
           "line_no": 1,
@@ -124,6 +142,16 @@
       "total_qty": 2.0,
       "total_amount_fen": 17600,
       "tax_amount_fen": 0,
+      "waybill_no": "SFDEMO0002002",
+      "attachments": [
+        {
+          "attachment_id": "att-demo-003",
+          "filename": "waybill-SFDEMO0002002.pdf",
+          "content_type": "application/pdf",
+          "size_bytes": 18432,
+          "uploaded_at": "2026-11-12T10:00:00Z"
+        }
+      ],
       "lines": [
         {
           "line_no": 1,
