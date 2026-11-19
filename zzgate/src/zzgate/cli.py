@@ -1,4 +1,4 @@
-"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F/G/H/I/J/L。
+"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F/G/H/I/J/L/M。
 
 用法：
   python -m zzgate.cli data-health --format json
@@ -21,6 +21,9 @@
   python -m zzgate.cli sync-failure-ticket --format markdown
   python -m zzgate.cli schema-diff --left examples/metric_schema_prev.json
   python -m zzgate.cli demo-playbook --out-pack examples/demo_tenant_pack.json
+  python -m zzgate.cli sync-calendar --from 2026-11-17 --to 2026-11-19
+  python -m zzgate.cli field-diagnose --format text
+  python -m zzgate.cli readonly-cache put --resource products
 """
 
 from __future__ import annotations
@@ -508,6 +511,139 @@ def _cmd_sync_health(args: argparse.Namespace) -> int:
     return 0 if report.light == "green" else 1
 
 
+def _cmd_sync_calendar(args: argparse.Namespace) -> int:
+    from zzgate.api.deps import get_ops_runtime
+    from zzgate.core.config import load_settings
+    from zzgate.core.demo_credentials import DEMO_TENANT_ID
+    from zzgate.services.sync_window_calendar import (
+        build_sync_window_calendar,
+        calendar_to_json,
+        calendar_to_markdown,
+        record_skip,
+    )
+
+    settings = load_settings(yaml_path=args.config or None)
+    tid = args.tenant or settings.tenant.tenant_id or str(DEMO_TENANT_ID)
+    rt = get_ops_runtime()
+    if args.seed_skip:
+        record_skip(
+            rt.sync_log,
+            tenant_id=tid,
+            reason=args.seed_skip,
+        )
+    cal = build_sync_window_calendar(
+        tenant_id=tid,
+        from_date=args.from_date,
+        to_date=args.to_date or args.from_date,
+        sync_log=rt.sync_log,
+        settings=settings,
+    )
+    text = (
+        calendar_to_markdown(cal)
+        if args.format == "markdown"
+        else calendar_to_json(cal)
+    )
+    if args.out:
+        Path(args.out).write_text(
+            text if text.endswith("\n") else text + "\n", encoding="utf-8"
+        )
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0
+
+
+def _cmd_field_diagnose(args: argparse.Namespace) -> int:
+    from zzgate.api.deps import get_ops_runtime
+    from zzgate.core.config import load_settings
+    from zzgate.services.connectivity_diag import (
+        report_to_json,
+        report_to_markdown,
+        report_to_text,
+        run_connectivity_diag,
+    )
+
+    settings = load_settings(yaml_path=args.config or None)
+    rt = get_ops_runtime()
+    report = run_connectivity_diag(
+        tenant_id=args.tenant or settings.tenant.tenant_id,
+        settings=settings,
+        mapping_path=args.mapping or None,
+        probe_path=args.probe or None,
+        sync_log=rt.sync_log,
+        dead_letters=rt.dead_letters,
+        lag_seconds=args.lag_seconds,
+        gap_count=args.gap_count,
+    )
+    if args.format == "markdown":
+        text = report_to_markdown(report)
+    elif args.format == "text":
+        text = report_to_text(report)
+    else:
+        text = report_to_json(report)
+    if args.out:
+        Path(args.out).write_text(
+            text if text.endswith("\n") else text + "\n", encoding="utf-8"
+        )
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0 if report.overall != "fail" else 1
+
+
+def _cmd_readonly_cache(args: argparse.Namespace) -> int:
+    from zzgate.core.demo_credentials import DEMO_TENANT_ID
+    from zzgate.services.readonly_cache import (
+        SourceOfflineError,
+        SourceTimeoutError,
+        get_readonly_cache,
+        reset_readonly_cache,
+    )
+    from zzgate.services.readonly_data import get_store
+
+    tid = args.tenant or str(DEMO_TENANT_ID)
+    cache = get_readonly_cache()
+    action = args.cache_action
+    if action == "reset":
+        reset_readonly_cache()
+        sys.stdout.write(json.dumps({"reset": True}, ensure_ascii=False) + "\n")
+        return 0
+    if action == "list":
+        entries = cache.list_entries()
+        sys.stdout.write(
+            json.dumps({"entries": entries, "count": len(entries)}, ensure_ascii=False, indent=2)
+            + "\n"
+        )
+        return 0
+    if action == "put":
+        items = get_store().products()
+        payload = {"items": items, "count": len(items)}
+        snap = cache.put(tenant_id=tid, resource=args.resource, payload=payload)
+        sys.stdout.write(json.dumps(snap.as_dict(), ensure_ascii=False, indent=2) + "\n")
+        return 0
+    if action == "get":
+        result = cache.read_cached(tid, args.resource, allow_expired=not args.no_expired)
+        sys.stdout.write(json.dumps(result.as_dict(), ensure_ascii=False, indent=2) + "\n")
+        return 0 if result.status != "miss" else 1
+    if action == "fetch":
+        def _fetcher():
+            if args.simulate == "timeout":
+                raise SourceTimeoutError("simulated timeout")
+            if args.simulate == "offline":
+                raise SourceOfflineError("simulated offline")
+            items = get_store().products()
+            return {"items": items, "count": len(items)}
+
+        result = cache.get_or_fetch(
+            tenant_id=tid,
+            resource=args.resource,
+            fetcher=_fetcher,
+            allow_expired=not args.no_expired,
+        )
+        sys.stdout.write(json.dumps(result.as_dict(), ensure_ascii=False, indent=2) + "\n")
+        return 0 if result.payload is not None else 1
+    sys.stderr.write(f"unknown cache action: {action}\n")
+    return 2
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="zzgate", description="ZZGate CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -755,6 +891,60 @@ def build_parser() -> argparse.ArgumentParser:
     p_pb.add_argument("--format", choices=("json", "text"), default="text")
     p_pb.add_argument("--out", default="", help="剧本结果输出；默认 stdout")
     p_pb.set_defaults(func=_cmd_demo_playbook)
+
+    p_cal = sub.add_parser(
+        "sync-calendar",
+        help="同步窗口日历：17:30 计划/实际/跳过原因（包 M）",
+    )
+    p_cal.add_argument("--from", dest="from_date", required=True, help="YYYY-MM-DD")
+    p_cal.add_argument("--to", dest="to_date", default="", help="YYYY-MM-DD；默认=from")
+    p_cal.add_argument("--tenant", default="")
+    p_cal.add_argument("--config", default="")
+    p_cal.add_argument(
+        "--seed-skip",
+        default="",
+        help="演示：写入一条跳过原因到进程内 sync_log",
+    )
+    p_cal.add_argument("--format", choices=("json", "markdown"), default="json")
+    p_cal.add_argument("--out", default="")
+    p_cal.set_defaults(func=_cmd_sync_calendar)
+
+    p_fd = sub.add_parser(
+        "field-diagnose",
+        help="客户侧连通性诊断：DSN/HMAC/映射/水位一键体检（包 M）",
+    )
+    p_fd.add_argument("--tenant", default="")
+    p_fd.add_argument("--config", default="")
+    p_fd.add_argument("--mapping", default="")
+    p_fd.add_argument("--probe", default="")
+    p_fd.add_argument("--lag-seconds", type=float, default=None)
+    p_fd.add_argument("--gap-count", type=int, default=None)
+    p_fd.add_argument("--format", choices=("json", "markdown", "text"), default="text")
+    p_fd.add_argument("--out", default="")
+    p_fd.set_defaults(func=_cmd_field_diagnose)
+
+    p_rc = sub.add_parser(
+        "readonly-cache",
+        help="断网/超时降级只读缓存 put/get/fetch/list/reset（包 M）",
+    )
+    p_rc.add_argument(
+        "cache_action",
+        choices=("put", "get", "fetch", "list", "reset"),
+    )
+    p_rc.add_argument("--tenant", default="")
+    p_rc.add_argument("--resource", default="products")
+    p_rc.add_argument(
+        "--simulate",
+        choices=("ok", "timeout", "offline"),
+        default="ok",
+        help="fetch 时模拟源端失败",
+    )
+    p_rc.add_argument(
+        "--no-expired",
+        action="store_true",
+        help="拒绝返回已过期快照",
+    )
+    p_rc.set_defaults(func=_cmd_readonly_cache)
 
     return parser
 
