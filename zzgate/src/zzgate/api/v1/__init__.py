@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from zzgate.api.v1.balance import router as balance_router
+from zzgate.api.v1.data_health import router as data_health_router
 from zzgate.api.v1.finance import router as finance_router
 from zzgate.api.v1.health import router as health_router
 from zzgate.api.v1.meta import router as meta_router
@@ -17,6 +18,7 @@ from zzgate.api.v1.top_selling import router as top_selling_router
 
 api_v1_router = APIRouter(prefix="/api/v1")
 api_v1_router.include_router(health_router)
+api_v1_router.include_router(data_health_router)
 api_v1_router.include_router(products_router)
 api_v1_router.include_router(stock_router)
 api_v1_router.include_router(orders_router)

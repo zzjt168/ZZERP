@@ -9,10 +9,46 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-from zzgate.core.demo_credentials import DEMO_TENANT_ID
+from zzgate.core.demo_credentials import (
+    DEMO_TENANT_B_CODE,
+    DEMO_TENANT_B_ID,
+    DEMO_TENANT_CODE,
+    DEMO_TENANT_ID,
+)
+from zzgate.core.tenant_context import get_tenant_id
 
 _ROOT = Path(__file__).resolve().parents[3]
 _DEFAULT_FIXTURE = _ROOT / "examples" / "api_readonly_fixture.json"
+
+
+def _tenant_b_fixture() -> dict[str, Any]:
+    """第二演示租户只读样例（虚构；用于跨租户越权应空/隔离）。"""
+    return {
+        "_meta": {
+            "note": "tenant B demo fixture — fictional only",
+            "tenant_id": str(DEMO_TENANT_B_ID),
+            "tenant_code": DEMO_TENANT_B_CODE,
+        },
+        "products": [
+            {
+                "product_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                "sku_code": "OTHER-SKU-999",
+                "name": "乙租户演示商品",
+                "barcode": "6900001999",
+                "uom": "pcs",
+                "category": "demo-b",
+                "unit_cost_fen": 999,
+                "list_price_fen": 1999,
+                "is_active": True,
+            }
+        ],
+        "partners": [],
+        "stock": [],
+        "orders": [],
+        "balances": [],
+        "finance": {},
+        "movements": [],
+    }
 
 
 def _load_raw(path: Path) -> dict[str, Any]:
@@ -217,16 +253,52 @@ class ReadonlyStore:
         }
 
 
-_default_store: ReadonlyStore | None = None
+_stores: dict[str, ReadonlyStore] = {}
+_override_store: ReadonlyStore | None = None
+
+
+def _store_for_tenant(tenant_id: UUID) -> ReadonlyStore:
+    key = str(tenant_id)
+    if key in _stores:
+        return _stores[key]
+    if tenant_id == DEMO_TENANT_B_ID:
+        store = ReadonlyStore(_tenant_b_fixture())
+    elif tenant_id == DEMO_TENANT_ID:
+        store = ReadonlyStore()
+    else:
+        # 未知租户：空视图（跨租户读应空）
+        store = ReadonlyStore(
+            {
+                "_meta": {
+                    "tenant_id": key,
+                    "tenant_code": DEMO_TENANT_CODE,
+                    "note": "empty tenant view",
+                },
+                "products": [],
+                "partners": [],
+                "stock": [],
+                "orders": [],
+                "balances": [],
+                "finance": {},
+                "movements": [],
+            }
+        )
+    _stores[key] = store
+    return store
 
 
 def get_store() -> ReadonlyStore:
-    global _default_store
-    if _default_store is None:
-        _default_store = ReadonlyStore()
-    return _default_store
+    """Return tenant-scoped store from auth contextvar（禁止前端传 tenant_id）。"""
+    if _override_store is not None:
+        return _override_store
+    tid = get_tenant_id() or DEMO_TENANT_ID
+    return _store_for_tenant(tid)
 
 
 def set_store(store: ReadonlyStore | None) -> None:
-    global _default_store
-    _default_store = store
+    """Test helper: override global store (None clears override + cache)."""
+    global _override_store
+    _override_store = store
+    if store is None:
+        _stores.clear()
+        reload_fixture()

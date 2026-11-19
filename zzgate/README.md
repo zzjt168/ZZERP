@@ -2,9 +2,9 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1 增量**：每租户限流（默认 600/min）、写接口 `Idempotency-Key` 骨架、`api.call` 审计。Webhook 投递仍 TODO。
+当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1 增量**（限流 / 幂等 / 审计，#8）+ **必做包 C**（数据健康报告 / 演示样例包 / 跨租户安全测试 / 本机一键起服）。Webhook 投递仍 TODO。
 
-规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6：`/api/v1`、统一响应、`request_id`、HMAC）。
+规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6–§9：API、安全、部署）。
 
 ## 目录
 
@@ -13,15 +13,26 @@ zzgate/
   config/                 # 示例配置与 mapping（脱敏）
   db/alembic/             # Alembic
   db/sql/                 # 可审 SQL（SSOT）
-  examples/               # 样例 CSV / mock / 只读 API fixture
+  examples/               # 样例 CSV / mock / 只读 API fixture / 演示包
+  scripts/                # seed_demo_tenant / data_health_report
   src/zzgate/             # 包
     api/                  # FastAPI create_app + /api/v1 + HMAC
-    services/             # health / cleanse / sync / ar_aging / readonly_data / metric_schema
+    services/             # health / data_health / demo_tenant / sql_guardrail / …
     tasks/                # APScheduler 同步调度
-    core/                 # 配置 / 密钥 / 租户上下文
+    core/                 # 配置 / 密钥 / 演示凭证 / 租户上下文
   tests/{unit,security}/
-  deploy/                 # docker-compose 等
+  deploy/                 # docker-compose + start_local.sh
 ```
+
+## 本机一键起服（必做包 C）
+
+```bash
+cd zzgate
+bash deploy/start_local.sh
+# 探测依赖 → 可选起 Postgres → uvicorn → curl /api/v1/health
+```
+
+细则见 `deploy/README.md`。无 Docker 也可起 API（database=degraded）。
 
 ## 本地起 Postgres
 
@@ -132,8 +143,10 @@ curl -sS -H 'X-Request-ID: demo-1' http://127.0.0.1:8000/api/v1/health
 | `ZZ_DEMO_API_KEY` | `demo_api_key_not_real` |
 | `ZZ_DEMO_API_SECRET` | `demo_hmac_secret_not_real` |
 | `ZZ_DEMO_TENANT_ID` | `00000000-0000-4000-8000-000000000001` |
+| `ZZ_DEMO_API_KEY_B` | `demo_api_key_b_not_real`（跨租户越权用例） |
+| `ZZ_DEMO_API_SECRET_B` | `demo_hmac_secret_b_not_real` |
 
-数据源：内存 fixture `examples/api_readonly_fixture.json`（脱敏样例）。
+数据源：内存 fixture `examples/api_readonly_fixture.json`（脱敏样例）。租户 B 为隔离独立视图。
 
 ```bash
 # 示例：拉商品（Python 签名，无真实密钥）
@@ -184,6 +197,26 @@ PY
 
 统一响应：`{ code, message, request_id, data }`。金额单位：分。
 
+### 数据健康报告 / 演示样例包（必做包 C）
+
+```bash
+# CLI（脱敏 JSON / Markdown）
+python -m zzgate data-health --format json
+python -m zzgate data-health --format markdown
+python scripts/data_health_report.py --format json
+
+# 生成演示租户样例包（无真实客户信息）
+python -m zzgate seed-demo --out examples/demo_tenant_pack.json
+python scripts/seed_demo_tenant.py
+
+# HTTP（免鉴权演示）
+curl -sS http://127.0.0.1:8000/api/v1/data-health | python3 -m json.tool
+curl -sS 'http://127.0.0.1:8000/api/v1/data-health?format=markdown'
+# 需 HMAC：GET /api/v1/data-health/auth
+```
+
+评分维度：空值率、解析失败（死信/清洗拒绝）、负库存、单据勾稽。报告不含手机号明文 / 密钥 / 连接串。
+
 ### 限流 / 幂等 / 审计（Sprint 3.1 增量）
 
 - 限流：鉴权通过后按租户滑动窗口计数，默认 **600 次/分钟**（`ZZ_RATE_LIMIT_PER_MINUTE`）；超限 `code=42900` HTTP 429
@@ -201,6 +234,7 @@ cd zzgate && pytest -q
 - 有 Postgres：`pytest -q -m postgres`
 - 核心 API / HMAC：`pytest -q tests/unit/test_core_apis.py tests/unit/test_auth_hmac.py`
 - 限流 / 幂等 / 审计：`pytest -q tests/unit/test_gateway_extras.py`
+- 安全：`pytest -q tests/security/`（跨租户越权 + SQL 护栏）
 
 ## 下次加接口改哪些文件（维护地图）
 
@@ -210,11 +244,13 @@ cd zzgate && pytest -q
 4. `src/zzgate/services/metric_schema.py` — 口径变更时 **bump `METRIC_SCHEMA_VERSION`** 并更新 `ENDPOINTS`
 5. `examples/api_readonly_fixture.json` — 脱敏样例数据
 6. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
-7. `README.md` — curl / 签名示例补一行
+7. `tests/security/` — 跨租户 / 注入 / 护栏用例
+8. `README.md` — curl / 签名示例补一行
 
 ## 安全注意
 
 - 禁止提交真实密钥、客户连接串、客户数据
 - 演示 `ZZ_DEMO_*` / `demo_*_not_real` 仅为本地与 CI 占位
 - 适配器旁路只读（`assert_readonly_sql` 拒绝 INSERT/UPDATE/DELETE/EXEC）
-- `/api/v1/health` 免鉴权；其余核心 API 需 HMAC
+- AI SQL 护栏：仅 SELECT、白名单 `v_ai_*`、强制 tenant_id、LIMIT（`sql_guardrail`）
+- `/api/v1/health`、`/api/v1/data-health` 免鉴权；其余核心 API 与 `/data-health/auth` 需 HMAC
