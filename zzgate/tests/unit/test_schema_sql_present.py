@@ -11,6 +11,7 @@ REQUIRED_SQL = (
     "004_sync_state.sql",
     "005_ai_views.sql",
     "006_audit_api_call.sql",
+    "007_ops_closed_loop.sql",
 )
 
 REQUIRED_TABLES = (
@@ -85,6 +86,16 @@ def test_migration_revision_exists() -> None:
     assert list(versions.glob("*sync_state.py")), "expected alembic revision for sync_state"
     assert list(versions.glob("*ai_views.py")), "expected alembic revision for AI views"
     assert list(versions.glob("*audit_api_call.py")), "expected alembic revision for api.call"
+    assert list(versions.glob("*ops_closed_loop.py")), "expected alembic revision for ops closed-loop"
+
+
+def test_ops_closed_loop_sql(sql_dir: Path) -> None:
+    ddl = (sql_dir / "007_ops_closed_loop.sql").read_text(encoding="utf-8")
+    assert "resolved" in ddl
+    assert "CREATE TABLE IF NOT EXISTS zz.webhook_endpoint" in ddl
+    assert "CREATE TABLE IF NOT EXISTS zz.webhook_delivery" in ddl
+    assert "stock.low" in ddl
+    assert "ENABLE ROW LEVEL SECURITY" in ddl
 
 
 def test_package_layout() -> None:

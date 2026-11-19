@@ -1,4 +1,4 @@
-"""Domain services (health, sync, cleanse, ar aging, audit, data health, …)."""
+"""Domain services (health, sync, cleanse, ar aging, readonly, webhook, audit, ops, …)."""
 
 from zzgate.services.ar_aging import (
     PartnerArBalance,
@@ -7,7 +7,14 @@ from zzgate.services.ar_aging import (
     load_ar_fixture,
     mask_phone,
 )
-from zzgate.services.audit import AuditEvent, MemoryAuditSink, emit_api_call
+from zzgate.services.audit import (
+    AUDIT_EVENT_TYPES,
+    AuditEvent,
+    MemoryAuditSink,
+    MemoryAuditStore,
+    emit_api_call,
+    export_audit,
+)
 from zzgate.services.cleanse import (
     CleanseReject,
     QualityCounters,
@@ -27,37 +34,68 @@ from zzgate.services.demo_tenant import (
     write_demo_pack,
 )
 from zzgate.services.metric_schema import METRIC_SCHEMA_VERSION, build_metric_schema
+from zzgate.services.ops_report import (
+    DEFAULT_THRESHOLDS,
+    DailyOpsReport,
+    OpsThresholds,
+    build_daily_report,
+    write_report,
+)
 from zzgate.services.readonly_data import ReadonlyStore, get_store
 from zzgate.services.sql_guardrail import SqlGuardrailError, validate_ai_sql
 from zzgate.services.sync_pipeline import SyncBatchResult, SyncPipeline
+from zzgate.services.webhook import (
+    WEBHOOK_EVENTS,
+    WEBHOOK_MAX_ATTEMPTS,
+    WEBHOOK_PAUSE_AFTER_FAILURES,
+    WebhookDispatcher,
+    WebhookEndpoint,
+    backoff_seconds,
+    sign_payload,
+)
 
 __all__ = [
+    "AUDIT_EVENT_TYPES",
     "AuditEvent",
-    "METRIC_SCHEMA_VERSION",
-    "MemoryAuditSink",
-    "ReadonlyStore",
-    "build_metric_schema",
-    "emit_api_call",
-    "get_store",
     "CleanseReject",
+    "DEFAULT_THRESHOLDS",
+    "DailyOpsReport",
     "DataHealthReport",
     "DemoPack",
+    "METRIC_SCHEMA_VERSION",
+    "MemoryAuditSink",
+    "MemoryAuditStore",
+    "OpsThresholds",
     "PartnerArBalance",
     "QualityCounters",
+    "ReadonlyStore",
     "SqlGuardrailError",
     "SyncBatchResult",
     "SyncPipeline",
+    "WEBHOOK_EVENTS",
+    "WEBHOOK_MAX_ATTEMPTS",
+    "WEBHOOK_PAUSE_AFTER_FAILURES",
+    "WebhookDispatcher",
+    "WebhookEndpoint",
+    "backoff_seconds",
+    "build_daily_report",
     "build_data_health_report",
     "build_demo_pack",
+    "build_metric_schema",
     "cleanse_batch",
     "cleanse_row",
     "compare_to_expected",
     "compute_ar_balances",
+    "emit_api_call",
+    "export_audit",
+    "get_store",
     "load_ar_fixture",
     "mask_phone",
     "report_to_json",
     "report_to_markdown",
+    "sign_payload",
     "validate_ai_sql",
     "write_demo_pack",
+    "write_report",
     "yuan_to_fen",
 ]

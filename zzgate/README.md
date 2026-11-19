@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1 增量**（限流 / 幂等 / 审计，#8）+ **必做包 C**（数据健康报告 / 演示样例包 / 跨租户安全测试 / 本机一键起服）。Webhook 投递仍 TODO。
+当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（限流 / 幂等 / `api.call`，#8）+ **必做包 B 运维闭环**（Webhook / 死信台 / 审计导出 / 运维日报）+ **必做包 C**（数据健康 / 演示样例 / 跨租户安全测试 / 一键起服）。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6–§9：API、安全、部署）。
 
@@ -17,7 +17,7 @@ zzgate/
   scripts/                # seed_demo_tenant / data_health_report
   src/zzgate/             # 包
     api/                  # FastAPI create_app + /api/v1 + HMAC
-    services/             # health / data_health / demo_tenant / sql_guardrail / …
+    services/             # health / data_health / demo_tenant / webhook / audit / ops_report / …
     tasks/                # APScheduler 同步调度
     core/                 # 配置 / 密钥 / 演示凭证 / 租户上下文
   tests/{unit,security}/
@@ -57,6 +57,8 @@ cd db && alembic upgrade head
 | `db/sql/003_zz_readonly_role.sql` | `zz_readonly` |
 | `db/sql/004_sync_state.sql` | 增量检查点 `sync_state` |
 | `db/sql/005_ai_views.sql` | `v_ai_sales_daily` / `v_ai_ar_top` + `mask_phone` |
+| `db/sql/006_audit_api_call.sql` | `audit_log` 增加 `api.call` |
+| `db/sql/007_ops_closed_loop.sql` | 死信 `resolved` + `webhook_endpoint` / `webhook_delivery` |
 
 ### 管家婆同步（Sprint 2.1–2.4）
 
@@ -197,6 +199,28 @@ PY
 
 统一响应：`{ code, message, request_id, data }`。金额单位：分。
 
+
+## 必做包 B · 运维闭环
+
+进程内可测实现（无真实密钥）；Postgres 表见 `007_ops_closed_loop.sql`。运维路由与核心 API 一样走 HMAC（`/health` 除外）。与网关共用审计 sink，可查到 `api.call`。
+
+| 能力 | 入口 |
+|------|------|
+| Webhook 推送 | `zzgate.services.webhook.WebhookDispatcher`；事件 `stock.low` / `ar.overdue` / `doc.created` / `sync.failed`（+`ai.alert`） |
+| 出站签名头 | `X-ZZ-Timestamp` / `X-ZZ-Nonce` / `X-ZZ-Signature` / `X-ZZ-Event` / `X-ZZ-Delivery-Id` / `X-ZZ-Api-Key` |
+| 退避 / 暂停 | 指数退避；连续失败 ≥ `WEBHOOK_PAUSE_AFTER_FAILURES` 暂停 endpoint |
+| 死信处理台 | `GET/POST /api/v1/ops/dead-letters`（list / `{id}/replay` / `{id}/resolve`） |
+| 审计查询导出 | `GET /api/v1/ops/audit`；`POST /api/v1/ops/audit/export`（导出写 `admin.change`） |
+| 运维日报 | `GET /api/v1/ops/daily-report`；阈值 `GET /api/v1/ops/thresholds` |
+
+```bash
+# 日报骨架（空聚合，可 --out 写文件；无需起服）
+python -m zzgate.services.ops_report --fmt text
+python -m zzgate.services.ops_report --date 2026-11-19 --fmt json --out /tmp/zzgate-daily.json
+```
+
+告警阈值常量（`zzgate.services.ops_report`）：同步失败 ≥3、延迟 ≥3600s、死信 open ≥10、Webhook dead ≥5。
+
 ### 数据健康报告 / 演示样例包（必做包 C）
 
 ```bash
@@ -234,12 +258,14 @@ cd zzgate && pytest -q
 - 有 Postgres：`pytest -q -m postgres`
 - 核心 API / HMAC：`pytest -q tests/unit/test_core_apis.py tests/unit/test_auth_hmac.py`
 - 限流 / 幂等 / 审计：`pytest -q tests/unit/test_gateway_extras.py`
+- 运维闭环：`pytest -q tests/unit/test_webhook.py tests/unit/test_dead_letters_api.py tests/unit/test_audit.py tests/unit/test_ops_report.py`
 - 安全：`pytest -q tests/security/`（跨租户越权 + SQL 护栏）
 
 ## 下次加接口改哪些文件（维护地图）
 
 1. `src/zzgate/api/v1/<name>.py` — 新路由（请求/响应用 `ok_response`；业务接口加 `HmacAuth`）
 2. `src/zzgate/api/v1/__init__.py` — `include_router`
+3. `src/zzgate/api/deps.py` — 运维闭环进程内依赖（死信/审计/Webhook/日报）
 3. `src/zzgate/services/<name>.py` 或 `readonly_data.py` — 业务逻辑 / fixture 视图
 4. `src/zzgate/services/metric_schema.py` — 口径变更时 **bump `METRIC_SCHEMA_VERSION`** 并更新 `ENDPOINTS`
 5. `examples/api_readonly_fixture.json` — 脱敏样例数据
@@ -253,4 +279,4 @@ cd zzgate && pytest -q
 - 演示 `ZZ_DEMO_*` / `demo_*_not_real` 仅为本地与 CI 占位
 - 适配器旁路只读（`assert_readonly_sql` 拒绝 INSERT/UPDATE/DELETE/EXEC）
 - AI SQL 护栏：仅 SELECT、白名单 `v_ai_*`、强制 tenant_id、LIMIT（`sql_guardrail`）
-- `/api/v1/health`、`/api/v1/data-health` 免鉴权；其余核心 API 与 `/data-health/auth` 需 HMAC
+- `/api/v1/health`、`/api/v1/data-health` 免鉴权；其余核心 API、`/data-health/auth` 与 `/api/v1/ops/*` 需 HMAC
