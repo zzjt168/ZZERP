@@ -16,7 +16,10 @@ security:
 mapping_path: config/mapping.example.yaml
 
 sync:
-  per_tenant_concurrency: 1
-  global_concurrency: 3
+  per_tenant_concurrency: 1   # 租户串行（不可改 >1）
+  global_concurrency: 3       # 全局并发硬顶 ≤3
   batch_size: 5000
   timeout_seconds: 120
+  window_start_hour: 0        # 同步窗口 [start, end) 本地小时
+  window_end_hour: 24
+  schedule_cron: "*/15 * * * *"

@@ -14,10 +14,17 @@ from zzgate.core.crypto import CryptoBackend
 
 @dataclass(frozen=True)
 class SyncSettings:
+    """第三章限流：单租户串行、全局并发≤3、批≤5000、超时120s。"""
+
     per_tenant_concurrency: int = 1
     global_concurrency: int = 3
     batch_size: int = 5000
     timeout_seconds: int = 120
+    # 同步窗口（本地小时，含 start、不含 end；默认 0–24 全天）
+    window_start_hour: int = 0
+    window_end_hour: int = 24
+    # APScheduler cron（默认每 15 分钟）
+    schedule_cron: str = "*/15 * * * *"
 
 
 @dataclass(frozen=True)
@@ -77,6 +84,9 @@ def load_settings(
         global_concurrency=int(sync_raw.get("global_concurrency", 3)),
         batch_size=int(sync_raw.get("batch_size", 5000)),
         timeout_seconds=int(sync_raw.get("timeout_seconds", 120)),
+        window_start_hour=int(sync_raw.get("window_start_hour", 0)),
+        window_end_hour=int(sync_raw.get("window_end_hour", 24)),
+        schedule_cron=str(sync_raw.get("schedule_cron") or "*/15 * * * *"),
     )
 
     db_url = env.get("ZZ_DB_URL") or ""

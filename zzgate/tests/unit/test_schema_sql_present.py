@@ -9,6 +9,7 @@ REQUIRED_SQL = (
     "002_rls_policies.sql",
     "003_zz_readonly_role.sql",
     "004_sync_state.sql",
+    "005_ai_views.sql",
 )
 
 REQUIRED_TABLES = (
@@ -81,6 +82,7 @@ def test_migration_revision_exists() -> None:
     files = list(versions.glob("*zz_schema_core_rls.py"))
     assert files, "expected alembic revision for core schema+RLS"
     assert list(versions.glob("*sync_state.py")), "expected alembic revision for sync_state"
+    assert list(versions.glob("*ai_views.py")), "expected alembic revision for AI views"
 
 
 def test_package_layout() -> None:

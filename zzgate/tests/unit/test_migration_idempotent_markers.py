@@ -30,6 +30,12 @@ def test_sync_state_sql_idempotent_markers(sql_dir: Path) -> None:
     assert "ENABLE ROW LEVEL SECURITY" in ddl
 
 
+def test_ai_views_sql_replaceable(sql_dir: Path) -> None:
+    ddl = (sql_dir / "005_ai_views.sql").read_text(encoding="utf-8")
+    assert "CREATE OR REPLACE VIEW zz.v_ai_sales_daily" in ddl
+    assert "CREATE OR REPLACE FUNCTION zz.mask_phone" in ddl
+
+
 def test_no_literal_secrets_in_examples() -> None:
     root = Path(__file__).resolve().parents[2]
     env_example = (root / "config" / ".env.example").read_text(encoding="utf-8")

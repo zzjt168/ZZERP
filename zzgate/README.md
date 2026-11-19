@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1.1–1.6 + Sprint 2.1–2.4**（管家婆只读适配、清洗七条、幂等 upsert、sync_state、死信）+ **健康检查样板**（`GET /api/v1/health`）。**未做** 2.5–2.7。
+当前范围：**Sprint 1–2.7**（接入同步、APScheduler、账龄/应收、`v_ai_*` 视图）+ **健康检查样板**（`GET /api/v1/health`）。**未做** Sprint 3 全套 API 网关。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6：`/api/v1`、统一响应、`request_id`）。
 
@@ -16,7 +16,8 @@ zzgate/
   examples/               # 样例 CSV / mock 管家婆 schema
   src/zzgate/             # 包
     api/                  # FastAPI create_app + /api/v1
-    services/             # 业务探测（health 等）
+    services/             # health / cleanse / sync / ar_aging
+    tasks/                # APScheduler 同步调度
     core/                 # 配置 / 密钥 / 租户上下文
   tests/{unit,security}/
   deploy/                 # docker-compose 等
@@ -44,6 +45,7 @@ cd db && alembic upgrade head
 | `db/sql/002_rls_policies.sql` | RLS + `FORCE` |
 | `db/sql/003_zz_readonly_role.sql` | `zz_readonly` |
 | `db/sql/004_sync_state.sql` | 增量检查点 `sync_state` |
+| `db/sql/005_ai_views.sql` | `v_ai_sales_daily` / `v_ai_ar_top` + `mask_phone` |
 
 ### 管家婆同步（Sprint 2.1–2.4）
 
@@ -60,6 +62,46 @@ print(SyncPipeline(adapter=a).run_entity('00000000-0000-4000-8000-000000000001',
 - 单批 ≤ 5000；连接/取数超时 30s；仅 SELECT
 - 清洗：金额分、空值、四种日期、UTF-8、去重、NUMERIC、质量计数
 - 重复同步单据数不变；脏数据进 `sync_dead_letter`，不挡同批
+
+### 调度（Sprint 2.5）
+
+租户串行、全局并发 ≤3；窗口与 cron 见 `config/settings.example.yaml`（默认全天 + `*/15`）。
+
+```bash
+# 跑一轮（不挂后台）
+python -m zzgate.tasks.scheduler --once --tenants 00000000-0000-4000-8000-000000000001 \
+  --config config/settings.example.yaml
+
+# 挂 APScheduler 后台（Ctrl+C 退出）
+python -m zzgate.tasks.scheduler --tenants 00000000-0000-4000-8000-000000000001
+```
+
+代码入口：`zzgate.tasks.SyncScheduler` / `TenantSyncGate`；真实同步请注入 `SyncPipeline` 回调。
+
+### 账龄与应收（Sprint 2.6）
+
+```bash
+python -c "
+from zzgate.services import compute_ar_balances, load_ar_fixture, compare_to_expected
+as_of, docs, pays, exp = load_ar_fixture('examples/ar_aging_fixture.json')
+bal = compute_ar_balances(as_of=as_of, docs=docs, payments=pays)
+assert compare_to_expected(bal, exp) == []
+print(bal[0].as_dict())
+"
+```
+
+### AI 视图（Sprint 2.7）
+
+迁移含 `005_ai_views.sql`：
+
+```bash
+cd db && alembic upgrade head
+# 会话须 SET app.tenant_id = '<uuid>';
+psql "$ZZ_DB_URL" -c "SELECT * FROM zz.v_ai_sales_daily LIMIT 5;"
+psql "$ZZ_DB_URL" -c "SELECT partner_code, phone_masked, closing_fen FROM zz.v_ai_ar_top LIMIT 5;"
+```
+
+`phone_masked` 经 `zz.mask_phone` 脱敏（前3后4）。AI / `zz_readonly` 只查 `v_ai_*`。
 
 ### 密钥（Sprint 1.3）
 

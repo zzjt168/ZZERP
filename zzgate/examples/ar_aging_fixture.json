@@ -1,0 +1,77 @@
+{
+  "_meta": {
+    "note": "脱敏样例：金额单位为分；用于账龄/应收余额对拍",
+    "overdue_after_days": 30
+  },
+  "as_of": "2026-11-19",
+  "docs": [
+    {
+      "doc_no": "XS-20260901-001",
+      "partner_code": "C-001",
+      "partner_id": "11111111-1111-4111-8111-111111111111",
+      "biz_date": "2026-09-01",
+      "amount_fen": 10000,
+      "doc_type": "sale_out"
+    },
+    {
+      "doc_no": "XS-20261015-001",
+      "partner_code": "C-001",
+      "partner_id": "11111111-1111-4111-8111-111111111111",
+      "biz_date": "2026-10-15",
+      "amount_fen": 5000,
+      "doc_type": "sale_out"
+    },
+    {
+      "doc_no": "XS-20261110-001",
+      "partner_code": "C-002",
+      "partner_id": "22222222-2222-4222-8222-222222222222",
+      "biz_date": "2026-11-10",
+      "amount_fen": 8000,
+      "doc_type": "sale_out"
+    },
+    {
+      "doc_no": "XT-20261112-001",
+      "partner_code": "C-002",
+      "partner_id": "22222222-2222-4222-8222-222222222222",
+      "biz_date": "2026-11-12",
+      "amount_fen": 1000,
+      "doc_type": "sale_return"
+    }
+  ],
+  "payments": [
+    {
+      "partner_code": "C-001",
+      "amount_fen": 6000,
+      "pay_date": "2026-10-20",
+      "note": "核销部分九月欠款"
+    }
+  ],
+  "expected": [
+    {
+      "partner_code": "C-001",
+      "debit_fen": 15000,
+      "credit_fen": 6000,
+      "closing_fen": 9000,
+      "overdue_fen": 9000,
+      "buckets": {
+        "b0_30": 0,
+        "b31_60": 5000,
+        "b61_90": 4000,
+        "b90_plus": 0
+      }
+    },
+    {
+      "partner_code": "C-002",
+      "debit_fen": 8000,
+      "credit_fen": 1000,
+      "closing_fen": 7000,
+      "overdue_fen": 0,
+      "buckets": {
+        "b0_30": 7000,
+        "b31_60": 0,
+        "b61_90": 0,
+        "b90_plus": 0
+      }
+    }
+  ]
+}
