@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 
+from zzgate.api.v1.alert_silence import router as alert_silence_router
 from zzgate.api.v1.ar_collection import router as ar_collection_router
 from zzgate.api.v1.ar_daycut import router as ar_daycut_router
 from zzgate.api.v1.ar_overdue_grades import router as ar_overdue_grades_router
@@ -9,6 +10,7 @@ from zzgate.api.v1.audit import router as audit_router
 from zzgate.api.v1.balance import router as balance_router
 from zzgate.api.v1.biz_daily import router as biz_daily_router
 from zzgate.api.v1.boss_health_daily import router as boss_health_daily_router
+from zzgate.api.v1.config_drift import router as config_drift_router
 from zzgate.api.v1.connectivity_diag import router as connectivity_diag_router
 from zzgate.api.v1.credentials import router as credentials_router
 from zzgate.api.v1.data_health import router as data_health_router
@@ -20,6 +22,7 @@ from zzgate.api.v1.error_codes import router as error_codes_router
 from zzgate.api.v1.finance import router as finance_router
 from zzgate.api.v1.health import router as health_router
 from zzgate.api.v1.legacy import router as legacy_router
+from zzgate.api.v1.login_probe import router as login_probe_router
 from zzgate.api.v1.m0_checklist import router as m0_checklist_router
 from zzgate.api.v1.mapping_wizard import router as mapping_wizard_router
 from zzgate.api.v1.meta import router as meta_router
@@ -33,6 +36,7 @@ from zzgate.api.v1.quota import router as quota_router
 from zzgate.api.v1.readonly_cache import router as readonly_cache_router
 from zzgate.api.v1.release_checklist import router as release_checklist_router
 from zzgate.api.v1.request_logs import router as request_logs_router
+from zzgate.api.v1.rollback_handbook import router as rollback_handbook_router
 from zzgate.api.v1.sale_preview import router as sale_preview_router
 from zzgate.api.v1.schema_diff import router as schema_diff_router
 from zzgate.api.v1.scopes import router as scopes_router
@@ -92,5 +96,9 @@ api_v1_router.include_router(connectivity_diag_router)
 api_v1_router.include_router(env_profiles_router)
 api_v1_router.include_router(release_checklist_router)
 api_v1_router.include_router(boss_health_daily_router)
+api_v1_router.include_router(login_probe_router)
+api_v1_router.include_router(config_drift_router)
+api_v1_router.include_router(alert_silence_router)
+api_v1_router.include_router(rollback_handbook_router)
 
 __all__ = ["api_v1_router"]

@@ -663,6 +663,39 @@ python scripts/sync_sample_compare.py --sample-size 5 --format json
 
 HMAC：`POST /api/v1/ops/sync/idempotent-lock`、`GET|POST /api/v1/ops/sync/resume`、`POST /api/v1/ops/sync/sample-compare`。
 
+## 必做包 R · 运维体验
+
+进程内可测；旁路只读；无真实密钥。维护期可静默 webhook，回滚前先开静默。
+
+| 能力 | 入口 |
+|------|------|
+| 租户只读模拟登录探针 | 凭证→HMAC→health→受保护只读；CLI `login-probe`；`GET\|POST /api/v1/ops/login-probe` |
+| 配置漂移检测 | 档案 YAML vs 运行时非密钥字段；CLI `config-drift`；`GET\|POST /api/v1/ops/config-drift` |
+| 告警静默窗口 | 维护期抑制 webhook（`DeliveryStatus.silenced`）；CLI `silence-window`；`/api/v1/ops/alert-silence/*` |
+| 变更回滚手册 | 最近 Alembic + 配置漂移 → Markdown；CLI `rollback-handbook`；`GET\|POST /api/v1/ops/rollback-handbook` |
+
+```bash
+# 鉴权链路冒烟（演示占位钥）
+python -m zzgate login-probe --format text
+python scripts/login_probe.py --format markdown
+
+# 配置漂移（默认对照 config/settings.example.yaml）
+python -m zzgate config-drift --format markdown
+python scripts/config_drift.py --format json
+
+# 静默窗口（维护期）
+python -m zzgate silence-window set --starts 2026-11-19T10:00:00Z --ends 2026-11-19T12:00:00Z
+python -m zzgate silence-window check
+python -m zzgate silence-window clear --clear-all
+python scripts/silence_window.py list
+
+# 回滚手册（不自动执行 downgrade）
+python -m zzgate rollback-handbook --format markdown
+python scripts/rollback_handbook.py --limit 5 --out /tmp/zzgate-rollback.md
+```
+
+HMAC：`GET|POST /api/v1/ops/login-probe`、`…/config-drift`、`…/alert-silence`、`…/rollback-handbook`。
+
 ### 数据健康报告 / 演示样例包（必做包 C）
 
 ```bash
@@ -717,6 +750,7 @@ cd zzgate && pytest -q
 - 产品化收口（包 O）：`pytest -q tests/unit/test_package_o_product.py`
 - 同步可靠性（包 P）：`pytest -q tests/unit/test_package_p_sync.py`
 - 查询与体验（包 Q）：`pytest -q tests/unit/test_package_q_query.py`
+- 运维体验（包 R）：`pytest -q tests/unit/test_package_r_ops.py`
 - 安全：`pytest -q tests/security/`（跨租户越权 + SQL 护栏）
 
 ## 下次加接口改哪些文件（维护地图）
@@ -756,13 +790,18 @@ cd zzgate && pytest -q
 33. `src/zzgate/services/ar_overdue_grades.py` / `api/v1/ar_overdue_grades.py` — 包 Q 逾期分级
 34. `src/zzgate/services/stock_turnover.py` — 包 Q 周转；挂在 `api/v1/stock.py` `/turnover`
 35. `src/zzgate/services/doc_attachments.py` — 包 Q 附件元数据；挂在 `api/v1/orders.py`
-36. `examples/api_readonly_fixture.json` — 脱敏样例数据（含 waybill / attachments 元数据）
-37. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录（含 1008/1009/42901）
-38. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
-39. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
-40. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
-41. `tests/security/` — 跨租户 / 注入 / 护栏用例
-42. `README.md` — curl / 签名示例补一行
+36. `src/zzgate/services/login_probe.py` / `api/v1/login_probe.py` — 鉴权链路冒烟（包 R）
+37. `src/zzgate/services/config_drift.py` / `api/v1/config_drift.py` — 配置漂移（包 R）
+38. `src/zzgate/services/alert_silence.py` + `webhook.py` SILENCED — 维护期静默（包 R）
+39. `src/zzgate/services/rollback_handbook.py` / `api/v1/rollback_handbook.py` — 回滚手册（包 R）
+40. `src/zzgate/api/deps.py` — `OpsRuntime.silence` 与 webhook 共用静默库（包 R）
+41. `examples/api_readonly_fixture.json` — 脱敏样例数据（含 waybill / attachments 元数据）
+42. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录（含 1008/1009/42901）
+43. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
+44. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
+45. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
+46. `tests/security/` — 跨租户 / 注入 / 护栏用例
+47. `README.md` — curl / 签名示例补一行
 
 ## 安全注意
 

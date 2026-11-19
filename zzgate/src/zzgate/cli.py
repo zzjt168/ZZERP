@@ -1,4 +1,4 @@
-"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F/G/H/I/J/L/M/N/O/P。
+"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F/G/H/I/J/L/M/N/O/P/R。
 
 用法：
   python -m zzgate.cli data-health --format json
@@ -34,6 +34,10 @@
   python -m zzgate.cli sync-lock acquire --tenant demo
   python -m zzgate.cli sync-resume --format json
   python -m zzgate.cli sync-sample-compare --sample-size 3
+  python -m zzgate.cli login-probe --format text
+  python -m zzgate.cli config-drift --format markdown
+  python -m zzgate.cli silence-window set --starts 2026-11-19T10:00:00Z --ends 2026-11-19T12:00:00Z
+  python -m zzgate.cli rollback-handbook --format markdown
 """
 
 from __future__ import annotations
@@ -379,6 +383,126 @@ def _cmd_boss_health_daily(args: argparse.Namespace) -> int:
         missing_doc_nos=missing,
     )
     text = report_to_text(report) if args.format == "text" else report_to_json(report)
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0
+
+
+def _cmd_login_probe(args: argparse.Namespace) -> int:
+    from zzgate.services.login_probe import (
+        report_to_json,
+        report_to_markdown,
+        report_to_text,
+        run_login_probe,
+    )
+
+    report = run_login_probe(protected_path=args.path)
+    if args.format == "markdown":
+        text = report_to_markdown(report)
+    elif args.format == "text":
+        text = report_to_text(report)
+    else:
+        text = report_to_json(report)
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0 if report.overall == "ok" else 1
+
+
+def _cmd_config_drift(args: argparse.Namespace) -> int:
+    from zzgate.services.config_drift import (
+        detect_config_drift,
+        report_to_json,
+        report_to_markdown,
+    )
+
+    report = detect_config_drift(archive_path=args.archive or None)
+    text = (
+        report_to_markdown(report)
+        if args.format == "markdown"
+        else report_to_json(report)
+    )
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0 if report.identical else 1
+
+
+def _cmd_silence_window(args: argparse.Namespace) -> int:
+    from zzgate.services.alert_silence import (
+        get_silence_store,
+        parse_iso_utc,
+        reset_silence_store,
+        utc_now,
+    )
+
+    action = getattr(args, "silence_action", "list")
+    store = get_silence_store()
+    if action == "reset-demo":
+        store = reset_silence_store()
+        sys.stdout.write(json.dumps({"ok": True, "windows": []}, ensure_ascii=False) + "\n")
+        return 0
+    if action == "set":
+        win = store.add(
+            starts_at=args.starts,
+            ends_at=args.ends,
+            reason=args.reason,
+            tenant_id=args.tenant or None,
+            window_id=args.window_id or None,
+        )
+        sys.stdout.write(json.dumps(win.as_dict(), ensure_ascii=False, indent=2) + "\n")
+        return 0
+    if action == "clear":
+        if args.clear_all:
+            n = store.clear_all()
+            sys.stdout.write(json.dumps({"cleared": n}, ensure_ascii=False) + "\n")
+            return 0
+        win = store.clear(args.window_id)
+        if win is None:
+            sys.stderr.write("window not found\n")
+            return 1
+        sys.stdout.write(json.dumps(win.as_dict(), ensure_ascii=False, indent=2) + "\n")
+        return 0
+    if action == "check":
+        when = parse_iso_utc(args.at) if args.at else utc_now()
+        hit = store.is_silenced(tenant_id=args.tenant or None, when=when)
+        payload = {
+            "silenced": hit is not None,
+            "window": hit.as_dict() if hit else None,
+            "at": when.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+        sys.stdout.write(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+        return 0 if hit is None else 2
+    # list
+    items = store.list_windows(
+        tenant_id=args.tenant or None,
+        include_inactive=args.include_inactive,
+    )
+    payload = {"items": [w.as_dict() for w in items], "count": len(items)}
+    sys.stdout.write(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+    return 0
+
+
+def _cmd_rollback_handbook(args: argparse.Namespace) -> int:
+    from zzgate.services.rollback_handbook import (
+        build_rollback_handbook,
+        handbook_to_json,
+        handbook_to_markdown,
+    )
+
+    book = build_rollback_handbook(
+        migration_limit=args.limit,
+        archive_path=args.archive or None,
+    )
+    text = (
+        handbook_to_markdown(book)
+        if args.format == "markdown"
+        else handbook_to_json(book)
+    )
     if args.out:
         Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
     else:
@@ -1396,6 +1520,65 @@ def build_parser() -> argparse.ArgumentParser:
     p_sc.add_argument("--format", choices=("json", "markdown"), default="json")
     p_sc.add_argument("--out", default="")
     p_sc.set_defaults(func=_cmd_sync_sample_compare)
+
+    p_lp = sub.add_parser(
+        "login-probe",
+        help="租户只读模拟登录探针：鉴权链路冒烟（包 R）",
+    )
+    p_lp.add_argument("--path", default="/api/v1/meta", help="受保护只读路径")
+    p_lp.add_argument("--format", choices=("json", "markdown", "text"), default="text")
+    p_lp.add_argument("--out", default="")
+    p_lp.set_defaults(func=_cmd_login_probe)
+
+    p_cd = sub.add_parser(
+        "config-drift",
+        help="配置漂移检测：本地档案 vs 运行时（包 R）",
+    )
+    p_cd.add_argument(
+        "--archive",
+        default="",
+        help="档案 YAML；默认 config/settings.example.yaml",
+    )
+    p_cd.add_argument("--format", choices=("json", "markdown"), default="markdown")
+    p_cd.add_argument("--out", default="")
+    p_cd.set_defaults(func=_cmd_config_drift)
+
+    p_sil = sub.add_parser(
+        "silence-window",
+        help="告警静默窗口：维护期抑制 webhook（包 R）",
+    )
+    sil_sub = p_sil.add_subparsers(dest="silence_action", required=True)
+    p_sil_list = sil_sub.add_parser("list", help="列出窗口")
+    p_sil_list.add_argument("--tenant", default="")
+    p_sil_list.add_argument("--include-inactive", action="store_true")
+    p_sil_list.set_defaults(func=_cmd_silence_window, silence_action="list")
+    p_sil_set = sil_sub.add_parser("set", help="设置静默窗口")
+    p_sil_set.add_argument("--starts", required=True, help="UTC ISO8601")
+    p_sil_set.add_argument("--ends", required=True, help="UTC ISO8601")
+    p_sil_set.add_argument("--reason", default="maintenance")
+    p_sil_set.add_argument("--tenant", default="")
+    p_sil_set.add_argument("--window-id", default="")
+    p_sil_set.set_defaults(func=_cmd_silence_window, silence_action="set")
+    p_sil_clear = sil_sub.add_parser("clear", help="关闭窗口")
+    p_sil_clear.add_argument("--window-id", default="")
+    p_sil_clear.add_argument("--clear-all", action="store_true")
+    p_sil_clear.set_defaults(func=_cmd_silence_window, silence_action="clear")
+    p_sil_check = sil_sub.add_parser("check", help="当前是否静默")
+    p_sil_check.add_argument("--tenant", default="")
+    p_sil_check.add_argument("--at", default="", help="探测时刻 UTC ISO8601")
+    p_sil_check.set_defaults(func=_cmd_silence_window, silence_action="check")
+    p_sil_reset = sil_sub.add_parser("reset-demo", help="清空进程内窗口（演示）")
+    p_sil_reset.set_defaults(func=_cmd_silence_window, silence_action="reset-demo")
+
+    p_rb = sub.add_parser(
+        "rollback-handbook",
+        help="变更回滚手册：最近迁移/配置 diff → Markdown（包 R）",
+    )
+    p_rb.add_argument("--limit", type=int, default=5, help="最近迁移条数")
+    p_rb.add_argument("--archive", default="", help="配置档案路径")
+    p_rb.add_argument("--format", choices=("json", "markdown"), default="markdown")
+    p_rb.add_argument("--out", default="")
+    p_rb.set_defaults(func=_cmd_rollback_handbook)
 
     return parser
 

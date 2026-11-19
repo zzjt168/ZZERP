@@ -9,6 +9,11 @@ from dataclasses import dataclass, field
 
 from zzgate.repo.sync_log import MemorySyncLogStore
 from zzgate.repo.udm_store import MemoryDeadLetterStore
+from zzgate.services.alert_silence import (
+    MemorySilenceStore,
+    get_silence_store,
+    reset_silence_store,
+)
 from zzgate.services.audit import MemoryAuditSink, get_audit_sink, reset_audit_sink
 from zzgate.services.biz_daily import BizDailySettings, MemoryBizDailySource
 from zzgate.services.ops_report import MemorySyncStatStore
@@ -30,6 +35,7 @@ class OpsRuntime:
     biz_daily_source: MemoryBizDailySource = field(default_factory=MemoryBizDailySource)
     biz_daily_settings: BizDailySettings = field(default_factory=BizDailySettings)
     request_logs: MemoryRequestLogStore = field(default_factory=get_request_log_store)
+    silence: MemorySilenceStore = field(default_factory=get_silence_store)
 
 
 _RUNTIME: OpsRuntime | None = None
@@ -38,9 +44,12 @@ _RUNTIME: OpsRuntime | None = None
 def get_ops_runtime() -> OpsRuntime:
     global _RUNTIME
     if _RUNTIME is None:
+        silence = get_silence_store()
         _RUNTIME = OpsRuntime(
             audit=get_audit_sink(),
             request_logs=get_request_log_store(),
+            silence=silence,
+            webhooks=WebhookDispatcher(silence_store=silence),
         )
     return _RUNTIME
 
@@ -54,6 +63,12 @@ def set_ops_runtime(runtime: OpsRuntime | None) -> None:
 def reset_ops_runtime() -> OpsRuntime:
     sink = reset_audit_sink()
     logs = reset_request_log_store()
-    rt = OpsRuntime(audit=sink, request_logs=logs)
+    silence = reset_silence_store()
+    rt = OpsRuntime(
+        audit=sink,
+        request_logs=logs,
+        silence=silence,
+        webhooks=WebhookDispatcher(silence_store=silence),
+    )
     set_ops_runtime(rt)
     return rt
