@@ -1,0 +1,33 @@
+"""Ensure SQL is written for safe re-runs / review."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+
+def test_schema_sql_idempotent_markers(sql_dir: Path) -> None:
+    ddl = (sql_dir / "001_schema_and_tables.sql").read_text(encoding="utf-8")
+    assert "CREATE SCHEMA IF NOT EXISTS zz" in ddl
+    assert "CREATE TABLE IF NOT EXISTS" in ddl
+    assert "CREATE INDEX IF NOT EXISTS" in ddl
+
+
+def test_rls_sql_idempotent_markers(sql_dir: Path) -> None:
+    rls = (sql_dir / "002_rls_policies.sql").read_text(encoding="utf-8")
+    assert "DROP POLICY IF EXISTS" in rls
+    assert "CREATE OR REPLACE FUNCTION zz.current_tenant_id" in rls
+
+
+def test_role_sql_idempotent_markers(sql_dir: Path) -> None:
+    role = (sql_dir / "003_zz_readonly_role.sql").read_text(encoding="utf-8")
+    assert "IF NOT EXISTS" in role
+    assert "zz_readonly" in role
+
+
+def test_no_literal_secrets_in_examples() -> None:
+    root = Path(__file__).resolve().parents[2]
+    env_example = (root / "config" / ".env.example").read_text(encoding="utf-8")
+    assert "CHANGE_ME" in env_example or "replace-with" in env_example
+    assert "sk_live" not in env_example.lower()
+    yaml = (root / "config" / "settings.example.yaml").read_text(encoding="utf-8")
+    assert "CHANGE_ME" in yaml

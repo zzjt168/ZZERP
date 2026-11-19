@@ -1,0 +1,21 @@
+# 本地开发 Postgres（无真实业务数据）
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: zzgate-pg
+    environment:
+      POSTGRES_USER: zzgate
+      POSTGRES_PASSWORD: zzgate_dev_only
+      POSTGRES_DB: zzgate
+    ports:
+      - "5432:5432"
+    volumes:
+      - zzgate_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zzgate -d zzgate"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  zzgate_pg_data:

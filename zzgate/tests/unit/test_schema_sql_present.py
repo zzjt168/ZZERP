@@ -1,0 +1,91 @@
+"""Static review gates — no Postgres required."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+REQUIRED_SQL = (
+    "001_schema_and_tables.sql",
+    "002_rls_policies.sql",
+    "003_zz_readonly_role.sql",
+)
+
+REQUIRED_TABLES = (
+    "zz.tenant",
+    "zz.tenant_secret",
+    "zz.md_product",
+    "zz.md_partner",
+    "zz.doc_header",
+    "zz.doc_line",
+    "zz.ar_ap_balance",
+    "zz.sync_log",
+    "zz.sync_dead_letter",
+    "zz.audit_log",
+    "zz.usage_daily",
+)
+
+
+def test_sql_files_exist(sql_dir: Path) -> None:
+    for name in REQUIRED_SQL:
+        assert (sql_dir / name).is_file(), name
+
+
+def test_core_tables_declared(sql_dir: Path) -> None:
+    ddl = (sql_dir / "001_schema_and_tables.sql").read_text(encoding="utf-8")
+    for table in REQUIRED_TABLES:
+        bare = table.split(".", 1)[1]
+        assert f"CREATE TABLE IF NOT EXISTS zz.{bare}" in ddl, table
+
+
+def test_amounts_use_numeric(sql_dir: Path) -> None:
+    ddl = (sql_dir / "001_schema_and_tables.sql").read_text(encoding="utf-8")
+    assert "NUMERIC(18, 0)" in ddl
+    # 金额列命名约定 *_fen
+    assert "amount_fen" in ddl
+    assert "total_amount_fen" in ddl
+
+
+def test_doc_header_partition_skeleton(sql_dir: Path) -> None:
+    ddl = (sql_dir / "001_schema_and_tables.sql").read_text(encoding="utf-8")
+    assert "PARTITION BY RANGE (biz_date)" in ddl
+    assert "doc_header_default" in ddl
+    assert "doc_header_2026_11" in ddl
+
+
+def test_rls_and_readonly_role_declared(sql_dir: Path) -> None:
+    rls = (sql_dir / "002_rls_policies.sql").read_text(encoding="utf-8")
+    role = (sql_dir / "003_zz_readonly_role.sql").read_text(encoding="utf-8")
+    assert "ENABLE ROW LEVEL SECURITY" in rls
+    assert "FORCE ROW LEVEL SECURITY" in rls
+    assert "app.tenant_id" in rls
+    assert "CREATE ROLE zz_readonly" in role
+    assert "REVOKE INSERT, UPDATE, DELETE" in role
+
+
+def test_migration_revision_exists() -> None:
+    versions = (
+        Path(__file__).resolve().parents[2]
+        / "db"
+        / "alembic"
+        / "versions"
+    )
+    files = list(versions.glob("*zz_schema_core_rls.py"))
+    assert files, "expected alembic revision for core schema+RLS"
+
+
+def test_package_layout() -> None:
+    root = Path(__file__).resolve().parents[2]
+    for rel in (
+        "src/zzgate/core",
+        "src/zzgate/models",
+        "src/zzgate/repo",
+        "src/zzgate/adapters",
+        "src/zzgate/api",
+        "src/zzgate/services",
+        "src/zzgate/tasks",
+        "tests/unit",
+        "tests/security",
+        "deploy",
+        "config",
+    ):
+        assert (root / rel).exists(), rel
