@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（小程序订单客户端 / 催收清单 / 多仓库存汇总）。
+当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询** + **必做包 E 预警与日报**（库存安全线 / 经营日报 / 同步看板）。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6–§9：API、安全、部署）。
 
@@ -60,6 +60,7 @@ cd db && alembic upgrade head
 | `db/sql/005_ai_views.sql` | `v_ai_sales_daily` / `v_ai_ar_top` + `mask_phone` |
 | `db/sql/006_audit_api_call.sql` | `audit_log` 增加 `api.call` |
 | `db/sql/007_ops_closed_loop.sql` | 死信 `resolved` + `webhook_endpoint` / `webhook_delivery` |
+| `db/sql/008_alerts_biz_daily.sql` | `stock_snapshot` / `rpt_daily` + `v_ai_stock_low` / `v_ai_biz_daily` |
 
 ### 管家婆同步（Sprint 2.1–2.4）
 
@@ -298,6 +299,30 @@ python -m zzgate.services.ops_report --date 2026-11-19 --fmt json --out /tmp/zzg
 
 告警阈值常量（`zzgate.services.ops_report`）：同步失败 ≥3、延迟 ≥3600s、死信 open ≥10、Webhook dead ≥5。
 
+## 必做包 E · 预警与日报
+
+进程内可测；无真实密钥。配置见 `config/settings.example.yaml`（`biz_daily.*` / `stock_low.*`）。
+
+| 能力 | 入口 |
+|------|------|
+| 库存低于安全线 | `zzgate.services.stock_low`；`POST /api/v1/ops/stock-low/scan` → Webhook `stock.low` |
+| 口径 / SQL | `zz.v_ai_stock_low`（`qty_on_hand < safety_qty`）；`GET /api/v1/ops/stock-low/sql` |
+| 经营日报骨架 | `zzgate.services.biz_daily`；确定性汇总 + 推送钩子 `ai.alert`（`alert_kind=biz.daily`） |
+| 日报 cron | 默认 Asia/Shanghai `0 8 * * *`（可配）；`GET /api/v1/ops/biz-daily/schedule` |
+| 同步状态看板 | `GET /api/v1/ops/sync-status?tenant_id=` → 上次成功 / `lag_seconds` / 死信 open 数 |
+
+```bash
+# 经营日报骨架（空聚合；可 --cron 改写 schedule 字段）
+python -m zzgate.services.biz_daily --fmt text
+python -m zzgate.services.biz_daily --date 2026-11-18 --fmt json --cron "30 7 * * *"
+
+# 库存扫描（HMAC；先登记 webhook endpoint）
+# POST /api/v1/ops/stock-low/scan  body: {tenant_id, rows:[{sku_code,qty_on_hand,safety_qty}], push:true}
+
+# 同步看板
+# GET /api/v1/ops/sync-status?tenant_id=00000000-0000-4000-8000-000000000001
+```
+
 ### 数据健康报告 / 演示样例包（必做包 C）
 
 ```bash
@@ -337,6 +362,7 @@ cd zzgate && pytest -q
 - 限流 / 幂等 / 审计：`pytest -q tests/unit/test_gateway_extras.py`
 - 运维闭环：`pytest -q tests/unit/test_webhook.py tests/unit/test_dead_letters_api.py tests/unit/test_audit.py tests/unit/test_ops_report.py`
 - 必做包 D：`pytest -q tests/unit/test_package_d_queries.py`
+- 预警与日报（包 E）：`pytest -q tests/unit/test_stock_low.py tests/unit/test_biz_daily.py tests/unit/test_sync_status_board.py`
 - 安全：`pytest -q tests/security/`（跨租户越权 + SQL 护栏）
 
 ## 下次加接口改哪些文件（维护地图）

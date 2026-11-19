@@ -86,6 +86,22 @@ class DemoTenantSettings:
 
 
 @dataclass(frozen=True)
+class BizDailyConfig:
+    """经营日报定时推送（可配置 cron；无密钥）。"""
+
+    enabled: bool = True
+    timezone: str = DEFAULT_SYNC_TIMEZONE
+    schedule_cron: str = "0 8 * * *"
+
+
+@dataclass(frozen=True)
+class StockLowConfig:
+    """库存安全线扫描默认值。"""
+
+    default_safety_qty: float = 50.0
+
+
+@dataclass(frozen=True)
 class Settings:
     env: str
     db_url: str
@@ -94,6 +110,8 @@ class Settings:
     crypto_backend: CryptoBackend = CryptoBackend.FERNET
     sync: SyncSettings = field(default_factory=SyncSettings)
     tenant: DemoTenantSettings = field(default_factory=DemoTenantSettings)
+    biz_daily: BizDailyConfig = field(default_factory=BizDailyConfig)
+    stock_low: StockLowConfig = field(default_factory=StockLowConfig)
     mapping_path: str = ""
     extra: dict[str, Any] = field(default_factory=dict)
 
@@ -220,6 +238,27 @@ def load_settings(
         or (file_cfg.get("mapping_path") or tenant.mapping_path or "")
     )
 
+    biz_raw = file_cfg.get("biz_daily") or {}
+    biz_cron = str(biz_raw.get("schedule_cron") or "0 8 * * *")
+    parse_cron_expression(biz_cron)
+    biz_enabled_raw = biz_raw.get("enabled", True)
+    if isinstance(biz_enabled_raw, str):
+        biz_enabled = biz_enabled_raw.strip().lower() in {"1", "true", "yes", "on"}
+    else:
+        biz_enabled = bool(biz_enabled_raw)
+    biz_daily = BizDailyConfig(
+        enabled=biz_enabled,
+        timezone=validate_timezone(
+            str(biz_raw.get("timezone") or DEFAULT_SYNC_TIMEZONE)
+        ),
+        schedule_cron=biz_cron,
+    )
+
+    stock_raw = file_cfg.get("stock_low") or {}
+    stock_low = StockLowConfig(
+        default_safety_qty=float(stock_raw.get("default_safety_qty", 50.0)),
+    )
+
     return Settings(
         env=env.get("ZZ_ENV") or str(file_cfg.get("env") or "dev"),
         db_url=db_url,
@@ -228,10 +267,22 @@ def load_settings(
         crypto_backend=backend,
         sync=sync,
         tenant=tenant,
+        biz_daily=biz_daily,
+        stock_low=stock_low,
         mapping_path=mapping_path,
         extra={
             k: v
             for k, v in file_cfg.items()
-            if k not in {"sync", "database", "redis", "security", "env", "tenant"}
+            if k
+            not in {
+                "sync",
+                "database",
+                "redis",
+                "security",
+                "env",
+                "tenant",
+                "biz_daily",
+                "stock_low",
+            }
         },
     )

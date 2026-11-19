@@ -7,8 +7,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from zzgate.repo.sync_log import MemorySyncLogStore
 from zzgate.repo.udm_store import MemoryDeadLetterStore
 from zzgate.services.audit import MemoryAuditSink, get_audit_sink, reset_audit_sink
+from zzgate.services.biz_daily import BizDailySettings, MemoryBizDailySource
 from zzgate.services.ops_report import MemorySyncStatStore
 from zzgate.services.webhook import WebhookDispatcher
 
@@ -19,6 +21,9 @@ class OpsRuntime:
     audit: MemoryAuditSink = field(default_factory=get_audit_sink)
     webhooks: WebhookDispatcher = field(default_factory=WebhookDispatcher)
     sync_stats: MemorySyncStatStore = field(default_factory=MemorySyncStatStore)
+    sync_log: MemorySyncLogStore = field(default_factory=MemorySyncLogStore)
+    biz_daily_source: MemoryBizDailySource = field(default_factory=MemoryBizDailySource)
+    biz_daily_settings: BizDailySettings = field(default_factory=BizDailySettings)
 
 
 _RUNTIME: OpsRuntime | None = None

@@ -51,6 +51,13 @@ def test_ops_closed_loop_sql_idempotent(sql_dir: Path) -> None:
     assert "DROP POLICY IF EXISTS" in ddl
 
 
+def test_alerts_biz_daily_sql_idempotent(sql_dir: Path) -> None:
+    ddl = (sql_dir / "008_alerts_biz_daily.sql").read_text(encoding="utf-8")
+    assert "CREATE TABLE IF NOT EXISTS zz.stock_snapshot" in ddl
+    assert "CREATE OR REPLACE VIEW zz.v_ai_stock_low" in ddl
+    assert "DROP POLICY IF EXISTS" in ddl
+
+
 def test_no_literal_secrets_in_examples() -> None:
     root = Path(__file__).resolve().parents[2]
     env_example = (root / "config" / ".env.example").read_text(encoding="utf-8")

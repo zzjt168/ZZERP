@@ -13,13 +13,17 @@ from uuid import UUID
 
 from zzgate.adapters.base import ForbiddenWriteError, assert_readonly_sql
 
-# AI 仅允许查询的视图（与 db/sql/005_ai_views.sql 对齐）
+# AI 仅允许查询的视图（与 db/sql/005_ai_views.sql + 008_alerts_biz_daily.sql 对齐）
 ALLOWED_AI_VIEWS: frozenset[str] = frozenset(
     {
         "zz.v_ai_sales_daily",
         "zz.v_ai_ar_top",
+        "zz.v_ai_stock_low",
+        "zz.v_ai_biz_daily",
         "v_ai_sales_daily",
         "v_ai_ar_top",
+        "v_ai_stock_low",
+        "v_ai_biz_daily",
     }
 )
 

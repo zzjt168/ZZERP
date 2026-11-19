@@ -12,6 +12,7 @@ REQUIRED_SQL = (
     "005_ai_views.sql",
     "006_audit_api_call.sql",
     "007_ops_closed_loop.sql",
+    "008_alerts_biz_daily.sql",
 )
 
 REQUIRED_TABLES = (
@@ -87,6 +88,7 @@ def test_migration_revision_exists() -> None:
     assert list(versions.glob("*ai_views.py")), "expected alembic revision for AI views"
     assert list(versions.glob("*audit_api_call.py")), "expected alembic revision for api.call"
     assert list(versions.glob("*ops_closed_loop.py")), "expected alembic revision for ops closed-loop"
+    assert list(versions.glob("*alerts_biz_daily.py")), "expected alembic revision for package E"
 
 
 def test_ops_closed_loop_sql(sql_dir: Path) -> None:
@@ -96,6 +98,16 @@ def test_ops_closed_loop_sql(sql_dir: Path) -> None:
     assert "CREATE TABLE IF NOT EXISTS zz.webhook_delivery" in ddl
     assert "stock.low" in ddl
     assert "ENABLE ROW LEVEL SECURITY" in ddl
+
+
+def test_alerts_biz_daily_sql(sql_dir: Path) -> None:
+    ddl = (sql_dir / "008_alerts_biz_daily.sql").read_text(encoding="utf-8")
+    assert "CREATE TABLE IF NOT EXISTS zz.stock_snapshot" in ddl
+    assert "CREATE TABLE IF NOT EXISTS zz.rpt_daily" in ddl
+    assert "CREATE OR REPLACE VIEW zz.v_ai_stock_low" in ddl
+    assert "CREATE OR REPLACE VIEW zz.v_ai_biz_daily" in ddl
+    assert "safety_qty" in ddl
+    assert "qty_on_hand < s.safety_qty" in ddl
 
 
 def test_package_layout() -> None:
