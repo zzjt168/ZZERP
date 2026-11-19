@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from zzgate.api.v1.ar_collection import router as ar_collection_router
 from zzgate.api.v1.audit import router as audit_router
 from zzgate.api.v1.balance import router as balance_router
+from zzgate.api.v1.biz_daily import router as biz_daily_router
 from zzgate.api.v1.data_health import router as data_health_router
 from zzgate.api.v1.dead_letters import router as dead_letters_router
 from zzgate.api.v1.finance import router as finance_router
@@ -17,7 +18,9 @@ from zzgate.api.v1.partners import router as partners_router
 from zzgate.api.v1.products import router as products_router
 from zzgate.api.v1.sale_preview import router as sale_preview_router
 from zzgate.api.v1.stock import router as stock_router
+from zzgate.api.v1.stock_low import router as stock_low_router
 from zzgate.api.v1.summary import router as summary_router
+from zzgate.api.v1.sync_status import router as sync_status_router
 from zzgate.api.v1.top_selling import router as top_selling_router
 from zzgate.api.v1.webhooks import router as webhooks_router
 
@@ -40,5 +43,8 @@ api_v1_router.include_router(dead_letters_router)
 api_v1_router.include_router(audit_router)
 api_v1_router.include_router(ops_report_router)
 api_v1_router.include_router(webhooks_router)
+api_v1_router.include_router(stock_low_router)
+api_v1_router.include_router(biz_daily_router)
+api_v1_router.include_router(sync_status_router)
 
 __all__ = ["api_v1_router"]

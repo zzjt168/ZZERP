@@ -41,6 +41,16 @@ sync:
     - purchase_in
     - purchase_return
 
+# 经营日报定时推送骨架（必做包 E；确定性 SQL + Webhook ai.alert）
+biz_daily:
+  enabled: true
+  timezone: Asia/Shanghai
+  schedule_cron: "0 8 * * *"   # 每天北京时间 08:00；可改
+
+# 库存低于安全线扫描默认值（未配 safety_qty 时）
+stock_low:
+  default_safety_qty: 50
+
 # API 网关 — 非密钥配置；密钥只用环境变量
 api:
   rate_limit_per_minute: 600

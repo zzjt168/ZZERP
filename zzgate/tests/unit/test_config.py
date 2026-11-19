@@ -34,6 +34,9 @@ def test_yaml_placeholder_ok() -> None:
     assert s.has_master_key is False
     assert "CHANGE_ME" in s.db_url
     assert s.sync.batch_size == 5000
+    assert s.biz_daily.schedule_cron == "0 8 * * *"
+    assert s.biz_daily.timezone == "Asia/Shanghai"
+    assert s.stock_low.default_safety_qty == 50.0
 
 
 def test_reject_master_key_in_yaml(tmp_path: Path) -> None:

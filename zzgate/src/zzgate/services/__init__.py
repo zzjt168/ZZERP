@@ -39,6 +39,16 @@ from zzgate.services.demo_tenant import (
     write_demo_pack,
 )
 from zzgate.services.metric_schema import METRIC_SCHEMA_VERSION, build_metric_schema
+from zzgate.services.biz_daily import (
+    DEFAULT_BIZ_DAILY_CRON,
+    BizDailyReport,
+    BizDailyScheduler,
+    BizDailySettings,
+    build_and_push_biz_daily,
+    build_biz_daily_report,
+    load_biz_daily_settings,
+    push_biz_daily,
+)
 from zzgate.services.ops_report import (
     DEFAULT_THRESHOLDS,
     DailyOpsReport,
@@ -49,7 +59,14 @@ from zzgate.services.ops_report import (
 from zzgate.services.readonly_data import ReadonlyStore, get_store
 from zzgate.services.sql_guardrail import SqlGuardrailError, validate_ai_sql
 from zzgate.services.daily_sync import DailyDocSyncRunner, DailySyncResult, run_daily_sync_once
+from zzgate.services.stock_low import (
+    DEFAULT_SAFETY_QTY,
+    find_low_stock,
+    scan_and_push,
+    scan_low_stock,
+)
 from zzgate.services.sync_pipeline import SyncBatchResult, SyncPipeline
+from zzgate.services.sync_status import SyncStatusBoard, build_sync_status_board
 from zzgate.services.webhook import (
     WEBHOOK_EVENTS,
     WEBHOOK_MAX_ATTEMPTS,
@@ -63,7 +80,12 @@ from zzgate.services.webhook import (
 __all__ = [
     "AUDIT_EVENT_TYPES",
     "AuditEvent",
+    "BizDailyReport",
+    "BizDailyScheduler",
+    "BizDailySettings",
     "CleanseReject",
+    "DEFAULT_BIZ_DAILY_CRON",
+    "DEFAULT_SAFETY_QTY",
     "DEFAULT_THRESHOLDS",
     "DailyDocSyncRunner",
     "DailyOpsReport",
@@ -80,17 +102,21 @@ __all__ = [
     "SqlGuardrailError",
     "SyncBatchResult",
     "SyncPipeline",
+    "SyncStatusBoard",
     "WEBHOOK_EVENTS",
     "WEBHOOK_MAX_ATTEMPTS",
     "WEBHOOK_PAUSE_AFTER_FAILURES",
     "WebhookDispatcher",
     "WebhookEndpoint",
     "backoff_seconds",
+    "build_and_push_biz_daily",
+    "build_biz_daily_report",
     "build_collection_from_ar_fixture",
     "build_daily_report",
     "build_data_health_report",
     "build_demo_pack",
     "build_metric_schema",
+    "build_sync_status_board",
     "cleanse_batch",
     "cleanse_row",
     "compare_to_expected",
@@ -98,12 +124,17 @@ __all__ = [
     "emit_api_call",
     "export_audit",
     "filter_collection",
+    "find_low_stock",
     "get_store",
     "load_ar_fixture",
+    "load_biz_daily_settings",
     "mask_phone",
+    "push_biz_daily",
     "report_to_json",
     "report_to_markdown",
     "run_daily_sync_once",
+    "scan_and_push",
+    "scan_low_stock",
     "sign_payload",
     "summarize_stock_by_sku",
     "validate_ai_sql",
