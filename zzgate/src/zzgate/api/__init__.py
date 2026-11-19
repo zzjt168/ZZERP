@@ -1,1 +1,5 @@
-"""FastAPI routes — M2 / Sprint 2+."""
+"""ZZGate HTTP API surface."""
+
+from zzgate.api.app import create_app
+
+__all__ = ["create_app"]

@@ -1,1 +1,1 @@
-"""Domain services — sync / balance / AI orchestration (后续 Sprint)."""
+"""Domain services (health, sync, …)."""
