@@ -55,6 +55,10 @@ def accumulate_order_month(
 ) -> None:
     if order.get("deleted_at"):
         return
+    # 口径：仅过账单计入销售额/毛利（草稿/待发货不进月度汇总；缺 status 视为已过账）
+    status = str(order.get("status") or "posted").strip() or "posted"
+    if status != "posted":
+        return
     doc_type = str(order.get("doc_type") or "")
     if doc_type not in {"sale_out", "sale_return"}:
         return

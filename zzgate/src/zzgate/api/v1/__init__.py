@@ -23,6 +23,7 @@ from zzgate.api.v1.env_profiles import router as env_profiles_router
 from zzgate.api.v1.error_codes import router as error_codes_router
 from zzgate.api.v1.credit_occupation import router as credit_occupation_router
 from zzgate.api.v1.finance import router as finance_router
+from zzgate.api.v1.fulfillment_queue import router as fulfillment_queue_router
 from zzgate.api.v1.health import router as health_router
 from zzgate.api.v1.legacy import router as legacy_router
 from zzgate.api.v1.login_probe import router as login_probe_router
@@ -34,6 +35,7 @@ from zzgate.api.v1.monthly_gross_profit import router as monthly_gross_profit_ro
 from zzgate.api.v1.movements import router as movements_router
 from zzgate.api.v1.ops_report import router as ops_report_router
 from zzgate.api.v1.orders import router as orders_router
+from zzgate.api.v1.partner_profile import router as partner_profile_router
 from zzgate.api.v1.partners import router as partners_router
 from zzgate.api.v1.payment_reconcile import router as payment_reconcile_router
 from zzgate.api.v1.products import router as products_router
@@ -45,6 +47,7 @@ from zzgate.api.v1.retention_report import router as retention_report_router
 from zzgate.api.v1.rollback_handbook import router as rollback_handbook_router
 from zzgate.api.v1.sale_preview import router as sale_preview_router
 from zzgate.api.v1.sales_rank import router as sales_rank_router
+from zzgate.api.v1.sales_returns import router as sales_returns_router
 from zzgate.api.v1.schema_diff import router as schema_diff_router
 from zzgate.api.v1.scopes import router as scopes_router
 from zzgate.api.v1.sla_board import router as sla_board_router
@@ -69,6 +72,7 @@ api_v1_router.include_router(data_quality_router)
 api_v1_router.include_router(products_router)
 api_v1_router.include_router(stock_router)
 api_v1_router.include_router(orders_router)
+api_v1_router.include_router(partner_profile_router)
 api_v1_router.include_router(partners_router)
 api_v1_router.include_router(balance_router)
 api_v1_router.include_router(ar_collection_router)
@@ -81,6 +85,8 @@ api_v1_router.include_router(monthly_gross_profit_router)
 api_v1_router.include_router(summary_router)
 api_v1_router.include_router(top_selling_router)
 api_v1_router.include_router(sales_rank_router)
+api_v1_router.include_router(sales_returns_router)
+api_v1_router.include_router(fulfillment_queue_router)
 api_v1_router.include_router(movements_router)
 api_v1_router.include_router(sale_preview_router)
 api_v1_router.include_router(meta_router)
