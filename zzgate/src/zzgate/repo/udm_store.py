@@ -1,0 +1,195 @@
+"""UDM 入库：内存实现（单测）+ 可选 SQLAlchemy 实现。
+
+Sprint 2.3：按业务唯一键 upsert，重复同步单据数不变。
+"""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass, field
+from datetime import date, datetime, timezone
+from typing import Any, Protocol
+
+
+def _as_date(value: Any) -> date:
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    return date.fromisoformat(str(value)[:10])
+
+
+@dataclass
+class UpsertResult:
+    inserted: int = 0
+    updated: int = 0
+    unchanged: int = 0
+
+    @property
+    def upserted(self) -> int:
+        return self.inserted + self.updated
+
+
+class UdmStore(Protocol):
+    def count(self, entity: str, tenant_id: str) -> int: ...
+
+    def upsert(
+        self, entity: str, tenant_id: str, rows: list[dict[str, Any]]
+    ) -> UpsertResult: ...
+
+
+@dataclass
+class MemoryUdmStore:
+    """进程内幂等库，供无 Postgres 时的单测。"""
+
+    products: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
+    partners: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
+    docs: dict[tuple[str, str, str], dict[str, Any]] = field(default_factory=dict)
+
+    def count(self, entity: str, tenant_id: str) -> int:
+        if entity == "md_product":
+            return sum(1 for k in self.products if k[0] == tenant_id)
+        if entity == "md_partner":
+            return sum(1 for k in self.partners if k[0] == tenant_id)
+        if entity == "doc_header":
+            return sum(1 for k in self.docs if k[0] == tenant_id)
+        raise KeyError(entity)
+
+    def upsert(
+        self, entity: str, tenant_id: str, rows: list[dict[str, Any]]
+    ) -> UpsertResult:
+        result = UpsertResult()
+        if entity == "md_product":
+            for row in rows:
+                key = (tenant_id, str(row["sku_code"]))
+                payload = {**row, "tenant_id": tenant_id}
+                payload.setdefault("product_id", str(uuid.uuid4()))
+                prev = self.products.get(key)
+                if prev is None:
+                    self.products[key] = payload
+                    result.inserted += 1
+                elif _business_equal(prev, payload, ("name", "list_price_fen", "unit_cost_fen", "barcode", "uom")):
+                    result.unchanged += 1
+                else:
+                    payload["product_id"] = prev.get("product_id", payload["product_id"])
+                    self.products[key] = payload
+                    result.updated += 1
+            return result
+        if entity == "md_partner":
+            for row in rows:
+                key = (tenant_id, str(row["partner_code"]))
+                payload = {**row, "tenant_id": tenant_id}
+                payload.setdefault("partner_id", str(uuid.uuid4()))
+                prev = self.partners.get(key)
+                if prev is None:
+                    self.partners[key] = payload
+                    result.inserted += 1
+                elif _business_equal(prev, payload, ("name", "partner_role", "phone_masked")):
+                    result.unchanged += 1
+                else:
+                    payload["partner_id"] = prev.get("partner_id", payload["partner_id"])
+                    self.partners[key] = payload
+                    result.updated += 1
+            return result
+        if entity == "doc_header":
+            for row in rows:
+                biz = _as_date(row["biz_date"]).isoformat()
+                key = (tenant_id, str(row["doc_no"]), biz)
+                payload = {**row, "tenant_id": tenant_id, "biz_date": biz}
+                payload.setdefault("doc_id", str(uuid.uuid4()))
+                prev = self.docs.get(key)
+                if prev is None:
+                    self.docs[key] = payload
+                    result.inserted += 1
+                elif _business_equal(
+                    prev, payload, ("doc_type", "total_amount_fen", "tax_amount_fen", "status", "source_ref")
+                ):
+                    result.unchanged += 1
+                else:
+                    payload["doc_id"] = prev.get("doc_id", payload["doc_id"])
+                    self.docs[key] = payload
+                    result.updated += 1
+            return result
+        raise KeyError(entity)
+
+
+def _business_equal(a: dict[str, Any], b: dict[str, Any], fields: tuple[str, ...]) -> bool:
+    return all(a.get(f) == b.get(f) for f in fields)
+
+
+@dataclass
+class SyncStateRecord:
+    tenant_id: str
+    entity: str
+    watermark: datetime | None = None
+    last_sync_id: str | None = None
+    rows_upserted: int = 0
+    checkpoint: dict[str, Any] = field(default_factory=dict)
+    updated_at: datetime | None = None
+
+
+@dataclass
+class MemorySyncStateStore:
+    """检查点内存实现。"""
+
+    states: dict[tuple[str, str], SyncStateRecord] = field(default_factory=dict)
+
+    def get(self, tenant_id: str, entity: str) -> SyncStateRecord | None:
+        return self.states.get((tenant_id, entity))
+
+    def save(self, record: SyncStateRecord) -> None:
+        record.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        self.states[(record.tenant_id, record.entity)] = record
+
+
+@dataclass
+class DeadLetterRecord:
+    dlq_id: str
+    tenant_id: str
+    entity: str
+    source_ref: str | None
+    payload: dict[str, Any]
+    error_code: str | None
+    error_message: str
+    sync_id: str | None = None
+    status: str = "open"
+
+
+@dataclass
+class MemoryDeadLetterStore:
+    """死信内存实现：脏数据入队，不阻塞同批。"""
+
+    items: list[DeadLetterRecord] = field(default_factory=list)
+
+    def write(
+        self,
+        *,
+        tenant_id: str,
+        entity: str,
+        payload: dict[str, Any],
+        error_message: str,
+        error_code: str | None = None,
+        source_ref: str | None = None,
+        sync_id: str | None = None,
+    ) -> DeadLetterRecord:
+        rec = DeadLetterRecord(
+            dlq_id=str(uuid.uuid4()),
+            tenant_id=tenant_id,
+            entity=entity,
+            source_ref=source_ref,
+            payload=payload,
+            error_code=error_code,
+            error_message=error_message,
+            sync_id=sync_id,
+        )
+        self.items.append(rec)
+        return rec
+
+    def count_open(self, tenant_id: str, entity: str | None = None) -> int:
+        return sum(
+            1
+            for i in self.items
+            if i.tenant_id == tenant_id
+            and i.status == "open"
+            and (entity is None or i.entity == entity)
+        )

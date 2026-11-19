@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1.1–1.6**（建库建表、RLS、配置密钥、CsvAdapter、GjpProbe、映射校验）+ **健康检查可维护样板**（`GET /api/v1/health`）。Sprint 2（同步流水线）未实现。
+当前范围：**Sprint 1.1–1.6 + Sprint 2.1–2.4**（管家婆只读适配、清洗七条、幂等 upsert、sync_state、死信）+ **健康检查样板**（`GET /api/v1/health`）。**未做** 2.5–2.7。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6：`/api/v1`、统一响应、`request_id`）。
 
@@ -43,6 +43,23 @@ cd db && alembic upgrade head
 | `db/sql/001_schema_and_tables.sql` | schema `zz` + 核心表 |
 | `db/sql/002_rls_policies.sql` | RLS + `FORCE` |
 | `db/sql/003_zz_readonly_role.sql` | `zz_readonly` |
+| `db/sql/004_sync_state.sql` | 增量检查点 `sync_state` |
+
+### 管家婆同步（Sprint 2.1–2.4）
+
+```bash
+# mock 行数据 → UDM（不连真实 SQL Server）
+python -c "
+from zzgate.adapters import GjpSqlServerAdapter
+from zzgate.services import SyncPipeline
+a = GjpSqlServerAdapter('config/mapping.gjp.example.yaml', mock_fixture='examples/gjp_mock_rows.json')
+print(SyncPipeline(adapter=a).run_entity('00000000-0000-4000-8000-000000000001', 'doc_header'))
+"
+```
+
+- 单批 ≤ 5000；连接/取数超时 30s；仅 SELECT
+- 清洗：金额分、空值、四种日期、UTF-8、去重、NUMERIC、质量计数
+- 重复同步单据数不变；脏数据进 `sync_dead_letter`，不挡同批
 
 ### 密钥（Sprint 1.3）
 

@@ -5,6 +5,7 @@ from zzgate.adapters.base import (
     assert_readonly_sql,
 )
 from zzgate.adapters.csv_adapter import CsvAdapter
+from zzgate.adapters.gjp_sqlserver import GjpSqlServerAdapter
 from zzgate.adapters.mapping import (
     MappingConfig,
     MappingValidationError,
@@ -19,6 +20,7 @@ __all__ = [
     "ForbiddenWriteError",
     "assert_readonly_sql",
     "CsvAdapter",
+    "GjpSqlServerAdapter",
     "MappingConfig",
     "MappingValidationError",
     "load_mapping_file",
