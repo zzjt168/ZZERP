@@ -39,6 +39,19 @@ def _reset_tenant_provision() -> None:
     reset_demo_udm_store()
 
 
+@pytest.fixture(autouse=True)
+def _reset_package_h_runtime() -> None:
+    """包 H：熔断器 / 指标注册表隔离。"""
+    from zzgate.adapters.circuit_breaker import reset_circuit_breakers
+    from zzgate.services.metrics import reset_metrics_registry
+
+    reset_circuit_breakers()
+    reset_metrics_registry()
+    yield
+    reset_circuit_breakers()
+    reset_metrics_registry()
+
+
 @pytest.fixture(scope="session")
 def sql_dir() -> Path:
     return SQL_DIR

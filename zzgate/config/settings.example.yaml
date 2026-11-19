@@ -51,8 +51,21 @@ biz_daily:
 stock_low:
   default_safety_qty: 50
 
+# 管家婆适配器熔断（必做包 H）
+circuit_breaker:
+  enabled: true
+  failure_threshold: 5          # 连续失败开闸
+  recovery_timeout_seconds: 60  # 冷却后半开探测
+
+# 审计 / 死信保留期清理（必做包 H；清理任务默认 dry-run）
+retention:
+  audit_days: 180
+  dead_letter_days: 90
+  dry_run: true
+
 # API 网关 — 非密钥配置；密钥只用环境变量
 api:
   rate_limit_per_minute: 600
   auth_skew_seconds: 300
   # Webhook 签名与投递见 zzgate.services.webhook（#10）
+  # Prometheus 指标：GET /api/v1/metrics（免鉴权）

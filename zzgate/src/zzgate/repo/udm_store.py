@@ -273,3 +273,21 @@ class MemoryDeadLetterStore:
         rec.status = "retried"
         rec.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
         return rec
+
+    def purge_older_than(
+        self, cutoff: datetime, *, dry_run: bool = True
+    ) -> tuple[int, list[str]]:
+        """按 created_at 清理早于 cutoff 的死信；返回 (匹配数, 样例 dlq_id)。
+
+        dry_run=True 时只统计不删除（包 H 默认）。
+        """
+        cut = cutoff
+        if cut.tzinfo is not None:
+            cut = cut.astimezone(timezone.utc).replace(tzinfo=None)
+        victims = [i for i in self.items if i.created_at < cut]
+        sample = [i.dlq_id for i in victims[:10]]
+        matched = len(victims)
+        if not dry_run and victims:
+            drop = {i.dlq_id for i in victims}
+            self.items = [i for i in self.items if i.dlq_id not in drop]
+        return matched, sample

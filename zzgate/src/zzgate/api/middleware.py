@@ -17,11 +17,13 @@ from starlette.responses import JSONResponse, Response
 from zzgate.api.idempotency import IDEMPOTENCY_HEADER, IdempotencyStore
 from zzgate.core.tenant_context import get_tenant_id
 from zzgate.services.audit import emit_api_call, get_audit_sink
+from zzgate.services.metrics import get_metrics_registry
 
 REQUEST_ID_HEADER = "X-Request-ID"
 
 PUBLIC_PATH_PREFIXES = (
     "/api/v1/health",
+    "/api/v1/metrics",
     "/docs",
     "/redoc",
     "/openapi.json",
@@ -106,6 +108,19 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
         request.state.request_id = rid
         response = await call_next(request)
         response.headers[REQUEST_ID_HEADER] = rid
+        # 包 H：全量请求计数（含 /health /metrics）；鉴权失败一并计入
+        try:
+            response, raw_body = await _materialize_response(response)
+            code = _envelope_code(raw_body)
+            get_metrics_registry().observe_request(
+                method=request.method,
+                path=request.url.path,
+                status_code=response.status_code,
+                business_code=code or None,
+            )
+            response.headers[REQUEST_ID_HEADER] = rid
+        except Exception:  # noqa: BLE001 — 指标失败不影响业务
+            pass
         return response
 
 

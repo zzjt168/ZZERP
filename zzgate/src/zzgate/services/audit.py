@@ -179,6 +179,23 @@ class MemoryAuditSink:
         with self._lock:
             return list(self.events)
 
+    def purge_older_than(
+        self, cutoff: datetime | float, *, dry_run: bool = True
+    ) -> tuple[int, list[str]]:
+        """按 created_at 清理早于 cutoff 的审计；返回 (匹配数, 样例 audit_id)。
+
+        dry_run=True 时只统计不删除（包 H 默认）。
+        """
+        cutoff_epoch = _to_epoch(cutoff) if not isinstance(cutoff, (int, float)) else float(cutoff)
+        with self._lock:
+            victims = [e for e in self.events if e.created_at < cutoff_epoch]
+            sample = [e.audit_id for e in victims[:10]]
+            matched = len(victims)
+            if not dry_run and victims:
+                drop_ids = {e.audit_id for e in victims}
+                self.events = [e for e in self.events if e.audit_id not in drop_ids]
+            return matched, sample
+
 
 MemoryAuditStore = MemoryAuditSink
 

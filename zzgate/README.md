@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）。
+当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6–§9：API、安全、部署）。
 
@@ -380,6 +380,30 @@ python scripts/sync_dry_run.py --entity md_product
 
 HMAC 示例：`POST /api/v1/ops/tenants/provision`、`POST /api/v1/ops/sync/reconcile`、`POST /api/v1/ops/sync/dry-run`（与其它 `/ops/*` 相同签名头）。开通返回的 `api_secret` 仅展示一次；密文进凭证槽，禁止落盘明文。
 
+## 必做包 H · 稳态运行
+
+进程内可测；旁路只读；无真实密钥。配置见 `config/settings.example.yaml`（`circuit_breaker.*` / `retention.*`）。
+
+| 能力 | 入口 |
+|------|------|
+| 管家婆适配器熔断 | `zzgate.adapters.circuit_breaker`；连续失败开闸 → 半开探测；开闸钩子投递 Webhook `sync.failed` |
+| 审计/死信保留期清理 | `zzgate.services.retention_cleanup`；`python -m zzgate retention-cleanup`（**默认 dry-run**） |
+| Prometheus 指标 | `GET /api/v1/metrics`（免鉴权 text/plain）；JSON 快照 `GET /api/v1/metrics/json` |
+
+指标系列：`zzgate_requests_total` / `zzgate_auth_fail_total` / `zzgate_sync_lag_seconds` / `zzgate_dead_letter_open` / `zzgate_circuit_breaker_state`（0=closed 1=half_open 2=open）。
+
+```bash
+# 保留期清理预演（不删）
+python -m zzgate retention-cleanup --format text
+python -m zzgate retention-cleanup --audit-days 180 --dead-letter-days 90 --format json
+# 真正删除需显式 --apply
+python scripts/retention_cleanup.py --apply --format json
+
+# 刮取指标
+curl -sS http://127.0.0.1:8000/api/v1/metrics
+curl -sS http://127.0.0.1:8000/api/v1/metrics/json | python3 -m json.tool
+```
+
 ### 数据健康报告 / 演示样例包（必做包 C）
 
 ```bash
@@ -422,6 +446,7 @@ cd zzgate && pytest -q
 - 预警与日报（包 E）：`pytest -q tests/unit/test_stock_low.py tests/unit/test_biz_daily.py tests/unit/test_sync_status_board.py`
 - 交付运维（包 F）：`pytest -q tests/unit/test_credential_revoke.py tests/unit/test_mapping_wizard.py tests/unit/test_backup_drill.py tests/unit/test_m0_checklist.py`
 - 接入与对账（包 G）：`pytest -q tests/unit/test_package_g.py`
+- 稳态运行（包 H）：`pytest -q tests/unit/test_circuit_breaker.py tests/unit/test_retention_cleanup.py tests/unit/test_metrics.py`
 - 安全：`pytest -q tests/security/`（跨租户越权 + SQL 护栏）
 
 ## 下次加接口改哪些文件（维护地图）
@@ -435,10 +460,12 @@ cd zzgate && pytest -q
 7. `src/zzgate/core/credential_revoke.py` — 凭证吊销；鉴权在 `api/auth.py` 查撤销集
 8. `src/zzgate/services/tenant_provision.py` — 一键开通；`api/v1/tenants.py`；鉴权兼查开通钥
 9. `src/zzgate/services/sync_reconcile.py` / `sync_dry_run.py` — 对账与预演；`api/v1/sync_ops.py`
-10. `examples/api_readonly_fixture.json` — 脱敏样例数据
-11. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
-12. `tests/security/` — 跨租户 / 注入 / 护栏用例
-13. `README.md` — curl / 签名示例补一行
+10. `src/zzgate/adapters/circuit_breaker.py` — 管家婆熔断；开闸钩子 `sync.failed`
+11. `src/zzgate/services/retention_cleanup.py` / `services/metrics.py` — 保留期清理 / Prometheus 指标
+12. `examples/api_readonly_fixture.json` — 脱敏样例数据
+13. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
+14. `tests/security/` — 跨租户 / 注入 / 护栏用例
+15. `README.md` — curl / 签名示例补一行
 
 ## 安全注意
 
@@ -446,4 +473,4 @@ cd zzgate && pytest -q
 - 演示 `ZZ_DEMO_*` / `demo_*_not_real` 仅为本地与 CI 占位
 - 适配器旁路只读（`assert_readonly_sql` 拒绝 INSERT/UPDATE/DELETE/EXEC）
 - AI SQL 护栏：仅 SELECT、白名单 `v_ai_*`、强制 tenant_id、LIMIT（`sql_guardrail`）
-- `/api/v1/health`、`/api/v1/data-health` 免鉴权；其余核心 API、`/data-health/auth` 与 `/api/v1/ops/*` 需 HMAC
+- `/api/v1/health`、`/api/v1/metrics`、`/api/v1/data-health` 免鉴权；其余核心 API、`/data-health/auth` 与 `/api/v1/ops/*` 需 HMAC

@@ -15,6 +15,13 @@ from typing import Any, Sequence
 from zoneinfo import ZoneInfo
 
 from zzgate.adapters.base import BaseAdapter
+from zzgate.adapters.circuit_breaker import (
+    AdapterCircuitBreaker,
+    CircuitGuardedAdapter,
+    CircuitOpenError,
+    get_circuit_breaker,
+    make_sync_failed_hook,
+)
 from zzgate.core.config import (
     CORE_DOC_TYPES,
     DEFAULT_SYNC_TIMEZONE,
@@ -98,6 +105,7 @@ class DailyDocSyncRunner:
     audit: MemoryAuditSink | None = None
     webhooks: WebhookDispatcher | None = None
     doc_types: Sequence[str] = CORE_DOC_TYPES
+    circuit: AdapterCircuitBreaker | None = None
 
     @classmethod
     def from_settings(
@@ -110,11 +118,33 @@ class DailyDocSyncRunner:
         dead_letters: MemoryDeadLetterStore | None = None,
         sync_log: MemorySyncLogStore | None = None,
         webhooks: WebhookDispatcher | None = None,
+        circuit: AdapterCircuitBreaker | None = None,
         use_mock: bool = True,
     ) -> DailyDocSyncRunner:
         settings = settings or load_settings()
+        tid = settings.tenant.tenant_id
+        cb_cfg = settings.circuit_breaker
+        if circuit is None and cb_cfg.enabled:
+            circuit = get_circuit_breaker(
+                "gjp",
+                failure_threshold=cb_cfg.failure_threshold,
+                recovery_timeout_seconds=cb_cfg.recovery_timeout_seconds,
+                create=True,
+            )
+            assert circuit is not None
+            circuit.failure_threshold = cb_cfg.failure_threshold
+            circuit.recovery_timeout_seconds = cb_cfg.recovery_timeout_seconds
+            circuit.on_open = make_sync_failed_hook(
+                tenant_id=tid,
+                webhooks=webhooks,
+                alert_fn=lambda payload: logger.error(
+                    "ALERT sync.failed circuit_open %s", payload
+                ),
+            )
         if adapter is None:
             adapter = build_gjp_adapter(settings, use_mock=use_mock)
+        if circuit is not None and not isinstance(adapter, CircuitGuardedAdapter):
+            adapter = CircuitGuardedAdapter(adapter=adapter, breaker=circuit)
         pipe = SyncPipeline(
             adapter=adapter,
             store=store or MemoryUdmStore(),
@@ -128,6 +158,7 @@ class DailyDocSyncRunner:
             audit=get_audit_sink(),
             webhooks=webhooks,
             doc_types=settings.sync.doc_types,
+            circuit=circuit,
         )
 
     def run(
@@ -214,8 +245,35 @@ class DailyDocSyncRunner:
                 sync_id=log.sync_id,
                 batch=batch,
             )
+        except CircuitOpenError as exc:
+            logger.error("daily sync blocked by circuit tenant=%s: %s", tid, exc)
+            self.sync_log.finish(
+                log.sync_id,
+                status="failed",
+                error_summary=str(exc)[:500],
+                meta_update={"circuit": "open"},
+            )
+            self._audit(
+                "sync.fail",
+                tid,
+                resource="doc_header",
+                detail={
+                    "sync_id": log.sync_id,
+                    "error": str(exc)[:300],
+                    "circuit": "open",
+                },
+            )
+            # 开闸告警已由 breaker.on_open 投递；此处补一条日志级 ALERT
+            self._alert_failed(tid, log, error=str(exc))
+            return DailySyncResult(
+                tenant_id=tid,
+                status="failed",
+                sync_id=log.sync_id,
+                error=str(exc),
+            )
         except Exception as exc:  # noqa: BLE001
             logger.exception("daily sync failed tenant=%s", tid)
+            # 适配器失败已由 CircuitGuardedAdapter 计入熔断；此处不重复 record
             self.sync_log.finish(
                 log.sync_id,
                 status="failed",
