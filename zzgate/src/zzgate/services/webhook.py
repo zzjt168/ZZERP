@@ -367,3 +367,59 @@ class WebhookDispatcher:
 
         rec.status = DeliveryStatus.FAILED
         rec.updated_at = utc_now_iso()
+
+    def list_failures(
+        self,
+        *,
+        tenant_id: str | None = None,
+        statuses: frozenset[DeliveryStatus] | None = None,
+        limit: int = 100,
+    ) -> list[DeliveryRecord]:
+        """失败回放队列：列出 failed / dead / paused 投递。"""
+        want = statuses or frozenset(
+            {DeliveryStatus.FAILED, DeliveryStatus.DEAD, DeliveryStatus.PAUSED}
+        )
+        items = [
+            d
+            for d in self.deliveries
+            if d.status in want and (tenant_id is None or d.tenant_id == tenant_id)
+        ]
+        # 最新失败优先
+        items.sort(key=lambda d: d.updated_at, reverse=True)
+        return items[: max(1, min(int(limit), 500))]
+
+    def get_delivery(self, delivery_id: str) -> DeliveryRecord | None:
+        for d in self.deliveries:
+            if d.delivery_id == delivery_id:
+                return d
+        return None
+
+    def replay(
+        self,
+        delivery_id: str,
+        *,
+        resume_endpoint: bool = True,
+    ) -> DeliveryRecord:
+        """手动重放：按原 payload 新建投递并立即投递。
+
+        若 endpoint 因连续失败暂停，默认先 resume 再投（旁路运维动作）。
+        """
+        src = self.get_delivery(delivery_id)
+        if src is None:
+            raise KeyError(f"delivery not found: {delivery_id}")
+        ep = self.endpoints.get(src.endpoint_id)
+        if ep is None:
+            raise KeyError(f"endpoint not found: {src.endpoint_id}")
+        if resume_endpoint and ep.paused:
+            self.resume(ep.endpoint_id)
+        created = self.enqueue(
+            tenant_id=src.tenant_id,
+            event=src.event,
+            payload=dict(src.payload),
+            endpoint_id=src.endpoint_id,
+        )
+        if not created:
+            raise RuntimeError("replay produced no delivery")
+        # 标记源记录已被回放（不改原 status，仅 meta 风格字段放 payload 旁）
+        src.updated_at = utc_now_iso()
+        return created[0]

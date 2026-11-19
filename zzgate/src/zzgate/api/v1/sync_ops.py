@@ -37,6 +37,7 @@ from zzgate.services.sync_sample_compare import (
     build_sync_sample_compare,
     report_to_markdown as sample_md,
 )
+from zzgate.services.sync_daily_board import build_sync_daily_board
 from zzgate.services.sync_watermark_health import (
     build_sync_watermark_health,
     report_to_markdown as watermark_md,
@@ -208,6 +209,25 @@ def yesterday_doc_check(
     if format == "markdown":
         data = {**data, "markdown": yesterday_md(report)}
     return ok_response(request_id=get_request_id(request), data=data)
+
+
+@router.get("/daily-board")
+def sync_daily_board_get(
+    request: Request,
+    auth: HmacAuth,
+    tenant_id: str | None = Query(default=None),
+    lag_threshold_seconds: int = Query(default=3600, ge=60),
+) -> dict:
+    """17:30 日同步水位看板：各实体 last_ok / lag / 失败原因（包 X）。"""
+    tid = (tenant_id or str(auth.tenant_id)).strip()
+    rt = get_ops_runtime()
+    board = build_sync_daily_board(
+        tenant_id=tid,
+        sync_log=rt.sync_log,
+        now=datetime.now(timezone.utc),
+        lag_threshold_seconds=lag_threshold_seconds,
+    )
+    return ok_response(request_id=get_request_id(request), data=board.as_dict())
 
 
 @router.get("/watermark-health")

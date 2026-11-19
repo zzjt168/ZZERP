@@ -11,9 +11,17 @@ from zzgate.api.auth import HmacAuth
 from zzgate.api.deps import get_ops_runtime
 from zzgate.api.middleware import get_request_id
 from zzgate.api.responses import ok_response
-from zzgate.services.webhook import WEBHOOK_EVENTS, WebhookEndpoint
+from zzgate.services.webhook import WEBHOOK_EVENTS, DeliveryStatus, WebhookEndpoint
 
 router = APIRouter(prefix="/ops/webhooks", tags=["ops-webhooks"])
+
+_FAILURE_STATUSES = frozenset(
+    {
+        DeliveryStatus.FAILED,
+        DeliveryStatus.DEAD,
+        DeliveryStatus.PAUSED,
+    }
+)
 
 
 class RegisterEndpointBody(BaseModel):
@@ -121,5 +129,50 @@ def resume_endpoint(endpoint_id: str, request: Request, _auth: HmacAuth) -> dict
             "endpoint_id": ep.endpoint_id,
             "paused": ep.paused,
             "consecutive_failures": ep.consecutive_failures,
+        },
+    )
+
+
+@router.get("/failures")
+def list_webhook_failures(
+    request: Request,
+    _auth: HmacAuth,
+    tenant_id: str | None = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=500),
+) -> dict:
+    """Webhook 失败回放队列：失败/死信/暂停列表（包 X）。"""
+    rt = get_ops_runtime()
+    items = rt.webhooks.list_failures(
+        tenant_id=tenant_id, statuses=_FAILURE_STATUSES, limit=limit
+    )
+    return ok_response(
+        request_id=get_request_id(request),
+        data={
+            "items": [d.as_dict() for d in items],
+            "count": len(items),
+            "statuses": sorted(s.value for s in _FAILURE_STATUSES),
+        },
+    )
+
+
+@router.post("/deliveries/{delivery_id}/replay")
+def replay_webhook_delivery(
+    delivery_id: str,
+    request: Request,
+    _auth: HmacAuth,
+) -> dict:
+    """手动重放失败投递（旁路；默认先 resume 暂停 endpoint）。"""
+    rt = get_ops_runtime()
+    try:
+        rec = rt.webhooks.replay(delivery_id, resume_endpoint=True)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    except RuntimeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    return ok_response(
+        request_id=get_request_id(request),
+        data={
+            "replayed_from": delivery_id,
+            "delivery": rec.as_dict(),
         },
     )
