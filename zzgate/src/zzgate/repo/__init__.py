@@ -1,4 +1,5 @@
 from zzgate.repo.udm_store import (
+    DEAD_LETTER_STATUSES,
     DeadLetterRecord,
     MemoryDeadLetterStore,
     MemorySyncStateStore,
@@ -8,6 +9,7 @@ from zzgate.repo.udm_store import (
 )
 
 __all__ = [
+    "DEAD_LETTER_STATUSES",
     "DeadLetterRecord",
     "MemoryDeadLetterStore",
     "MemorySyncStateStore",

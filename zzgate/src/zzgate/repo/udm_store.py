@@ -142,6 +142,9 @@ class MemorySyncStateStore:
         self.states[(record.tenant_id, record.entity)] = record
 
 
+DEAD_LETTER_STATUSES = frozenset({"open", "retried", "discarded", "resolved"})
+
+
 @dataclass
 class DeadLetterRecord:
     dlq_id: str
@@ -153,11 +156,38 @@ class DeadLetterRecord:
     error_message: str
     sync_id: str | None = None
     status: str = "open"
+    retry_count: int = 0
+    created_at: datetime = field(
+        default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None)
+    )
+    updated_at: datetime = field(
+        default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None)
+    )
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "dlq_id": self.dlq_id,
+            "tenant_id": self.tenant_id,
+            "entity": self.entity,
+            "source_ref": self.source_ref,
+            "payload": self.payload,
+            "error_code": self.error_code,
+            "error_message": self.error_message,
+            "sync_id": self.sync_id,
+            "status": self.status,
+            "retry_count": self.retry_count,
+            "created_at": self.created_at.isoformat() + "Z"
+            if self.created_at.tzinfo is None
+            else self.created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "updated_at": self.updated_at.isoformat() + "Z"
+            if self.updated_at.tzinfo is None
+            else self.updated_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
 
 
 @dataclass
 class MemoryDeadLetterStore:
-    """死信内存实现：脏数据入队，不阻塞同批。"""
+    """死信内存实现：脏数据入队，不阻塞同批；支持处理台 list/replay/resolve。"""
 
     items: list[DeadLetterRecord] = field(default_factory=list)
 
@@ -172,6 +202,7 @@ class MemoryDeadLetterStore:
         source_ref: str | None = None,
         sync_id: str | None = None,
     ) -> DeadLetterRecord:
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
         rec = DeadLetterRecord(
             dlq_id=str(uuid.uuid4()),
             tenant_id=tenant_id,
@@ -181,9 +212,38 @@ class MemoryDeadLetterStore:
             error_code=error_code,
             error_message=error_message,
             sync_id=sync_id,
+            created_at=now,
+            updated_at=now,
         )
         self.items.append(rec)
         return rec
+
+    def get(self, dlq_id: str) -> DeadLetterRecord | None:
+        for item in self.items:
+            if item.dlq_id == dlq_id:
+                return item
+        return None
+
+    def list(
+        self,
+        *,
+        tenant_id: str | None = None,
+        status: str | None = "open",
+        entity: str | None = None,
+        limit: int = 200,
+    ) -> list[DeadLetterRecord]:
+        out: list[DeadLetterRecord] = []
+        for item in sorted(self.items, key=lambda r: r.created_at, reverse=True):
+            if tenant_id and item.tenant_id != tenant_id:
+                continue
+            if status and item.status != status:
+                continue
+            if entity and item.entity != entity:
+                continue
+            out.append(item)
+            if len(out) >= max(1, limit):
+                break
+        return out
 
     def count_open(self, tenant_id: str, entity: str | None = None) -> int:
         return sum(
@@ -193,3 +253,23 @@ class MemoryDeadLetterStore:
             and i.status == "open"
             and (entity is None or i.entity == entity)
         )
+
+    def mark_resolved(self, dlq_id: str) -> DeadLetterRecord:
+        rec = self.get(dlq_id)
+        if rec is None:
+            raise KeyError(dlq_id)
+        rec.status = "resolved"
+        rec.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        return rec
+
+    def replay(self, dlq_id: str) -> DeadLetterRecord:
+        """标记 retried 并递增 retry_count；调用方负责用 payload 再入流水线。"""
+        rec = self.get(dlq_id)
+        if rec is None:
+            raise KeyError(dlq_id)
+        if rec.status == "resolved":
+            raise ValueError("cannot replay a resolved dead letter")
+        rec.retry_count += 1
+        rec.status = "retried"
+        rec.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        return rec

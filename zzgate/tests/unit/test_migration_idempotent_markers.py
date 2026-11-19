@@ -44,6 +44,13 @@ def test_audit_api_call_sql_idempotent(sql_dir: Path) -> None:
     assert "'api.call'" in core
 
 
+def test_ops_closed_loop_sql_idempotent(sql_dir: Path) -> None:
+    ddl = (sql_dir / "007_ops_closed_loop.sql").read_text(encoding="utf-8")
+    assert "DROP CONSTRAINT IF EXISTS" in ddl
+    assert "CREATE TABLE IF NOT EXISTS zz.webhook_endpoint" in ddl
+    assert "DROP POLICY IF EXISTS" in ddl
+
+
 def test_no_literal_secrets_in_examples() -> None:
     root = Path(__file__).resolve().parents[2]
     env_example = (root / "config" / ".env.example").read_text(encoding="utf-8")

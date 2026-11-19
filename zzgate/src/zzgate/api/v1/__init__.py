@@ -2,12 +2,15 @@
 
 from fastapi import APIRouter
 
+from zzgate.api.v1.audit import router as audit_router
 from zzgate.api.v1.balance import router as balance_router
 from zzgate.api.v1.data_health import router as data_health_router
+from zzgate.api.v1.dead_letters import router as dead_letters_router
 from zzgate.api.v1.finance import router as finance_router
 from zzgate.api.v1.health import router as health_router
 from zzgate.api.v1.meta import router as meta_router
 from zzgate.api.v1.movements import router as movements_router
+from zzgate.api.v1.ops_report import router as ops_report_router
 from zzgate.api.v1.orders import router as orders_router
 from zzgate.api.v1.partners import router as partners_router
 from zzgate.api.v1.products import router as products_router
@@ -15,6 +18,7 @@ from zzgate.api.v1.sale_preview import router as sale_preview_router
 from zzgate.api.v1.stock import router as stock_router
 from zzgate.api.v1.summary import router as summary_router
 from zzgate.api.v1.top_selling import router as top_selling_router
+from zzgate.api.v1.webhooks import router as webhooks_router
 
 api_v1_router = APIRouter(prefix="/api/v1")
 api_v1_router.include_router(health_router)
@@ -30,5 +34,9 @@ api_v1_router.include_router(top_selling_router)
 api_v1_router.include_router(movements_router)
 api_v1_router.include_router(sale_preview_router)
 api_v1_router.include_router(meta_router)
+api_v1_router.include_router(dead_letters_router)
+api_v1_router.include_router(audit_router)
+api_v1_router.include_router(ops_report_router)
+api_v1_router.include_router(webhooks_router)
 
 __all__ = ["api_v1_router"]
