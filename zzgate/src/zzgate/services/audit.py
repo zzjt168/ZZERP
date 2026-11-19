@@ -16,7 +16,7 @@ from threading import Lock
 from typing import Any, Iterable, Protocol
 from uuid import uuid4
 
-# 001 基线 11 类 + Sprint 3 api.call
+# 001 基线 11 类 + Sprint 3 api.call + 包 N md.change
 AUDIT_EVENT_TYPES = frozenset(
     {
         "auth.ok",
@@ -31,6 +31,7 @@ AUDIT_EVENT_TYPES = frozenset(
         "ai.alert",
         "admin.change",
         "secret.rotate",
+        "md.change",
     }
 )
 
