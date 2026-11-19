@@ -1,4 +1,4 @@
-"""HMAC-SHA256 request authentication (tech doc §6).
+"""HMAC-SHA256 request authentication (tech doc §6) + scopes / rotation（包 K）.
 
 Headers (required on protected routes):
   Api-Key / Timestamp / Nonce / Signature
@@ -26,7 +26,11 @@ from fastapi import Depends, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from zzgate.api.middleware import get_request_id
-from zzgate.api.rate_limit import RateLimitExceeded, get_rate_limiter
+from zzgate.api.rate_limit import (
+    DailyQuotaExceeded,
+    RateLimitExceeded,
+    get_rate_limiter,
+)
 from zzgate.api.responses import err_response
 from zzgate.core.credential_revoke import get_revocation_store
 from zzgate.core.demo_credentials import (
@@ -36,6 +40,8 @@ from zzgate.core.demo_credentials import (
     lookup_demo_credential,
     resolve_demo_credentials,
 )
+from zzgate.core.key_rotation import get_rotation_store, lookup_rotation_credential
+from zzgate.core.scopes import SCOPE_DENIED_CODE, has_scope, required_scope_for_request
 from zzgate.core.tenant_context import set_tenant_id
 from zzgate.services.tenant_provision import lookup_provisioned_credential
 
@@ -66,6 +72,8 @@ class AuthPrincipal:
     api_key: str
     tenant_id: UUID
     tenant_code: str = "demo-tenant"
+    scopes: frozenset[str] = frozenset({"*"})
+    role: str = "full"
 
 
 class AuthError(Exception):
@@ -148,6 +156,14 @@ def _path_with_query(request: Request) -> str:
     return path
 
 
+def _lookup_credential(api_key: str):
+    return (
+        lookup_demo_credential(api_key)
+        or lookup_provisioned_credential(api_key)
+        or lookup_rotation_credential(api_key)
+    )
+
+
 async def authenticate_request(
     request: Request,
     *,
@@ -160,12 +176,15 @@ async def authenticate_request(
     if not api_key or not timestamp or not nonce or not signature:
         raise AuthError(1001, "missing Api-Key/Timestamp/Nonce/Signature", http_status=401)
 
-    cred = lookup_demo_credential(api_key) or lookup_provisioned_credential(api_key)
+    cred = _lookup_credential(api_key)
     if cred is None:
         raise AuthError(1002, "unknown Api-Key", http_status=401)
 
     if get_revocation_store().is_revoked(api_key):
         raise AuthError(1007, "Api-Key revoked", http_status=401)
+
+    if get_rotation_store().is_retired(api_key):
+        raise AuthError(1009, "Api-Key retired after rotation", http_status=401)
 
     try:
         ts = int(timestamp)
@@ -187,14 +206,27 @@ async def authenticate_request(
     if not verify_signature(secret=cred.api_secret, canonical=canonical, signature=signature):
         raise AuthError(1006, "invalid Signature", http_status=401)
 
+    # Scope gate（包 K）：按资源收窄密钥能力
+    required = required_scope_for_request(request.method, request.url.path)
+    scopes = getattr(cred, "scopes", frozenset({"*"})) or frozenset({"*"})
+    role = getattr(cred, "role", "full") or "full"
+    if required and not has_scope(scopes, required):
+        raise AuthError(
+            SCOPE_DENIED_CODE,
+            f"scope denied: need {required}",
+            http_status=403,
+        )
+
     remember_nonce(f"{api_key}:{nonce}")
-    # Per-tenant rate limit after signature OK (default 600/min).
+    # Per-tenant rate limit + daily quota after signature OK
     get_rate_limiter().check(str(cred.tenant_id))
     set_tenant_id(cred.tenant_id)
     return AuthPrincipal(
         api_key=api_key,
         tenant_id=cred.tenant_id,
         tenant_code=cred.tenant_code,
+        scopes=frozenset(scopes),
+        role=role,
     )
 
 
@@ -224,12 +256,27 @@ async def require_hmac(
                 data={"limit_per_minute": exc.limit_per_minute},
             ),
         ) from exc
+    except DailyQuotaExceeded as exc:
+        rid = get_request_id(request)
+        raise HTTPException(
+            status_code=exc.http_status,
+            detail=err_response(
+                request_id=rid,
+                code=exc.code,
+                message=exc.message,
+                data={"daily_quota": exc.daily_quota},
+            ),
+        ) from exc
     except AuthError as exc:
         rid = get_request_id(request)
         # Raise HTTPException with JSON body matching unified envelope.
         raise HTTPException(
             status_code=exc.http_status,
-            detail=err_response(request_id=rid, code=exc.code, message=exc.message),
+            detail=err_response(
+                request_id=rid,
+                code=exc.code,
+                message=exc.message,
+            ),
         ) from exc
 
 

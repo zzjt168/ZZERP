@@ -112,6 +112,7 @@ from zzgate.services.ops_report import (
     build_daily_report,
     write_report,
 )
+from zzgate.services.quota_board import build_quota_board
 from zzgate.services.openapi_export import build_openapi_dict, export_openapi_json
 from zzgate.services.readonly_data import ReadonlyStore, get_store
 from zzgate.services.soft_delete import (
@@ -230,6 +231,7 @@ __all__ = [
     "build_m0_checklist_report",
     "build_metric_schema",
     "build_openapi_dict",
+    "build_quota_board",
     "build_sync_failure_ticket",
     "build_sync_reconcile_report",
     "build_sync_status_board",

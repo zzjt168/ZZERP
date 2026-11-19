@@ -26,6 +26,20 @@ from zzgate.core.credential_revoke import (
     get_revocation_store,
     reset_revocation_store,
 )
+from zzgate.core.key_rotation import (
+    DEFAULT_GRACE_HOURS,
+    KeyRotationStore,
+    get_rotation_store,
+    reset_rotation_store,
+)
+from zzgate.core.scopes import (
+    ALL_SCOPES,
+    READ_SCOPES,
+    ROLE_PRESETS,
+    has_scope,
+    role_scopes,
+    scopes_catalog,
+)
 from zzgate.core.tenant_context import get_tenant_id, set_tenant_id
 
 __all__ = [
@@ -53,4 +67,14 @@ __all__ = [
     "CredentialRevocationStore",
     "get_revocation_store",
     "reset_revocation_store",
+    "DEFAULT_GRACE_HOURS",
+    "KeyRotationStore",
+    "get_rotation_store",
+    "reset_rotation_store",
+    "ALL_SCOPES",
+    "READ_SCOPES",
+    "ROLE_PRESETS",
+    "has_scope",
+    "role_scopes",
+    "scopes_catalog",
 ]

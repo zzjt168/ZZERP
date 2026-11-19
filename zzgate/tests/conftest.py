@@ -52,6 +52,19 @@ def _reset_package_h_runtime() -> None:
     reset_metrics_registry()
 
 
+@pytest.fixture(autouse=True)
+def _reset_package_k_runtime() -> None:
+    """包 K：密钥轮换 / 限流计数隔离。"""
+    from zzgate.api.rate_limit import reset_rate_limiter
+    from zzgate.core.key_rotation import reset_rotation_store
+
+    reset_rotation_store()
+    reset_rate_limiter()
+    yield
+    reset_rotation_store()
+    reset_rate_limiter()
+
+
 @pytest.fixture(scope="session")
 def sql_dir() -> Path:
     return SQL_DIR

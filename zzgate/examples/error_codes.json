@@ -71,6 +71,22 @@
       "category": "auth"
     },
     {
+      "code": 1008,
+      "name": "AUTH_SCOPE_DENIED",
+      "http_status": 403,
+      "zh": "Api-Key 缺少所需资源作用域（scopes）",
+      "en": "scope denied",
+      "category": "auth"
+    },
+    {
+      "code": 1009,
+      "name": "AUTH_KEY_RETIRED",
+      "http_status": 401,
+      "zh": "Api-Key 已在轮换窗口结束后退役",
+      "en": "Api-Key retired after rotation",
+      "category": "auth"
+    },
+    {
       "code": 40000,
       "name": "BAD_REQUEST",
       "http_status": 400,
@@ -156,6 +172,14 @@
       "http_status": 429,
       "zh": "请求过于频繁，已限流",
       "en": "rate limited",
+      "category": "throttle"
+    },
+    {
+      "code": 42901,
+      "name": "DAILY_QUOTA_EXCEEDED",
+      "http_status": 429,
+      "zh": "租户日调用配额已用尽",
+      "en": "daily quota exceeded",
       "category": "throttle"
     },
     {
