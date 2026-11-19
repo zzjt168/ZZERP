@@ -7,6 +7,7 @@ from zzgate.api.v1.ar_daycut import router as ar_daycut_router
 from zzgate.api.v1.audit import router as audit_router
 from zzgate.api.v1.balance import router as balance_router
 from zzgate.api.v1.biz_daily import router as biz_daily_router
+from zzgate.api.v1.connectivity_diag import router as connectivity_diag_router
 from zzgate.api.v1.credentials import router as credentials_router
 from zzgate.api.v1.data_health import router as data_health_router
 from zzgate.api.v1.dead_letters import router as dead_letters_router
@@ -23,6 +24,7 @@ from zzgate.api.v1.orders import router as orders_router
 from zzgate.api.v1.partners import router as partners_router
 from zzgate.api.v1.products import router as products_router
 from zzgate.api.v1.quota import router as quota_router
+from zzgate.api.v1.readonly_cache import router as readonly_cache_router
 from zzgate.api.v1.request_logs import router as request_logs_router
 from zzgate.api.v1.sale_preview import router as sale_preview_router
 from zzgate.api.v1.schema_diff import router as schema_diff_router
@@ -30,6 +32,7 @@ from zzgate.api.v1.scopes import router as scopes_router
 from zzgate.api.v1.stock import router as stock_router
 from zzgate.api.v1.stock_low import router as stock_low_router
 from zzgate.api.v1.summary import router as summary_router
+from zzgate.api.v1.sync_calendar import router as sync_calendar_router
 from zzgate.api.v1.sync_failure_ticket import router as sync_failure_ticket_router
 from zzgate.api.v1.sync_ops import router as sync_ops_router
 from zzgate.api.v1.sync_status import router as sync_status_router
@@ -72,5 +75,8 @@ api_v1_router.include_router(mapping_wizard_router)
 api_v1_router.include_router(m0_checklist_router)
 api_v1_router.include_router(tenants_router)
 api_v1_router.include_router(sync_ops_router)
+api_v1_router.include_router(sync_calendar_router)
+api_v1_router.include_router(readonly_cache_router)
+api_v1_router.include_router(connectivity_diag_router)
 
 __all__ = ["api_v1_router"]

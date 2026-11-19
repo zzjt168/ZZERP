@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）+ **必做包 J 对账与日切**（昨日单据核对 / 应收日切 / 水位健康分）+ **必做包 K 权限与配额**（只读 scopes / 配额看板 / 密钥双轨轮换）+ **必做包 L 可观测与交付**（请求日志导出 / 死信摘要工单 / schema diff / 演示剧本）。
+当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）+ **必做包 J 对账与日切**（昨日单据核对 / 应收日切 / 水位健康分）+ **必做包 K 权限与配额**（只读 scopes / 配额看板 / 密钥双轨轮换）+ **必做包 L 可观测与交付**（请求日志导出 / 死信摘要工单 / schema diff / 演示剧本）+ **必做包 M 客户现场可用性**（降级只读缓存 / 同步窗口日历 / 连通性诊断）。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6–§9：API、安全、部署）。
 
@@ -520,6 +520,35 @@ python scripts/demo_playbook.py --out-pack examples/demo_tenant_pack.json --form
 
 HMAC：`GET /api/v1/ops/request-logs?request_id=`、`POST …/export`、`GET /api/v1/ops/sync-failure-ticket`、`POST /api/v1/meta/schema/diff`（body=旧 schema JSON）。
 
+## 必做包 M · 客户现场可用性
+
+现场断网/源端超时仍可只读；17:30 同步可查计划与跳过原因；到客户机一键体检。旁路只读；无真实密钥。
+
+| 能力 | 入口 |
+|------|------|
+| 断网/超时降级只读缓存 | `zzgate.services.readonly_cache`；最近成功快照 + `stale`/`expired`；`POST /api/v1/ops/readonly-cache/fetch`；CLI `readonly-cache` |
+| 同步窗口日历（17:30） | `zzgate.services.sync_window_calendar`；计划/实际/跳过原因；`GET /api/v1/ops/sync/calendar`；CLI `sync-calendar` |
+| 客户侧连通性诊断 | DSN（不回显）/ HMAC / 映射 / 水位；`GET /api/v1/ops/connectivity-diag`；CLI `field-diagnose` |
+
+```bash
+# 降级缓存：灌快照 → 模拟源端超时仍返回（带 stale/expired）
+python -m zzgate readonly-cache put --resource products
+python -m zzgate readonly-cache fetch --simulate timeout
+python scripts/readonly_cache_demo.py fetch --simulate offline
+
+# 同步窗口日历（默认 cron 30 17 * * * · Asia/Shanghai）
+python -m zzgate sync-calendar --from 2026-11-17 --to 2026-11-19 --format markdown
+python -m zzgate sync-calendar --from 2026-11-18 --seed-skip sync.disabled
+python scripts/sync_window_calendar.py --from 2026-11-19 --format json
+
+# 现场一键体检（永不打印 DSN/密钥明文）
+python -m zzgate field-diagnose --format text
+python -m zzgate field-diagnose --lag-seconds 30 --gap-count 0 --format markdown
+python scripts/field_diagnose.py --format json
+```
+
+HMAC：`GET|POST /api/v1/ops/readonly-cache/*`、`GET /api/v1/ops/sync/calendar`、`POST …/skip`、`GET|POST /api/v1/ops/connectivity-diag`。
+
 ### 数据健康报告 / 演示样例包（必做包 C）
 
 ```bash
@@ -569,6 +598,7 @@ cd zzgate && pytest -q
 - 对账与日切（包 J）：`pytest -q tests/unit/test_package_j_daycut.py`
 - 权限与配额（包 K）：`pytest -q tests/unit/test_package_k_auth.py`
 - 可观测与交付（包 L）：`pytest -q tests/unit/test_package_l_observe.py`
+- 客户现场可用性（包 M）：`pytest -q tests/unit/test_package_m_field.py`
 - 安全：`pytest -q tests/security/`（跨租户越权 + SQL 护栏）
 
 ## 下次加接口改哪些文件（维护地图）
@@ -592,13 +622,16 @@ cd zzgate && pytest -q
 17. `src/zzgate/services/request_log.py` / `api/v1/request_logs.py` — 结构化请求日志；中间件写入（包 L）
 18. `src/zzgate/services/sync_failure_ticket.py` — 死信聚合工单 Markdown（包 L）
 19. `src/zzgate/services/demo_playbook.py` — 客户演示固定 5 步 CLI（包 L）
-20. `examples/api_readonly_fixture.json` — 脱敏样例数据
-21. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录（含 1008/1009/42901）
-22. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
-23. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
-24. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
-25. `tests/security/` — 跨租户 / 注入 / 护栏用例
-26. `README.md` — curl / 签名示例补一行
+20. `src/zzgate/services/readonly_cache.py` / `api/v1/readonly_cache.py` — 断网/超时降级只读缓存（包 M）
+21. `src/zzgate/services/sync_window_calendar.py` / `api/v1/sync_calendar.py` — 17:30 同步窗口日历（包 M）
+22. `src/zzgate/services/connectivity_diag.py` / `api/v1/connectivity_diag.py` — 现场 DSN/HMAC/映射/水位体检（包 M）
+23. `examples/api_readonly_fixture.json` — 脱敏样例数据
+24. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录（含 1008/1009/42901）
+25. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
+26. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
+27. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
+28. `tests/security/` — 跨租户 / 注入 / 护栏用例
+29. `README.md` — curl / 签名示例补一行
 
 ## 安全注意
 
