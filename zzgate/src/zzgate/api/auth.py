@@ -26,6 +26,7 @@ from fastapi import Depends, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from zzgate.api.middleware import get_request_id
+from zzgate.api.rate_limit import RateLimitExceeded, get_rate_limiter
 from zzgate.api.responses import err_response
 from zzgate.core.demo_credentials import (
     DEMO_API_KEY,
@@ -181,6 +182,8 @@ async def authenticate_request(
         raise AuthError(1006, "invalid Signature", http_status=401)
 
     remember_nonce(f"{api_key}:{nonce}")
+    # Per-tenant rate limit after signature OK (default 600/min).
+    get_rate_limiter().check(str(demo_tenant))
     set_tenant_id(demo_tenant)
     return AuthPrincipal(api_key=api_key, tenant_id=demo_tenant)
 
@@ -200,6 +203,17 @@ async def require_hmac(
             nonce=nonce,
             signature=signature,
         )
+    except RateLimitExceeded as exc:
+        rid = get_request_id(request)
+        raise HTTPException(
+            status_code=exc.http_status,
+            detail=err_response(
+                request_id=rid,
+                code=exc.code,
+                message=exc.message,
+                data={"limit_per_minute": exc.limit_per_minute},
+            ),
+        ) from exc
     except AuthError as exc:
         rid = get_request_id(request)
         # Raise HTTPException with JSON body matching unified envelope.

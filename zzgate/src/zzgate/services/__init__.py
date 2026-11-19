@@ -1,4 +1,4 @@
-"""Domain services (health, sync, cleanse, ar aging, …)."""
+"""Domain services (health, sync, cleanse, ar aging, audit, …)."""
 
 from zzgate.services.ar_aging import (
     PartnerArBalance,
@@ -7,6 +7,7 @@ from zzgate.services.ar_aging import (
     load_ar_fixture,
     mask_phone,
 )
+from zzgate.services.audit import AuditEvent, MemoryAuditSink, emit_api_call
 from zzgate.services.cleanse import (
     CleanseReject,
     QualityCounters,
@@ -19,11 +20,13 @@ from zzgate.services.readonly_data import ReadonlyStore, get_store
 from zzgate.services.sync_pipeline import SyncBatchResult, SyncPipeline
 
 __all__ = [
+    "AuditEvent",
     "METRIC_SCHEMA_VERSION",
+    "MemoryAuditSink",
     "ReadonlyStore",
     "build_metric_schema",
+    "emit_api_call",
     "get_store",
-
     "CleanseReject",
     "PartnerArBalance",
     "QualityCounters",

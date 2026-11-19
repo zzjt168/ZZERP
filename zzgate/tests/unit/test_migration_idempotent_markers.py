@@ -36,6 +36,14 @@ def test_ai_views_sql_replaceable(sql_dir: Path) -> None:
     assert "CREATE OR REPLACE FUNCTION zz.mask_phone" in ddl
 
 
+def test_audit_api_call_sql_idempotent(sql_dir: Path) -> None:
+    ddl = (sql_dir / "006_audit_api_call.sql").read_text(encoding="utf-8")
+    assert "DROP CONSTRAINT IF EXISTS audit_log_event_type_check" in ddl
+    assert "'api.call'" in ddl
+    core = (sql_dir / "001_schema_and_tables.sql").read_text(encoding="utf-8")
+    assert "'api.call'" in core
+
+
 def test_no_literal_secrets_in_examples() -> None:
     root = Path(__file__).resolve().parents[2]
     env_example = (root / "config" / ".env.example").read_text(encoding="utf-8")

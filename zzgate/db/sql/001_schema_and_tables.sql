@@ -247,8 +247,9 @@ CREATE TABLE IF NOT EXISTS zz.audit_log (
     audit_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id       UUID,
     event_type      TEXT NOT NULL
+                    CONSTRAINT audit_log_event_type_check
                     CHECK (event_type IN (
-                        'auth.ok', 'auth.fail', 'api.access', 'api.deny',
+                        'auth.ok', 'auth.fail', 'api.access', 'api.deny', 'api.call',
                         'sync.start', 'sync.end', 'sync.fail',
                         'ai.query', 'ai.alert', 'admin.change', 'secret.rotate'
                     )),

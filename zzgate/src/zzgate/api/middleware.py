@@ -1,15 +1,92 @@
-"""Request-scoped middleware (request_id)."""
+"""Request-scoped middleware: request_id, api.call audit, Idempotency-Key skeleton.
+
+HMAC lives in ``zzgate.api.auth`` (Depends) — do not re-implement here.
+"""
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import Callable
+from typing import Any
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
+
+from zzgate.api.idempotency import IDEMPOTENCY_HEADER, IdempotencyStore
+from zzgate.core.tenant_context import get_tenant_id
+from zzgate.services.audit import emit_api_call, get_audit_sink
 
 REQUEST_ID_HEADER = "X-Request-ID"
+
+PUBLIC_PATH_PREFIXES = (
+    "/api/v1/health",
+    "/docs",
+    "/redoc",
+    "/openapi.json",
+)
+
+
+def get_request_id(request: Request) -> str:
+    rid = getattr(request.state, "request_id", None)
+    if rid:
+        return str(rid)
+    return str(uuid.uuid4())
+
+
+def _is_public(path: str) -> bool:
+    return any(path == p or path.startswith(p + "/") for p in PUBLIC_PATH_PREFIXES) or path in {
+        "/docs",
+        "/redoc",
+        "/openapi.json",
+    }
+
+
+async def _materialize_response(response: Response) -> tuple[Response, bytes]:
+    """BaseHTTPMiddleware wraps downstream as streaming — buffer for audit/idempotency."""
+    raw = getattr(response, "body", None)
+    if isinstance(raw, (bytes, bytearray)):
+        return response, bytes(raw)
+    chunks: list[bytes] = []
+    iterator = getattr(response, "body_iterator", None)
+    if iterator is not None:
+        async for chunk in iterator:
+            if isinstance(chunk, bytes):
+                chunks.append(chunk)
+            elif isinstance(chunk, bytearray):
+                chunks.append(bytes(chunk))
+            elif isinstance(chunk, str):
+                chunks.append(chunk.encode("utf-8"))
+            elif chunk is not None:
+                chunks.append(bytes(chunk))
+    body = b"".join(chunks)
+    rebuilt = Response(
+        content=body,
+        status_code=response.status_code,
+        headers=dict(response.headers),
+        media_type=getattr(response, "media_type", None),
+        background=getattr(response, "background", None),
+    )
+    return rebuilt, body
+
+
+def _envelope_dict(body: bytes) -> dict[str, Any] | None:
+    try:
+        payload = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError):
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def _envelope_code(body: bytes) -> int:
+    payload = _envelope_dict(body)
+    if payload is None or "code" not in payload:
+        return 0
+    try:
+        return int(payload["code"])
+    except (TypeError, ValueError):
+        return 0
 
 
 class RequestIdMiddleware(BaseHTTPMiddleware):
@@ -23,8 +100,76 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
         return response
 
 
-def get_request_id(request: Request) -> str:
-    rid = getattr(request.state, "request_id", None)
-    if rid:
-        return str(rid)
-    return str(uuid.uuid4())
+class AuditIdempotencyMiddleware(BaseHTTPMiddleware):
+    """Emit ``api.call`` audit; cache write responses by Idempotency-Key (skeleton)."""
+
+    def __init__(
+        self,
+        app: Any,
+        *,
+        idempotency_store: IdempotencyStore | None = None,
+    ) -> None:
+        super().__init__(app)
+        self.idempotency_store = idempotency_store or IdempotencyStore()
+
+    async def dispatch(self, request: Request, call_next: Callable) -> Response:
+        rid = get_request_id(request)
+        path = request.url.path
+        method = request.method.upper()
+
+        if not path.startswith("/api/v1") or _is_public(path):
+            return await call_next(request)
+
+        api_key = (request.headers.get("Api-Key") or request.headers.get("api-key") or "").strip()
+        idem = (request.headers.get(IDEMPOTENCY_HEADER) or "").strip()
+        tenant_hint = api_key or "anonymous"
+
+        if method in {"POST", "PUT", "PATCH", "DELETE"} and idem:
+            cached = self.idempotency_store.get(tenant_hint, idem)
+            if cached is not None:
+                emit_api_call(
+                    tenant_id=None,
+                    actor=api_key or None,
+                    request_id=rid,
+                    method=method,
+                    path=path,
+                    status_code=cached.status_code,
+                    code=int(cached.body.get("code", 0)),
+                    sink=get_audit_sink(),
+                )
+                return JSONResponse(
+                    content=cached.body,
+                    status_code=cached.status_code,
+                    headers={REQUEST_ID_HEADER: rid},
+                )
+            request.state.idempotency_key = idem
+            request.state.idempotency_tenant_hint = tenant_hint
+
+        response = await call_next(request)
+        response, raw_body = await _materialize_response(response)
+
+        idem_key = getattr(request.state, "idempotency_key", None)
+        hint = getattr(request.state, "idempotency_tenant_hint", tenant_hint)
+        if idem_key and method in {"POST", "PUT", "PATCH", "DELETE"}:
+            payload = _envelope_dict(raw_body)
+            if payload is not None:
+                self.idempotency_store.put(
+                    hint,
+                    idem_key,
+                    status_code=response.status_code,
+                    body=payload,
+                )
+
+        tenant = get_tenant_id()
+        emit_api_call(
+            tenant_id=str(tenant) if tenant else None,
+            actor=api_key or None,
+            request_id=rid,
+            method=method,
+            path=path,
+            status_code=response.status_code,
+            code=_envelope_code(raw_body),
+            sink=get_audit_sink(),
+        )
+        response.headers[REQUEST_ID_HEADER] = rid
+        return response

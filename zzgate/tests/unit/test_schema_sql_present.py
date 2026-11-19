@@ -10,6 +10,7 @@ REQUIRED_SQL = (
     "003_zz_readonly_role.sql",
     "004_sync_state.sql",
     "005_ai_views.sql",
+    "006_audit_api_call.sql",
 )
 
 REQUIRED_TABLES = (
@@ -83,6 +84,7 @@ def test_migration_revision_exists() -> None:
     assert files, "expected alembic revision for core schema+RLS"
     assert list(versions.glob("*sync_state.py")), "expected alembic revision for sync_state"
     assert list(versions.glob("*ai_views.py")), "expected alembic revision for AI views"
+    assert list(versions.glob("*audit_api_call.py")), "expected alembic revision for api.call"
 
 
 def test_package_layout() -> None:
