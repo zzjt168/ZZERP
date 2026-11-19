@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步**（Asia/Shanghai / launchd）。
+当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（小程序订单客户端 / 催收清单 / 多仓库存汇总）。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6–§9：API、安全、部署）。
 
@@ -17,7 +17,8 @@ zzgate/
   scripts/                # seed_demo_tenant / data_health_report
   src/zzgate/             # 包
     api/                  # FastAPI create_app + /api/v1 + HMAC
-    services/             # health / data_health / demo_tenant / webhook / audit / ops_report / …
+    clients/              # 小程序/外部 HMAC 客户端（orders 列表+详情）
+    services/             # health / data_health / ar_collection / stock_summary / …
     tasks/                # APScheduler 同步调度
     core/                 # 配置 / 密钥 / 演示凭证 / 租户上下文
   tests/{unit,security}/
@@ -215,6 +216,66 @@ PY
 
 统一响应：`{ code, message, request_id, data }`。金额单位：分。
 
+## 必做包 D · 对外可卖查询
+
+### 小程序订单查询对接包
+
+封装：`zzgate.clients.OrdersClient`（HMAC 签名 + `list_orders` / `get_order`）。
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/v1/orders` | 列表（`doc_type` / `partner_code` / `status` / `limit`） |
+| GET | `/api/v1/orders/{doc_ref}` | 详情（`doc_no` 或 `doc_id`） |
+
+```bash
+# 签名调用示例（占位 demo_*_not_real，无真实密钥）
+python - <<'PY'
+from zzgate.clients import OrdersClient, HmacSigner, build_path_with_query
+
+# 仅演示签名头如何拼（不起服也可看）
+signer = HmacSigner("demo_api_key_not_real", "demo_hmac_secret_not_real")
+path = build_path_with_query("/api/v1/orders", {"partner_code": "C-001", "limit": 10})
+print(path)
+print(signer.headers("GET", path))
+
+# 起服后：列表 + 详情
+# with OrdersClient("http://127.0.0.1:8000") as c:
+#     items = c.list_items(partner_code="C-001", limit=10)
+#     print(c.get_order_data(items[0]["doc_no"]))
+PY
+```
+
+也可：`python examples/miniprogram_orders_example.py`（默认连 `127.0.0.1:8000`）。
+
+### 应收催收清单 API
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/v1/ar/collection` | 按逾期 / 账龄桶筛选催收清单 |
+
+查询参数：`overdue_only`、`aging_bucket`（`b0_30`/`b31_60`/`b61_90`/`b90_plus`）、`min_overdue_fen`、`min_closing_fen`、`partner_code`、`as_of`、`overdue_after_days`、`limit`。
+
+口径复用 Sprint 2.6 账龄（出库日起算；演示数据 `examples/ar_aging_fixture.json`）。
+
+```bash
+# 需 HMAC；示例：仅逾期 + 31–60 天桶
+# GET /api/v1/ar/collection?overdue_only=true
+# GET /api/v1/ar/collection?aging_bucket=b31_60
+```
+
+### 多仓库存汇总查询
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/v1/stock/summary` | 按 SKU 跨仓合计 on-hand / available / reserved |
+
+可选：`sku_code`、重复 `warehouse_code` 限定仓库。fixture 含 `WH-MAIN` + `WH-EAST`。
+
+```bash
+# GET /api/v1/stock/summary
+# GET /api/v1/stock/summary?sku_code=SKU-1001&warehouse_code=WH-EAST
+```
+
 
 ## 必做包 B · 运维闭环
 
@@ -275,6 +336,7 @@ cd zzgate && pytest -q
 - 核心 API / HMAC：`pytest -q tests/unit/test_core_apis.py tests/unit/test_auth_hmac.py`
 - 限流 / 幂等 / 审计：`pytest -q tests/unit/test_gateway_extras.py`
 - 运维闭环：`pytest -q tests/unit/test_webhook.py tests/unit/test_dead_letters_api.py tests/unit/test_audit.py tests/unit/test_ops_report.py`
+- 必做包 D：`pytest -q tests/unit/test_package_d_queries.py`
 - 安全：`pytest -q tests/security/`（跨租户越权 + SQL 护栏）
 
 ## 下次加接口改哪些文件（维护地图）
@@ -282,12 +344,13 @@ cd zzgate && pytest -q
 1. `src/zzgate/api/v1/<name>.py` — 新路由（请求/响应用 `ok_response`；业务接口加 `HmacAuth`）
 2. `src/zzgate/api/v1/__init__.py` — `include_router`
 3. `src/zzgate/api/deps.py` — 运维闭环进程内依赖（死信/审计/Webhook/日报）
-3. `src/zzgate/services/<name>.py` 或 `readonly_data.py` — 业务逻辑 / fixture 视图
-4. `src/zzgate/services/metric_schema.py` — 口径变更时 **bump `METRIC_SCHEMA_VERSION`** 并更新 `ENDPOINTS`
-5. `examples/api_readonly_fixture.json` — 脱敏样例数据
-6. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
-7. `tests/security/` — 跨租户 / 注入 / 护栏用例
-8. `README.md` — curl / 签名示例补一行
+4. `src/zzgate/services/<name>.py` 或 `readonly_data.py` — 业务逻辑 / fixture 视图
+5. `src/zzgate/clients/` — 小程序/外部 HMAC 客户端封装（可选）
+6. `src/zzgate/services/metric_schema.py` — 口径变更时 **bump `METRIC_SCHEMA_VERSION`** 并更新 `ENDPOINTS`
+7. `examples/api_readonly_fixture.json` — 脱敏样例数据
+8. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
+9. `tests/security/` — 跨租户 / 注入 / 护栏用例
+10. `README.md` — curl / 签名示例补一行
 
 ## 安全注意
 

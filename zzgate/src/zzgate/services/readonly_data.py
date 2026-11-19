@@ -120,11 +120,26 @@ class ReadonlyStore:
             rows = [r for r in rows if r.get("warehouse_code") == warehouse_code]
         return rows
 
+    def stock_summary(
+        self,
+        *,
+        sku_code: str | None = None,
+        warehouse_codes: list[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        from zzgate.services.stock_summary import summarize_stock_by_sku
+
+        return summarize_stock_by_sku(
+            self.stock(),
+            sku_code=sku_code,
+            warehouse_codes=warehouse_codes,
+        )
+
     def orders(
         self,
         *,
         doc_type: str | None = None,
         partner_code: str | None = None,
+        status: str | None = None,
         limit: int = 100,
     ) -> list[dict[str, Any]]:
         rows = deepcopy(self._data.get("orders") or [])
@@ -132,7 +147,19 @@ class ReadonlyStore:
             rows = [r for r in rows if r.get("doc_type") == doc_type]
         if partner_code:
             rows = [r for r in rows if r.get("partner_code") == partner_code]
+        if status:
+            rows = [r for r in rows if r.get("status") == status]
         return rows[: max(1, min(limit, 500))]
+
+    def order_by_ref(self, doc_ref: str) -> dict[str, Any] | None:
+        """Lookup order by doc_no or doc_id (exact match)."""
+        needle = str(doc_ref or "").strip()
+        if not needle:
+            return None
+        for row in deepcopy(self._data.get("orders") or []):
+            if str(row.get("doc_no") or "") == needle or str(row.get("doc_id") or "") == needle:
+                return row
+        return None
 
     def balances(
         self,
