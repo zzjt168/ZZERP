@@ -60,6 +60,10 @@ memory/*.local.md
 docs/MARATHON_*.log
 *.log
 
+# ZZGate local one-click runtime
+zzgate/.zzgate_api.pid
+zzgate/.zzgate_api.log
+
 # Android local SDK path
 mobile/**/local.properties
 

@@ -1,0 +1,157 @@
+{
+  "tenant_id": "00000000-0000-4000-8000-000000000001",
+  "tenant_code": "demo-tenant",
+  "tenant_name": "演示商户（虚构）",
+  "products": [
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "sku_code": "DEMO-SKU-001",
+      "name": "演示螺丝 M6",
+      "barcode": "690000099001",
+      "uom": "pcs",
+      "unit_cost_fen": 80,
+      "list_price_fen": 150
+    },
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "sku_code": "DEMO-SKU-002",
+      "name": "演示垫片",
+      "barcode": "690000099002",
+      "uom": "pcs",
+      "unit_cost_fen": 20,
+      "list_price_fen": 50
+    },
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "sku_code": "DEMO-SKU-003",
+      "name": "演示扳手",
+      "barcode": "690000099003",
+      "uom": "pcs",
+      "unit_cost_fen": 1200,
+      "list_price_fen": 2800
+    },
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "sku_code": "DEMO-SKU-BAD",
+      "name": "",
+      "uom": "pcs",
+      "unit_cost_fen": 0,
+      "list_price_fen": 0
+    }
+  ],
+  "partners": [
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "partner_code": "C-DEMO-01",
+      "name": "演示客户甲",
+      "partner_role": "customer",
+      "phone_masked": "138****8000"
+    },
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "partner_code": "S-DEMO-01",
+      "name": "演示供应商乙",
+      "partner_role": "supplier",
+      "phone_masked": "139****9000"
+    }
+  ],
+  "docs": [
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "doc_no": "SO-DEMO-20261101",
+      "doc_type": "sale_out",
+      "biz_date": "2026-11-01",
+      "partner_code": "C-DEMO-01",
+      "total_amount_fen": 15000,
+      "status": "posted"
+    },
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "doc_no": "PO-DEMO-20261102",
+      "doc_type": "purchase_in",
+      "biz_date": "2026-11-02",
+      "partner_code": "S-DEMO-01",
+      "total_amount_fen": 8000,
+      "status": "posted"
+    },
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "doc_no": "SO-DEMO-ORPHAN",
+      "doc_type": "sale_out",
+      "biz_date": "2026-11-03",
+      "partner_code": "C-DEMO-01",
+      "total_amount_fen": 100,
+      "status": "posted"
+    }
+  ],
+  "lines": [
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "doc_no": "SO-DEMO-20261101",
+      "line_no": 1,
+      "sku_code": "DEMO-SKU-001",
+      "qty": 100,
+      "amount_fen": 15000
+    },
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "doc_no": "PO-DEMO-20261102",
+      "line_no": 1,
+      "sku_code": "DEMO-SKU-002",
+      "qty": 200,
+      "amount_fen": 8000
+    }
+  ],
+  "stock": [
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "sku_code": "DEMO-SKU-001",
+      "warehouse_code": "WH-DEMO",
+      "qty": 42,
+      "qty_on_hand": 42
+    },
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "sku_code": "DEMO-SKU-002",
+      "warehouse_code": "WH-DEMO",
+      "qty": 200,
+      "qty_on_hand": 200
+    },
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "sku_code": "DEMO-SKU-003",
+      "warehouse_code": "WH-DEMO",
+      "qty": 15,
+      "qty_on_hand": 15
+    },
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "sku_code": "DEMO-SKU-NEG",
+      "warehouse_code": "WH-DEMO",
+      "qty": -3,
+      "qty_on_hand": -3
+    }
+  ],
+  "dead_letters": [
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "entity": "doc_header",
+      "source_ref": "RAW-DEMO-BAD-DATE",
+      "error_code": "bad_date",
+      "error_message": "unparseable biz_date",
+      "status": "open"
+    }
+  ],
+  "quality": {
+    "rows_in": 12,
+    "rows_ok": 9,
+    "rows_cleaned": 1,
+    "rows_rejected": 1,
+    "rows_duplicate": 1
+  },
+  "meta": {
+    "fictional": true,
+    "generated_at": "2026-11-19T14:53:49Z",
+    "warning": "demo data only — no real customer PII"
+  }
+}

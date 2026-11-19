@@ -32,6 +32,7 @@ from zzgate.core.demo_credentials import (
     DEMO_API_KEY,
     DEMO_API_SECRET,
     DEMO_TENANT_ID,
+    lookup_demo_credential,
     resolve_demo_credentials,
 )
 from zzgate.core.tenant_context import set_tenant_id
@@ -157,8 +158,8 @@ async def authenticate_request(
     if not api_key or not timestamp or not nonce or not signature:
         raise AuthError(1001, "missing Api-Key/Timestamp/Nonce/Signature", http_status=401)
 
-    demo_key, demo_secret, demo_tenant = demo_credentials()
-    if api_key != demo_key:
+    cred = lookup_demo_credential(api_key)
+    if cred is None:
         raise AuthError(1002, "unknown Api-Key", http_status=401)
 
     try:
@@ -178,14 +179,18 @@ async def authenticate_request(
         path_with_query=_path_with_query(request),
         body=body,
     )
-    if not verify_signature(secret=demo_secret, canonical=canonical, signature=signature):
+    if not verify_signature(secret=cred.api_secret, canonical=canonical, signature=signature):
         raise AuthError(1006, "invalid Signature", http_status=401)
 
     remember_nonce(f"{api_key}:{nonce}")
     # Per-tenant rate limit after signature OK (default 600/min).
-    get_rate_limiter().check(str(demo_tenant))
-    set_tenant_id(demo_tenant)
-    return AuthPrincipal(api_key=api_key, tenant_id=demo_tenant)
+    get_rate_limiter().check(str(cred.tenant_id))
+    set_tenant_id(cred.tenant_id)
+    return AuthPrincipal(
+        api_key=api_key,
+        tenant_id=cred.tenant_id,
+        tenant_code=cred.tenant_code,
+    )
 
 
 async def require_hmac(

@@ -27,6 +27,13 @@ PUBLIC_PATH_PREFIXES = (
     "/openapi.json",
 )
 
+# Exact public paths (do not prefix-match /data-health/auth which requires HMAC)
+PUBLIC_EXACT_PATHS = frozenset(
+    {
+        "/api/v1/data-health",
+    }
+)
+
 
 def get_request_id(request: Request) -> str:
     rid = getattr(request.state, "request_id", None)
@@ -36,6 +43,8 @@ def get_request_id(request: Request) -> str:
 
 
 def _is_public(path: str) -> bool:
+    if path in PUBLIC_EXACT_PATHS:
+        return True
     return any(path == p or path.startswith(p + "/") for p in PUBLIC_PATH_PREFIXES) or path in {
         "/docs",
         "/redoc",
