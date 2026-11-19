@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from zzgate.api.v1.ar_collection import router as ar_collection_router
+from zzgate.api.v1.ar_daycut import router as ar_daycut_router
 from zzgate.api.v1.audit import router as audit_router
 from zzgate.api.v1.balance import router as balance_router
 from zzgate.api.v1.biz_daily import router as biz_daily_router
@@ -44,6 +45,7 @@ api_v1_router.include_router(orders_router)
 api_v1_router.include_router(partners_router)
 api_v1_router.include_router(balance_router)
 api_v1_router.include_router(ar_collection_router)
+api_v1_router.include_router(ar_daycut_router)
 api_v1_router.include_router(finance_router)
 api_v1_router.include_router(summary_router)
 api_v1_router.include_router(top_selling_router)

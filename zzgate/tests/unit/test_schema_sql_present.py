@@ -14,6 +14,7 @@ REQUIRED_SQL = (
     "007_ops_closed_loop.sql",
     "008_alerts_biz_daily.sql",
     "009_doc_soft_delete.sql",
+    "010_ar_daycut.sql",
 )
 
 REQUIRED_TABLES = (
@@ -91,6 +92,7 @@ def test_migration_revision_exists() -> None:
     assert list(versions.glob("*ops_closed_loop.py")), "expected alembic revision for ops closed-loop"
     assert list(versions.glob("*alerts_biz_daily.py")), "expected alembic revision for package E"
     assert list(versions.glob("*doc_soft_delete.py")), "expected alembic revision for package I"
+    assert list(versions.glob("*ar_daycut.py")), "expected alembic revision for package J"
 
 
 def test_ops_closed_loop_sql(sql_dir: Path) -> None:
@@ -117,6 +119,14 @@ def test_doc_soft_delete_sql(sql_dir: Path) -> None:
     assert "deleted_at" in ddl
     assert "ADD COLUMN IF NOT EXISTS deleted_at" in ddl
     assert "h.deleted_at IS NULL" in ddl
+
+
+def test_ar_daycut_sql(sql_dir: Path) -> None:
+    ddl = (sql_dir / "010_ar_daycut.sql").read_text(encoding="utf-8")
+    assert "ADD COLUMN IF NOT EXISTS frozen_at" in ddl
+    assert "ADD COLUMN IF NOT EXISTS freeze_run_id" in ddl
+    assert "CREATE TABLE IF NOT EXISTS zz.ar_daycut_run" in ddl
+    assert "ENABLE ROW LEVEL SECURITY" in ddl
 
 
 def test_package_layout() -> None:

@@ -65,6 +65,14 @@ def test_doc_soft_delete_sql_idempotent(sql_dir: Path) -> None:
     assert "CREATE OR REPLACE VIEW zz.v_ai_sales_daily" in ddl
 
 
+def test_ar_daycut_sql_idempotent(sql_dir: Path) -> None:
+    ddl = (sql_dir / "010_ar_daycut.sql").read_text(encoding="utf-8")
+    assert "ADD COLUMN IF NOT EXISTS frozen_at" in ddl
+    assert "CREATE TABLE IF NOT EXISTS zz.ar_daycut_run" in ddl
+    assert "DROP POLICY IF EXISTS" in ddl
+    assert "ENABLE ROW LEVEL SECURITY" in ddl
+
+
 def test_no_literal_secrets_in_examples() -> None:
     root = Path(__file__).resolve().parents[2]
     env_example = (root / "config" / ".env.example").read_text(encoding="utf-8")

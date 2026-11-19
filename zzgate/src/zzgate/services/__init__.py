@@ -11,6 +11,16 @@ from zzgate.services.ar_collection import (
     build_collection_from_ar_fixture,
     filter_collection,
 )
+from zzgate.services.ar_daycut import (
+    ArDaycutFreezeResult,
+    ArDaycutSnapshot,
+    MemoryArDaycutStore,
+    freeze_ar_daycut,
+    freeze_ar_daycut_from_fixture,
+    get_ar_daycut_store,
+    recall_ar_daycut,
+    reset_ar_daycut_store,
+)
 from zzgate.services.stock_summary import summarize_stock_by_sku
 from zzgate.services.audit import (
     AUDIT_EVENT_TYPES,
@@ -124,10 +134,21 @@ from zzgate.services.sync_reconcile import (
     build_sync_reconcile_report,
 )
 from zzgate.services.sync_status import SyncStatusBoard, build_sync_status_board
+from zzgate.services.sync_watermark_health import (
+    SyncWatermarkHealth,
+    build_sync_watermark_health,
+    score_from_signals,
+    traffic_light,
+)
 from zzgate.services.tenant_provision import (
     ProvisionResult,
     provision_tenant,
     reset_provision_store,
+)
+from zzgate.services.yesterday_doc_check import (
+    YesterdayDocCheckReport,
+    biz_yesterday,
+    build_yesterday_doc_check,
 )
 from zzgate.services.webhook import (
     WEBHOOK_EVENTS,
@@ -142,6 +163,8 @@ from zzgate.services.webhook import (
 
 __all__ = [
     "AUDIT_EVENT_TYPES",
+    "ArDaycutFreezeResult",
+    "ArDaycutSnapshot",
     "AuditEvent",
     "BackupDrillReport",
     "BizDailyReport",
@@ -164,6 +187,7 @@ __all__ = [
     "DEFAULT_DEAD_LETTER_RETENTION_DAYS",
     "METRIC_SCHEMA_VERSION",
     "MappingWizardReport",
+    "MemoryArDaycutStore",
     "MemoryAuditSink",
     "MemoryAuditStore",
     "MemoryRequestLogStore",
@@ -186,14 +210,17 @@ __all__ = [
     "SyncPipeline",
     "SyncReconcileReport",
     "SyncStatusBoard",
+    "SyncWatermarkHealth",
     "TombstoneReconcileResult",
     "WEBHOOK_EVENTS",
     "WEBHOOK_MAX_ATTEMPTS",
     "WEBHOOK_PAUSE_AFTER_FAILURES",
     "WebhookDispatcher",
     "WebhookEndpoint",
+    "YesterdayDocCheckReport",
     "apply_row_tombstones",
     "backoff_seconds",
+    "biz_yesterday",
     "build_and_push_biz_daily",
     "build_biz_daily_report",
     "build_collection_from_ar_fixture",
@@ -206,6 +233,8 @@ __all__ = [
     "build_sync_failure_ticket",
     "build_sync_reconcile_report",
     "build_sync_status_board",
+    "build_sync_watermark_health",
+    "build_yesterday_doc_check",
     "cleanse_batch",
     "cleanse_row",
     "compare_to_expected",
@@ -218,6 +247,9 @@ __all__ = [
     "export_request_logs",
     "filter_collection",
     "find_low_stock",
+    "freeze_ar_daycut",
+    "freeze_ar_daycut_from_fixture",
+    "get_ar_daycut_store",
     "get_metrics_registry",
     "get_request_log_store",
     "get_store",
@@ -226,9 +258,11 @@ __all__ = [
     "mask_phone",
     "provision_tenant",
     "push_biz_daily",
+    "recall_ar_daycut",
     "reconcile_doc_tombstones",
     "report_to_json",
     "report_to_markdown",
+    "reset_ar_daycut_store",
     "reset_metrics_registry",
     "reset_provision_store",
     "reset_request_log_store",
@@ -240,8 +274,10 @@ __all__ = [
     "run_sync_dry_run",
     "scan_and_push",
     "scan_low_stock",
+    "score_from_signals",
     "sign_payload",
     "summarize_stock_by_sku",
+    "traffic_light",
     "validate_ai_sql",
     "validate_mapping_against_probe",
     "verify_webhook_signature",
