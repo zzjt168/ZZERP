@@ -15,7 +15,6 @@ from typing import Any, Sequence
 from zoneinfo import ZoneInfo
 
 from zzgate.adapters.base import BaseAdapter
-from zzgate.adapters.gjp_sqlserver import GjpSqlServerAdapter
 from zzgate.core.config import (
     CORE_DOC_TYPES,
     DEFAULT_SYNC_TIMEZONE,
@@ -320,8 +319,11 @@ class DailyDocSyncRunner:
             logger.exception("webhook sync.failed enqueue failed")
 
 
-def build_gjp_adapter(settings: Settings, *, use_mock: bool = True) -> GjpSqlServerAdapter:
+def build_gjp_adapter(settings: Settings, *, use_mock: bool = True) -> BaseAdapter:
     """构建只读管家婆适配器；默认 mock，真实 DSN 仅环境变量。"""
+    # Lazy import：避免 services↔adapters 循环导入
+    from zzgate.adapters.gjp_sqlserver import GjpSqlServerAdapter
+
     mapping = settings.mapping_path or settings.tenant.mapping_path
     mapping_path = Path(mapping)
     if not mapping_path.is_file():

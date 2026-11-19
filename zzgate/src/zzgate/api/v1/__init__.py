@@ -23,7 +23,9 @@ from zzgate.api.v1.sale_preview import router as sale_preview_router
 from zzgate.api.v1.stock import router as stock_router
 from zzgate.api.v1.stock_low import router as stock_low_router
 from zzgate.api.v1.summary import router as summary_router
+from zzgate.api.v1.sync_ops import router as sync_ops_router
 from zzgate.api.v1.sync_status import router as sync_status_router
+from zzgate.api.v1.tenants import router as tenants_router
 from zzgate.api.v1.top_selling import router as top_selling_router
 from zzgate.api.v1.webhooks import router as webhooks_router
 
@@ -52,5 +54,7 @@ api_v1_router.include_router(sync_status_router)
 api_v1_router.include_router(credentials_router)
 api_v1_router.include_router(mapping_wizard_router)
 api_v1_router.include_router(m0_checklist_router)
+api_v1_router.include_router(tenants_router)
+api_v1_router.include_router(sync_ops_router)
 
 __all__ = ["api_v1_router"]

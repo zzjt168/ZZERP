@@ -37,6 +37,7 @@ from zzgate.core.demo_credentials import (
     resolve_demo_credentials,
 )
 from zzgate.core.tenant_context import set_tenant_id
+from zzgate.services.tenant_provision import lookup_provisioned_credential
 
 DEFAULT_SKEW_SECONDS = 300
 
@@ -159,7 +160,7 @@ async def authenticate_request(
     if not api_key or not timestamp or not nonce or not signature:
         raise AuthError(1001, "missing Api-Key/Timestamp/Nonce/Signature", http_status=401)
 
-    cred = lookup_demo_credential(api_key)
+    cred = lookup_demo_credential(api_key) or lookup_provisioned_credential(api_key)
     if cred is None:
         raise AuthError(1002, "unknown Api-Key", http_status=401)
 

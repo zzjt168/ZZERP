@@ -26,6 +26,19 @@ def _reset_credential_revocations() -> None:
     reset_revocation_store()
 
 
+@pytest.fixture(autouse=True)
+def _reset_tenant_provision() -> None:
+    """包 G：避免一键开通租户泄漏到其它用例。"""
+    from zzgate.api.v1.sync_ops import reset_demo_udm_store
+    from zzgate.services.tenant_provision import reset_provision_store
+
+    reset_provision_store()
+    reset_demo_udm_store()
+    yield
+    reset_provision_store()
+    reset_demo_udm_store()
+
+
 @pytest.fixture(scope="session")
 def sql_dir() -> Path:
     return SQL_DIR

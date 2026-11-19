@@ -1,4 +1,4 @@
-"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F 交付运维。
+"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F 交付运维 / 包 G 接入对账。
 
 用法：
   python -m zzgate.cli data-health --format json
@@ -9,6 +9,9 @@
       --mapping config/mapping.gjp.aligned.example.yaml
   python -m zzgate.cli backup-drill --dry-run
   python -m zzgate.cli m0-checklist --format markdown
+  python -m zzgate.cli provision-tenant --code acme-demo --name "演示商户"
+  python -m zzgate.cli sync-reconcile --format markdown
+  python -m zzgate.cli sync-dry-run --entity doc_header
 """
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ from zzgate.services.m0_checklist import (
     report_to_markdown as m0_to_markdown,
 )
 from zzgate.services.mapping_wizard import run_mapping_wizard
+from zzgate.services.tenant_provision import provision_tenant
 
 
 def _cmd_data_health(args: argparse.Namespace) -> int:
@@ -166,6 +170,83 @@ def _cmd_m0_checklist(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_provision_tenant(args: argparse.Namespace) -> int:
+    import os
+
+    master = os.environ.get("ZZ_MASTER_KEY", "").strip() or "zzgate-dev-master-key-not-real"
+    result = provision_tenant(
+        tenant_code=args.code,
+        name=args.name or args.code,
+        adapter_type=args.adapter,
+        tz_name=args.timezone,
+        master_key=master,
+        db_dsn_placeholder="" if args.dsn_slot else None,
+        m0_checked_ids=[x.strip() for x in args.m0_checked.split(",") if x.strip()],
+    )
+    text = json.dumps(result.as_dict(), ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
+
+
+def _cmd_sync_reconcile(args: argparse.Namespace) -> int:
+    from zzgate.adapters.gjp_sqlserver import GjpSqlServerAdapter
+    from zzgate.repo.udm_store import MemoryUdmStore
+    from zzgate.services.sync_pipeline import SyncPipeline
+    from zzgate.services.sync_reconcile import (
+        build_sync_reconcile_report,
+        report_to_json as recon_json,
+        report_to_markdown as recon_md,
+    )
+
+    root = Path(__file__).resolve().parents[2]
+    mapping = Path(args.mapping) if args.mapping else root / "config" / "mapping.gjp.example.yaml"
+    fixture = Path(args.fixture) if args.fixture else root / "examples" / "gjp_mock_rows.json"
+    tenant = args.tenant or "00000000-0000-4000-8000-000000000001"
+    adapter = GjpSqlServerAdapter(mapping, mock_fixture=fixture)
+    store = MemoryUdmStore()
+    if not args.no_seed:
+        SyncPipeline(adapter=adapter, store=store).run_entity(tenant, "doc_header")
+    report = build_sync_reconcile_report(tenant_id=tenant, adapter=adapter, store=store)
+    text = recon_md(report) if args.format == "markdown" else recon_json(report)
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0 if report.matched else 1
+
+
+def _cmd_sync_dry_run(args: argparse.Namespace) -> int:
+    from zzgate.adapters.gjp_sqlserver import GjpSqlServerAdapter
+    from zzgate.repo.udm_store import MemoryUdmStore
+    from zzgate.services.sync_dry_run import result_to_json, run_sync_dry_run
+    from zzgate.services.sync_pipeline import SyncPipeline
+
+    root = Path(__file__).resolve().parents[2]
+    mapping = Path(args.mapping) if args.mapping else root / "config" / "mapping.gjp.example.yaml"
+    fixture = Path(args.fixture) if args.fixture else root / "examples" / "gjp_mock_rows.json"
+    tenant = args.tenant or "00000000-0000-4000-8000-000000000001"
+    adapter = GjpSqlServerAdapter(mapping, mock_fixture=fixture)
+    store = MemoryUdmStore()
+    if args.seed_first:
+        SyncPipeline(adapter=adapter, store=store).run_entity(tenant, args.entity)
+    result = run_sync_dry_run(
+        adapter=adapter,
+        tenant_id=tenant,
+        entity=args.entity,
+        store=store,
+        sample_limit=args.samples,
+    )
+    text = result_to_json(result)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="zzgate", description="ZZGate CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -243,6 +324,49 @@ def build_parser() -> argparse.ArgumentParser:
     p_m0.add_argument("--format", choices=("json", "markdown"), default="markdown")
     p_m0.add_argument("--out", default="")
     p_m0.set_defaults(func=_cmd_m0_checklist)
+
+    p_prov = sub.add_parser("provision-tenant", help="租户一键开通（建租户/加密槽/发 Key/M0）")
+    p_prov.add_argument("--code", required=True, help="tenant_code")
+    p_prov.add_argument("--name", default="", help="显示名")
+    p_prov.add_argument("--adapter", default="gjp", choices=("gjp", "zz_native", "csv"))
+    p_prov.add_argument("--timezone", default="Asia/Shanghai")
+    p_prov.add_argument(
+        "--dsn-slot",
+        action="store_true",
+        default=True,
+        help="创建加密 db_dsn 槽（空占位，无真实 DSN）",
+    )
+    p_prov.add_argument("--no-dsn-slot", action="store_false", dest="dsn_slot")
+    p_prov.add_argument("--m0-checked", default="", help="开通时预勾选的 M0 id")
+    p_prov.add_argument("--out", default="")
+    p_prov.set_defaults(func=_cmd_provision_tenant)
+
+    p_recon = sub.add_parser("sync-reconcile", help="按日对账：源端单据数 vs UDM")
+    p_recon.add_argument("--tenant", default="")
+    p_recon.add_argument("--mapping", default="")
+    p_recon.add_argument("--fixture", default="")
+    p_recon.add_argument("--no-seed", action="store_true", help="不对齐前先灌 mock UDM")
+    p_recon.add_argument("--format", choices=("json", "markdown"), default="json")
+    p_recon.add_argument("--out", default="")
+    p_recon.set_defaults(func=_cmd_sync_reconcile)
+
+    p_dry = sub.add_parser("sync-dry-run", help="同步预演：不落库，出插入/更新/跳过计数")
+    p_dry.add_argument("--tenant", default="")
+    p_dry.add_argument(
+        "--entity",
+        default="doc_header",
+        choices=("doc_header", "md_product", "md_partner"),
+    )
+    p_dry.add_argument("--mapping", default="")
+    p_dry.add_argument("--fixture", default="")
+    p_dry.add_argument(
+        "--seed-first",
+        action="store_true",
+        help="先真实灌库再预演（用于观察 skip/update）",
+    )
+    p_dry.add_argument("--samples", type=int, default=5)
+    p_dry.add_argument("--out", default="")
+    p_dry.set_defaults(func=_cmd_sync_dry_run)
 
     return parser
 
