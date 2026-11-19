@@ -1,4 +1,4 @@
-"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F/G/H/I/L。
+"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F/G/H/I/J/L。
 
 用法：
   python -m zzgate.cli data-health --format json
@@ -14,6 +14,9 @@
   python -m zzgate.cli sync-dry-run --entity doc_header
   python -m zzgate.cli retention-cleanup --format text
   python -m zzgate.cli export-openapi --out publish/openapi.json
+  python -m zzgate.cli yesterday-check --biz-date 2026-11-01
+  python -m zzgate.cli ar-daycut freeze --as-of 2026-11-19
+  python -m zzgate.cli sync-health --lag-seconds 120 --gap-count 0
   python -m zzgate.cli export-request-logs --request-id demo-1
   python -m zzgate.cli sync-failure-ticket --format markdown
   python -m zzgate.cli schema-diff --left examples/metric_schema_prev.json
@@ -388,6 +391,123 @@ def _cmd_sync_dry_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_yesterday_check(args: argparse.Namespace) -> int:
+    from zzgate.adapters.gjp_sqlserver import GjpSqlServerAdapter
+    from zzgate.repo.udm_store import MemoryUdmStore
+    from zzgate.services.sync_pipeline import SyncPipeline
+    from zzgate.services.yesterday_doc_check import (
+        build_yesterday_doc_check,
+        report_to_json as y_json,
+        report_to_markdown as y_md,
+    )
+
+    root = Path(__file__).resolve().parents[2]
+    mapping = Path(args.mapping) if args.mapping else root / "config" / "mapping.gjp.example.yaml"
+    fixture = Path(args.fixture) if args.fixture else root / "examples" / "gjp_mock_rows.json"
+    tenant = args.tenant or "00000000-0000-4000-8000-000000000001"
+    adapter = GjpSqlServerAdapter(mapping, mock_fixture=fixture)
+    store = MemoryUdmStore()
+    if not args.no_seed:
+        SyncPipeline(adapter=adapter, store=store).run_entity(tenant, "doc_header")
+    report = build_yesterday_doc_check(
+        tenant_id=tenant,
+        adapter=adapter,
+        store=store,
+        biz_date=args.biz_date or None,
+    )
+    text = y_md(report) if args.format == "markdown" else y_json(report)
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0 if report.matched else 1
+
+
+def _cmd_ar_daycut(args: argparse.Namespace) -> int:
+    from zzgate.services.ar_daycut import (
+        freeze_ar_daycut_from_fixture,
+        get_ar_daycut_store,
+        recall_ar_daycut,
+        snapshot_to_json,
+        snapshot_to_markdown,
+    )
+
+    root = Path(__file__).resolve().parents[2]
+    fixture = Path(args.fixture) if args.fixture else root / "examples" / "ar_aging_fixture.json"
+    tenant = args.tenant or "00000000-0000-4000-8000-000000000001"
+    store = get_ar_daycut_store()
+
+    if args.action == "freeze":
+        result = freeze_ar_daycut_from_fixture(
+            tenant_id=tenant,
+            fixture_path=fixture,
+            store=store,
+            force=args.force,
+            as_of=args.as_of or None,
+        )
+        snap = result.snapshot
+        payload = result.as_dict()
+        text = (
+            snapshot_to_markdown(snap)
+            if args.format == "markdown"
+            else json.dumps(payload, ensure_ascii=False, indent=2)
+        )
+        if args.out:
+            Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+        else:
+            sys.stdout.write(text if text.endswith("\n") else text + "\n")
+        return 0
+
+    if args.action == "recall":
+        if not args.as_of:
+            sys.stderr.write("--as-of required for recall\n")
+            return 2
+        snap = recall_ar_daycut(tenant_id=tenant, as_of=args.as_of, store=store)
+        if snap is None:
+            sys.stderr.write(f"no daycut snapshot for {args.as_of}\n")
+            return 1
+        text = (
+            snapshot_to_markdown(snap)
+            if args.format == "markdown"
+            else snapshot_to_json(snap)
+        )
+        if args.out:
+            Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+        else:
+            sys.stdout.write(text if text.endswith("\n") else text + "\n")
+        return 0
+
+    if args.action == "dates":
+        dates = store.list_dates(tenant)
+        text = json.dumps({"tenant_id": tenant, "dates": dates}, ensure_ascii=False, indent=2)
+        sys.stdout.write(text + "\n")
+        return 0
+
+    sys.stderr.write(f"unknown action: {args.action}\n")
+    return 2
+
+
+def _cmd_sync_health(args: argparse.Namespace) -> int:
+    from zzgate.services.sync_watermark_health import (
+        report_to_json as h_json,
+        report_to_markdown as h_md,
+        score_from_signals,
+    )
+
+    report = score_from_signals(
+        tenant_id=args.tenant or "00000000-0000-4000-8000-000000000001",
+        lag_seconds=None if args.lag_seconds < 0 else float(args.lag_seconds),
+        gap_count=args.gap_count,
+        dead_letter_open=args.dead_letters,
+    )
+    text = h_md(report) if args.format == "markdown" else h_json(report)
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0 if report.light == "green" else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="zzgate", description="ZZGate CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -531,6 +651,46 @@ def build_parser() -> argparse.ArgumentParser:
         help="输出路径（默认 publish/openapi.json）",
     )
     p_oa.set_defaults(func=_cmd_export_openapi)
+
+    p_y = sub.add_parser(
+        "yesterday-check",
+        help="昨日单据一键核对：源端 vs UDM，缺号清单（包 J）",
+    )
+    p_y.add_argument("--tenant", default="")
+    p_y.add_argument("--biz-date", default="", help="YYYY-MM-DD；默认 Asia/Shanghai 昨天")
+    p_y.add_argument("--mapping", default="")
+    p_y.add_argument("--fixture", default="")
+    p_y.add_argument("--no-seed", action="store_true")
+    p_y.add_argument("--format", choices=("json", "markdown"), default="json")
+    p_y.add_argument("--out", default="")
+    p_y.set_defaults(func=_cmd_yesterday_check)
+
+    p_ar = sub.add_parser("ar-daycut", help="应收日切快照 freeze/recall/dates（包 J）")
+    p_ar.add_argument("action", choices=("freeze", "recall", "dates"))
+    p_ar.add_argument("--tenant", default="")
+    p_ar.add_argument("--as-of", default="", help="YYYY-MM-DD")
+    p_ar.add_argument("--fixture", default="", help="账龄 fixture（默认 examples/ar_aging_fixture.json）")
+    p_ar.add_argument("--force", action="store_true", help="覆盖同日已有快照")
+    p_ar.add_argument("--format", choices=("json", "markdown"), default="json")
+    p_ar.add_argument("--out", default="")
+    p_ar.set_defaults(func=_cmd_ar_daycut)
+
+    p_sh = sub.add_parser(
+        "sync-health",
+        help="同步水位健康分 0–100 + 红黄绿（包 J）",
+    )
+    p_sh.add_argument("--tenant", default="")
+    p_sh.add_argument(
+        "--lag-seconds",
+        type=float,
+        default=0.0,
+        help="延迟秒数；传 -1 表示从未成功同步",
+    )
+    p_sh.add_argument("--gap-count", type=int, default=0)
+    p_sh.add_argument("--dead-letters", type=int, default=0)
+    p_sh.add_argument("--format", choices=("json", "markdown"), default="json")
+    p_sh.add_argument("--out", default="")
+    p_sh.set_defaults(func=_cmd_sync_health)
 
     p_rl = sub.add_parser(
         "export-request-logs",

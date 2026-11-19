@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）+ **必做包 L 可观测与交付**（请求日志导出 / 死信摘要工单 / schema diff / 演示剧本）。
+当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）+ **必做包 J 对账与日切**（昨日单据核对 / 应收日切 / 水位健康分）+ **必做包 L 可观测与交付**（请求日志导出 / 死信摘要工单 / schema diff / 演示剧本）。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6–§9：API、安全、部署）。
 
@@ -64,6 +64,7 @@ cd db && alembic upgrade head
 | `db/sql/007_ops_closed_loop.sql` | 死信 `resolved` + `webhook_endpoint` / `webhook_delivery` |
 | `db/sql/008_alerts_biz_daily.sql` | `stock_snapshot` / `rpt_daily` + `v_ai_stock_low` / `v_ai_biz_daily` |
 | `db/sql/009_doc_soft_delete.sql` | `doc_header.deleted_at` 墓碑 + AI 视图过滤已删 |
+| `db/sql/010_ar_daycut.sql` | 应收日切：`ar_ap_balance.frozen_at` / `ar_daycut_run` |
 
 ### 管家婆同步（Sprint 2.1–2.4）
 
@@ -432,6 +433,33 @@ python scripts/webhook_verify_receiver.py send --url http://127.0.0.1:8766/hook
 
 精简对接说明见 `publish/README.md`。
 
+## 必做包 J · 对账与日切（Customer Zero）
+
+对接日常 **17:30** 同步后验；旁路只读；无真实密钥。
+
+| 能力 | 入口 |
+|------|------|
+| 昨日单据一键核对 | CLI `yesterday-check` / `POST /api/v1/ops/sync/yesterday-check`：源端 vs UDM，输出缺号清单 |
+| 应收日切快照 | CLI `ar-daycut freeze\|recall\|dates` / `POST /api/v1/ops/ar-daycut/freeze` + `GET …/recall`：按日冻结余额可回溯 |
+| 同步水位健康分 | CLI `sync-health` / `GET\|POST /api/v1/ops/sync/watermark-health`：延迟/缺口/死信 → 0–100 + 红黄绿 |
+
+```bash
+# 昨日核对（演示可指定 --biz-date；默认 Asia/Shanghai 昨天）
+python -m zzgate yesterday-check --biz-date 2026-11-01 --format markdown
+python scripts/yesterday_doc_check.py --biz-date 2026-11-02 --format json
+
+# 应收日切：冻结 → 回溯
+python -m zzgate ar-daycut freeze --as-of 2026-11-19
+python -m zzgate ar-daycut recall --as-of 2026-11-19 --format markdown
+python scripts/ar_daycut.py freeze --as-of 2026-11-19
+
+# 水位健康分（绿≥80 黄≥60 红<60）
+python -m zzgate sync-health --lag-seconds 120 --gap-count 0 --dead-letters 0
+python scripts/sync_watermark_health.py --lag-seconds 4000 --gap-count 2 --format markdown
+```
+
+HMAC：`POST /api/v1/ops/sync/yesterday-check`、`GET|POST /api/v1/ops/sync/watermark-health`、`POST /api/v1/ops/ar-daycut/freeze`、`GET /api/v1/ops/ar-daycut/recall?as_of=`。
+
 ## 必做包 L · 可观测与交付
 
 进程内可测；旁路只读；无真实密钥。与包 B 审计并列：请求日志存 HTTP 结构化字段，按 `request_id` 检索导出。
@@ -507,6 +535,7 @@ cd zzgate && pytest -q
 - 接入与对账（包 G）：`pytest -q tests/unit/test_package_g.py`
 - 稳态运行（包 H）：`pytest -q tests/unit/test_circuit_breaker.py tests/unit/test_retention_cleanup.py tests/unit/test_metrics.py`
 - 集成友好（包 I）：`pytest -q tests/unit/test_package_i_integrate.py`
+- 对账与日切（包 J）：`pytest -q tests/unit/test_package_j_daycut.py`
 - 可观测与交付（包 L）：`pytest -q tests/unit/test_package_l_observe.py`
 - 安全：`pytest -q tests/security/`（跨租户越权 + SQL 护栏）
 
@@ -523,16 +552,18 @@ cd zzgate && pytest -q
 9. `src/zzgate/services/sync_reconcile.py` / `sync_dry_run.py` — 对账与预演；`api/v1/sync_ops.py`
 10. `src/zzgate/adapters/circuit_breaker.py` — 管家婆熔断；开闸钩子 `sync.failed`
 11. `src/zzgate/services/retention_cleanup.py` / `services/metrics.py` — 保留期清理 / Prometheus 指标
-12. `src/zzgate/services/request_log.py` / `api/v1/request_logs.py` — 结构化请求日志；中间件写入
-13. `src/zzgate/services/sync_failure_ticket.py` — 死信聚合工单 Markdown
-14. `src/zzgate/services/demo_playbook.py` — 客户演示固定 5 步 CLI
-15. `examples/api_readonly_fixture.json` — 脱敏样例数据
-16. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录
-17. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
-18. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
-19. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
-20. `tests/security/` — 跨租户 / 注入 / 护栏用例
-21. `README.md` — curl / 签名示例补一行
+12. `examples/api_readonly_fixture.json` — 脱敏样例数据
+13. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录
+14. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
+15. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
+16. `services/yesterday_doc_check.py` / `ar_daycut.py` / `sync_watermark_health.py` — 包 J；`api/v1/sync_ops.py` + `ar_daycut.py`
+17. `db/sql/010_ar_daycut.sql` — 日切冻结列与 `ar_daycut_run`
+18. `src/zzgate/services/request_log.py` / `api/v1/request_logs.py` — 结构化请求日志；中间件写入（包 L）
+19. `src/zzgate/services/sync_failure_ticket.py` — 死信聚合工单 Markdown（包 L）
+20. `src/zzgate/services/demo_playbook.py` — 客户演示固定 5 步 CLI（包 L）
+21. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
+22. `tests/security/` — 跨租户 / 注入 / 护栏用例
+23. `README.md` — curl / 签名示例补一行
 
 ## 安全注意
 
