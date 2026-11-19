@@ -38,6 +38,7 @@ from zzgate.api.v1.release_checklist import router as release_checklist_router
 from zzgate.api.v1.request_logs import router as request_logs_router
 from zzgate.api.v1.rollback_handbook import router as rollback_handbook_router
 from zzgate.api.v1.sale_preview import router as sale_preview_router
+from zzgate.api.v1.sales_rank import router as sales_rank_router
 from zzgate.api.v1.schema_diff import router as schema_diff_router
 from zzgate.api.v1.scopes import router as scopes_router
 from zzgate.api.v1.stock import router as stock_router
@@ -68,6 +69,7 @@ api_v1_router.include_router(ar_daycut_router)
 api_v1_router.include_router(finance_router)
 api_v1_router.include_router(summary_router)
 api_v1_router.include_router(top_selling_router)
+api_v1_router.include_router(sales_rank_router)
 api_v1_router.include_router(movements_router)
 api_v1_router.include_router(sale_preview_router)
 api_v1_router.include_router(meta_router)

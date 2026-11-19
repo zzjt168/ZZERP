@@ -634,6 +634,32 @@ HMAC：`GET /api/v1/ops/env-profiles`、`GET …/env-profiles/{dev|demo|prod}`�
 # GET /api/v1/orders/XS-20261110-001/attachments
 ```
 
+## 必做包 S · 销售与库存决策
+
+旁路只读；无真实密钥；演示数据 `api_readonly_fixture.json`（含 `safety_qty`）。
+
+| 能力 | 入口 |
+|------|------|
+| 近 N 日畅销/滞销榜 | `GET /api/v1/sales/rank`：`hot`（净销量降序）/ `slow`（净销量升序，含零销有库存） |
+| 安全库存缺口清单 | `GET /api/v1/stock/safety-gaps`：`qty_on_hand < safety_qty`；`qty_short`；不推 webhook |
+| 可售库存预估 | `GET /api/v1/stock/available-estimate`：`qty_sellable = qty_on_hand − qty_reserved` |
+
+```bash
+# 近 30 日畅销 / 滞销（as_of 默认 fixture finance.as_of_date）
+# GET /api/v1/sales/rank?window_days=30&as_of=2026-11-19&limit=10
+# GET /api/v1/sales/rank?sku_code=SKU-1001
+
+# 安全库存缺口（按仓明细 / 按 SKU 汇总）
+# GET /api/v1/stock/safety-gaps?aggregate=warehouse
+# GET /api/v1/stock/safety-gaps?aggregate=sku&default_safety_qty=50
+
+# 可售预估（在库 − 占用；对拍源端 qty_available → drift）
+# GET /api/v1/stock/available-estimate?aggregate=warehouse
+# GET /api/v1/stock/available-estimate?aggregate=sku&sku_code=SKU-1001
+```
+
+HMAC：`GET /api/v1/sales/rank`、`GET /api/v1/stock/safety-gaps`、`GET /api/v1/stock/available-estimate`。
+
 ## 必做包 P · 同步可靠性
 
 同租户同窗口防双跑；部分失败按实体 checkpoint 续传；源端随机 N 单字段级对拍。旁路只读；无真实密钥。
@@ -751,6 +777,7 @@ cd zzgate && pytest -q
 - 同步可靠性（包 P）：`pytest -q tests/unit/test_package_p_sync.py`
 - 查询与体验（包 Q）：`pytest -q tests/unit/test_package_q_query.py`
 - 运维体验（包 R）：`pytest -q tests/unit/test_package_r_ops.py`
+- 销售与库存决策（包 S）：`pytest -q tests/unit/test_package_s_sales.py`
 - 安全：`pytest -q tests/security/`（跨租户越权 + SQL 护栏）
 
 ## 下次加接口改哪些文件（维护地图）
@@ -795,13 +822,16 @@ cd zzgate && pytest -q
 38. `src/zzgate/services/alert_silence.py` + `webhook.py` SILENCED — 维护期静默（包 R）
 39. `src/zzgate/services/rollback_handbook.py` / `api/v1/rollback_handbook.py` — 回滚手册（包 R）
 40. `src/zzgate/api/deps.py` — `OpsRuntime.silence` 与 webhook 共用静默库（包 R）
-41. `examples/api_readonly_fixture.json` — 脱敏样例数据（含 waybill / attachments 元数据）
-42. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录（含 1008/1009/42901）
-43. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
-44. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
-45. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
-46. `tests/security/` — 跨租户 / 注入 / 护栏用例
-47. `README.md` — curl / 签名示例补一行
+41. `src/zzgate/services/sales_rank.py` / `api/v1/sales_rank.py` — 近 N 日畅销/滞销榜（包 S）
+42. `src/zzgate/services/safety_stock_gaps.py` — 安全库存缺口清单；挂在 `api/v1/stock.py` `/safety-gaps`（包 S）
+43. `src/zzgate/services/available_stock.py` — 可售预估（在库−占用）；挂在 `api/v1/stock.py` `/available-estimate`（包 S）
+44. `examples/api_readonly_fixture.json` — 脱敏样例数据（含 waybill / attachments / safety_qty）
+45. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录（含 1008/1009/42901）
+46. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
+47. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
+48. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
+49. `tests/security/` — 跨租户 / 注入 / 护栏用例
+50. `README.md` — curl / 签名示例补一行
 
 ## 安全注意
 
