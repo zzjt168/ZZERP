@@ -77,8 +77,18 @@ from zzgate.services.stock_low import (
     scan_and_push,
     scan_low_stock,
 )
+from zzgate.services.sync_dry_run import SyncDryRunResult, run_sync_dry_run
 from zzgate.services.sync_pipeline import SyncBatchResult, SyncPipeline
+from zzgate.services.sync_reconcile import (
+    SyncReconcileReport,
+    build_sync_reconcile_report,
+)
 from zzgate.services.sync_status import SyncStatusBoard, build_sync_status_board
+from zzgate.services.tenant_provision import (
+    ProvisionResult,
+    provision_tenant,
+    reset_provision_store,
+)
 from zzgate.services.webhook import (
     WEBHOOK_EVENTS,
     WEBHOOK_MAX_ATTEMPTS,
@@ -114,11 +124,14 @@ __all__ = [
     "MemoryAuditStore",
     "OpsThresholds",
     "PartnerArBalance",
+    "ProvisionResult",
     "QualityCounters",
     "ReadonlyStore",
     "SqlGuardrailError",
     "SyncBatchResult",
+    "SyncDryRunResult",
     "SyncPipeline",
+    "SyncReconcileReport",
     "SyncStatusBoard",
     "WEBHOOK_EVENTS",
     "WEBHOOK_MAX_ATTEMPTS",
@@ -134,6 +147,7 @@ __all__ = [
     "build_demo_pack",
     "build_m0_checklist_report",
     "build_metric_schema",
+    "build_sync_reconcile_report",
     "build_sync_status_board",
     "cleanse_batch",
     "cleanse_row",
@@ -147,12 +161,15 @@ __all__ = [
     "load_ar_fixture",
     "load_biz_daily_settings",
     "mask_phone",
+    "provision_tenant",
     "push_biz_daily",
     "report_to_json",
     "report_to_markdown",
+    "reset_provision_store",
     "run_backup_restore_drill",
     "run_daily_sync_once",
     "run_mapping_wizard",
+    "run_sync_dry_run",
     "scan_and_push",
     "scan_low_stock",
     "sign_payload",

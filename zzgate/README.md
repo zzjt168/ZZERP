@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）。
+当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6–§9：API、安全、部署）。
 
@@ -18,7 +18,8 @@ zzgate/
   src/zzgate/             # 包
     api/                  # FastAPI create_app + /api/v1 + HMAC
     clients/              # 小程序/外部 HMAC 客户端（orders 列表+详情）
-    services/             # health / stock_low / mapping_wizard / backup_drill / m0_checklist / …
+    services/             # health / stock_low / mapping_wizard / backup_drill / m0_checklist /
+                          # tenant_provision / sync_reconcile / sync_dry_run / …
     tasks/                # APScheduler 同步调度
     core/                 # 配置 / 密钥 / 演示凭证 / 吊销 / 租户上下文
   tests/{unit,security}/
@@ -353,6 +354,32 @@ python scripts/m0_checklist_report.py --format json
 
 对齐映射样例：`config/mapping.gjp.aligned.example.yaml`（对照 `examples/gjp_mock_schema.json`）。
 
+## 必做包 G · 接入与对账
+
+| 能力 | 入口 |
+|------|------|
+| 租户一键开通 | CLI `provision-tenant` / `POST /api/v1/ops/tenants/provision`：建租户、加密 `api_key`/`hmac`/`db_dsn` 槽、发 Key、挂 M0 自检 |
+| 同步对账报告 | CLI `sync-reconcile` / `POST /api/v1/ops/sync/reconcile`：按日对比源端单据数 vs UDM，输出差异清单 |
+| 同步预演 dry-run | CLI `sync-dry-run` / `POST /api/v1/ops/sync/dry-run`：不落库，出将插入/更新/跳过/拒绝计数与样例 |
+
+```bash
+# 一键开通（主密钥用环境变量；演示可用占位）
+export ZZ_MASTER_KEY=zzgate-dev-master-key-not-real
+python -m zzgate provision-tenant --code acme-demo --name "演示商户" --m0-checked m0-02
+python scripts/provision_tenant.py --code acme-demo --name "演示商户"
+
+# 对账（默认 mock 灌库后对比，旁路只读）
+python -m zzgate sync-reconcile --format markdown
+python scripts/sync_reconcile_report.py --format json
+
+# 预演（空库 → would_insert；加 --seed-first 再跑可见 skip）
+python -m zzgate sync-dry-run --entity doc_header
+python -m zzgate sync-dry-run --entity doc_header --seed-first
+python scripts/sync_dry_run.py --entity md_product
+```
+
+HMAC 示例：`POST /api/v1/ops/tenants/provision`、`POST /api/v1/ops/sync/reconcile`、`POST /api/v1/ops/sync/dry-run`（与其它 `/ops/*` 相同签名头）。开通返回的 `api_secret` 仅展示一次；密文进凭证槽，禁止落盘明文。
+
 ### 数据健康报告 / 演示样例包（必做包 C）
 
 ```bash
@@ -394,6 +421,7 @@ cd zzgate && pytest -q
 - 必做包 D：`pytest -q tests/unit/test_package_d_queries.py`
 - 预警与日报（包 E）：`pytest -q tests/unit/test_stock_low.py tests/unit/test_biz_daily.py tests/unit/test_sync_status_board.py`
 - 交付运维（包 F）：`pytest -q tests/unit/test_credential_revoke.py tests/unit/test_mapping_wizard.py tests/unit/test_backup_drill.py tests/unit/test_m0_checklist.py`
+- 接入与对账（包 G）：`pytest -q tests/unit/test_package_g.py`
 - 安全：`pytest -q tests/security/`（跨租户越权 + SQL 护栏）
 
 ## 下次加接口改哪些文件（维护地图）
@@ -405,10 +433,12 @@ cd zzgate && pytest -q
 5. `src/zzgate/clients/` — 小程序/外部 HMAC 客户端封装（可选）
 6. `src/zzgate/services/metric_schema.py` — 口径变更时 **bump `METRIC_SCHEMA_VERSION`** 并更新 `ENDPOINTS`
 7. `src/zzgate/core/credential_revoke.py` — 凭证吊销；鉴权在 `api/auth.py` 查撤销集
-8. `examples/api_readonly_fixture.json` — 脱敏样例数据
-9. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
-10. `tests/security/` — 跨租户 / 注入 / 护栏用例
-11. `README.md` — curl / 签名示例补一行
+8. `src/zzgate/services/tenant_provision.py` — 一键开通；`api/v1/tenants.py`；鉴权兼查开通钥
+9. `src/zzgate/services/sync_reconcile.py` / `sync_dry_run.py` — 对账与预演；`api/v1/sync_ops.py`
+10. `examples/api_readonly_fixture.json` — 脱敏样例数据
+11. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
+12. `tests/security/` — 跨租户 / 注入 / 护栏用例
+13. `README.md` — curl / 签名示例补一行
 
 ## 安全注意
 
