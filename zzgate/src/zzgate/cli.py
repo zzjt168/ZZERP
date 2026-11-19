@@ -1,4 +1,4 @@
-"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F/G/H/I/J/L/M。
+"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F/G/H/I/J/L/M/N。
 
 用法：
   python -m zzgate.cli data-health --format json
@@ -24,6 +24,9 @@
   python -m zzgate.cli sync-calendar --from 2026-11-17 --to 2026-11-19
   python -m zzgate.cli field-diagnose --format text
   python -m zzgate.cli readonly-cache put --resource products
+  python -m zzgate.cli amount-consistency --format markdown
+  python -m zzgate.cli udm-integrity --format json
+  python -m zzgate.cli master-data-audit --entity md_product
 """
 
 from __future__ import annotations
@@ -644,6 +647,84 @@ def _cmd_readonly_cache(args: argparse.Namespace) -> int:
     return 2
 
 
+
+def _cmd_amount_consistency(args: argparse.Namespace) -> int:
+    from zzgate.services.amount_consistency import (
+        build_amount_consistency_report,
+        demo_amount_fixture,
+        report_to_json as ac_json,
+        report_to_markdown as ac_md,
+    )
+
+    tenant = args.tenant or "demo-tenant"
+    headers, lines = demo_amount_fixture(tenant_id=tenant)
+    report = build_amount_consistency_report(
+        tenant_id=tenant, headers=headers, lines=lines
+    )
+    text = ac_md(report) if args.format == "markdown" else ac_json(report)
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0 if report.ok else 1
+
+
+def _cmd_udm_integrity(args: argparse.Namespace) -> int:
+    from zzgate.services.udm_integrity import (
+        build_udm_integrity_report,
+        demo_integrity_fixture,
+        report_to_json as ui_json,
+        report_to_markdown as ui_md,
+    )
+
+    tenant = args.tenant or "demo-tenant"
+    headers, lines = demo_integrity_fixture(tenant_id=tenant)
+    report = build_udm_integrity_report(
+        tenant_id=tenant,
+        headers=headers,
+        lines=lines,
+        flag_cross_date_dup=not args.no_cross_date,
+    )
+    text = ui_md(report) if args.format == "markdown" else ui_json(report)
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0 if report.ok else 1
+
+
+def _cmd_master_data_audit(args: argparse.Namespace) -> int:
+    from zzgate.services.audit import reset_audit_sink
+    from zzgate.services.master_data_audit import (
+        demo_master_snapshots,
+        emit_master_data_changes,
+        report_to_json as md_json,
+        report_to_markdown as md_md,
+    )
+
+    tenant = args.tenant or "demo-tenant"
+    pb, pa, kb, ka = demo_master_snapshots(tenant_id=tenant)
+    if args.entity == "md_partner":
+        before, after = kb, ka
+    else:
+        before, after = pb, pa
+    sink = reset_audit_sink()
+    report = emit_master_data_changes(
+        tenant_id=tenant,
+        entity=args.entity,
+        before_rows=before,
+        after_rows=after,
+        sink=sink,
+        actor="cli",
+    )
+    text = md_md(report) if args.format == "markdown" else md_json(report)
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0 if report.emitted >= 0 else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="zzgate", description="ZZGate CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -945,6 +1026,43 @@ def build_parser() -> argparse.ArgumentParser:
         help="拒绝返回已过期快照",
     )
     p_rc.set_defaults(func=_cmd_readonly_cache)
+
+    p_ac = sub.add_parser(
+        "amount-consistency",
+        help="金额分位一致性校验（fen vs 展示元，包 N）",
+    )
+    p_ac.add_argument("--tenant", default="", help="租户标识（演示）")
+    p_ac.add_argument("--format", choices=("json", "markdown"), default="json")
+    p_ac.add_argument("--out", default="", help="输出路径；默认 stdout")
+    p_ac.set_defaults(func=_cmd_amount_consistency)
+
+    p_ui = sub.add_parser(
+        "udm-integrity",
+        help="重复单号/幽灵行扫描（UDM 内自洽，包 N）",
+    )
+    p_ui.add_argument("--tenant", default="", help="租户标识（演示）")
+    p_ui.add_argument(
+        "--no-cross-date",
+        action="store_true",
+        help="不把跨日同号标为 duplicate_doc_no",
+    )
+    p_ui.add_argument("--format", choices=("json", "markdown"), default="json")
+    p_ui.add_argument("--out", default="", help="输出路径；默认 stdout")
+    p_ui.set_defaults(func=_cmd_udm_integrity)
+
+    p_md = sub.add_parser(
+        "master-data-audit",
+        help="主数据字段级变更审计（商品/往来，包 N）",
+    )
+    p_md.add_argument("--tenant", default="", help="租户标识（演示）")
+    p_md.add_argument(
+        "--entity",
+        choices=("md_product", "md_partner"),
+        default="md_product",
+    )
+    p_md.add_argument("--format", choices=("json", "markdown"), default="json")
+    p_md.add_argument("--out", default="", help="输出路径；默认 stdout")
+    p_md.set_defaults(func=_cmd_master_data_audit)
 
     return parser
 

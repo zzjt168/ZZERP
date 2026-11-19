@@ -10,6 +10,7 @@ from zzgate.api.v1.biz_daily import router as biz_daily_router
 from zzgate.api.v1.connectivity_diag import router as connectivity_diag_router
 from zzgate.api.v1.credentials import router as credentials_router
 from zzgate.api.v1.data_health import router as data_health_router
+from zzgate.api.v1.data_quality import router as data_quality_router
 from zzgate.api.v1.dead_letters import router as dead_letters_router
 from zzgate.api.v1.error_codes import router as error_codes_router
 from zzgate.api.v1.finance import router as finance_router
@@ -44,6 +45,7 @@ api_v1_router = APIRouter(prefix="/api/v1")
 api_v1_router.include_router(health_router)
 api_v1_router.include_router(metrics_router)
 api_v1_router.include_router(data_health_router)
+api_v1_router.include_router(data_quality_router)
 api_v1_router.include_router(products_router)
 api_v1_router.include_router(stock_router)
 api_v1_router.include_router(orders_router)
