@@ -30,6 +30,50 @@
         }
       }
     },
+    "/api/v1/metrics": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Metrics",
+        "description": "Prometheus exposition format (text/plain; version=0.0.4).\n\nAuth: none（刮取探针；不含密钥）。",
+        "operationId": "metrics_api_v1_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/metrics/json": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Metrics Json",
+        "description": "JSON 快照（调试用；同样免鉴权，不含密钥）。",
+        "operationId": "metrics_json_api_v1_metrics_json_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Metrics Json Api V1 Metrics Json Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/data-health": {
       "get": {
         "tags": [
