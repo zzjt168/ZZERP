@@ -21,10 +21,13 @@ from zzgate.api.v1.ops_report import router as ops_report_router
 from zzgate.api.v1.orders import router as orders_router
 from zzgate.api.v1.partners import router as partners_router
 from zzgate.api.v1.products import router as products_router
+from zzgate.api.v1.request_logs import router as request_logs_router
 from zzgate.api.v1.sale_preview import router as sale_preview_router
+from zzgate.api.v1.schema_diff import router as schema_diff_router
 from zzgate.api.v1.stock import router as stock_router
 from zzgate.api.v1.stock_low import router as stock_low_router
 from zzgate.api.v1.summary import router as summary_router
+from zzgate.api.v1.sync_failure_ticket import router as sync_failure_ticket_router
 from zzgate.api.v1.sync_ops import router as sync_ops_router
 from zzgate.api.v1.sync_status import router as sync_status_router
 from zzgate.api.v1.tenants import router as tenants_router
@@ -47,9 +50,12 @@ api_v1_router.include_router(top_selling_router)
 api_v1_router.include_router(movements_router)
 api_v1_router.include_router(sale_preview_router)
 api_v1_router.include_router(meta_router)
+api_v1_router.include_router(schema_diff_router)
 api_v1_router.include_router(error_codes_router)
 api_v1_router.include_router(dead_letters_router)
 api_v1_router.include_router(audit_router)
+api_v1_router.include_router(request_logs_router)
+api_v1_router.include_router(sync_failure_ticket_router)
 api_v1_router.include_router(ops_report_router)
 api_v1_router.include_router(webhooks_router)
 api_v1_router.include_router(stock_low_router)
