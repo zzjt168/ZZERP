@@ -19,6 +19,7 @@ from zzgate.api.v1.dead_letters import router as dead_letters_router
 from zzgate.api.v1.deprecations import router as deprecations_router
 from zzgate.api.v1.env_profiles import router as env_profiles_router
 from zzgate.api.v1.error_codes import router as error_codes_router
+from zzgate.api.v1.credit_occupation import router as credit_occupation_router
 from zzgate.api.v1.finance import router as finance_router
 from zzgate.api.v1.health import router as health_router
 from zzgate.api.v1.legacy import router as legacy_router
@@ -27,10 +28,12 @@ from zzgate.api.v1.m0_checklist import router as m0_checklist_router
 from zzgate.api.v1.mapping_wizard import router as mapping_wizard_router
 from zzgate.api.v1.meta import router as meta_router
 from zzgate.api.v1.metrics import router as metrics_router
+from zzgate.api.v1.monthly_gross_profit import router as monthly_gross_profit_router
 from zzgate.api.v1.movements import router as movements_router
 from zzgate.api.v1.ops_report import router as ops_report_router
 from zzgate.api.v1.orders import router as orders_router
 from zzgate.api.v1.partners import router as partners_router
+from zzgate.api.v1.payment_reconcile import router as payment_reconcile_router
 from zzgate.api.v1.products import router as products_router
 from zzgate.api.v1.quota import router as quota_router
 from zzgate.api.v1.readonly_cache import router as readonly_cache_router
@@ -67,6 +70,9 @@ api_v1_router.include_router(ar_collection_router)
 api_v1_router.include_router(ar_overdue_grades_router)
 api_v1_router.include_router(ar_daycut_router)
 api_v1_router.include_router(finance_router)
+api_v1_router.include_router(payment_reconcile_router)
+api_v1_router.include_router(credit_occupation_router)
+api_v1_router.include_router(monthly_gross_profit_router)
 api_v1_router.include_router(summary_router)
 api_v1_router.include_router(top_selling_router)
 api_v1_router.include_router(sales_rank_router)

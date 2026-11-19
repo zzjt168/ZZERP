@@ -16,10 +16,25 @@ from zzgate.services.ar_overdue_grades import (
     build_overdue_grades_from_fixture,
     classify_grade,
 )
+from zzgate.services.credit_occupation import (
+    DEFAULT_NEAR_LIMIT_BPS,
+    VALID_CREDIT_STATUSES,
+    build_credit_occupation_from_fixture,
+    classify_credit_status,
+)
 from zzgate.services.doc_attachments import (
     attachments_from_order,
     list_attachment_index,
     sanitize_attachment_meta,
+)
+from zzgate.services.monthly_gross_profit import (
+    build_monthly_gross_profit,
+    build_monthly_gross_profit_from_store,
+)
+from zzgate.services.payment_reconcile import (
+    VALID_STATUSES as PAYMENT_RECONCILE_STATUSES,
+    build_payment_reconcile_from_fixture,
+    classify_reconcile_status,
 )
 from zzgate.services.stock_turnover import build_stock_turnover
 from zzgate.services.sales_rank import build_sales_rank
@@ -252,6 +267,7 @@ __all__ = [
     "ConnectivityCheck",
     "ConnectivityDiagReport",
     "DEFAULT_BIZ_DAILY_CRON",
+    "DEFAULT_NEAR_LIMIT_BPS",
     "DEFAULT_SAFETY_QTY",
     "DEFAULT_THRESHOLDS",
     "DEFAULT_SYNC_ENTITIES",
@@ -308,6 +324,8 @@ __all__ = [
     "SyncWindowDay",
     "SyncWindowLock",
     "TombstoneReconcileResult",
+    "PAYMENT_RECONCILE_STATUSES",
+    "VALID_CREDIT_STATUSES",
     "VALID_GRADES",
     "WEBHOOK_EVENTS",
     "WEBHOOK_MAX_ATTEMPTS",
@@ -323,13 +341,17 @@ __all__ = [
     "build_biz_daily_report",
     "build_boss_health_daily",
     "build_collection_from_ar_fixture",
+    "build_credit_occupation_from_fixture",
     "build_daily_report",
     "build_data_health_report",
     "build_demo_pack",
     "build_m0_checklist_report",
     "build_metric_schema",
+    "build_monthly_gross_profit",
+    "build_monthly_gross_profit_from_store",
     "build_openapi_dict",
     "build_overdue_grades_from_fixture",
+    "build_payment_reconcile_from_fixture",
     "build_quota_board",
     "build_stock_turnover",
     "build_sales_rank",
@@ -344,7 +366,9 @@ __all__ = [
     "build_sync_watermark_health",
     "build_sync_window_calendar",
     "build_yesterday_doc_check",
+    "classify_credit_status",
     "classify_grade",
+    "classify_reconcile_status",
     "cleanse_batch",
     "cleanse_row",
     "compare_to_expected",
