@@ -64,6 +64,7 @@
       "qty_on_hand": 120.0,
       "qty_available": 100.0,
       "qty_reserved": 20.0,
+      "safety_qty": 80.0,
       "unit_cost_fen": 1200
     },
     {
@@ -72,6 +73,7 @@
       "qty_on_hand": 30.0,
       "qty_available": 28.0,
       "qty_reserved": 2.0,
+      "safety_qty": 50.0,
       "unit_cost_fen": 1200
     },
     {
@@ -80,6 +82,7 @@
       "qty_on_hand": 40.0,
       "qty_available": 40.0,
       "qty_reserved": 0.0,
+      "safety_qty": 60.0,
       "unit_cost_fen": 5000
     },
     {
@@ -88,6 +91,7 @@
       "qty_on_hand": 10.0,
       "qty_available": 10.0,
       "qty_reserved": 0.0,
+      "safety_qty": 40.0,
       "unit_cost_fen": 5100
     }
   ],

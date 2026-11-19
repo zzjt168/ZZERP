@@ -22,6 +22,15 @@ from zzgate.services.doc_attachments import (
     sanitize_attachment_meta,
 )
 from zzgate.services.stock_turnover import build_stock_turnover
+from zzgate.services.sales_rank import build_sales_rank
+from zzgate.services.safety_stock_gaps import (
+    annotate_safety_qty,
+    build_safety_stock_gaps,
+)
+from zzgate.services.available_stock import (
+    build_available_stock_estimate,
+    estimate_sellable_row,
+)
 from zzgate.services.ar_daycut import (
     ArDaycutFreezeResult,
     ArDaycutSnapshot,
@@ -323,6 +332,11 @@ __all__ = [
     "build_overdue_grades_from_fixture",
     "build_quota_board",
     "build_stock_turnover",
+    "build_sales_rank",
+    "build_safety_stock_gaps",
+    "annotate_safety_qty",
+    "build_available_stock_estimate",
+    "estimate_sellable_row",
     "build_sync_failure_ticket",
     "build_sync_reconcile_report",
     "build_sync_sample_compare",
