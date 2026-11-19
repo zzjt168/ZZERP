@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）+ **必做包 J 对账与日切**（昨日单据核对 / 应收日切 / 水位健康分）+ **必做包 K 权限与配额**（只读 scopes / 配额看板 / 密钥双轨轮换）+ **必做包 L 可观测与交付**（请求日志导出 / 死信摘要工单 / schema diff / 演示剧本）+ **必做包 M 客户现场可用性**（降级只读缓存 / 同步窗口日历 / 连通性诊断）+ **必做包 N 数据质量加深**（金额分位一致性 / 重复单号与幽灵行 / 主数据字段级审计）+ **必做包 O 产品化收口**（多环境档案 / 弃用头 / 发布门禁 / 老板白话日报）+ **必做包 P 同步可靠性**（窗口幂等锁 / 实体续跑 / 源端采样对拍）+ **必做包 Q 查询与体验**（应收逾期分级 / 库存周转 / 单据附件元数据）+ **必做包 R 运维体验**（登录探针 / 配置漂移 / 告警静默 / 回滚手册）+ **必做包 S 销售与库存决策**（畅销滞销榜 / 安全库存缺口 / 可售预估）+ **必做包 T 财务可见性**（收款核对 / 信用占用 / 月度毛利粗算）。
+当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）+ **必做包 J 对账与日切**（昨日单据核对 / 应收日切 / 水位健康分）+ **必做包 K 权限与配额**（只读 scopes / 配额看板 / 密钥双轨轮换）+ **必做包 L 可观测与交付**（请求日志导出 / 死信摘要工单 / schema diff / 演示剧本）+ **必做包 M 客户现场可用性**（降级只读缓存 / 同步窗口日历 / 连通性诊断）+ **必做包 N 数据质量加深**（金额分位一致性 / 重复单号与幽灵行 / 主数据字段级审计）+ **必做包 O 产品化收口**（多环境档案 / 弃用头 / 发布门禁 / 老板白话日报）+ **必做包 P 同步可靠性**（窗口幂等锁 / 实体续跑 / 源端采样对拍）+ **必做包 Q 查询与体验**（应收逾期分级 / 库存周转 / 单据附件元数据）+ **必做包 R 运维体验**（登录探针 / 配置漂移 / 静默窗口 / 回滚手册）+ **必做包 S 销售与库存决策**（畅销滞销榜 / 安全库存缺口 / 可售预估）+ **必做包 T 财务可见性**（收款核对 / 信用占用 / 月度毛利粗算）+ **必做包 U 交付与合规**（按人审计导出 / 脱敏 CSV zip / SLA 看板 / 保留策略报告）。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6–§9：API、安全、部署）。
 
@@ -750,6 +750,37 @@ HMAC：`GET|POST /api/v1/ops/login-probe`、`…/config-drift`、`…/alert-sile
 
 Scope：`finance:read`（路径前缀 `/api/v1/finance`）。
 
+## 必做包 U · 交付与合规
+
+进程内可测；旁路只读；无真实密钥；保留清理默认 dry-run。
+
+| 能力 | 入口 |
+|------|------|
+| 操作审计按人过滤导出 | `actor` 过滤；`GET/POST /api/v1/ops/audit`（`/export?actor=`）；CLI `export-audit-by-actor` |
+| 租户数据导出包（脱敏 CSV zip） | `GET\|POST /api/v1/ops/tenant-export`；CLI `tenant-export` → zip（手机号脱敏） |
+| SLA 达标看板 | 同步延迟 + API 可用性；`GET /api/v1/ops/sla-board`；CLI `sla-board` |
+| 合规保留策略执行报告 | 清理预览结果；`GET /api/v1/ops/retention-report`；CLI `retention-report` |
+
+```bash
+# 按操作人导出审计（CSV / JSON）
+python -m zzgate export-audit-by-actor --actor ops --seed-demo --format csv
+python scripts/export_audit_by_actor.py --actor ops --format json
+
+# 脱敏租户导出包
+python -m zzgate tenant-export --out /tmp/tenant-export.zip
+python scripts/tenant_export.py --out examples/tenant_export_desensitized.zip
+
+# SLA 看板（延迟目标默认 3600s；可用性目标默认 99.5%）
+python -m zzgate sla-board --sync-lag-seconds 120 --seed-demo --format markdown
+python scripts/sla_board.py --format json
+
+# 保留策略执行报告（默认预览不删）
+python -m zzgate retention-report --format markdown
+python scripts/retention_report.py --audit-days 180 --dead-letter-days 90
+```
+
+HMAC：`GET|POST /api/v1/ops/audit?actor=`、`…/tenant-export`、`…/sla-board`、`…/retention-report`。
+
 ### 数据健康报告 / 演示样例包（必做包 C）
 
 ```bash
@@ -807,6 +838,7 @@ cd zzgate && pytest -q
 - 运维体验（包 R）：`pytest -q tests/unit/test_package_r_ops.py`
 - 销售与库存决策（包 S）：`pytest -q tests/unit/test_package_s_sales.py`
 - 财务可见性（包 T）：`pytest -q tests/unit/test_package_t_finance.py`
+- 交付与合规（包 U）：`pytest -q tests/unit/test_package_u_compliance.py`
 - 安全：`pytest -q tests/security/`（跨租户越权 + SQL 护栏）
 
 ## 下次加接口改哪些文件（维护地图）
@@ -857,13 +889,17 @@ cd zzgate && pytest -q
 44. `src/zzgate/services/payment_reconcile.py` / `api/v1/payment_reconcile.py` — 收款核对摘要（包 T）
 45. `src/zzgate/services/credit_occupation.py` / `api/v1/credit_occupation.py` — 信用占用视图（包 T）
 46. `src/zzgate/services/monthly_gross_profit.py` / `api/v1/monthly_gross_profit.py` — 月度毛利粗算（包 T）
-47. `examples/api_readonly_fixture.json` — 脱敏样例数据（含 waybill / attachments / safety_qty）
-48. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录（含 1008/1009/42901）
-49. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
-50. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
-51. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
-52. `tests/security/` — 跨租户 / 注入 / 护栏用例
-53. `README.md` — curl / 签名示例补一行
+47. `src/zzgate/services/audit.py` + `api/v1/audit.py` — 按人（actor）过滤导出（包 U）
+48. `src/zzgate/services/tenant_export.py` / `api/v1/tenant_export.py` — 脱敏 CSV zip（包 U）
+49. `src/zzgate/services/sla_board.py` / `api/v1/sla_board.py` — SLA 达标看板（包 U）
+50. `src/zzgate/services/retention_report.py` / `api/v1/retention_report.py` — 保留策略执行报告（包 U）
+51. `examples/api_readonly_fixture.json` — 脱敏样例数据（含 waybill / attachments / safety_qty）
+52. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录（含 1008/1009/42901）
+53. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
+54. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
+55. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
+56. `tests/security/` — 跨租户 / 注入 / 护栏用例
+57. `README.md` — curl / 签名示例补一行
 
 ## 安全注意
 

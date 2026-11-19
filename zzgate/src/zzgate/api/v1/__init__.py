@@ -39,11 +39,13 @@ from zzgate.api.v1.quota import router as quota_router
 from zzgate.api.v1.readonly_cache import router as readonly_cache_router
 from zzgate.api.v1.release_checklist import router as release_checklist_router
 from zzgate.api.v1.request_logs import router as request_logs_router
+from zzgate.api.v1.retention_report import router as retention_report_router
 from zzgate.api.v1.rollback_handbook import router as rollback_handbook_router
 from zzgate.api.v1.sale_preview import router as sale_preview_router
 from zzgate.api.v1.sales_rank import router as sales_rank_router
 from zzgate.api.v1.schema_diff import router as schema_diff_router
 from zzgate.api.v1.scopes import router as scopes_router
+from zzgate.api.v1.sla_board import router as sla_board_router
 from zzgate.api.v1.stock import router as stock_router
 from zzgate.api.v1.stock_low import router as stock_low_router
 from zzgate.api.v1.summary import router as summary_router
@@ -51,6 +53,7 @@ from zzgate.api.v1.sync_calendar import router as sync_calendar_router
 from zzgate.api.v1.sync_failure_ticket import router as sync_failure_ticket_router
 from zzgate.api.v1.sync_ops import router as sync_ops_router
 from zzgate.api.v1.sync_status import router as sync_status_router
+from zzgate.api.v1.tenant_export import router as tenant_export_router
 from zzgate.api.v1.tenants import router as tenants_router
 from zzgate.api.v1.top_selling import router as top_selling_router
 from zzgate.api.v1.webhooks import router as webhooks_router
@@ -108,5 +111,8 @@ api_v1_router.include_router(login_probe_router)
 api_v1_router.include_router(config_drift_router)
 api_v1_router.include_router(alert_silence_router)
 api_v1_router.include_router(rollback_handbook_router)
+api_v1_router.include_router(tenant_export_router)
+api_v1_router.include_router(sla_board_router)
+api_v1_router.include_router(retention_report_router)
 
 __all__ = ["api_v1_router"]

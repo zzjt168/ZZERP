@@ -1,4 +1,4 @@
-"""审计查询与导出 API。"""
+"""审计查询与导出 API（包 B + 包 U 按人过滤）。"""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ def query_audit(
     request_id: str | None = Query(default=None, alias="request_id"),
     tenant_id: str | None = Query(default=None),
     event_type: str | None = Query(default=None),
+    actor: str | None = Query(default=None, description="按操作人过滤（包 U）"),
     time_from: str | None = Query(default=None),
     time_to: str | None = Query(default=None),
     limit: int = Query(default=200, ge=1, le=1000),
@@ -30,6 +31,7 @@ def query_audit(
         request_id=request_id,
         tenant_id=tenant_id,
         event_type=event_type,
+        actor=actor,
         time_from=time_from,
         time_to=time_to,
         limit=limit,
@@ -43,6 +45,7 @@ def query_audit(
                 "request_id": request_id,
                 "tenant_id": tenant_id,
                 "event_type": event_type,
+                "actor": actor,
                 "time_from": time_from,
                 "time_to": time_to,
             },
@@ -58,12 +61,13 @@ def export_audit_endpoint(
     request_id: str | None = Query(default=None),
     tenant_id: str | None = Query(default=None),
     event_type: str | None = Query(default=None),
+    actor: str | None = Query(default=None, description="按操作人过滤导出（包 U）"),
     time_from: str | None = Query(default=None),
     time_to: str | None = Query(default=None),
     limit: int = Query(default=1000, ge=1, le=5000),
     as_attachment: bool = Query(default=False),
 ) -> dict | PlainTextResponse:
-    """导出审计；导出动作本身写入 admin.change 审计。"""
+    """导出审计；支持按 actor 过滤；导出动作本身写入 admin.change 审计。"""
     rt = get_ops_runtime()
     rid = get_request_id(request)
     try:
@@ -73,6 +77,7 @@ def export_audit_endpoint(
             request_id=request_id,
             tenant_id=tenant_id,
             event_type=event_type,
+            filter_actor=actor,
             time_from=time_from,
             time_to=time_to,
             limit=limit,
@@ -100,6 +105,7 @@ def export_audit_endpoint(
             "format": fmt.lower(),
             "row_count": len(rows),
             "export_audit_id": trail.audit_id,
+            "filter_actor": actor,
             "content": body,
         },
     )
