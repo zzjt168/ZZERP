@@ -28,6 +28,7 @@ from fastapi.responses import JSONResponse
 from zzgate.api.middleware import get_request_id
 from zzgate.api.rate_limit import RateLimitExceeded, get_rate_limiter
 from zzgate.api.responses import err_response
+from zzgate.core.credential_revoke import get_revocation_store
 from zzgate.core.demo_credentials import (
     DEMO_API_KEY,
     DEMO_API_SECRET,
@@ -161,6 +162,9 @@ async def authenticate_request(
     cred = lookup_demo_credential(api_key)
     if cred is None:
         raise AuthError(1002, "unknown Api-Key", http_status=401)
+
+    if get_revocation_store().is_revoked(api_key):
+        raise AuthError(1007, "Api-Key revoked", http_status=401)
 
     try:
         ts = int(timestamp)

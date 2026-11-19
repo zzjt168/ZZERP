@@ -6,10 +6,13 @@ from zzgate.api.v1.ar_collection import router as ar_collection_router
 from zzgate.api.v1.audit import router as audit_router
 from zzgate.api.v1.balance import router as balance_router
 from zzgate.api.v1.biz_daily import router as biz_daily_router
+from zzgate.api.v1.credentials import router as credentials_router
 from zzgate.api.v1.data_health import router as data_health_router
 from zzgate.api.v1.dead_letters import router as dead_letters_router
 from zzgate.api.v1.finance import router as finance_router
 from zzgate.api.v1.health import router as health_router
+from zzgate.api.v1.m0_checklist import router as m0_checklist_router
+from zzgate.api.v1.mapping_wizard import router as mapping_wizard_router
 from zzgate.api.v1.meta import router as meta_router
 from zzgate.api.v1.movements import router as movements_router
 from zzgate.api.v1.ops_report import router as ops_report_router
@@ -46,5 +49,8 @@ api_v1_router.include_router(webhooks_router)
 api_v1_router.include_router(stock_low_router)
 api_v1_router.include_router(biz_daily_router)
 api_v1_router.include_router(sync_status_router)
+api_v1_router.include_router(credentials_router)
+api_v1_router.include_router(mapping_wizard_router)
+api_v1_router.include_router(m0_checklist_router)
 
 __all__ = ["api_v1_router"]
