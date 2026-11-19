@@ -38,6 +38,17 @@ from zzgate.services.payment_reconcile import (
 )
 from zzgate.services.stock_turnover import build_stock_turnover
 from zzgate.services.sales_rank import build_sales_rank
+from zzgate.services.sales_returns import build_sales_returns, summarize_returns
+from zzgate.services.partner_profile import (
+    build_partner_profile,
+    build_partner_profiles,
+    profile_from_partner,
+)
+from zzgate.services.fulfillment_queue import (
+    VALID_QUEUE_KINDS,
+    build_fulfillment_queue,
+    classify_fulfillment,
+)
 from zzgate.services.safety_stock_gaps import (
     annotate_safety_qty,
     build_safety_stock_gaps,
@@ -383,6 +394,15 @@ __all__ = [
     "build_sla_board",
     "build_stock_turnover",
     "build_sales_rank",
+    "build_sales_returns",
+    "summarize_returns",
+    "build_partner_profile",
+    "build_partner_profiles",
+    "profile_from_partner",
+    "VALID_QUEUE_KINDS",
+    "build_fulfillment_queue",
+    "classify_fulfillment",
+
     "build_safety_stock_gaps",
     "annotate_safety_qty",
     "build_available_stock_estimate",

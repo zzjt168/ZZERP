@@ -63,6 +63,7 @@ _PATH_SCOPE_PREFIXES: tuple[tuple[str, str], ...] = (
     ("/api/v1/summary", "summary:read"),
     ("/api/v1/top-selling", "summary:read"),
     ("/api/v1/sales", "summary:read"),
+    ("/api/v1/fulfillment", "orders:read"),
     ("/api/v1/movements", "movements:read"),
     ("/api/v1/sale-preview", "orders:read"),
     ("/api/v1/meta", "meta:read"),
