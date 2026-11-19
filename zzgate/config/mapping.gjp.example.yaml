@@ -1,0 +1,34 @@
+# 脱敏示例：管家婆 mock 表 → UDM（勿填真实连接串 / 密钥）
+adapter_type: gjp
+version: 1
+
+entities:
+  md_product:
+    source: Ptype
+    fields:
+      sku_code: usercode
+      name: fullname
+      barcode: standard
+      list_price_fen:
+        source: preprice1
+        # 清洗层 yuan_to_fen；此处保留原值（元）交给 cleanse
+      source_ref: typeid
+
+  md_partner:
+    source: Btype
+    fields:
+      partner_code: usercode
+      name: fullname
+      partner_role: role
+      phone_masked: tel
+      source_ref: typeid
+
+  doc_header:
+    source: DlySale
+    fields:
+      doc_no: number
+      doc_type: vchtype
+      biz_date: date
+      total_amount_fen:
+        source: total
+      source_ref: vchcode

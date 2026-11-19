@@ -1,0 +1,92 @@
+{
+  "_meta": {
+    "source": "mock-gjp-sample-rows",
+    "note": "脱敏样例行数据，非真实客户库；金额单位为元"
+  },
+  "tables": {
+    "Ptype": [
+      {
+        "typeid": "0001",
+        "usercode": "SKU-1001",
+        "fullname": "六角螺栓 M8",
+        "standard": "GB",
+        "preprice1": 1.5,
+        "updated_at": "2026-11-01T08:00:00"
+      },
+      {
+        "typeid": "0002",
+        "usercode": "SKU-1002",
+        "fullname": "垫片",
+        "standard": "",
+        "preprice1": 0.3,
+        "updated_at": "2026-11-02T08:00:00"
+      },
+      {
+        "typeid": "0003",
+        "usercode": "SKU-1001",
+        "fullname": "六角螺栓 M8（改名）",
+        "standard": "GB",
+        "preprice1": 1.5,
+        "updated_at": "2026-11-03T08:00:00"
+      }
+    ],
+    "Btype": [
+      {
+        "typeid": "C001",
+        "usercode": "C-001",
+        "fullname": "枣阳某汽配",
+        "tel": "138****0001",
+        "role": "customer"
+      },
+      {
+        "typeid": "S001",
+        "usercode": "S-001",
+        "fullname": "襄阳供应商",
+        "tel": "",
+        "role": "supplier"
+      }
+    ],
+    "DlySale": [
+      {
+        "vchcode": 10001,
+        "number": "XS-20261101-001",
+        "date": "2026-11-01",
+        "btypeid": "C001",
+        "total": 150.0,
+        "vchtype": "sale_out"
+      },
+      {
+        "vchcode": 10002,
+        "number": "XS-20261102-001",
+        "date": "2026/11/02",
+        "btypeid": "C001",
+        "total": 88.5,
+        "vchtype": "sale_out"
+      },
+      {
+        "vchcode": 10003,
+        "number": "XS-20261103-001",
+        "date": "20261103",
+        "btypeid": "C001",
+        "total": 20,
+        "vchtype": "sale_out"
+      },
+      {
+        "vchcode": 10004,
+        "number": "XS-20261104-001",
+        "date": "2026-11-04 15:30:00",
+        "btypeid": "C001",
+        "total": 10.0,
+        "vchtype": "sale_out"
+      },
+      {
+        "vchcode": 10005,
+        "number": "",
+        "date": "2026-11-05",
+        "btypeid": "C001",
+        "total": 1.0,
+        "vchtype": "sale_out"
+      }
+    ]
+  }
+}

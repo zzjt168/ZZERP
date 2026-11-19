@@ -8,6 +8,7 @@ REQUIRED_SQL = (
     "001_schema_and_tables.sql",
     "002_rls_policies.sql",
     "003_zz_readonly_role.sql",
+    "004_sync_state.sql",
 )
 
 REQUIRED_TABLES = (
@@ -24,6 +25,10 @@ REQUIRED_TABLES = (
     "zz.usage_daily",
 )
 
+REQUIRED_TABLES_EXTRA = (
+    "zz.sync_state",
+)
+
 
 def test_sql_files_exist(sql_dir: Path) -> None:
     for name in REQUIRED_SQL:
@@ -35,6 +40,10 @@ def test_core_tables_declared(sql_dir: Path) -> None:
     for table in REQUIRED_TABLES:
         bare = table.split(".", 1)[1]
         assert f"CREATE TABLE IF NOT EXISTS zz.{bare}" in ddl, table
+    extra = (sql_dir / "004_sync_state.sql").read_text(encoding="utf-8")
+    for table in REQUIRED_TABLES_EXTRA:
+        bare = table.split(".", 1)[1]
+        assert f"CREATE TABLE IF NOT EXISTS zz.{bare}" in extra, table
 
 
 def test_amounts_use_numeric(sql_dir: Path) -> None:
@@ -71,6 +80,7 @@ def test_migration_revision_exists() -> None:
     )
     files = list(versions.glob("*zz_schema_core_rls.py"))
     assert files, "expected alembic revision for core schema+RLS"
+    assert list(versions.glob("*sync_state.py")), "expected alembic revision for sync_state"
 
 
 def test_package_layout() -> None:

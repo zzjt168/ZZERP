@@ -24,6 +24,12 @@ def test_role_sql_idempotent_markers(sql_dir: Path) -> None:
     assert "zz_readonly" in role
 
 
+def test_sync_state_sql_idempotent_markers(sql_dir: Path) -> None:
+    ddl = (sql_dir / "004_sync_state.sql").read_text(encoding="utf-8")
+    assert "CREATE TABLE IF NOT EXISTS zz.sync_state" in ddl
+    assert "ENABLE ROW LEVEL SECURITY" in ddl
+
+
 def test_no_literal_secrets_in_examples() -> None:
     root = Path(__file__).resolve().parents[2]
     env_example = (root / "config" / ".env.example").read_text(encoding="utf-8")
@@ -31,3 +37,9 @@ def test_no_literal_secrets_in_examples() -> None:
     assert "sk_live" not in env_example.lower()
     yaml = (root / "config" / "settings.example.yaml").read_text(encoding="utf-8")
     assert "CHANGE_ME" in yaml
+    gjp_map = (root / "config" / "mapping.gjp.example.yaml").read_text(encoding="utf-8")
+    assert "password" not in gjp_map.lower()
+    assert "Server=" not in gjp_map
+    fixture = (root / "examples" / "gjp_mock_rows.json").read_text(encoding="utf-8")
+    assert "脱敏" in fixture or "mock" in fixture.lower()
+    assert "PWD=" not in fixture.upper()
