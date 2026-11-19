@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7**（接入同步、调度、账龄、`v_ai_*`）+ **健康检查** + **12 核心只读 API**（HMAC 鉴权，fixture/内存数据可跑）+ **口径字典**（`/api/v1/meta/schema`）。
+当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1 增量**：每租户限流（默认 600/min）、写接口 `Idempotency-Key` 骨架、`api.call` 审计。Webhook 投递仍 TODO。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6：`/api/v1`、统一响应、`request_id`、HMAC）。
 
@@ -184,6 +184,13 @@ PY
 
 统一响应：`{ code, message, request_id, data }`。金额单位：分。
 
+### 限流 / 幂等 / 审计（Sprint 3.1 增量）
+
+- 限流：鉴权通过后按租户滑动窗口计数，默认 **600 次/分钟**（`ZZ_RATE_LIMIT_PER_MINUTE`）；超限 `code=42900` HTTP 429
+- 幂等：写方法可带 `Idempotency-Key`（进程内缓存骨架；持久化 TODO）
+- 审计：受保护 `/api/v1/*` 调用写入内存 sink 事件 **`api.call`**（库表见 `db/sql/006_audit_api_call.sql`）
+
+
 ## 测试
 
 ```bash
@@ -193,6 +200,7 @@ cd zzgate && pytest -q
 - 无 Postgres：单元测仍通过；`@pytest.mark.postgres` 会 skip
 - 有 Postgres：`pytest -q -m postgres`
 - 核心 API / HMAC：`pytest -q tests/unit/test_core_apis.py tests/unit/test_auth_hmac.py`
+- 限流 / 幂等 / 审计：`pytest -q tests/unit/test_gateway_extras.py`
 
 ## 下次加接口改哪些文件（维护地图）
 
