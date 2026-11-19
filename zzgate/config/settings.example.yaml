@@ -1,4 +1,6 @@
 # ZZGate 示例配置（脱敏）。复制为 settings.local.yaml 后填写，勿提交真实值。
+# 多环境档案（包 O）：config/profiles/{dev,demo,prod}.yaml
+# 切换：ZZ_ENV=demo 或 python -m zzgate env-profile show --env prod
 env: dev
 
 database:
@@ -69,6 +71,9 @@ api:
   daily_quota: 100000              # 也可用 ZZ_DAILY_QUOTA；超限 code=42901
   auth_skew_seconds: 300
   key_rotation_grace_hours: 48     # 新旧 Key 并存窗口（包 K）
+  deprecation_compat_days: 90      # 弃用兼容窗口（包 O · Deprecation/Sunset）
   # Webhook 签名与投递见 zzgate.services.webhook（#10）
   # Prometheus 指标：GET /api/v1/metrics（免鉴权）
   # 作用域 / 配额看板：GET /api/v1/ops/scopes · /api/v1/ops/quota
+  # 发布门禁：python -m zzgate release-check
+  # 老板白话日报：python -m zzgate boss-health-daily

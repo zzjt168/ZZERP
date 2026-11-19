@@ -209,14 +209,17 @@ def load_settings(
     )
 
     tenant_raw = file_cfg.get("tenant") or {}
+    # mock_fixture：键存在且为空串表示禁用（prod 档案）；缺省才回落到演示 fixture
+    if "mock_fixture" in tenant_raw:
+        mock_fixture = str(tenant_raw.get("mock_fixture") or "")
+    else:
+        mock_fixture = "examples/gjp_mock_rows.json"
     tenant = DemoTenantSettings(
         tenant_id=str(tenant_raw.get("tenant_id") or DEMO_TENANT_ID),
         tenant_code=str(tenant_raw.get("tenant_code") or "demo"),
         timezone=validate_timezone(str(tenant_raw.get("timezone") or sync.timezone)),
         adapter_type=str(tenant_raw.get("adapter_type") or "gjp"),
-        mock_fixture=str(
-            tenant_raw.get("mock_fixture") or "examples/gjp_mock_rows.json"
-        ),
+        mock_fixture=mock_fixture,
         mapping_path=str(
             tenant_raw.get("mapping_path")
             or file_cfg.get("mapping_path")
