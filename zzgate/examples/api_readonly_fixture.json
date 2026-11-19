@@ -67,12 +67,28 @@
       "unit_cost_fen": 1200
     },
     {
+      "sku_code": "SKU-1001",
+      "warehouse_code": "WH-EAST",
+      "qty_on_hand": 30.0,
+      "qty_available": 28.0,
+      "qty_reserved": 2.0,
+      "unit_cost_fen": 1200
+    },
+    {
       "sku_code": "SKU-1002",
       "warehouse_code": "WH-MAIN",
       "qty_on_hand": 40.0,
       "qty_available": 40.0,
       "qty_reserved": 0.0,
       "unit_cost_fen": 5000
+    },
+    {
+      "sku_code": "SKU-1002",
+      "warehouse_code": "WH-EAST",
+      "qty_on_hand": 10.0,
+      "qty_available": 10.0,
+      "qty_reserved": 0.0,
+      "unit_cost_fen": 5100
     }
   ],
   "orders": [

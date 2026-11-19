@@ -1,8 +1,8 @@
-"""GET /api/v1/orders — documents / sale orders (HMAC)."""
+"""GET /api/v1/orders — list / detail (HMAC); mini-program对接封装入口。"""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 
 from zzgate.api.auth import HmacAuth
 from zzgate.api.middleware import get_request_id
@@ -18,11 +18,34 @@ def list_orders(
     _auth: HmacAuth,
     doc_type: str | None = Query(None),
     partner_code: str | None = Query(None),
+    status: str | None = Query(None),
     limit: int = Query(100, ge=1, le=500),
 ) -> dict:
     store = get_store()
-    items = store.orders(doc_type=doc_type, partner_code=partner_code, limit=limit)
+    items = store.orders(
+        doc_type=doc_type,
+        partner_code=partner_code,
+        status=status,
+        limit=limit,
+    )
     return ok_response(
         request_id=get_request_id(request),
         data={"items": items, "count": len(items), "tenant_id": str(store.tenant_id)},
+    )
+
+
+@router.get("/orders/{doc_ref}")
+def get_order(
+    request: Request,
+    _auth: HmacAuth,
+    doc_ref: str,
+) -> dict:
+    """订单详情：``doc_ref`` 可为 ``doc_no`` 或 ``doc_id``。"""
+    store = get_store()
+    order = store.order_by_ref(doc_ref)
+    if order is None:
+        raise HTTPException(status_code=404, detail=f"order not found: {doc_ref}")
+    return ok_response(
+        request_id=get_request_id(request),
+        data={"order": order, "tenant_id": str(store.tenant_id)},
     )

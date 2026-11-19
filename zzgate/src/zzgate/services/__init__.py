@@ -7,6 +7,11 @@ from zzgate.services.ar_aging import (
     load_ar_fixture,
     mask_phone,
 )
+from zzgate.services.ar_collection import (
+    build_collection_from_ar_fixture,
+    filter_collection,
+)
+from zzgate.services.stock_summary import summarize_stock_by_sku
 from zzgate.services.audit import (
     AUDIT_EVENT_TYPES,
     AuditEvent,
@@ -81,6 +86,7 @@ __all__ = [
     "WebhookDispatcher",
     "WebhookEndpoint",
     "backoff_seconds",
+    "build_collection_from_ar_fixture",
     "build_daily_report",
     "build_data_health_report",
     "build_demo_pack",
@@ -91,6 +97,7 @@ __all__ = [
     "compute_ar_balances",
     "emit_api_call",
     "export_audit",
+    "filter_collection",
     "get_store",
     "load_ar_fixture",
     "mask_phone",
@@ -98,6 +105,7 @@ __all__ = [
     "report_to_markdown",
     "run_daily_sync_once",
     "sign_payload",
+    "summarize_stock_by_sku",
     "validate_ai_sql",
     "write_demo_pack",
     "write_report",
