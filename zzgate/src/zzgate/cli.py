@@ -1,4 +1,4 @@
-"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F/G/H/I/J/L/M/N/O。
+"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F/G/H/I/J/L/M/N/O/P。
 
 用法：
   python -m zzgate.cli data-health --format json
@@ -31,6 +31,9 @@
   python -m zzgate.cli env-profile show --env demo
   python -m zzgate.cli release-check --format markdown
   python -m zzgate.cli boss-health-daily --lag-seconds 120 --gap-count 0
+  python -m zzgate.cli sync-lock acquire --tenant demo
+  python -m zzgate.cli sync-resume --format json
+  python -m zzgate.cli sync-sample-compare --sample-size 3
 """
 
 from __future__ import annotations
@@ -814,6 +817,143 @@ def _cmd_master_data_audit(args: argparse.Namespace) -> int:
     return 0 if report.emitted >= 0 else 1
 
 
+def _cmd_sync_lock(args: argparse.Namespace) -> int:
+    from zzgate.core.demo_credentials import DEMO_TENANT_ID
+    from zzgate.services.sync_idempotent_lock import (
+        SyncLockAlreadyDoneError,
+        SyncLockBusyError,
+        get_sync_idempotent_lock,
+        reset_sync_idempotent_lock,
+        window_id_for,
+    )
+
+    tid = args.tenant or str(DEMO_TENANT_ID)
+    if args.lock_action == "reset":
+        reset_sync_idempotent_lock()
+        payload = {"action": "reset", "tenant_id": tid}
+    else:
+        lock = get_sync_idempotent_lock()
+        wid = args.window_id or window_id_for()
+        if args.lock_action == "status":
+            rec = lock.get(tid, wid)
+            payload = {
+                "action": "status",
+                "window_id": wid,
+                "lock": None if rec is None else rec.as_dict(),
+            }
+        elif args.lock_action == "release":
+            rec = lock.store.release(tid, wid)
+            payload = {
+                "action": "release",
+                "window_id": wid,
+                "lock": None if rec is None else rec.as_dict(),
+            }
+        elif args.lock_action == "done":
+            rec = lock.mark_done(tid, wid)
+            if rec is None:
+                sys.stderr.write(f"no lock for tenant={tid} window={wid}\n")
+                return 1
+            payload = {"action": "done", "lock": rec.as_dict()}
+        else:
+            try:
+                rec = lock.try_acquire(
+                    tid, window_id=wid, force=args.force, holder="zzgate.cli"
+                )
+            except (SyncLockBusyError, SyncLockAlreadyDoneError) as exc:
+                sys.stderr.write(str(exc) + "\n")
+                return 1
+            payload = {"action": args.lock_action, "lock": rec.as_dict()}
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
+
+
+def _cmd_sync_resume(args: argparse.Namespace) -> int:
+    from pathlib import Path as P
+
+    from zzgate.adapters.gjp_sqlserver import GjpSqlServerAdapter
+    from zzgate.core.demo_credentials import DEMO_TENANT_ID
+    from zzgate.repo.udm_store import MemorySyncStateStore, MemoryUdmStore
+    from zzgate.services.sync_pipeline import SyncPipeline
+    from zzgate.services.sync_resume import (
+        DEFAULT_SYNC_ENTITIES,
+        reset_resume_store,
+        run_sync_with_resume,
+    )
+
+    root = P(__file__).resolve().parents[2]
+    mapping = P(args.mapping) if args.mapping else root / "config" / "mapping.gjp.example.yaml"
+    fixture = P(args.fixture) if args.fixture else root / "examples" / "gjp_mock_rows.json"
+    tid = args.tenant or str(DEMO_TENANT_ID)
+    if args.fresh:
+        reset_resume_store()
+    adapter = GjpSqlServerAdapter(mapping, mock_fixture=fixture)
+    pipe = SyncPipeline(
+        adapter=adapter,
+        store=MemoryUdmStore(),
+        sync_state=MemorySyncStateStore(),
+    )
+    ents = [e.strip() for e in args.entities.split(",") if e.strip()] or list(
+        DEFAULT_SYNC_ENTITIES
+    )
+    result = run_sync_with_resume(
+        pipeline=pipe,
+        tenant_id=tid,
+        entities=ents,
+        resume=not args.fresh,
+        fail_on_entity=args.fail_on or None,
+    )
+    text = json.dumps(result.as_dict(), ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0 if result.status != "failed" else 1
+
+
+def _cmd_sync_sample_compare(args: argparse.Namespace) -> int:
+    from pathlib import Path as P
+
+    from zzgate.adapters.gjp_sqlserver import GjpSqlServerAdapter
+    from zzgate.core.demo_credentials import DEMO_TENANT_ID
+    from zzgate.repo.udm_store import MemoryUdmStore
+    from zzgate.services.sync_pipeline import SyncPipeline
+    from zzgate.services.sync_sample_compare import (
+        build_sync_sample_compare,
+        report_to_json,
+        report_to_markdown,
+    )
+
+    root = P(__file__).resolve().parents[2]
+    mapping = P(args.mapping) if args.mapping else root / "config" / "mapping.gjp.example.yaml"
+    fixture = P(args.fixture) if args.fixture else root / "examples" / "gjp_mock_rows.json"
+    tid = args.tenant or str(DEMO_TENANT_ID)
+    adapter = GjpSqlServerAdapter(mapping, mock_fixture=fixture)
+    store = MemoryUdmStore()
+    if not args.no_seed:
+        SyncPipeline(adapter=adapter, store=store).run_entity(tid, "doc_header")
+    report = build_sync_sample_compare(
+        tenant_id=tid,
+        adapter=adapter,
+        store=store,
+        sample_size=args.sample_size,
+        seed=args.seed,
+    )
+    text = (
+        report_to_markdown(report)
+        if args.format == "markdown"
+        else report_to_json(report)
+    )
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0 if report.all_matched else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="zzgate", description="ZZGate CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1202,6 +1342,60 @@ def build_parser() -> argparse.ArgumentParser:
     p_boss.add_argument("--format", choices=("text", "json"), default="text")
     p_boss.add_argument("--out", default="")
     p_boss.set_defaults(func=_cmd_boss_health_daily)
+
+    p_lock = sub.add_parser(
+        "sync-lock",
+        help="同步窗口幂等锁 acquire/status/done/release/reset（包 P）",
+    )
+    p_lock.add_argument(
+        "lock_action",
+        choices=("acquire", "status", "done", "release", "reset"),
+    )
+    p_lock.add_argument("--tenant", default="")
+    p_lock.add_argument("--window-id", default="", help="空则按当日 cron 槽生成")
+    p_lock.add_argument("--force", action="store_true")
+    p_lock.add_argument("--out", default="")
+    p_lock.set_defaults(func=_cmd_sync_lock)
+
+    p_resume = sub.add_parser(
+        "sync-resume",
+        help="多实体同步续跑：按 checkpoint 跳过已完成实体（包 P）",
+    )
+    p_resume.add_argument("--tenant", default="")
+    p_resume.add_argument("--mapping", default="")
+    p_resume.add_argument("--fixture", default="")
+    p_resume.add_argument(
+        "--entities",
+        default="md_product,md_partner,doc_header",
+        help="逗号分隔实体顺序",
+    )
+    p_resume.add_argument(
+        "--fresh",
+        action="store_true",
+        help="忽略旧 checkpoint，新开 run",
+    )
+    p_resume.add_argument(
+        "--fail-on",
+        default="",
+        help="演示：在指定实体注入失败",
+    )
+    p_resume.add_argument("--format", choices=("json",), default="json")
+    p_resume.add_argument("--out", default="")
+    p_resume.set_defaults(func=_cmd_sync_resume)
+
+    p_sc = sub.add_parser(
+        "sync-sample-compare",
+        help="源端随机 N 单字段级对拍（包 P）",
+    )
+    p_sc.add_argument("--tenant", default="")
+    p_sc.add_argument("--mapping", default="")
+    p_sc.add_argument("--fixture", default="")
+    p_sc.add_argument("--sample-size", type=int, default=5)
+    p_sc.add_argument("--seed", type=int, default=42)
+    p_sc.add_argument("--no-seed", action="store_true", help="不先灌 mock UDM")
+    p_sc.add_argument("--format", choices=("json", "markdown"), default="json")
+    p_sc.add_argument("--out", default="")
+    p_sc.set_defaults(func=_cmd_sync_sample_compare)
 
     return parser
 
