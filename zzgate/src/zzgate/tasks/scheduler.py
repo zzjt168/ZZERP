@@ -1,7 +1,7 @@
-"""APScheduler 同步调度（Sprint 2.5）。
+"""APScheduler 同步调度（Sprint 2.5 + 每日 17:30 Asia/Shanghai）。
 
 【必须】单租户串行（per_tenant_concurrency=1）、全局并发 ≤3。
-同步窗口可配置（默认全天 0–24 + cron */15）。
+默认 cron ``30 17 * * *``，时区 Asia/Shanghai；可用 launchd 替代常驻进程。
 """
 
 from __future__ import annotations
@@ -15,8 +15,14 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Iterator
+from zoneinfo import ZoneInfo
 
-from zzgate.core.config import Settings, SyncSettings, load_settings
+from zzgate.core.config import (
+    Settings,
+    SyncSettings,
+    load_settings,
+    parse_cron_expression,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -48,10 +54,19 @@ class TenantSyncGate:
             threading.BoundedSemaphore(self.sync.global_concurrency),
         )
 
+    def _local_now(self, now: datetime | None = None) -> datetime:
+        tz = ZoneInfo(self.sync.timezone)
+        if now is None:
+            return datetime.now(tz)
+        if now.tzinfo is None:
+            # 无 tz 时按业务时区解释（单测可传本地墙钟）
+            return now.replace(tzinfo=tz)
+        return now.astimezone(tz)
+
     def in_sync_window(self, now: datetime | None = None) -> bool:
-        """默认窗口 [start, end)；跨午夜时 end < start。"""
-        now = now or datetime.now()
-        hour = now.hour + now.minute / 60.0
+        """窗口 [start, end) 按 sync.timezone 本地小时。"""
+        local = self._local_now(now)
+        hour = local.hour + local.minute / 60.0
         start = float(self.sync.window_start_hour)
         end = float(self.sync.window_end_hour)
         if start == end:
@@ -113,19 +128,22 @@ class SyncScheduler:
         tenant_ids: Iterable[str] | None = None,
     ) -> SyncScheduler:
         gate = TenantSyncGate(sync=settings.sync)
+        tids = list(tenant_ids) if tenant_ids is not None else [settings.tenant.tenant_id]
         return cls(
             settings=settings,
             gate=gate,
             job=job,
-            tenant_ids=list(tenant_ids or []),
+            tenant_ids=tids,
         )
 
     def run_tenant(self, tenant_id: str, *, now: datetime | None = None) -> Any:
         with self.gate.acquire(tenant_id, now=now):
             return self.job(tenant_id)
 
-    def tick(self, *, now: datetime | None = None) -> list[tuple[str, str, Any]]:
-        """对当前租户列表各跑一次（窗口外整批跳过）。"""
+    def tick(self, *, now: datetime | None = None, force: bool = False) -> list[tuple[str, str, Any]]:
+        """对当前租户列表各跑一次（禁用/窗口外整批跳过）。"""
+        if not self.settings.sync.enabled and not force:
+            return [("*", "skipped_disabled", None)]
         if not self.gate.in_sync_window(now):
             return [("*", "skipped_window", None)]
         results: list[tuple[str, str, Any]] = []
@@ -149,25 +167,30 @@ class SyncScheduler:
 
         if self._scheduler is not None:
             return
-        cron = self.settings.sync.schedule_cron.strip()
-        parts = cron.split()
-        if len(parts) != 5:
-            raise ValueError(f"schedule_cron must have 5 fields, got {cron!r}")
-        minute, hour, day, month, day_of_week = parts
+        if not self.settings.sync.enabled:
+            logger.warning("SyncScheduler not started: sync.enabled=false")
+            return
+
+        minute, hour, day, month, day_of_week = parse_cron_expression(
+            self.settings.sync.schedule_cron
+        )
+        tz = ZoneInfo(self.settings.sync.timezone)
         trigger = CronTrigger(
             minute=minute,
             hour=hour,
             day=day,
             month=month,
             day_of_week=day_of_week,
+            timezone=tz,
         )
-        sched = BackgroundScheduler()
+        sched = BackgroundScheduler(timezone=tz)
         sched.add_job(self.tick, trigger=trigger, id="zzgate_sync_tick", replace_existing=True)
         sched.start()
         self._scheduler = sched
         logger.info(
-            "SyncScheduler started cron=%s window=%s-%s global_max=%s",
-            cron,
+            "SyncScheduler started cron=%s tz=%s window=%s-%s global_max=%s",
+            self.settings.sync.schedule_cron,
+            self.settings.sync.timezone,
             self.settings.sync.window_start_hour,
             self.settings.sync.window_end_hour,
             self.settings.sync.global_concurrency,
@@ -179,22 +202,50 @@ class SyncScheduler:
             self._scheduler = None
 
 
+def _build_daily_job(settings: Settings, *, use_mock: bool = True) -> SyncJobFn:
+    from zzgate.services.daily_sync import DailyDocSyncRunner
+
+    runner = DailyDocSyncRunner.from_settings(settings, use_mock=use_mock)
+
+    def job(tenant_id: str) -> Any:
+        return runner.run(tenant_id).as_dict()
+
+    return job
+
+
 def _default_job(tenant_id: str) -> dict[str, Any]:
-    """占位：真实环境由调用方注入 SyncPipeline。"""
+    """占位：真实环境由 --daily 注入 DailyDocSyncRunner。"""
     return {"tenant_id": tenant_id, "status": "noop"}
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="ZZGate sync scheduler (APScheduler)")
+    parser = argparse.ArgumentParser(
+        description="ZZGate sync scheduler (APScheduler, Asia/Shanghai 17:30)"
+    )
     parser.add_argument(
         "--once",
         action="store_true",
         help="run one tick then exit (no background loop)",
     )
     parser.add_argument(
+        "--force",
+        action="store_true",
+        help="ignore sync.enabled=false for this run",
+    )
+    parser.add_argument(
+        "--daily",
+        action="store_true",
+        help="wire DailyDocSyncRunner (mock GJP by default; ZZ_GJP_DSN for live read)",
+    )
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="with --daily, use ZZ_GJP_DSN instead of mock fixture",
+    )
+    parser.add_argument(
         "--tenants",
         default="",
-        help="comma-separated tenant UUIDs (demo/placeholder ok)",
+        help="comma-separated tenant UUIDs (default: demo tenant from settings)",
     )
     parser.add_argument(
         "--config",
@@ -205,11 +256,21 @@ def main(argv: list[str] | None = None) -> int:
 
     settings = load_settings(yaml_path=args.config or None)
     tenants = [t.strip() for t in args.tenants.split(",") if t.strip()]
-    sched = SyncScheduler.from_settings(settings, job=_default_job, tenant_ids=tenants)
+    if not tenants:
+        tenants = [settings.tenant.tenant_id]
+
+    if args.daily:
+        job = _build_daily_job(settings, use_mock=not args.live)
+    else:
+        job = _default_job
+
+    sched = SyncScheduler.from_settings(settings, job=job, tenant_ids=tenants)
     if args.once:
-        print(sched.tick())
+        print(sched.tick(force=args.force))
         return 0
     sched.start()
+    if sched._scheduler is None:
+        return 1
     try:
         while True:
             time.sleep(3600)

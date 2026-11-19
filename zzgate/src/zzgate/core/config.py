@@ -3,28 +3,86 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
 
 from zzgate.core.crypto import CryptoBackend
 
+# 郑总定案：每日北京时间 17:30 从管家婆只读补齐单据
+DEFAULT_SYNC_CRON = "30 17 * * *"
+DEFAULT_SYNC_TIMEZONE = "Asia/Shanghai"
+CORE_DOC_TYPES = (
+    "sale_out",
+    "sale_return",
+    "purchase_in",
+    "purchase_return",
+)
+DEMO_TENANT_ID = "00000000-0000-4000-8000-000000000001"
+_CRON_RE = re.compile(r"^(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)$")
+
+
+def parse_cron_expression(cron: str) -> tuple[str, str, str, str, str]:
+    """解析 5 段 cron：minute hour day month day_of_week。"""
+    text = (cron or "").strip()
+    m = _CRON_RE.match(text)
+    if not m:
+        raise ValueError(f"schedule_cron must have 5 fields, got {cron!r}")
+    return m.group(1), m.group(2), m.group(3), m.group(4), m.group(5)
+
+
+def validate_timezone(name: str) -> str:
+    """校验 IANA 时区名；默认 Asia/Shanghai。"""
+    tz = (name or DEFAULT_SYNC_TIMEZONE).strip() or DEFAULT_SYNC_TIMEZONE
+    try:
+        ZoneInfo(tz)
+    except ZoneInfoNotFoundError as exc:
+        raise ValueError(f"invalid timezone: {name!r}") from exc
+    return tz
+
 
 @dataclass(frozen=True)
 class SyncSettings:
-    """第三章限流：单租户串行、全局并发≤3、批≤5000、超时120s。"""
+    """第三章限流 + 每日 17:30（Asia/Shanghai）调度配置。
+
+    单租户串行、全局并发≤3、批≤5000、超时120s。
+    无真实密码；DSN/密钥仅环境变量。
+    """
 
     per_tenant_concurrency: int = 1
     global_concurrency: int = 3
     batch_size: int = 5000
     timeout_seconds: int = 120
-    # 同步窗口（本地小时，含 start、不含 end；默认 0–24 全天）
+    # 同步窗口（按时区本地小时，含 start、不含 end；默认 0–24 全天）
     window_start_hour: int = 0
     window_end_hour: int = 24
-    # APScheduler cron（默认每 15 分钟）
-    schedule_cron: str = "*/15 * * * *"
+    # 启用开关：false 时调度 tick 直接跳过
+    enabled: bool = True
+    # IANA 时区（展示与 cron 解释）
+    timezone: str = DEFAULT_SYNC_TIMEZONE
+    # APScheduler cron（默认每天 17:30）
+    schedule_cron: str = DEFAULT_SYNC_CRON
+    # 核心单据类型（只读拉取）
+    doc_types: tuple[str, ...] = CORE_DOC_TYPES
+    # 增量水位重叠（分钟）
+    overlap_minutes: int = 5
+
+
+@dataclass(frozen=True)
+class DemoTenantSettings:
+    """单租户演示配置（无密码字段）。"""
+
+    tenant_id: str = DEMO_TENANT_ID
+    tenant_code: str = "demo"
+    timezone: str = DEFAULT_SYNC_TIMEZONE
+    adapter_type: str = "gjp"
+    # mock 路径仅用于演示/单测；真实 DSN 走环境变量 ZZ_GJP_DSN
+    mock_fixture: str = "examples/gjp_mock_rows.json"
+    mapping_path: str = "config/mapping.gjp.example.yaml"
 
 
 @dataclass(frozen=True)
@@ -35,6 +93,7 @@ class Settings:
     master_key: str
     crypto_backend: CryptoBackend = CryptoBackend.FERNET
     sync: SyncSettings = field(default_factory=SyncSettings)
+    tenant: DemoTenantSettings = field(default_factory=DemoTenantSettings)
     mapping_path: str = ""
     extra: dict[str, Any] = field(default_factory=dict)
 
@@ -70,6 +129,7 @@ def load_settings(
 
     Master key / DB password never read from YAML secret fields — only env:
     ZZ_MASTER_KEY, ZZ_DB_URL, ZZ_REDIS_URL, ZZ_CRYPTO_BACKEND, ZZ_ENV.
+    管家婆 DSN 仅 ``ZZ_GJP_DSN``（禁止写入 YAML）。
     """
     env = environ if environ is not None else dict(os.environ)
     file_cfg: dict[str, Any] = {}
@@ -79,6 +139,23 @@ def load_settings(
         file_cfg = load_yaml_file(env["ZZ_CONFIG_YAML"])
 
     sync_raw = file_cfg.get("sync") or {}
+    cron = str(sync_raw.get("schedule_cron") or DEFAULT_SYNC_CRON)
+    parse_cron_expression(cron)  # fail fast
+    tz = validate_timezone(str(sync_raw.get("timezone") or DEFAULT_SYNC_TIMEZONE))
+    doc_types_raw = sync_raw.get("doc_types") or list(CORE_DOC_TYPES)
+    if isinstance(doc_types_raw, str):
+        doc_types = tuple(x.strip() for x in doc_types_raw.split(",") if x.strip())
+    else:
+        doc_types = tuple(str(x) for x in doc_types_raw)
+    if not doc_types:
+        raise ValueError("sync.doc_types must not be empty")
+
+    enabled_raw = sync_raw.get("enabled", True)
+    if isinstance(enabled_raw, str):
+        enabled = enabled_raw.strip().lower() in {"1", "true", "yes", "on"}
+    else:
+        enabled = bool(enabled_raw)
+
     sync = SyncSettings(
         per_tenant_concurrency=int(sync_raw.get("per_tenant_concurrency", 1)),
         global_concurrency=int(sync_raw.get("global_concurrency", 3)),
@@ -86,8 +163,35 @@ def load_settings(
         timeout_seconds=int(sync_raw.get("timeout_seconds", 120)),
         window_start_hour=int(sync_raw.get("window_start_hour", 0)),
         window_end_hour=int(sync_raw.get("window_end_hour", 24)),
-        schedule_cron=str(sync_raw.get("schedule_cron") or "*/15 * * * *"),
+        enabled=enabled,
+        timezone=tz,
+        schedule_cron=cron,
+        doc_types=doc_types,
+        overlap_minutes=int(sync_raw.get("overlap_minutes", 5)),
     )
+
+    tenant_raw = file_cfg.get("tenant") or {}
+    tenant = DemoTenantSettings(
+        tenant_id=str(tenant_raw.get("tenant_id") or DEMO_TENANT_ID),
+        tenant_code=str(tenant_raw.get("tenant_code") or "demo"),
+        timezone=validate_timezone(str(tenant_raw.get("timezone") or sync.timezone)),
+        adapter_type=str(tenant_raw.get("adapter_type") or "gjp"),
+        mock_fixture=str(
+            tenant_raw.get("mock_fixture") or "examples/gjp_mock_rows.json"
+        ),
+        mapping_path=str(
+            tenant_raw.get("mapping_path")
+            or file_cfg.get("mapping_path")
+            or "config/mapping.gjp.example.yaml"
+        ),
+    )
+    # 拒绝 YAML 里出现密码/DSN 明文键
+    banned_keys = {k.lower() for k in tenant_raw}
+    for banned in ("password", "pwd", "dsn", "connection_string", "sa_password"):
+        if banned in banned_keys:
+            raise ValueError(
+                f"tenant.{banned} must not appear in YAML; use env ZZ_GJP_DSN / secrets only"
+            )
 
     db_url = env.get("ZZ_DB_URL") or ""
     # YAML may carry a placeholder url only when env empty — still must be placeholder
@@ -111,6 +215,11 @@ def load_settings(
         or str((file_cfg.get("security") or {}).get("crypto_backend") or "fernet")
     )
 
+    mapping_path = str(
+        env.get("ZZ_MAPPING_PATH")
+        or (file_cfg.get("mapping_path") or tenant.mapping_path or "")
+    )
+
     return Settings(
         env=env.get("ZZ_ENV") or str(file_cfg.get("env") or "dev"),
         db_url=db_url,
@@ -118,9 +227,11 @@ def load_settings(
         master_key=master_key,
         crypto_backend=backend,
         sync=sync,
-        mapping_path=str(
-            env.get("ZZ_MAPPING_PATH")
-            or (file_cfg.get("mapping_path") or "")
-        ),
-        extra={k: v for k, v in file_cfg.items() if k not in {"sync", "database", "redis", "security", "env"}},
+        tenant=tenant,
+        mapping_path=mapping_path,
+        extra={
+            k: v
+            for k, v in file_cfg.items()
+            if k not in {"sync", "database", "redis", "security", "env", "tenant"}
+        },
     )
