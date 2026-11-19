@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）+ **必做包 J 对账与日切**（昨日单据核对 / 应收日切 / 水位健康分）+ **必做包 K 权限与配额**（只读 scopes / 配额看板 / 密钥双轨轮换）+ **必做包 L 可观测与交付**（请求日志导出 / 死信摘要工单 / schema diff / 演示剧本）+ **必做包 M 客户现场可用性**（降级只读缓存 / 同步窗口日历 / 连通性诊断）+ **必做包 N 数据质量加深**（金额分位一致性 / 重复单号与幽灵行 / 主数据字段级审计）+ **必做包 O 产品化收口**（多环境档案 / 弃用头 / 发布门禁 / 老板白话日报）。
+当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）+ **必做包 J 对账与日切**（昨日单据核对 / 应收日切 / 水位健康分）+ **必做包 K 权限与配额**（只读 scopes / 配额看板 / 密钥双轨轮换）+ **必做包 L 可观测与交付**（请求日志导出 / 死信摘要工单 / schema diff / 演示剧本）+ **必做包 M 客户现场可用性**（降级只读缓存 / 同步窗口日历 / 连通性诊断）+ **必做包 N 数据质量加深**（金额分位一致性 / 重复单号与幽灵行 / 主数据字段级审计）+ **必做包 O 产品化收口**（多环境档案 / 弃用头 / 发布门禁 / 老板白话日报）+ **必做包 Q 查询与体验**（应收逾期分级 / 库存周转 / 单据附件元数据）。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6–§9：API、安全、部署）。
 
@@ -610,6 +610,30 @@ python scripts/boss_health_daily.py --format json
 
 HMAC：`GET /api/v1/ops/env-profiles`、`GET …/env-profiles/{dev|demo|prod}`、`GET|POST /api/v1/ops/release-check`、`GET|POST /api/v1/ops/boss-health-daily`。
 
+## 必做包 Q · 查询与体验
+
+旁路只读；无真实密钥；演示数据 `ar_aging_fixture.json` / `api_readonly_fixture.json`。
+
+| 能力 | 入口 |
+|------|------|
+| 应收逾期分级列表 | `GET /api/v1/ar/overdue-grades`：`due_soon`（即将到期）/ `overdue`（已逾期）桶；复用账龄出库日口径 |
+| 库存周转简易指标 | `GET /api/v1/stock/turnover`：`sold_qty` / `days_of_inventory` / `turnover_rate` |
+| 单据附件元数据 | `GET /api/v1/orders/attachments`、`GET /api/v1/orders/{doc_ref}/attachments`：运单号 / 文件名；**无二进制** |
+
+```bash
+# 即将到期（示例：账期 10 天、前 5 天算临期）
+# GET /api/v1/ar/overdue-grades?overdue_after_days=10&due_soon_days=5&grade=due_soon
+# GET /api/v1/ar/overdue-grades?grade=overdue
+
+# 库存周转（默认 30 天窗口；as_of 默认 fixture finance.as_of_date）
+# GET /api/v1/stock/turnover?window_days=30&as_of=2026-11-19
+# GET /api/v1/stock/turnover?sku_code=SKU-1001
+
+# 附件元数据（仅 filename / waybill_no / size_bytes 等）
+# GET /api/v1/orders/attachments?has_waybill=true
+# GET /api/v1/orders/XS-20261110-001/attachments
+```
+
 ### 数据健康报告 / 演示样例包（必做包 C）
 
 ```bash
@@ -662,6 +686,7 @@ cd zzgate && pytest -q
 - 客户现场可用性（包 M）：`pytest -q tests/unit/test_package_m_field.py`
 - 数据质量加深（包 N）：`pytest -q tests/unit/test_package_n_quality.py`
 - 产品化收口（包 O）：`pytest -q tests/unit/test_package_o_product.py`
+- 查询与体验（包 Q）：`pytest -q tests/unit/test_package_q_query.py`
 - 安全：`pytest -q tests/security/`（跨租户越权 + SQL 护栏）
 
 ## 下次加接口改哪些文件（维护地图）
@@ -694,13 +719,16 @@ cd zzgate && pytest -q
 26. `src/zzgate/api/deprecation.py` + `api/v1/legacy.py` — 弃用头 / 兼容窗口别名（包 O）
 27. `src/zzgate/services/release_checklist.py` — 发布门禁；改接口后先 `export-openapi` 再 `release-check`（包 O）
 28. `src/zzgate/services/boss_health_daily.py` — 老板白话日报模板（包 O）
-29. `examples/api_readonly_fixture.json` — 脱敏样例数据
-30. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录（含 1008/1009/42901）
-31. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
-32. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
-33. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
-34. `tests/security/` — 跨租户 / 注入 / 护栏用例
-35. `README.md` — curl / 签名示例补一行
+29. `src/zzgate/services/ar_overdue_grades.py` / `api/v1/ar_overdue_grades.py` — 包 Q 逾期分级
+30. `src/zzgate/services/stock_turnover.py` — 包 Q 周转；挂在 `api/v1/stock.py` `/turnover`
+31. `src/zzgate/services/doc_attachments.py` — 包 Q 附件元数据；挂在 `api/v1/orders.py`
+32. `examples/api_readonly_fixture.json` — 脱敏样例数据（含 waybill / attachments 元数据）
+33. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录（含 1008/1009/42901）
+34. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
+35. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
+36. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
+37. `tests/security/` — 跨租户 / 注入 / 护栏用例
+38. `README.md` — curl / 签名示例补一行
 
 ## 安全注意
 

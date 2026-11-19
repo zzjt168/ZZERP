@@ -11,6 +11,17 @@ from zzgate.services.ar_collection import (
     build_collection_from_ar_fixture,
     filter_collection,
 )
+from zzgate.services.ar_overdue_grades import (
+    VALID_GRADES,
+    build_overdue_grades_from_fixture,
+    classify_grade,
+)
+from zzgate.services.doc_attachments import (
+    attachments_from_order,
+    list_attachment_index,
+    sanitize_attachment_meta,
+)
+from zzgate.services.stock_turnover import build_stock_turnover
 from zzgate.services.ar_daycut import (
     ArDaycutFreezeResult,
     ArDaycutSnapshot,
@@ -259,6 +270,7 @@ __all__ = [
     "SyncWindowCalendar",
     "SyncWindowDay",
     "TombstoneReconcileResult",
+    "VALID_GRADES",
     "WEBHOOK_EVENTS",
     "WEBHOOK_MAX_ATTEMPTS",
     "WEBHOOK_PAUSE_AFTER_FAILURES",
@@ -266,6 +278,7 @@ __all__ = [
     "WebhookEndpoint",
     "YesterdayDocCheckReport",
     "apply_row_tombstones",
+    "attachments_from_order",
     "backoff_seconds",
     "biz_yesterday",
     "build_and_push_biz_daily",
@@ -278,13 +291,16 @@ __all__ = [
     "build_m0_checklist_report",
     "build_metric_schema",
     "build_openapi_dict",
+    "build_overdue_grades_from_fixture",
     "build_quota_board",
+    "build_stock_turnover",
     "build_sync_failure_ticket",
     "build_sync_reconcile_report",
     "build_sync_status_board",
     "build_sync_watermark_health",
     "build_sync_window_calendar",
     "build_yesterday_doc_check",
+    "classify_grade",
     "cleanse_batch",
     "cleanse_row",
     "compare_to_expected",
@@ -304,6 +320,7 @@ __all__ = [
     "get_readonly_cache",
     "get_request_log_store",
     "get_store",
+    "list_attachment_index",
     "load_ar_fixture",
     "load_biz_daily_settings",
     "mask_phone",
@@ -328,6 +345,7 @@ __all__ = [
     "run_release_checklist",
     "run_retention_cleanup",
     "run_sync_dry_run",
+    "sanitize_attachment_meta",
     "scan_and_push",
     "scan_low_stock",
     "score_from_signals",
