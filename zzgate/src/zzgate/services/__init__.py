@@ -80,7 +80,13 @@ from zzgate.services.ops_report import (
     build_daily_report,
     write_report,
 )
+from zzgate.services.openapi_export import build_openapi_dict, export_openapi_json
 from zzgate.services.readonly_data import ReadonlyStore, get_store
+from zzgate.services.soft_delete import (
+    TombstoneReconcileResult,
+    apply_row_tombstones,
+    reconcile_doc_tombstones,
+)
 from zzgate.services.sql_guardrail import SqlGuardrailError, validate_ai_sql
 from zzgate.services.daily_sync import DailyDocSyncRunner, DailySyncResult, run_daily_sync_once
 from zzgate.services.stock_low import (
@@ -109,6 +115,7 @@ from zzgate.services.webhook import (
     WebhookEndpoint,
     backoff_seconds,
     sign_payload,
+    verify_webhook_signature,
 )
 
 __all__ = [
@@ -150,11 +157,13 @@ __all__ = [
     "SyncPipeline",
     "SyncReconcileReport",
     "SyncStatusBoard",
+    "TombstoneReconcileResult",
     "WEBHOOK_EVENTS",
     "WEBHOOK_MAX_ATTEMPTS",
     "WEBHOOK_PAUSE_AFTER_FAILURES",
     "WebhookDispatcher",
     "WebhookEndpoint",
+    "apply_row_tombstones",
     "backoff_seconds",
     "build_and_push_biz_daily",
     "build_biz_daily_report",
@@ -164,6 +173,7 @@ __all__ = [
     "build_demo_pack",
     "build_m0_checklist_report",
     "build_metric_schema",
+    "build_openapi_dict",
     "build_sync_reconcile_report",
     "build_sync_status_board",
     "cleanse_batch",
@@ -172,6 +182,7 @@ __all__ = [
     "compute_ar_balances",
     "emit_api_call",
     "export_audit",
+    "export_openapi_json",
     "filter_collection",
     "find_low_stock",
     "get_metrics_registry",
@@ -181,6 +192,7 @@ __all__ = [
     "mask_phone",
     "provision_tenant",
     "push_biz_daily",
+    "reconcile_doc_tombstones",
     "report_to_json",
     "report_to_markdown",
     "reset_metrics_registry",
@@ -196,6 +208,7 @@ __all__ = [
     "summarize_stock_by_sku",
     "validate_ai_sql",
     "validate_mapping_against_probe",
+    "verify_webhook_signature",
     "write_demo_pack",
     "write_report",
     "yuan_to_fen",

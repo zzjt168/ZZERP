@@ -24,6 +24,7 @@ REQUEST_ID_HEADER = "X-Request-ID"
 PUBLIC_PATH_PREFIXES = (
     "/api/v1/health",
     "/api/v1/metrics",
+    "/api/v1/meta/error-codes",
     "/docs",
     "/redoc",
     "/openapi.json",

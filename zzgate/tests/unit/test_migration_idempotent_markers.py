@@ -58,6 +58,13 @@ def test_alerts_biz_daily_sql_idempotent(sql_dir: Path) -> None:
     assert "DROP POLICY IF EXISTS" in ddl
 
 
+def test_doc_soft_delete_sql_idempotent(sql_dir: Path) -> None:
+    ddl = (sql_dir / "009_doc_soft_delete.sql").read_text(encoding="utf-8")
+    assert "ADD COLUMN IF NOT EXISTS deleted_at" in ddl
+    assert "CREATE INDEX IF NOT EXISTS ix_doc_header_tenant_deleted" in ddl
+    assert "CREATE OR REPLACE VIEW zz.v_ai_sales_daily" in ddl
+
+
 def test_no_literal_secrets_in_examples() -> None:
     root = Path(__file__).resolve().parents[2]
     env_example = (root / "config" / ".env.example").read_text(encoding="utf-8")

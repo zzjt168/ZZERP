@@ -9,6 +9,7 @@ from zzgate.api.v1.biz_daily import router as biz_daily_router
 from zzgate.api.v1.credentials import router as credentials_router
 from zzgate.api.v1.data_health import router as data_health_router
 from zzgate.api.v1.dead_letters import router as dead_letters_router
+from zzgate.api.v1.error_codes import router as error_codes_router
 from zzgate.api.v1.finance import router as finance_router
 from zzgate.api.v1.health import router as health_router
 from zzgate.api.v1.m0_checklist import router as m0_checklist_router
@@ -46,6 +47,7 @@ api_v1_router.include_router(top_selling_router)
 api_v1_router.include_router(movements_router)
 api_v1_router.include_router(sale_preview_router)
 api_v1_router.include_router(meta_router)
+api_v1_router.include_router(error_codes_router)
 api_v1_router.include_router(dead_letters_router)
 api_v1_router.include_router(audit_router)
 api_v1_router.include_router(ops_report_router)
