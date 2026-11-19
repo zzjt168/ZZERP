@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）+ **必做包 J 对账与日切**（昨日单据核对 / 应收日切 / 水位健康分）+ **必做包 K 权限与配额**（只读 scopes / 配额看板 / 密钥双轨轮换）+ **必做包 L 可观测与交付**（请求日志导出 / 死信摘要工单 / schema diff / 演示剧本）+ **必做包 M 客户现场可用性**（降级只读缓存 / 同步窗口日历 / 连通性诊断）+ **必做包 N 数据质量加深**（金额分位一致性 / 重复单号与幽灵行 / 主数据字段级审计）+ **必做包 O 产品化收口**（多环境档案 / 弃用头 / 发布门禁 / 老板白话日报）+ **必做包 P 同步可靠性**（窗口幂等锁 / 实体续跑 / 源端采样对拍）+ **必做包 Q 查询与体验**（应收逾期分级 / 库存周转 / 单据附件元数据）。
+当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）+ **必做包 J 对账与日切**（昨日单据核对 / 应收日切 / 水位健康分）+ **必做包 K 权限与配额**（只读 scopes / 配额看板 / 密钥双轨轮换）+ **必做包 L 可观测与交付**（请求日志导出 / 死信摘要工单 / schema diff / 演示剧本）+ **必做包 M 客户现场可用性**（降级只读缓存 / 同步窗口日历 / 连通性诊断）+ **必做包 N 数据质量加深**（金额分位一致性 / 重复单号与幽灵行 / 主数据字段级审计）+ **必做包 O 产品化收口**（多环境档案 / 弃用头 / 发布门禁 / 老板白话日报）+ **必做包 P 同步可靠性**（窗口幂等锁 / 实体续跑 / 源端采样对拍）+ **必做包 Q 查询与体验**（应收逾期分级 / 库存周转 / 单据附件元数据）+ **必做包 R 运维体验**（登录探针 / 配置漂移 / 告警静默 / 回滚手册）+ **必做包 S 销售与库存决策**（畅销滞销榜 / 安全库存缺口 / 可售预估）+ **必做包 T 财务可见性**（收款核对 / 信用占用 / 月度毛利粗算）。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6–§9：API、安全、部署）。
 
@@ -215,6 +215,9 @@ PY
 | GET | `/api/v1/partners` | 往来 |
 | GET | `/api/v1/balance` | 应收应付余额 |
 | GET | `/api/v1/finance` | 财务快照 |
+| GET | `/api/v1/finance/payment-reconcile` | 收款到账核对（包 T） |
+| GET | `/api/v1/finance/credit-occupation` | 客户信用占用（包 T） |
+| GET | `/api/v1/finance/monthly-gross-profit` | 月度毛利粗算（包 T） |
 | GET | `/api/v1/summary` | KPI 摘要 |
 | GET | `/api/v1/top-selling` | 畅销 |
 | GET | `/api/v1/movements` | 出入库流水 |
@@ -722,6 +725,31 @@ python scripts/rollback_handbook.py --limit 5 --out /tmp/zzgate-rollback.md
 
 HMAC：`GET|POST /api/v1/ops/login-probe`、`…/config-drift`、`…/alert-silence`、`…/rollback-handbook`。
 
+## 必做包 T · 财务可见性
+
+旁路只读；无真实密钥；演示数据 `ar_aging_fixture.json` / `api_readonly_fixture.json`。金额单位分。
+
+| 能力 | 入口 |
+|------|------|
+| 收款到账核对摘要 | `GET /api/v1/finance/payment-reconcile`：应收 vs 已收差异；`matched` / `shortfall` / `overpay` |
+| 客户信用占用视图 | `GET /api/v1/finance/credit-occupation`：余额 + 账龄桶 + 额度占用率（万分比） |
+| 月度毛利粗算 | `GET /api/v1/finance/monthly-gross-profit`：销售额 − 成本；缺成本不捏造，`gross_profit_fen` 可为 null |
+
+```bash
+# 收款核对（仅差额）
+# GET /api/v1/finance/payment-reconcile?unmatched_only=true
+# GET /api/v1/finance/payment-reconcile?status=shortfall&partner_code=C-001
+
+# 信用占用（额度接近告警默认 80%）
+# GET /api/v1/finance/credit-occupation
+# GET /api/v1/finance/credit-occupation?over_limit_only=true&near_limit_bps=8000
+
+# 月度毛利（可按年月过滤；粗算含缺成本行）
+# GET /api/v1/finance/monthly-gross-profit?year=2026&month=11
+```
+
+Scope：`finance:read`（路径前缀 `/api/v1/finance`）。
+
 ### 数据健康报告 / 演示样例包（必做包 C）
 
 ```bash
@@ -778,6 +806,7 @@ cd zzgate && pytest -q
 - 查询与体验（包 Q）：`pytest -q tests/unit/test_package_q_query.py`
 - 运维体验（包 R）：`pytest -q tests/unit/test_package_r_ops.py`
 - 销售与库存决策（包 S）：`pytest -q tests/unit/test_package_s_sales.py`
+- 财务可见性（包 T）：`pytest -q tests/unit/test_package_t_finance.py`
 - 安全：`pytest -q tests/security/`（跨租户越权 + SQL 护栏）
 
 ## 下次加接口改哪些文件（维护地图）
@@ -825,13 +854,16 @@ cd zzgate && pytest -q
 41. `src/zzgate/services/sales_rank.py` / `api/v1/sales_rank.py` — 近 N 日畅销/滞销榜（包 S）
 42. `src/zzgate/services/safety_stock_gaps.py` — 安全库存缺口清单；挂在 `api/v1/stock.py` `/safety-gaps`（包 S）
 43. `src/zzgate/services/available_stock.py` — 可售预估（在库−占用）；挂在 `api/v1/stock.py` `/available-estimate`（包 S）
-44. `examples/api_readonly_fixture.json` — 脱敏样例数据（含 waybill / attachments / safety_qty）
-45. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录（含 1008/1009/42901）
-46. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
-47. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
-48. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
-49. `tests/security/` — 跨租户 / 注入 / 护栏用例
-50. `README.md` — curl / 签名示例补一行
+44. `src/zzgate/services/payment_reconcile.py` / `api/v1/payment_reconcile.py` — 收款核对摘要（包 T）
+45. `src/zzgate/services/credit_occupation.py` / `api/v1/credit_occupation.py` — 信用占用视图（包 T）
+46. `src/zzgate/services/monthly_gross_profit.py` / `api/v1/monthly_gross_profit.py` — 月度毛利粗算（包 T）
+47. `examples/api_readonly_fixture.json` — 脱敏样例数据（含 waybill / attachments / safety_qty）
+48. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录（含 1008/1009/42901）
+49. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
+50. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
+51. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
+52. `tests/security/` — 跨租户 / 注入 / 护栏用例
+53. `README.md` — curl / 签名示例补一行
 
 ## 安全注意
 
