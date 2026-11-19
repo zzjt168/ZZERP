@@ -1,0 +1,36 @@
+# 脱敏示例：CSV/Excel → UDM 字段映射（勿填真实客户库表名以外的机密）
+adapter_type: csv
+version: 1
+
+entities:
+  md_product:
+    source: sample_products.csv
+    fields:
+      sku_code: 货号
+      name: 品名
+      barcode: 条码
+      uom: 单位
+      list_price_fen:
+        source: 零售价
+        transform: yuan_to_fen
+      unit_cost_fen:
+        source: 成本价
+        transform: yuan_to_fen
+
+  md_partner:
+    source: sample_partners.csv
+    fields:
+      partner_code: 往来编码
+      name: 往来名称
+      partner_role: 角色
+      phone_masked: 手机脱敏
+
+  doc_header:
+    source: sample_docs.csv
+    fields:
+      doc_no: 单号
+      doc_type: 单据类型
+      biz_date: 日期
+      total_amount_fen:
+        source: 含税金额
+        transform: yuan_to_fen
