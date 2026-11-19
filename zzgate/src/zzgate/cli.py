@@ -1,4 +1,4 @@
-"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F/G/H/I/J/L/M/N。
+"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F/G/H/I/J/L/M/N/O。
 
 用法：
   python -m zzgate.cli data-health --format json
@@ -27,6 +27,10 @@
   python -m zzgate.cli amount-consistency --format markdown
   python -m zzgate.cli udm-integrity --format json
   python -m zzgate.cli master-data-audit --entity md_product
+  python -m zzgate.cli env-profile list
+  python -m zzgate.cli env-profile show --env demo
+  python -m zzgate.cli release-check --format markdown
+  python -m zzgate.cli boss-health-daily --lag-seconds 120 --gap-count 0
 """
 
 from __future__ import annotations
@@ -292,6 +296,91 @@ def _cmd_demo_playbook(args: argparse.Namespace) -> int:
     else:
         sys.stdout.write(text if text.endswith("\n") else text + "\n")
     return 0 if result.ok else 1
+
+
+def _cmd_env_profile(args: argparse.Namespace) -> int:
+    from zzgate.core.env_profile import (
+        list_profiles,
+        load_env_profile,
+        load_settings_for_profile,
+    )
+
+    action = getattr(args, "env_action", "list")
+    if action == "list":
+        rows = list_profiles()
+        text = json.dumps({"profiles": rows}, ensure_ascii=False, indent=2) + "\n"
+        sys.stdout.write(text)
+        return 0 if all(r.get("exists") for r in rows) else 1
+
+    profile, settings = load_settings_for_profile(args.env)
+    payload = {
+        "profile": profile.as_dict(),
+        "settings": {
+            "env": settings.env,
+            "has_master_key": settings.has_master_key,
+            "crypto_backend": settings.crypto_backend.value,
+            "sync_cron": settings.sync.schedule_cron,
+            "tenant_code": settings.tenant.tenant_code,
+            "retention_dry_run": settings.retention.dry_run,
+            "db_url_is_placeholder": "CHANGE_ME" in (settings.db_url or ""),
+        },
+        "notes": list(profile.notes),
+    }
+    # 再确认档案文件无密钥键
+    load_env_profile(args.env)
+    text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
+def _cmd_release_check(args: argparse.Namespace) -> int:
+    from zzgate.services.release_checklist import (
+        report_to_json,
+        report_to_markdown,
+        run_release_checklist,
+    )
+
+    report = run_release_checklist(
+        run_pytest=not args.skip_pytest,
+        pytest_timeout_seconds=args.pytest_timeout,
+    )
+    text = (
+        report_to_markdown(report)
+        if args.format == "markdown"
+        else report_to_json(report)
+    )
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0 if report.ok else 1
+
+
+def _cmd_boss_health_daily(args: argparse.Namespace) -> int:
+    from zzgate.core.config import DEMO_TENANT_ID
+    from zzgate.services.boss_health_daily import (
+        build_boss_health_daily,
+        report_to_json,
+        report_to_text,
+    )
+
+    missing = [x.strip() for x in (args.missing or "").split(",") if x.strip()]
+    report = build_boss_health_daily(
+        tenant_id=args.tenant or DEMO_TENANT_ID,
+        lag_seconds=args.lag_seconds,
+        gap_count=args.gap_count if args.gap_count is not None else len(missing),
+        dead_letter_open=args.dead_letters,
+        missing_doc_nos=missing,
+    )
+    text = report_to_text(report) if args.format == "text" else report_to_json(report)
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0
 
 
 def _cmd_m0_checklist(args: argparse.Namespace) -> int:
@@ -1063,6 +1152,56 @@ def build_parser() -> argparse.ArgumentParser:
     p_md.add_argument("--format", choices=("json", "markdown"), default="json")
     p_md.add_argument("--out", default="", help="输出路径；默认 stdout")
     p_md.set_defaults(func=_cmd_master_data_audit)
+
+    p_env = sub.add_parser(
+        "env-profile",
+        help="多环境配置档案 dev/demo/prod（包 O；无密钥明文）",
+    )
+    env_sub = p_env.add_subparsers(dest="env_action", required=True)
+    p_env_list = env_sub.add_parser("list", help="列出档案")
+    p_env_list.set_defaults(func=_cmd_env_profile, env_action="list")
+    p_env_show = env_sub.add_parser("show", help="查看档案（脱敏）")
+    p_env_show.add_argument(
+        "--env",
+        "--profile",
+        dest="env",
+        default="dev",
+        choices=("dev", "demo", "prod"),
+        help="档案名；也可用 ZZ_ENV",
+    )
+    p_env_show.add_argument("--out", default="")
+    p_env_show.set_defaults(func=_cmd_env_profile, env_action="show")
+
+    p_rel = sub.add_parser(
+        "release-check",
+        help="发布检查清单：pytest + 迁移 + OpenAPI 漂移（包 O）",
+    )
+    p_rel.add_argument("--format", choices=("json", "markdown"), default="markdown")
+    p_rel.add_argument("--out", default="")
+    p_rel.add_argument(
+        "--skip-pytest",
+        action="store_true",
+        help="只跑迁移/OpenAPI 门禁（单测或快速预检）",
+    )
+    p_rel.add_argument("--pytest-timeout", type=int, default=300)
+    p_rel.set_defaults(func=_cmd_release_check)
+
+    p_boss = sub.add_parser(
+        "boss-health-daily",
+        help="老板白话健康日报：水位/缺号/死信 → 一段中文（包 O）",
+    )
+    p_boss.add_argument("--tenant", default="")
+    p_boss.add_argument("--lag-seconds", type=float, default=120.0)
+    p_boss.add_argument("--gap-count", type=int, default=None)
+    p_boss.add_argument("--dead-letters", type=int, default=0)
+    p_boss.add_argument(
+        "--missing",
+        default="",
+        help="缺号单据号，逗号分隔（可选）",
+    )
+    p_boss.add_argument("--format", choices=("text", "json"), default="text")
+    p_boss.add_argument("--out", default="")
+    p_boss.set_defaults(func=_cmd_boss_health_daily)
 
     return parser
 

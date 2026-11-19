@@ -16,6 +16,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
+from zzgate.api.deprecation import deprecation_headers, find_deprecation
 from zzgate.api.idempotency import IDEMPOTENCY_HEADER, IdempotencyStore
 from zzgate.core.tenant_context import get_tenant_id
 from zzgate.services.audit import emit_api_call, get_audit_sink
@@ -28,6 +29,8 @@ PUBLIC_PATH_PREFIXES = (
     "/api/v1/health",
     "/api/v1/metrics",
     "/api/v1/meta/error-codes",
+    "/api/v1/meta/deprecations",
+    "/api/v1/legacy",
     "/docs",
     "/redoc",
     "/openapi.json",
@@ -37,6 +40,8 @@ PUBLIC_PATH_PREFIXES = (
 PUBLIC_EXACT_PATHS = frozenset(
     {
         "/api/v1/data-health",
+        "/api/v1/legacy/health",
+        "/api/v1/legacy/data-health",
     }
 )
 
@@ -142,6 +147,12 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
                     query=request.url.query or None,
                 )
             response.headers[REQUEST_ID_HEADER] = rid
+            # 包 O：弃用路径补 Deprecation / Sunset（路由已写头时不覆盖）
+            dep = find_deprecation(request.url.path)
+            if dep is not None:
+                for hk, hv in deprecation_headers(dep).items():
+                    if hk not in response.headers:
+                        response.headers[hk] = hv
         except Exception:  # noqa: BLE001 — 指标/日志失败不影响业务
             pass
         return response

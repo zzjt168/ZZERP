@@ -1,0 +1,70 @@
+# ZZGate 环境档案 · demo（无密钥明文）
+# 切换：ZZ_ENV=demo 或 --profile demo；演示密钥仅 ZZ_DEMO_* 环境变量占位
+env: demo
+profile: demo
+
+database:
+  url: postgresql+psycopg://zzgate:CHANGE_ME@127.0.0.1:5432/zzgate_demo
+
+redis:
+  url: redis://127.0.0.1:6379/1
+
+security:
+  master_key_env: ZZ_MASTER_KEY
+  crypto_backend: fernet
+
+mapping_path: config/mapping.gjp.aligned.example.yaml
+
+tenant:
+  tenant_id: "00000000-0000-4000-8000-000000000001"
+  tenant_code: demo
+  timezone: Asia/Shanghai
+  adapter_type: gjp
+  mock_fixture: examples/gjp_mock_rows.json
+  mapping_path: config/mapping.gjp.aligned.example.yaml
+
+sync:
+  enabled: true
+  timezone: Asia/Shanghai
+  schedule_cron: "30 17 * * *"
+  per_tenant_concurrency: 1
+  global_concurrency: 2
+  batch_size: 2000
+  timeout_seconds: 60
+  window_start_hour: 0
+  window_end_hour: 24
+  overlap_minutes: 5
+  doc_types:
+    - sale_out
+    - sale_return
+    - purchase_in
+    - purchase_return
+
+biz_daily:
+  enabled: true
+  timezone: Asia/Shanghai
+  schedule_cron: "0 8 * * *"
+
+stock_low:
+  default_safety_qty: 30
+
+circuit_breaker:
+  enabled: true
+  failure_threshold: 3
+  recovery_timeout_seconds: 30
+
+retention:
+  audit_days: 90
+  dead_letter_days: 30
+  dry_run: true
+
+api:
+  rate_limit_per_minute: 300
+  daily_quota: 20000
+  auth_skew_seconds: 300
+  key_rotation_grace_hours: 24
+  deprecation_compat_days: 90
+
+profile_notes:
+  - 客户演示 / 投资演示档案；仅 mock 与占位密钥
+  - 禁止在本文件写入真实连接串或生产密钥

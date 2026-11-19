@@ -31,6 +31,12 @@ from zzgate.services.audit import (
     export_audit,
 )
 from zzgate.services.backup_drill import BackupDrillReport, run_backup_restore_drill
+from zzgate.services.boss_health_daily import (
+    BOSS_HEALTH_DAILY_VERSION,
+    BossHealthDaily,
+    build_boss_health_daily,
+    render_boss_paragraph,
+)
 from zzgate.services.cleanse import (
     CleanseReject,
     QualityCounters,
@@ -135,6 +141,11 @@ from zzgate.services.ops_report import (
 )
 from zzgate.services.quota_board import build_quota_board
 from zzgate.services.openapi_export import build_openapi_dict, export_openapi_json
+from zzgate.services.release_checklist import (
+    RELEASE_CHECKLIST_VERSION,
+    ReleaseChecklistReport,
+    run_release_checklist,
+)
 from zzgate.services.readonly_data import ReadonlyStore, get_store
 from zzgate.services.soft_delete import (
     TombstoneReconcileResult,
@@ -188,10 +199,12 @@ __all__ = [
     "ArDaycutFreezeResult",
     "ArDaycutSnapshot",
     "AuditEvent",
+    "BOSS_HEALTH_DAILY_VERSION",
     "BackupDrillReport",
     "BizDailyReport",
     "BizDailyScheduler",
     "BizDailySettings",
+    "BossHealthDaily",
     "CacheReadResult",
     "CacheSnapshot",
     "CleanseReject",
@@ -224,8 +237,10 @@ __all__ = [
     "PartnerArBalance",
     "ProvisionResult",
     "QualityCounters",
+    "RELEASE_CHECKLIST_VERSION",
     "ReadonlySnapshotCache",
     "ReadonlyStore",
+    "ReleaseChecklistReport",
     "RequestLogRecord",
     "RetentionCleanupReport",
     "RetentionSettings",
@@ -255,6 +270,7 @@ __all__ = [
     "biz_yesterday",
     "build_and_push_biz_daily",
     "build_biz_daily_report",
+    "build_boss_health_daily",
     "build_collection_from_ar_fixture",
     "build_daily_report",
     "build_data_health_report",
@@ -296,6 +312,7 @@ __all__ = [
     "recall_ar_daycut",
     "reconcile_doc_tombstones",
     "record_skip",
+    "render_boss_paragraph",
     "report_to_json",
     "report_to_markdown",
     "reset_ar_daycut_store",
@@ -308,6 +325,7 @@ __all__ = [
     "run_daily_sync_once",
     "run_demo_playbook",
     "run_mapping_wizard",
+    "run_release_checklist",
     "run_retention_cleanup",
     "run_sync_dry_run",
     "scan_and_push",

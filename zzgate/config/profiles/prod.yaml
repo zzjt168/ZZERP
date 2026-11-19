@@ -1,0 +1,75 @@
+# ZZGate 环境档案 · prod（无密钥明文）
+# 切换：ZZ_ENV=prod 或 --profile prod
+# 【必须】ZZ_MASTER_KEY / ZZ_DB_URL / ZZ_REDIS_URL / ZZ_GJP_DSN 仅环境变量；本文件无密码
+env: prod
+profile: prod
+
+database:
+  # 占位；运行时必须由 ZZ_DB_URL 覆盖
+  url: postgresql+psycopg://zzgate:CHANGE_ME@127.0.0.1:5432/zzgate
+
+redis:
+  url: redis://127.0.0.1:6379/0
+
+security:
+  master_key_env: ZZ_MASTER_KEY
+  crypto_backend: aesgcm
+
+mapping_path: config/mapping.gjp.example.yaml
+
+tenant:
+  # 生产租户 id/code 由开通流程写入；此处仅模板占位
+  tenant_id: "00000000-0000-4000-8000-000000000001"
+  tenant_code: CHANGE_ME_TENANT
+  timezone: Asia/Shanghai
+  adapter_type: gjp
+  # prod 不使用 mock；真实只读 DSN 走 ZZ_GJP_DSN
+  mock_fixture: ""
+  mapping_path: config/mapping.gjp.example.yaml
+
+sync:
+  enabled: true
+  timezone: Asia/Shanghai
+  schedule_cron: "30 17 * * *"
+  per_tenant_concurrency: 1
+  global_concurrency: 3
+  batch_size: 5000
+  timeout_seconds: 120
+  window_start_hour: 0
+  window_end_hour: 24
+  overlap_minutes: 5
+  doc_types:
+    - sale_out
+    - sale_return
+    - purchase_in
+    - purchase_return
+
+biz_daily:
+  enabled: true
+  timezone: Asia/Shanghai
+  schedule_cron: "0 8 * * *"
+
+stock_low:
+  default_safety_qty: 50
+
+circuit_breaker:
+  enabled: true
+  failure_threshold: 5
+  recovery_timeout_seconds: 60
+
+retention:
+  audit_days: 180
+  dead_letter_days: 90
+  # 生产清理仍建议先 dry-run 确认；真正删除由运维显式关掉
+  dry_run: true
+
+api:
+  rate_limit_per_minute: 600
+  daily_quota: 100000
+  auth_skew_seconds: 300
+  key_rotation_grace_hours: 48
+  deprecation_compat_days: 90
+
+profile_notes:
+  - 生产档案：无 mock、无明文密钥；旁路只读不写原 ERP
+  - 启动前必须导出 ZZ_MASTER_KEY 与 ZZ_DB_URL

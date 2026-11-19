@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）+ **必做包 J 对账与日切**（昨日单据核对 / 应收日切 / 水位健康分）+ **必做包 K 权限与配额**（只读 scopes / 配额看板 / 密钥双轨轮换）+ **必做包 L 可观测与交付**（请求日志导出 / 死信摘要工单 / schema diff / 演示剧本）+ **必做包 M 客户现场可用性**（降级只读缓存 / 同步窗口日历 / 连通性诊断）+ **必做包 N 数据质量加深**（金额分位一致性 / 重复单号与幽灵行 / 主数据字段级审计）。
+当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）+ **必做包 J 对账与日切**（昨日单据核对 / 应收日切 / 水位健康分）+ **必做包 K 权限与配额**（只读 scopes / 配额看板 / 密钥双轨轮换）+ **必做包 L 可观测与交付**（请求日志导出 / 死信摘要工单 / schema diff / 演示剧本）+ **必做包 M 客户现场可用性**（降级只读缓存 / 同步窗口日历 / 连通性诊断）+ **必做包 N 数据质量加深**（金额分位一致性 / 重复单号与幽灵行 / 主数据字段级审计）+ **必做包 O 产品化收口**（多环境档案 / 弃用头 / 发布门禁 / 老板白话日报）。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6–§9：API、安全、部署）。
 
@@ -11,18 +11,19 @@
 ```
 zzgate/
   config/                 # 示例配置与 mapping（脱敏）
+    profiles/             # 包 O：dev/demo/prod 环境档案（无密钥明文）
   db/alembic/             # Alembic
   db/sql/                 # 可审 SQL（SSOT）
   examples/               # 样例 CSV / mock / 只读 API fixture / 错误码目录 / 演示包
   publish/                # 对外 OpenAPI 发布包（openapi.json + 精简 README）
-  scripts/                # seed_demo / export_openapi / webhook_verify_receiver / …
+  scripts/                # seed_demo / export_openapi / release_check / boss_health_daily / …
   src/zzgate/             # 包
-    api/                  # FastAPI create_app + /api/v1 + HMAC + 错误码目录
+    api/                  # FastAPI create_app + /api/v1 + HMAC + 弃用头 / 错误码目录
     clients/              # 小程序/外部 HMAC 客户端（orders 列表+详情）
-    services/             # health / soft_delete / openapi_export / metrics / retention /
-                          # tenant_provision / sync_reconcile / sync_dry_run / …
+    services/             # health / soft_delete / openapi_export / release_checklist /
+                          # boss_health_daily / tenant_provision / sync_reconcile / …
     tasks/                # APScheduler 同步调度
-    core/                 # 配置 / 密钥 / 演示凭证 / 吊销 / scopes / 双轨轮换 / 租户上下文
+    core/                 # 配置 / 环境档案 / 密钥 / 演示凭证 / 吊销 / scopes / 双轨轮换
   tests/{unit,security}/
   deploy/                 # docker-compose + start_local.sh
 ```
@@ -575,6 +576,40 @@ python scripts/master_data_audit.py --entity md_partner --format json
 
 HMAC：`POST /api/v1/ops/quality/amount-consistency`、`…/udm-integrity`、`…/master-data-audit`（body 可 `{"use_demo":true}` 或自带 headers/lines / before/after）。
 
+## 必做包 O · 产品化收口
+
+进程内可测；旁路只读；无真实密钥。`config/profiles/{dev,demo,prod}.yaml` 仅非密钥参数。
+
+| 能力 | 入口 |
+|------|------|
+| 多环境配置档案 | `zzgate.core.env_profile`；`config/profiles/`；CLI `env-profile list\|show`；`GET /api/v1/ops/env-profiles` |
+| API 弃用头与兼容窗口 | `Deprecation` / `Sunset` / `Link`；默认 90 天；`/api/v1/legacy/*` 别名；`GET /api/v1/meta/deprecations` |
+| 发布检查清单自动化 | pytest + 迁移链 + OpenAPI 漂移；CLI `release-check`；`GET\|POST /api/v1/ops/release-check` |
+| 老板白话健康日报 | 水位/缺号/死信 → 一段中文；CLI `boss-health-daily`；`GET\|POST /api/v1/ops/boss-health-daily` |
+
+```bash
+# 环境档案（无密钥；ZZ_MASTER_KEY / ZZ_DB_URL / ZZ_GJP_DSN 仅环境变量）
+python -m zzgate env-profile list
+python -m zzgate env-profile show --env demo
+ZZ_ENV=prod python -m zzgate env-profile show --env prod
+
+# 弃用别名（响应带 Deprecation / Sunset；请改用正式路径）
+curl -sSI http://127.0.0.1:8000/api/v1/legacy/health | grep -iE 'deprecation|sunset|link'
+curl -sS http://127.0.0.1:8000/api/v1/meta/deprecations | python3 -m json.tool
+
+# 发布门禁（合并前跑；漂移时先 export-openapi）
+python -m zzgate release-check --format markdown
+python -m zzgate release-check --skip-pytest   # 只跑迁移 + OpenAPI
+python scripts/release_check.py --format json
+
+# 老板白话日报（给郑总看的一段话）
+python -m zzgate boss-health-daily --lag-seconds 120 --gap-count 0 --dead-letters 0
+python -m zzgate boss-health-daily --lag-seconds 4000 --missing SO-001,SO-002 --dead-letters 12
+python scripts/boss_health_daily.py --format json
+```
+
+HMAC：`GET /api/v1/ops/env-profiles`、`GET …/env-profiles/{dev|demo|prod}`、`GET|POST /api/v1/ops/release-check`、`GET|POST /api/v1/ops/boss-health-daily`。
+
 ### 数据健康报告 / 演示样例包（必做包 C）
 
 ```bash
@@ -626,6 +661,7 @@ cd zzgate && pytest -q
 - 可观测与交付（包 L）：`pytest -q tests/unit/test_package_l_observe.py`
 - 客户现场可用性（包 M）：`pytest -q tests/unit/test_package_m_field.py`
 - 数据质量加深（包 N）：`pytest -q tests/unit/test_package_n_quality.py`
+- 产品化收口（包 O）：`pytest -q tests/unit/test_package_o_product.py`
 - 安全：`pytest -q tests/security/`（跨租户越权 + SQL 护栏）
 
 ## 下次加接口改哪些文件（维护地图）
@@ -654,13 +690,17 @@ cd zzgate && pytest -q
 22. `src/zzgate/services/connectivity_diag.py` / `api/v1/connectivity_diag.py` — 现场 DSN/HMAC/映射/水位体检（包 M）
 23. `src/zzgate/services/amount_consistency.py` / `udm_integrity.py` / `master_data_audit.py` — 包 N；`api/v1/data_quality.py`
 24. `services/audit.py` — 主数据变更事件类型 `md.change`（包 N）
-25. `examples/api_readonly_fixture.json` — 脱敏样例数据
-26. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录（含 1008/1009/42901）
-27. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
-28. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
-29. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
-30. `tests/security/` — 跨租户 / 注入 / 护栏用例
-31. `README.md` — curl / 签名示例补一行
+25. `src/zzgate/core/env_profile.py` + `config/profiles/*.yaml` — 多环境档案；无密钥明文（包 O）
+26. `src/zzgate/api/deprecation.py` + `api/v1/legacy.py` — 弃用头 / 兼容窗口别名（包 O）
+27. `src/zzgate/services/release_checklist.py` — 发布门禁；改接口后先 `export-openapi` 再 `release-check`（包 O）
+28. `src/zzgate/services/boss_health_daily.py` — 老板白话日报模板（包 O）
+29. `examples/api_readonly_fixture.json` — 脱敏样例数据
+30. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录（含 1008/1009/42901）
+31. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
+32. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
+33. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
+34. `tests/security/` — 跨租户 / 注入 / 护栏用例
+35. `README.md` — curl / 签名示例补一行
 
 ## 安全注意
 
@@ -668,4 +708,5 @@ cd zzgate && pytest -q
 - 演示 `ZZ_DEMO_*` / `demo_*_not_real` / `demo_api_key_readonly_not_real` / `demo-webhook-secret` 仅为本地与 CI 占位
 - 适配器旁路只读（`assert_readonly_sql` 拒绝 INSERT/UPDATE/DELETE/EXEC）
 - AI SQL 护栏：仅 SELECT、白名单 `v_ai_*`、强制 tenant_id、LIMIT（`sql_guardrail`）
-- `/api/v1/health`、`/api/v1/metrics`、`/api/v1/data-health`、`/api/v1/meta/error-codes` 免鉴权；其余核心 API、`/data-health/auth` 与 `/api/v1/ops/*` 需 HMAC
+- `/api/v1/health`、`/api/v1/metrics`、`/api/v1/data-health`、`/api/v1/meta/error-codes`、`/api/v1/meta/deprecations`、`/api/v1/legacy/*` 免鉴权；其余核心 API、`/data-health/auth` 与 `/api/v1/ops/*` 需 HMAC
+- 环境档案 `config/profiles/*.yaml` 禁止 `master_key` / `password` / `dsn` 明文；只用 `ZZ_*` 环境变量
