@@ -2,9 +2,9 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7**（接入同步、APScheduler、账龄/应收、`v_ai_*` 视图）+ **健康检查样板**（`GET /api/v1/health`）。**未做** Sprint 3 全套 API 网关。
+当前范围：**Sprint 1–2.7**（接入同步、调度、账龄、`v_ai_*`）+ **健康检查** + **12 核心只读 API**（HMAC 鉴权，fixture/内存数据可跑）+ **口径字典**（`/api/v1/meta/schema`）。
 
-规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6：`/api/v1`、统一响应、`request_id`）。
+规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6：`/api/v1`、统一响应、`request_id`、HMAC）。
 
 ## 目录
 
@@ -13,10 +13,10 @@ zzgate/
   config/                 # 示例配置与 mapping（脱敏）
   db/alembic/             # Alembic
   db/sql/                 # 可审 SQL（SSOT）
-  examples/               # 样例 CSV / mock 管家婆 schema
+  examples/               # 样例 CSV / mock / 只读 API fixture
   src/zzgate/             # 包
-    api/                  # FastAPI create_app + /api/v1
-    services/             # health / cleanse / sync / ar_aging
+    api/                  # FastAPI create_app + /api/v1 + HMAC
+    services/             # health / cleanse / sync / ar_aging / readonly_data / metric_schema
     tasks/                # APScheduler 同步调度
     core/                 # 配置 / 密钥 / 租户上下文
   tests/{unit,security}/
@@ -35,7 +35,7 @@ export ZZ_DB_URL='postgresql+psycopg://zzgate:zzgate_dev_only@127.0.0.1:5432/zzg
 ```bash
 cd zzgate
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt && pip install -e .
+pip install -r requirements.txt && pip install -e ".[dev]"
 cd db && alembic upgrade head
 ```
 
@@ -68,15 +68,9 @@ print(SyncPipeline(adapter=a).run_entity('00000000-0000-4000-8000-000000000001',
 租户串行、全局并发 ≤3；窗口与 cron 见 `config/settings.example.yaml`（默认全天 + `*/15`）。
 
 ```bash
-# 跑一轮（不挂后台）
 python -m zzgate.tasks.scheduler --once --tenants 00000000-0000-4000-8000-000000000001 \
   --config config/settings.example.yaml
-
-# 挂 APScheduler 后台（Ctrl+C 退出）
-python -m zzgate.tasks.scheduler --tenants 00000000-0000-4000-8000-000000000001
 ```
-
-代码入口：`zzgate.tasks.SyncScheduler` / `TenantSyncGate`；真实同步请注入 `SyncPipeline` 回调。
 
 ### 账龄与应收（Sprint 2.6）
 
@@ -92,37 +86,15 @@ print(bal[0].as_dict())
 
 ### AI 视图（Sprint 2.7）
 
-迁移含 `005_ai_views.sql`：
-
-```bash
-cd db && alembic upgrade head
-# 会话须 SET app.tenant_id = '<uuid>';
-psql "$ZZ_DB_URL" -c "SELECT * FROM zz.v_ai_sales_daily LIMIT 5;"
-psql "$ZZ_DB_URL" -c "SELECT partner_code, phone_masked, closing_fen FROM zz.v_ai_ar_top LIMIT 5;"
-```
-
-`phone_masked` 经 `zz.mask_phone` 脱敏（前3后4）。AI / `zz_readonly` 只查 `v_ai_*`。
+迁移含 `005_ai_views.sql`。AI / `zz_readonly` 只查 `v_ai_*`。
 
 ### 密钥（Sprint 1.3）
 
 - 主密钥**仅**环境变量 `ZZ_MASTER_KEY`（禁止写入 YAML）
 - 后端：`ZZ_CRYPTO_BACKEND=fernet|aesgcm`（默认 fernet）
-- API：`zzgate.core.crypto.SecretBox` / `encrypt_secret` / `decrypt_secret`
 - 明文不得落盘；仅密文进 `zz.tenant_secret`
 
-### Adapter / 映射（Sprint 1.4–1.6）
-
-```bash
-# CSV → UDM（人工确认后再入库）
-python -c "from zzgate.adapters import CsvAdapter; ..."
-
-# 管家婆表结构探测（mock，不连真实库）
-python -m zzgate.adapters.gjp_probe --mock examples/gjp_mock_schema.json
-```
-
-映射示例：`config/mapping.example.yaml`。缺字段时校验报**具体项**。
-
-## 起 API（健康检查样板）
+## 起 API
 
 ```bash
 cd zzgate
@@ -130,38 +102,87 @@ cd zzgate
 uvicorn zzgate.api.app:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
+### 健康检查（免鉴权）
+
 ```bash
 curl -sS http://127.0.0.1:8000/api/v1/health | python3 -m json.tool
-# 也可传入客户端 request_id：
 curl -sS -H 'X-Request-ID: demo-1' http://127.0.0.1:8000/api/v1/health
 ```
 
-统一响应示例（字段约定，非真实密钥）：
+### HMAC 鉴权（12 核心只读 API）
 
-```json
-{
-  "code": 0,
-  "message": "ok",
-  "request_id": "demo-1",
-  "data": {
-    "status": "ok",
-    "version": "0.1.0",
-    "checks": {
-      "database": {"status": "ok", "detail": "reachable"},
-      "config": {
-        "status": "ok",
-        "detail": "master_key configured",
-        "master_key_configured": true
-      }
-    }
-  }
-}
+头：`Api-Key` / `Timestamp`（unix 秒）/ `Nonce` / `Signature`。
+
+签名串（换行拼接）：
+
+```
+{timestamp}
+{nonce}
+{METHOD}
+{path}?{query}
+{sha256_hex(body)}
 ```
 
-- 免鉴权（运维 / 内网探针）
-- 无库或连不上 → `status=degraded`，进程不崩
-- `config` 只回布尔 `master_key_configured`，**从不**回传密钥值
-- `version`：默认包版本；可用 `ZZ_VERSION` 覆盖为 git 短 sha
+`Signature = hex(HMAC-SHA256(api_secret, 签名串))`。
+
+占位演示密钥（**非生产**，可用环境变量覆盖）：
+
+| 变量 | 默认占位 |
+|------|----------|
+| `ZZ_DEMO_API_KEY` | `demo_api_key_not_real` |
+| `ZZ_DEMO_API_SECRET` | `demo_hmac_secret_not_real` |
+| `ZZ_DEMO_TENANT_ID` | `00000000-0000-4000-8000-000000000001` |
+
+数据源：内存 fixture `examples/api_readonly_fixture.json`（脱敏样例）。
+
+```bash
+# 示例：拉商品（Python 签名，无真实密钥）
+python - <<'PY'
+import hashlib, hmac, time, uuid, urllib.request
+
+key, secret = "demo_api_key_not_real", "demo_hmac_secret_not_real"
+path = "/api/v1/products"
+ts, nonce = str(int(time.time())), uuid.uuid4().hex
+body = b""
+canon = "\n".join([ts, nonce, "GET", path, hashlib.sha256(body).hexdigest()])
+sig = hmac.new(secret.encode(), canon.encode(), hashlib.sha256).hexdigest()
+req = urllib.request.Request(
+    "http://127.0.0.1:8000" + path,
+    headers={
+        "Api-Key": key,
+        "Timestamp": ts,
+        "Nonce": nonce,
+        "Signature": sig,
+        "X-Request-ID": "demo-products-1",
+    },
+)
+print(urllib.request.urlopen(req).read().decode())
+PY
+```
+
+```bash
+# 口径字典（含 metric_schema_version / 口径版本）
+# 同上签名后 GET /api/v1/meta/schema
+```
+
+### 12 核心只读接口
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/v1/products` | 商品 |
+| GET | `/api/v1/stock` | 库存 |
+| GET | `/api/v1/orders` | 单据 |
+| GET | `/api/v1/partners` | 往来 |
+| GET | `/api/v1/balance` | 应收应付余额 |
+| GET | `/api/v1/finance` | 财务快照 |
+| GET | `/api/v1/summary` | KPI 摘要 |
+| GET | `/api/v1/top-selling` | 畅销 |
+| GET | `/api/v1/movements` | 出入库流水 |
+| GET | `/api/v1/sale-preview` | 可销预览（`sku_code`+`qty`） |
+| GET | `/api/v1/meta` | 服务元信息 |
+| GET | `/api/v1/meta/schema` | 字段/指标口径字典（含版本） |
+
+统一响应：`{ code, message, request_id, data }`。金额单位：分。
 
 ## 测试
 
@@ -171,17 +192,21 @@ cd zzgate && pytest -q
 
 - 无 Postgres：单元测仍通过；`@pytest.mark.postgres` 会 skip
 - 有 Postgres：`pytest -q -m postgres`
-- 健康检查：`pytest -q tests/unit/test_health.py`
+- 核心 API / HMAC：`pytest -q tests/unit/test_core_apis.py tests/unit/test_auth_hmac.py`
 
 ## 下次加接口改哪些文件（维护地图）
 
-1. `src/zzgate/api/v1/<name>.py` — 新路由（请求/响应用 `ok_response`）
+1. `src/zzgate/api/v1/<name>.py` — 新路由（请求/响应用 `ok_response`；业务接口加 `HmacAuth`）
 2. `src/zzgate/api/v1/__init__.py` — `include_router`
-3. `src/zzgate/services/<name>.py` — 业务逻辑（可注入依赖便于单测）
-4. `tests/unit/test_<name>.py` — 至少成功 / 降级或失败各一条 + 断言 `code=0`、`request_id`
-5. `README.md` — curl / 起服说明补一行
+3. `src/zzgate/services/<name>.py` 或 `readonly_data.py` — 业务逻辑 / fixture 视图
+4. `src/zzgate/services/metric_schema.py` — 口径变更时 **bump `METRIC_SCHEMA_VERSION`** 并更新 `ENDPOINTS`
+5. `examples/api_readonly_fixture.json` — 脱敏样例数据
+6. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
+7. `README.md` — curl / 签名示例补一行
 
 ## 安全注意
 
 - 禁止提交真实密钥、客户连接串、客户数据
+- 演示 `ZZ_DEMO_*` / `demo_*_not_real` 仅为本地与 CI 占位
 - 适配器旁路只读（`assert_readonly_sql` 拒绝 INSERT/UPDATE/DELETE/EXEC）
+- `/api/v1/health` 免鉴权；其余核心 API 需 HMAC
