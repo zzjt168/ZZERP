@@ -1,0 +1,153 @@
+{
+  "schema_format": "zzgate.metric_schema.v1",
+  "metric_schema_version": "2026.11.18.0",
+  "口径版本": "2026.11.18.0",
+  "currency_subunit": "fen",
+  "timezone_storage": "UTC",
+  "timezone_display": "Asia/Shanghai",
+  "metrics": [
+    {
+      "metric_id": "sales_amount",
+      "name": "销售额",
+      "unit": "fen",
+      "definition": "旧口径：含税销售额（未限定已出库）",
+      "includes_tax": true,
+      "doc_types": [
+        "sale_out"
+      ],
+      "excludes": [
+        "draft",
+        "void",
+        "gift_only_zero_amount"
+      ]
+    },
+    {
+      "metric_id": "gross_profit",
+      "name": "毛利",
+      "unit": "fen",
+      "definition": "含税销售额 − 出库数量 × 移动加权成本（行 cost_fen）",
+      "formula": "sales_amount_fen - cogs_fen",
+      "cost_method": "moving_avg"
+    },
+    {
+      "metric_id": "ar_balance",
+      "name": "欠款",
+      "unit": "fen",
+      "definition": "出库含税 − 已核销 − 折让",
+      "formula": "sale_out_tax_inclusive - settled - allowance",
+      "balance_side": "AR"
+    },
+    {
+      "metric_id": "aging_start",
+      "name": "账龄起算",
+      "unit": "day",
+      "definition": "账龄自出库日（sale_out.biz_date）起算",
+      "anchor_field": "biz_date",
+      "anchor_doc_type": "sale_out"
+    },
+    {
+      "metric_id": "sale_return",
+      "name": "销退",
+      "unit": "fen",
+      "definition": "退货使用独立 doc_type=sale_return，冲减销售额与成本",
+      "doc_type": "sale_return"
+    }
+  ],
+  "fields": [
+    {
+      "field": "amount_fen",
+      "type": "integer",
+      "unit": "fen",
+      "description": "金额（旧：可能为元）"
+    },
+    {
+      "field": "biz_date",
+      "type": "date",
+      "description": "业务日 YYYY-MM-DD（源系统本地日；账龄锚点）"
+    },
+    {
+      "field": "created_at",
+      "type": "datetime",
+      "description": "UTC ISO8601（…Z）；展示层转 Asia/Shanghai"
+    },
+    {
+      "field": "phone_masked",
+      "type": "string",
+      "description": "手机号脱敏（前3后4）",
+      "pii": "masked"
+    },
+    {
+      "field": "tenant_id",
+      "type": "uuid",
+      "description": "租户主键；由鉴权写入，禁止客户端传参覆盖"
+    }
+  ],
+  "endpoints": [
+    {
+      "path": "/api/v1/products",
+      "method": "GET",
+      "auth": "hmac",
+      "priority": "P0"
+    },
+    {
+      "path": "/api/v1/stock",
+      "method": "GET",
+      "auth": "hmac",
+      "priority": "P0"
+    },
+    {
+      "path": "/api/v1/orders",
+      "method": "GET",
+      "auth": "hmac",
+      "priority": "P0"
+    },
+    {
+      "path": "/api/v1/partners",
+      "method": "GET",
+      "auth": "hmac",
+      "priority": "P0"
+    },
+    {
+      "path": "/api/v1/balance",
+      "method": "GET",
+      "auth": "hmac",
+      "priority": "P0"
+    },
+    {
+      "path": "/api/v1/finance",
+      "method": "GET",
+      "auth": "hmac",
+      "priority": "P0"
+    },
+    {
+      "path": "/api/v1/summary",
+      "method": "GET",
+      "auth": "hmac",
+      "priority": "P0"
+    },
+    {
+      "path": "/api/v1/top-selling",
+      "method": "GET",
+      "auth": "hmac",
+      "priority": "P1"
+    },
+    {
+      "path": "/api/v1/movements",
+      "method": "GET",
+      "auth": "hmac",
+      "priority": "P1"
+    },
+    {
+      "path": "/api/v1/meta",
+      "method": "GET",
+      "auth": "hmac",
+      "priority": "P0"
+    },
+    {
+      "path": "/api/v1/meta/schema",
+      "method": "GET",
+      "auth": "hmac",
+      "priority": "P0"
+    }
+  ]
+}

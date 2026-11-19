@@ -1,4 +1,4 @@
-"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F/G/H/I。
+"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F/G/H/I/L。
 
 用法：
   python -m zzgate.cli data-health --format json
@@ -14,6 +14,10 @@
   python -m zzgate.cli sync-dry-run --entity doc_header
   python -m zzgate.cli retention-cleanup --format text
   python -m zzgate.cli export-openapi --out publish/openapi.json
+  python -m zzgate.cli export-request-logs --request-id demo-1
+  python -m zzgate.cli sync-failure-ticket --format markdown
+  python -m zzgate.cli schema-diff --left examples/metric_schema_prev.json
+  python -m zzgate.cli demo-playbook --out-pack examples/demo_tenant_pack.json
 """
 
 from __future__ import annotations
@@ -37,7 +41,19 @@ from zzgate.services.m0_checklist import (
     report_to_markdown as m0_to_markdown,
 )
 from zzgate.services.mapping_wizard import run_mapping_wizard
+from zzgate.services.demo_playbook import run_demo_playbook
 from zzgate.services.openapi_export import export_openapi_json
+from zzgate.services.request_log import export_request_logs, get_request_log_store
+from zzgate.services.schema_diff import (
+    diff_against_current,
+    report_to_json as schema_diff_json,
+    report_to_markdown as schema_diff_md,
+)
+from zzgate.services.sync_failure_ticket import (
+    build_sync_failure_ticket,
+    ticket_to_json,
+    ticket_to_markdown,
+)
 from zzgate.services.tenant_provision import provision_tenant
 
 
@@ -177,6 +193,96 @@ def _cmd_export_openapi(args: argparse.Namespace) -> int:
     path = export_openapi_json(args.out)
     sys.stdout.write(json.dumps({"path": str(path), "bytes": path.stat().st_size}, indent=2) + "\n")
     return 0
+
+
+def _cmd_export_request_logs(args: argparse.Namespace) -> int:
+    store = get_request_log_store()
+    if args.seed_demo:
+        store.record(
+            request_id=args.request_id or "demo-req-1",
+            method="GET",
+            path="/api/v1/products",
+            status_code=200,
+            business_code=0,
+            tenant_id="00000000-0000-4000-8000-000000000001",
+            actor="demo_api_key_not_real",
+            duration_ms=1.5,
+        )
+    try:
+        body, rows = export_request_logs(
+            store,
+            fmt=args.format,
+            request_id=args.request_id or None,
+            tenant_id=args.tenant or None,
+            path_prefix=args.path_prefix or None,
+            limit=args.limit,
+        )
+    except ValueError as exc:
+        sys.stderr.write(str(exc) + "\n")
+        return 1
+    if args.out:
+        Path(args.out).write_text(body if body.endswith("\n") else body + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(body if body.endswith("\n") else body + "\n")
+    sys.stderr.write(json.dumps({"row_count": len(rows), "format": args.format}) + "\n")
+    return 0
+
+
+def _cmd_sync_failure_ticket(args: argparse.Namespace) -> int:
+    from zzgate.api.deps import get_ops_runtime
+    from zzgate.services.demo_tenant import build_demo_pack
+
+    rt = get_ops_runtime()
+    if args.seed_demo and not rt.dead_letters.items:
+        pack = build_demo_pack(include_quality_issues=True)
+        for row in pack.dead_letters:
+            rt.dead_letters.write(
+                tenant_id=str(row.get("tenant_id") or pack.tenant_id),
+                entity=str(row.get("entity") or "doc_header"),
+                payload=dict(row.get("payload") or {}),
+                error_message=str(row.get("error_message") or "demo failure"),
+                error_code=str(row.get("error_code") or "DEMO_PARSE"),
+                source_ref=row.get("source_ref"),
+            )
+    ticket = build_sync_failure_ticket(
+        rt.dead_letters,
+        tenant_id=args.tenant or None,
+        status=args.status,
+    )
+    text = ticket_to_markdown(ticket) if args.format == "markdown" else ticket_to_json(ticket)
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0
+
+
+def _cmd_schema_diff(args: argparse.Namespace) -> int:
+    root = Path(__file__).resolve().parents[2]
+    left = args.left or str(root / "examples" / "metric_schema_prev.json")
+    report = diff_against_current(left_path=left)
+    text = schema_diff_md(report) if args.format == "markdown" else schema_diff_json(report)
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0 if report.identical or not args.strict else 1
+
+
+def _cmd_demo_playbook(args: argparse.Namespace) -> int:
+    result = run_demo_playbook(
+        out_pack=args.out_pack or None,
+        include_quality_issues=not args.clean,
+    )
+    if args.format == "text":
+        text = result.to_text()
+    else:
+        text = json.dumps(result.as_dict(), ensure_ascii=False, indent=2) + "\n"
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0 if result.ok else 1
 
 
 def _cmd_m0_checklist(args: argparse.Namespace) -> int:
@@ -425,6 +531,70 @@ def build_parser() -> argparse.ArgumentParser:
         help="输出路径（默认 publish/openapi.json）",
     )
     p_oa.set_defaults(func=_cmd_export_openapi)
+
+    p_rl = sub.add_parser(
+        "export-request-logs",
+        help="按 request_id 导出结构化请求日志（包 L）",
+    )
+    p_rl.add_argument("--request-id", default="", help="按 request_id 过滤")
+    p_rl.add_argument("--tenant", default="", help="按 tenant_id 过滤")
+    p_rl.add_argument("--path-prefix", default="", help="路径前缀过滤")
+    p_rl.add_argument("--format", choices=("json", "csv", "ndjson"), default="json")
+    p_rl.add_argument("--limit", type=int, default=1000)
+    p_rl.add_argument("--out", default="")
+    p_rl.add_argument(
+        "--seed-demo",
+        action="store_true",
+        help="写入一条虚构日志再导出（离线演示）",
+    )
+    p_rl.set_defaults(func=_cmd_export_request_logs)
+
+    p_ticket = sub.add_parser(
+        "sync-failure-ticket",
+        help="死信聚合 → 同步失败 Markdown 工单（包 L）",
+    )
+    p_ticket.add_argument("--tenant", default="")
+    p_ticket.add_argument("--status", default="open")
+    p_ticket.add_argument("--format", choices=("json", "markdown"), default="markdown")
+    p_ticket.add_argument("--out", default="")
+    p_ticket.add_argument(
+        "--seed-demo",
+        action="store_true",
+        help="若死信为空则灌入演示包死信",
+    )
+    p_ticket.set_defaults(func=_cmd_sync_failure_ticket)
+
+    p_diff = sub.add_parser(
+        "schema-diff",
+        help="字段口径 meta/schema 版本对比（包 L）",
+    )
+    p_diff.add_argument(
+        "--left",
+        default="",
+        help="旧版 schema JSON（默认 examples/metric_schema_prev.json）",
+    )
+    p_diff.add_argument("--format", choices=("json", "markdown"), default="markdown")
+    p_diff.add_argument("--out", default="")
+    p_diff.add_argument(
+        "--strict",
+        action="store_true",
+        help="有 diff 时退出码 1",
+    )
+    p_diff.set_defaults(func=_cmd_schema_diff)
+
+    p_pb = sub.add_parser(
+        "demo-playbook",
+        help="一键客户演示剧本：演示租户 + 固定 5 步（包 L）",
+    )
+    p_pb.add_argument(
+        "--out-pack",
+        default="examples/demo_tenant_pack.json",
+        help="演示包输出路径",
+    )
+    p_pb.add_argument("--clean", action="store_true", help="干净演示包（无故意质量问题）")
+    p_pb.add_argument("--format", choices=("json", "text"), default="text")
+    p_pb.add_argument("--out", default="", help="剧本结果输出；默认 stdout")
+    p_pb.set_defaults(func=_cmd_demo_playbook)
 
     return parser
 

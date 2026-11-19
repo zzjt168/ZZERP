@@ -1,11 +1,13 @@
 """Request-scoped middleware: request_id, api.call audit, Idempotency-Key skeleton.
 
 HMAC lives in ``zzgate.api.auth`` (Depends) — do not re-implement here.
+包 L：结构化请求日志写入 ``MemoryRequestLogStore``（按 request_id 可导出）。
 """
 
 from __future__ import annotations
 
 import json
+import time
 import uuid
 from collections.abc import Callable
 from typing import Any
@@ -18,6 +20,7 @@ from zzgate.api.idempotency import IDEMPOTENCY_HEADER, IdempotencyStore
 from zzgate.core.tenant_context import get_tenant_id
 from zzgate.services.audit import emit_api_call, get_audit_sink
 from zzgate.services.metrics import get_metrics_registry
+from zzgate.services.request_log import get_request_log_store
 
 REQUEST_ID_HEADER = "X-Request-ID"
 
@@ -107,20 +110,39 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
         rid = (request.headers.get(REQUEST_ID_HEADER) or "").strip() or str(uuid.uuid4())
         request.state.request_id = rid
+        started = time.perf_counter()
         response = await call_next(request)
         response.headers[REQUEST_ID_HEADER] = rid
         # 包 H：全量请求计数（含 /health /metrics）；鉴权失败一并计入
+        # 包 L：结构化请求日志（按 request_id 可检索导出）
         try:
             response, raw_body = await _materialize_response(response)
             code = _envelope_code(raw_body)
+            duration_ms = round((time.perf_counter() - started) * 1000.0, 3)
             get_metrics_registry().observe_request(
                 method=request.method,
                 path=request.url.path,
                 status_code=response.status_code,
                 business_code=code or None,
             )
+            if request.url.path.startswith("/api/v1"):
+                api_key = (
+                    request.headers.get("Api-Key") or request.headers.get("api-key") or ""
+                ).strip()
+                tenant = get_tenant_id()
+                get_request_log_store().record(
+                    request_id=rid,
+                    method=request.method,
+                    path=request.url.path,
+                    status_code=response.status_code,
+                    business_code=code or None,
+                    tenant_id=str(tenant) if tenant else None,
+                    actor=api_key or None,
+                    duration_ms=duration_ms,
+                    query=request.url.query or None,
+                )
             response.headers[REQUEST_ID_HEADER] = rid
-        except Exception:  # noqa: BLE001 — 指标失败不影响业务
+        except Exception:  # noqa: BLE001 — 指标/日志失败不影响业务
             pass
         return response
 

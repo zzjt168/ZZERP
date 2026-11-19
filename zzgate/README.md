@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）。
+当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）+ **必做包 L 可观测与交付**（请求日志导出 / 死信摘要工单 / schema diff / 演示剧本）。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6–§9：API、安全、部署）。
 
@@ -432,6 +432,37 @@ python scripts/webhook_verify_receiver.py send --url http://127.0.0.1:8766/hook
 
 精简对接说明见 `publish/README.md`。
 
+## 必做包 L · 可观测与交付
+
+进程内可测；旁路只读；无真实密钥。与包 B 审计并列：请求日志存 HTTP 结构化字段，按 `request_id` 检索导出。
+
+| 能力 | 入口 |
+|------|------|
+| 结构化请求日志导出 | `zzgate.services.request_log`；`GET/POST /api/v1/ops/request-logs`（`/export`）；CLI `export-request-logs` |
+| 同步失败摘要工单 | 死信聚合 → Markdown；`GET/POST /api/v1/ops/sync-failure-ticket`；CLI `sync-failure-ticket` |
+| 字段口径变更 diff | `zzgate.services.schema_diff`；`GET/POST /api/v1/meta/schema/diff`；CLI `schema-diff`（对照 `examples/metric_schema_prev.json`） |
+| 一键客户演示剧本 | 固定 5 步：seed → health → schema → dry-run → M0；CLI `demo-playbook` |
+
+```bash
+# 请求日志（离线可 --seed-demo；在线由中间件写入）
+python -m zzgate export-request-logs --seed-demo --request-id demo-req-1 --format ndjson
+python scripts/export_request_logs.py --request-id demo-req-1 --format csv
+
+# 死信 → 运维工单 Markdown
+python -m zzgate sync-failure-ticket --seed-demo --format markdown
+python scripts/sync_failure_ticket.py --format json
+
+# 口径 diff（旧快照 vs 当前）
+python -m zzgate schema-diff --left examples/metric_schema_prev.json --format markdown
+python scripts/schema_diff.py --format json
+
+# 客户演示 5 步剧本
+python -m zzgate demo-playbook --format text
+python scripts/demo_playbook.py --out-pack examples/demo_tenant_pack.json --format json
+```
+
+HMAC：`GET /api/v1/ops/request-logs?request_id=`、`POST …/export`、`GET /api/v1/ops/sync-failure-ticket`、`POST /api/v1/meta/schema/diff`（body=旧 schema JSON）。
+
 ### 数据健康报告 / 演示样例包（必做包 C）
 
 ```bash
@@ -476,28 +507,32 @@ cd zzgate && pytest -q
 - 接入与对账（包 G）：`pytest -q tests/unit/test_package_g.py`
 - 稳态运行（包 H）：`pytest -q tests/unit/test_circuit_breaker.py tests/unit/test_retention_cleanup.py tests/unit/test_metrics.py`
 - 集成友好（包 I）：`pytest -q tests/unit/test_package_i_integrate.py`
+- 可观测与交付（包 L）：`pytest -q tests/unit/test_package_l_observe.py`
 - 安全：`pytest -q tests/security/`（跨租户越权 + SQL 护栏）
 
 ## 下次加接口改哪些文件（维护地图）
 
 1. `src/zzgate/api/v1/<name>.py` — 新路由（请求/响应用 `ok_response`；业务接口加 `HmacAuth`）
 2. `src/zzgate/api/v1/__init__.py` — `include_router`
-3. `src/zzgate/api/deps.py` — 运维闭环进程内依赖（死信/审计/Webhook/日报）
+3. `src/zzgate/api/deps.py` — 运维闭环进程内依赖（死信/审计/请求日志/Webhook/日报）
 4. `src/zzgate/services/<name>.py` 或 `readonly_data.py` — 业务逻辑 / fixture 视图
 5. `src/zzgate/clients/` — 小程序/外部 HMAC 客户端封装（可选）
-6. `src/zzgate/services/metric_schema.py` — 口径变更时 **bump `METRIC_SCHEMA_VERSION`** 并更新 `ENDPOINTS`
+6. `src/zzgate/services/metric_schema.py` — 口径变更时 **bump `METRIC_SCHEMA_VERSION`** 并更新 `ENDPOINTS`；用 `schema_diff` / `examples/metric_schema_prev.json` 对拍
 7. `src/zzgate/core/credential_revoke.py` — 凭证吊销；鉴权在 `api/auth.py` 查撤销集
 8. `src/zzgate/services/tenant_provision.py` — 一键开通；`api/v1/tenants.py`；鉴权兼查开通钥
 9. `src/zzgate/services/sync_reconcile.py` / `sync_dry_run.py` — 对账与预演；`api/v1/sync_ops.py`
 10. `src/zzgate/adapters/circuit_breaker.py` — 管家婆熔断；开闸钩子 `sync.failed`
 11. `src/zzgate/services/retention_cleanup.py` / `services/metrics.py` — 保留期清理 / Prometheus 指标
-12. `examples/api_readonly_fixture.json` — 脱敏样例数据
-13. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录
-14. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
-15. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
-16. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
-17. `tests/security/` — 跨租户 / 注入 / 护栏用例
-18. `README.md` — curl / 签名示例补一行
+12. `src/zzgate/services/request_log.py` / `api/v1/request_logs.py` — 结构化请求日志；中间件写入
+13. `src/zzgate/services/sync_failure_ticket.py` — 死信聚合工单 Markdown
+14. `src/zzgate/services/demo_playbook.py` — 客户演示固定 5 步 CLI
+15. `examples/api_readonly_fixture.json` — 脱敏样例数据
+16. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录
+17. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
+18. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
+19. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
+20. `tests/security/` — 跨租户 / 注入 / 护栏用例
+21. `README.md` — curl / 签名示例补一行
 
 ## 安全注意
 
