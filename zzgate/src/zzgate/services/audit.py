@@ -37,6 +37,7 @@ AUDIT_EVENT_TYPES = frozenset(
 
 AUDIT_EXPORT_EVENT = "admin.change"
 AUDIT_EXPORT_ACTION = "audit.export"
+AUDIT_EXPORT_BY_ACTOR_ACTION = "audit.export.by_actor"
 
 
 def _parse_ts(value: str | datetime | float | None) -> datetime | None:
@@ -149,12 +150,14 @@ class MemoryAuditSink:
         request_id: str | None = None,
         tenant_id: str | None = None,
         event_type: str | None = None,
+        actor: str | None = None,
         time_from: str | datetime | float | None = None,
         time_to: str | datetime | float | None = None,
         limit: int = 200,
     ) -> list[AuditEvent]:
         t0 = _parse_ts(time_from)
         t1 = _parse_ts(time_to)
+        actor_key = (actor or "").strip()
         with self._lock:
             items = list(self.events)
         out: list[AuditEvent] = []
@@ -164,6 +167,8 @@ class MemoryAuditSink:
             if tenant_id and rec.tenant_id != tenant_id:
                 continue
             if event_type and rec.event_type != event_type:
+                continue
+            if actor_key and (rec.actor or "") != actor_key:
                 continue
             created = datetime.fromtimestamp(rec.created_at, tz=timezone.utc)
             if t0 and created < t0:
@@ -274,17 +279,22 @@ def export_audit(
     request_id: str | None = None,
     tenant_id: str | None = None,
     event_type: str | None = None,
+    filter_actor: str | None = None,
     time_from: str | datetime | float | None = None,
     time_to: str | datetime | float | None = None,
     limit: int = 1000,
     actor: str | None = "ops",
     export_request_id: str | None = None,
 ) -> tuple[str, AuditEvent, list[AuditEvent]]:
-    """查询 + 导出；导出动作写入一条 admin.change 审计。"""
+    """查询 + 导出；导出动作写入一条 admin.change 审计。
+
+    ``filter_actor``：按操作人过滤（包 U）；``actor`` 为执行导出的操作者。
+    """
     rows = store.query(
         request_id=request_id,
         tenant_id=tenant_id,
         event_type=event_type,
+        actor=filter_actor,
         time_from=time_from,
         time_to=time_to,
         limit=limit,
@@ -297,6 +307,11 @@ def export_audit(
     else:
         raise ValueError(f"unsupported export format: {fmt}")
 
+    action = (
+        AUDIT_EXPORT_BY_ACTOR_ACTION
+        if (filter_actor or "").strip()
+        else AUDIT_EXPORT_ACTION
+    )
     trail = store.append(
         event_type=AUDIT_EXPORT_EVENT,
         tenant_id=tenant_id,
@@ -304,13 +319,14 @@ def export_audit(
         request_id=export_request_id,
         resource="audit.export",
         detail={
-            "action": AUDIT_EXPORT_ACTION,
+            "action": action,
             "format": fmt_l,
             "row_count": len(rows),
             "filters": {
                 "request_id": request_id,
                 "tenant_id": tenant_id,
                 "event_type": event_type,
+                "actor": filter_actor,
                 "time_from": str(time_from) if time_from else None,
                 "time_to": str(time_to) if time_to else None,
             },

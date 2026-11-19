@@ -1,4 +1,4 @@
-"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F/G/H/I/J/L/M/N/O/P/R。
+"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F/G/H/I/J/L/M/N/O/P/R/U。
 
 用法：
   python -m zzgate.cli data-health --format json
@@ -38,6 +38,10 @@
   python -m zzgate.cli config-drift --format markdown
   python -m zzgate.cli silence-window set --starts 2026-11-19T10:00:00Z --ends 2026-11-19T12:00:00Z
   python -m zzgate.cli rollback-handbook --format markdown
+  python -m zzgate.cli export-audit-by-actor --actor ops --format csv
+  python -m zzgate.cli tenant-export --out /tmp/tenant-export.zip
+  python -m zzgate.cli sla-board --format markdown
+  python -m zzgate.cli retention-report --format markdown
 """
 
 from __future__ import annotations
@@ -508,6 +512,145 @@ def _cmd_rollback_handbook(args: argparse.Namespace) -> int:
     else:
         sys.stdout.write(text if text.endswith("\n") else text + "\n")
     return 0
+
+
+def _cmd_export_audit_by_actor(args: argparse.Namespace) -> int:
+    """包 U：操作审计按人过滤导出。"""
+    from zzgate.api.deps import get_ops_runtime
+    from zzgate.services.audit import export_audit
+
+    rt = get_ops_runtime()
+    if args.seed_demo:
+        rt.audit.append(
+            event_type="api.call",
+            tenant_id="00000000-0000-4000-8000-000000000001",
+            actor=args.actor,
+            request_id="demo-actor-1",
+            resource="GET /api/v1/products",
+        )
+        rt.audit.append(
+            event_type="api.call",
+            tenant_id="00000000-0000-4000-8000-000000000001",
+            actor="other_user",
+            request_id="demo-actor-2",
+            resource="GET /api/v1/orders",
+        )
+    try:
+        body, trail, rows = export_audit(
+            rt.audit,
+            fmt=args.format,
+            tenant_id=args.tenant or None,
+            filter_actor=args.actor,
+            limit=args.limit,
+            actor="cli",
+            export_request_id="cli-audit-by-actor",
+        )
+    except ValueError as exc:
+        sys.stderr.write(str(exc) + "\n")
+        return 1
+    if args.out:
+        Path(args.out).write_text(body if body.endswith("\n") else body + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(body if body.endswith("\n") else body + "\n")
+    sys.stderr.write(
+        json.dumps(
+            {
+                "row_count": len(rows),
+                "filter_actor": args.actor,
+                "export_audit_id": trail.audit_id,
+            },
+            ensure_ascii=False,
+        )
+        + "\n"
+    )
+    return 0
+
+
+def _cmd_tenant_export(args: argparse.Namespace) -> int:
+    from zzgate.services.tenant_export import write_tenant_export_zip
+
+    out = Path(args.out or "examples/tenant_export_desensitized.zip")
+    path, manifest = write_tenant_export_zip(
+        out, include_quality_issues=bool(args.include_quality)
+    )
+    sys.stdout.write(
+        json.dumps(
+            {"path": str(path), "bytes": path.stat().st_size, "manifest": manifest.as_dict()},
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n"
+    )
+    return 0
+
+
+def _cmd_sla_board(args: argparse.Namespace) -> int:
+    from zzgate.api.deps import get_ops_runtime
+    from zzgate.services.request_log import get_request_log_store
+    from zzgate.services.sla_board import (
+        MemoryRequestSampleStore,
+        SlaThresholds,
+        build_sla_board,
+    )
+
+    samples = MemoryRequestSampleStore()
+    for rec in get_request_log_store().query(tenant_id=args.tenant or None, limit=5000):
+        samples.add(
+            status_code=rec.status_code,
+            tenant_id=rec.tenant_id,
+            business_code=rec.business_code,
+            path=rec.path,
+        )
+    if args.seed_demo and not samples.samples:
+        tid = args.tenant or "demo"
+        for _ in range(200):
+            samples.add(status_code=200, tenant_id=tid, business_code=0)
+        # 1 次 5xx → 可用性 99.5%，刚好踩目标线
+        samples.add(status_code=500, tenant_id=tid, business_code=50000)
+
+    rt = get_ops_runtime()
+    board = build_sla_board(
+        sync_stats=rt.sync_stats if rt.sync_stats.samples else None,
+        request_samples=samples,
+        tenant_id=args.tenant or None,
+        report_date=args.date or None,
+        thresholds=SlaThresholds(
+            sync_lag_seconds=args.sync_lag_target,
+            api_availability_target=args.api_availability_target,
+        ),
+        sync_lag_seconds=args.sync_lag_seconds,
+    )
+    text = board.to_markdown() if args.format == "markdown" else board.to_json()
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0 if board.overall_met else 1
+
+
+def _cmd_retention_report(args: argparse.Namespace) -> int:
+    from zzgate.api.deps import get_ops_runtime
+    from zzgate.services.retention_cleanup import RetentionSettings
+    from zzgate.services.retention_report import build_retention_policy_report
+
+    rt = get_ops_runtime()
+    settings = RetentionSettings(
+        audit_days=args.audit_days,
+        dead_letter_days=args.dead_letter_days,
+        dry_run=not args.apply,
+    )
+    report = build_retention_policy_report(
+        audit_store=rt.audit,
+        dead_letter_store=rt.dead_letters,
+        settings=settings,
+        dry_run=not args.apply,
+    )
+    text = report.to_markdown() if args.format == "markdown" else report.to_json()
+    if args.out:
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return 0 if report.compliant else 1
 
 
 def _cmd_m0_checklist(args: argparse.Namespace) -> int:
@@ -1579,6 +1722,55 @@ def build_parser() -> argparse.ArgumentParser:
     p_rb.add_argument("--format", choices=("json", "markdown"), default="markdown")
     p_rb.add_argument("--out", default="")
     p_rb.set_defaults(func=_cmd_rollback_handbook)
+
+    p_eba = sub.add_parser(
+        "export-audit-by-actor",
+        help="操作审计按人过滤导出（包 U）",
+    )
+    p_eba.add_argument("--actor", required=True, help="操作人（actor）")
+    p_eba.add_argument("--tenant", default="")
+    p_eba.add_argument("--format", choices=("json", "csv"), default="csv")
+    p_eba.add_argument("--limit", type=int, default=1000)
+    p_eba.add_argument("--seed-demo", action="store_true")
+    p_eba.add_argument("--out", default="")
+    p_eba.set_defaults(func=_cmd_export_audit_by_actor)
+
+    p_te = sub.add_parser(
+        "tenant-export",
+        help="租户数据脱敏 CSV zip 导出包（包 U）",
+    )
+    p_te.add_argument("--out", default="examples/tenant_export_desensitized.zip")
+    p_te.add_argument("--include-quality", action="store_true")
+    p_te.set_defaults(func=_cmd_tenant_export)
+
+    p_sla = sub.add_parser(
+        "sla-board",
+        help="SLA 达标看板：同步延迟 / API 可用性（包 U）",
+    )
+    p_sla.add_argument("--tenant", default="")
+    p_sla.add_argument("--date", default="", help="报告日 YYYY-MM-DD")
+    p_sla.add_argument("--sync-lag-seconds", type=float, default=0.0)
+    p_sla.add_argument("--sync-lag-target", type=int, default=3600)
+    p_sla.add_argument("--api-availability-target", type=float, default=0.995)
+    p_sla.add_argument("--seed-demo", action="store_true")
+    p_sla.add_argument("--format", choices=("json", "markdown"), default="markdown")
+    p_sla.add_argument("--out", default="")
+    p_sla.set_defaults(func=_cmd_sla_board)
+
+    p_rr = sub.add_parser(
+        "retention-report",
+        help="合规保留策略执行报告（清理预览，包 U）",
+    )
+    p_rr.add_argument("--audit-days", type=int, default=180)
+    p_rr.add_argument("--dead-letter-days", type=int, default=90)
+    p_rr.add_argument(
+        "--apply",
+        action="store_true",
+        help="真正删除（默认 dry-run 预览）",
+    )
+    p_rr.add_argument("--format", choices=("json", "markdown"), default="markdown")
+    p_rr.add_argument("--out", default="")
+    p_rr.set_defaults(func=_cmd_retention_report)
 
     return parser
 

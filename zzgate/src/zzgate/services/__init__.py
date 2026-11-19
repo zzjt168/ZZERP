@@ -157,6 +157,24 @@ from zzgate.services.retention_cleanup import (
     RetentionSettings,
     run_retention_cleanup,
 )
+from zzgate.services.retention_report import (
+    RETENTION_REPORT_VERSION,
+    RetentionPolicyExecutionReport,
+    build_retention_policy_report,
+)
+from zzgate.services.sla_board import (
+    DEFAULT_API_AVAILABILITY_TARGET,
+    DEFAULT_SYNC_LAG_SLA_SECONDS,
+    SlaBoard,
+    SlaThresholds,
+    build_sla_board,
+)
+from zzgate.services.tenant_export import (
+    TENANT_EXPORT_ACTION,
+    TenantExportManifest,
+    build_tenant_export_zip,
+    write_tenant_export_zip,
+)
 from zzgate.services.biz_daily import (
     DEFAULT_BIZ_DAILY_CRON,
     BizDailyReport,
@@ -280,9 +298,13 @@ __all__ = [
     "M0_CHECKLIST_VERSION",
     "M0_ITEMS",
     "M0ChecklistReport",
+    "DEFAULT_API_AVAILABILITY_TARGET",
     "DEFAULT_AUDIT_RETENTION_DAYS",
     "DEFAULT_DEAD_LETTER_RETENTION_DAYS",
+    "DEFAULT_SYNC_LAG_SLA_SECONDS",
     "METRIC_SCHEMA_VERSION",
+    "RETENTION_REPORT_VERSION",
+    "TENANT_EXPORT_ACTION",
     "MappingWizardReport",
     "MemoryArDaycutStore",
     "MemoryAuditSink",
@@ -301,8 +323,12 @@ __all__ = [
     "ReleaseChecklistReport",
     "RequestLogRecord",
     "RetentionCleanupReport",
+    "RetentionPolicyExecutionReport",
     "RetentionSettings",
     "SKIP_REASONS",
+    "SlaBoard",
+    "SlaThresholds",
+    "TenantExportManifest",
     "SchemaDiffReport",
     "SourceOfflineError",
     "SourceTimeoutError",
@@ -353,6 +379,8 @@ __all__ = [
     "build_overdue_grades_from_fixture",
     "build_payment_reconcile_from_fixture",
     "build_quota_board",
+    "build_retention_policy_report",
+    "build_sla_board",
     "build_stock_turnover",
     "build_sales_rank",
     "build_safety_stock_gaps",
@@ -360,6 +388,7 @@ __all__ = [
     "build_available_stock_estimate",
     "estimate_sellable_row",
     "build_sync_failure_ticket",
+    "build_tenant_export_zip",
     "build_sync_reconcile_report",
     "build_sync_sample_compare",
     "build_sync_status_board",
@@ -431,5 +460,6 @@ __all__ = [
     "window_id_for",
     "write_demo_pack",
     "write_report",
+    "write_tenant_export_zip",
     "yuan_to_fen",
 ]
