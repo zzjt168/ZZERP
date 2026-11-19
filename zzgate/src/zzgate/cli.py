@@ -42,6 +42,9 @@
   python -m zzgate.cli tenant-export --out /tmp/tenant-export.zip
   python -m zzgate.cli sla-board --format markdown
   python -m zzgate.cli retention-report --format markdown
+  python -m zzgate.cli sync-daily-board --tenant t1
+  python -m zzgate.cli biz-daily-pack --tenant t1 --seed-demo
+  python -m zzgate.cli refresh-demo-seed --out examples/demo_tenant_pack.json
 """
 
 from __future__ import annotations
@@ -651,6 +654,72 @@ def _cmd_retention_report(args: argparse.Namespace) -> int:
     else:
         sys.stdout.write(text if text.endswith("\n") else text + "\n")
     return 0 if report.compliant else 1
+
+
+def _cmd_sync_daily_board(args: argparse.Namespace) -> int:
+    """包 X：17:30 日同步水位看板。"""
+    from datetime import datetime, timezone
+
+    from zzgate.api.deps import get_ops_runtime
+    from zzgate.services.sync_daily_board import build_sync_daily_board
+
+    rt = get_ops_runtime()
+    board = build_sync_daily_board(
+        tenant_id=args.tenant or "t1",
+        sync_log=rt.sync_log,
+        now=datetime.now(timezone.utc),
+        lag_threshold_seconds=args.lag_threshold,
+    )
+    text = json.dumps(board.as_dict(), ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0 if board.overall_healthy else 1
+
+
+def _cmd_biz_daily_pack(args: argparse.Namespace) -> int:
+    """包 X：经营日报数据包。"""
+    from zzgate.services.biz_daily_pack import build_biz_daily_pack, demo_pack_source
+
+    src = demo_pack_source(tenant_id=args.tenant) if args.seed_demo else demo_pack_source(
+        tenant_id=args.tenant
+    )
+    pack = build_biz_daily_pack(
+        tenant_id=args.tenant,
+        source=src,
+        report_date=args.date or None,
+    )
+    text = json.dumps(pack.as_dict(), ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
+
+
+def _cmd_refresh_demo_seed(args: argparse.Namespace) -> int:
+    """包 X：演示租户一键刷新种子（只写演示库）。"""
+    import os
+
+    from zzgate.services.demo_seed_refresh import DemoSeedGuardError, refresh_demo_seed
+
+    environ = dict(os.environ)
+    if args.env:
+        environ["ZZ_ENV"] = args.env
+    try:
+        result = refresh_demo_seed(
+            out_path=args.out or None,
+            include_quality_issues=not args.clean,
+            refresh_readonly=not args.skip_readonly,
+            write_postgres=False,
+            environ=environ,
+        )
+    except DemoSeedGuardError as exc:
+        sys.stderr.write(str(exc) + "\n")
+        return 2
+    sys.stdout.write(json.dumps(result.as_dict(), ensure_ascii=False, indent=2) + "\n")
+    return 0
 
 
 def _cmd_m0_checklist(args: argparse.Namespace) -> int:
@@ -1771,6 +1840,39 @@ def build_parser() -> argparse.ArgumentParser:
     p_rr.add_argument("--format", choices=("json", "markdown"), default="markdown")
     p_rr.add_argument("--out", default="")
     p_rr.set_defaults(func=_cmd_retention_report)
+
+    p_sdb = sub.add_parser(
+        "sync-daily-board",
+        help="17:30 日同步水位看板：各实体 last_ok/lag/失败原因（包 X）",
+    )
+    p_sdb.add_argument("--tenant", default="t1")
+    p_sdb.add_argument("--lag-threshold", type=int, default=3600)
+    p_sdb.add_argument("--out", default="")
+    p_sdb.set_defaults(func=_cmd_sync_daily_board)
+
+    p_bdp = sub.add_parser(
+        "biz-daily-pack",
+        help="经营日报数据包：销售额/收款/库存告警（包 X）",
+    )
+    p_bdp.add_argument("--tenant", default="t1")
+    p_bdp.add_argument("--date", default="", help="报告日 YYYY-MM-DD")
+    p_bdp.add_argument("--seed-demo", action="store_true")
+    p_bdp.add_argument("--out", default="")
+    p_bdp.set_defaults(func=_cmd_biz_daily_pack)
+
+    p_rds = sub.add_parser(
+        "refresh-demo-seed",
+        help="演示租户一键刷新种子（只写演示库，包 X）",
+    )
+    p_rds.add_argument("--out", default="examples/demo_tenant_pack.json")
+    p_rds.add_argument("--env", default="demo", help="ZZ_ENV；prod 一律拒绝")
+    p_rds.add_argument("--clean", action="store_true", help="不植入质量问题样例")
+    p_rds.add_argument(
+        "--skip-readonly",
+        action="store_true",
+        help="只写 JSON，不刷新进程内只读仓",
+    )
+    p_rds.set_defaults(func=_cmd_refresh_demo_seed)
 
     return parser
 

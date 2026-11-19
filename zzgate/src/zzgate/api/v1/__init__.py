@@ -9,6 +9,7 @@ from zzgate.api.v1.ar_overdue_grades import router as ar_overdue_grades_router
 from zzgate.api.v1.audit import router as audit_router
 from zzgate.api.v1.balance import router as balance_router
 from zzgate.api.v1.biz_daily import router as biz_daily_router
+from zzgate.api.v1.biz_daily_pack import router as biz_daily_pack_router
 from zzgate.api.v1.boss_health_daily import router as boss_health_daily_router
 from zzgate.api.v1.config_drift import router as config_drift_router
 from zzgate.api.v1.connectivity_diag import router as connectivity_diag_router
@@ -16,6 +17,7 @@ from zzgate.api.v1.credentials import router as credentials_router
 from zzgate.api.v1.data_health import router as data_health_router
 from zzgate.api.v1.data_quality import router as data_quality_router
 from zzgate.api.v1.dead_letters import router as dead_letters_router
+from zzgate.api.v1.demo_seed import router as demo_seed_router
 from zzgate.api.v1.deprecations import router as deprecations_router
 from zzgate.api.v1.env_profiles import router as env_profiles_router
 from zzgate.api.v1.error_codes import router as error_codes_router
@@ -93,6 +95,8 @@ api_v1_router.include_router(ops_report_router)
 api_v1_router.include_router(webhooks_router)
 api_v1_router.include_router(stock_low_router)
 api_v1_router.include_router(biz_daily_router)
+api_v1_router.include_router(biz_daily_pack_router)
+api_v1_router.include_router(demo_seed_router)
 api_v1_router.include_router(sync_status_router)
 api_v1_router.include_router(credentials_router)
 api_v1_router.include_router(quota_router)
