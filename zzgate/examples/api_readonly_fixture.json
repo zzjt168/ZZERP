@@ -127,6 +127,17 @@
         }
       ],
       "ship_addresses": []
+    },
+    {
+      "partner_id": "44444444-4444-4444-8444-444444444444",
+      "partner_code": "S-002",
+      "name": "演示供应商乙",
+      "partner_role": "supplier",
+      "phone_masked": "136****0004",
+      "credit_limit_fen": 0,
+      "is_active": true,
+      "contacts": [],
+      "ship_addresses": []
     }
   ],
   "stock": [

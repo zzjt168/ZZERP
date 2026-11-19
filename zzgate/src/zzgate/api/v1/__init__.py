@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from zzgate.api.v1.alert_silence import router as alert_silence_router
+from zzgate.api.v1.ap_balance_summary import router as ap_balance_summary_router
 from zzgate.api.v1.ar_collection import router as ar_collection_router
 from zzgate.api.v1.ar_daycut import router as ar_daycut_router
 from zzgate.api.v1.ar_overdue_grades import router as ar_overdue_grades_router
@@ -39,8 +40,10 @@ from zzgate.api.v1.partner_profile import router as partner_profile_router
 from zzgate.api.v1.partners import router as partners_router
 from zzgate.api.v1.payment_reconcile import router as payment_reconcile_router
 from zzgate.api.v1.products import router as products_router
+from zzgate.api.v1.purchase_undelivered import router as purchase_undelivered_router
 from zzgate.api.v1.quota import router as quota_router
 from zzgate.api.v1.readonly_cache import router as readonly_cache_router
+from zzgate.api.v1.receipt_variance import router as receipt_variance_router
 from zzgate.api.v1.release_checklist import router as release_checklist_router
 from zzgate.api.v1.request_logs import router as request_logs_router
 from zzgate.api.v1.retention_report import router as retention_report_router
@@ -75,6 +78,7 @@ api_v1_router.include_router(orders_router)
 api_v1_router.include_router(partner_profile_router)
 api_v1_router.include_router(partners_router)
 api_v1_router.include_router(balance_router)
+api_v1_router.include_router(ap_balance_summary_router)
 api_v1_router.include_router(ar_collection_router)
 api_v1_router.include_router(ar_overdue_grades_router)
 api_v1_router.include_router(ar_daycut_router)
@@ -82,6 +86,8 @@ api_v1_router.include_router(finance_router)
 api_v1_router.include_router(payment_reconcile_router)
 api_v1_router.include_router(credit_occupation_router)
 api_v1_router.include_router(monthly_gross_profit_router)
+api_v1_router.include_router(purchase_undelivered_router)
+api_v1_router.include_router(receipt_variance_router)
 api_v1_router.include_router(summary_router)
 api_v1_router.include_router(top_selling_router)
 api_v1_router.include_router(sales_rank_router)
