@@ -141,8 +141,11 @@ class ReadonlyStore:
         partner_code: str | None = None,
         status: str | None = None,
         limit: int = 100,
+        include_deleted: bool = False,
     ) -> list[dict[str, Any]]:
         rows = deepcopy(self._data.get("orders") or [])
+        if not include_deleted:
+            rows = [r for r in rows if not r.get("deleted_at")]
         if doc_type:
             rows = [r for r in rows if r.get("doc_type") == doc_type]
         if partner_code:
@@ -151,12 +154,19 @@ class ReadonlyStore:
             rows = [r for r in rows if r.get("status") == status]
         return rows[: max(1, min(limit, 500))]
 
-    def order_by_ref(self, doc_ref: str) -> dict[str, Any] | None:
+    def order_by_ref(
+        self,
+        doc_ref: str,
+        *,
+        include_deleted: bool = False,
+    ) -> dict[str, Any] | None:
         """Lookup order by doc_no or doc_id (exact match)."""
         needle = str(doc_ref or "").strip()
         if not needle:
             return None
         for row in deepcopy(self._data.get("orders") or []):
+            if not include_deleted and row.get("deleted_at"):
+                continue
             if str(row.get("doc_no") or "") == needle or str(row.get("doc_id") or "") == needle:
                 return row
         return None

@@ -1,0 +1,170 @@
+{
+  "_meta": {
+    "title": "ZZGate 错误码中文目录",
+    "version": "1.0",
+    "note": "机器可读；覆盖网关 ErrorCode + 鉴权运行时 code；无真实密钥",
+    "updated_at": "2026-11-19T00:00:00Z"
+  },
+  "codes": [
+    {
+      "code": 0,
+      "name": "OK",
+      "http_status": 200,
+      "zh": "成功",
+      "en": "ok",
+      "category": "success"
+    },
+    {
+      "code": 1001,
+      "name": "AUTH_MISSING_HEADERS",
+      "http_status": 401,
+      "zh": "缺少 Api-Key / Timestamp / Nonce / Signature 请求头",
+      "en": "missing Api-Key/Timestamp/Nonce/Signature",
+      "category": "auth"
+    },
+    {
+      "code": 1002,
+      "name": "AUTH_UNKNOWN_KEY",
+      "http_status": 401,
+      "zh": "未知的 Api-Key",
+      "en": "unknown Api-Key",
+      "category": "auth"
+    },
+    {
+      "code": 1003,
+      "name": "AUTH_NONCE_REPLAY",
+      "http_status": 401,
+      "zh": "Nonce 已使用（疑似重放）",
+      "en": "nonce already used",
+      "category": "auth"
+    },
+    {
+      "code": 1004,
+      "name": "AUTH_INVALID_TIMESTAMP",
+      "http_status": 401,
+      "zh": "Timestamp 非法",
+      "en": "invalid Timestamp",
+      "category": "auth"
+    },
+    {
+      "code": 1005,
+      "name": "AUTH_TIMESTAMP_SKEW",
+      "http_status": 401,
+      "zh": "Timestamp 超出允许时钟偏差",
+      "en": "Timestamp outside allowed skew",
+      "category": "auth"
+    },
+    {
+      "code": 1006,
+      "name": "AUTH_BAD_SIGNATURE",
+      "http_status": 401,
+      "zh": "签名校验失败",
+      "en": "invalid Signature",
+      "category": "auth"
+    },
+    {
+      "code": 1007,
+      "name": "AUTH_KEY_REVOKED",
+      "http_status": 401,
+      "zh": "Api-Key 已吊销",
+      "en": "Api-Key revoked",
+      "category": "auth"
+    },
+    {
+      "code": 40000,
+      "name": "BAD_REQUEST",
+      "http_status": 400,
+      "zh": "请求参数错误",
+      "en": "bad request",
+      "category": "client"
+    },
+    {
+      "code": 40100,
+      "name": "UNAUTHORIZED",
+      "http_status": 401,
+      "zh": "未授权",
+      "en": "unauthorized",
+      "category": "auth"
+    },
+    {
+      "code": 40101,
+      "name": "AUTH_MISSING",
+      "http_status": 401,
+      "zh": "缺少鉴权信息（规范码）",
+      "en": "auth missing",
+      "category": "auth"
+    },
+    {
+      "code": 40102,
+      "name": "AUTH_BAD_SIGNATURE",
+      "http_status": 401,
+      "zh": "签名错误（规范码）",
+      "en": "bad signature",
+      "category": "auth"
+    },
+    {
+      "code": 40103,
+      "name": "AUTH_TIMESTAMP",
+      "http_status": 401,
+      "zh": "时间戳异常（规范码）",
+      "en": "timestamp error",
+      "category": "auth"
+    },
+    {
+      "code": 40104,
+      "name": "AUTH_NONCE_REPLAY",
+      "http_status": 401,
+      "zh": "Nonce 重放（规范码）",
+      "en": "nonce replay",
+      "category": "auth"
+    },
+    {
+      "code": 40105,
+      "name": "AUTH_UNKNOWN_KEY",
+      "http_status": 401,
+      "zh": "未知密钥（规范码）",
+      "en": "unknown key",
+      "category": "auth"
+    },
+    {
+      "code": 40300,
+      "name": "FORBIDDEN",
+      "http_status": 403,
+      "zh": "禁止访问",
+      "en": "forbidden",
+      "category": "auth"
+    },
+    {
+      "code": 40400,
+      "name": "NOT_FOUND",
+      "http_status": 404,
+      "zh": "资源不存在",
+      "en": "not found",
+      "category": "client"
+    },
+    {
+      "code": 40900,
+      "name": "CONFLICT",
+      "http_status": 409,
+      "zh": "资源冲突",
+      "en": "conflict",
+      "category": "client"
+    },
+    {
+      "code": 42900,
+      "name": "RATE_LIMITED",
+      "http_status": 429,
+      "zh": "请求过于频繁，已限流",
+      "en": "rate limited",
+      "category": "throttle"
+    },
+    {
+      "code": 50000,
+      "name": "INTERNAL",
+      "http_status": 500,
+      "zh": "服务内部错误",
+      "en": "internal error",
+      "category": "server"
+    }
+  ]
+}

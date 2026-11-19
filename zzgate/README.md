@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）。
+当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6–§9：API、安全、部署）。
 
@@ -13,12 +13,13 @@ zzgate/
   config/                 # 示例配置与 mapping（脱敏）
   db/alembic/             # Alembic
   db/sql/                 # 可审 SQL（SSOT）
-  examples/               # 样例 CSV / mock / 只读 API fixture / 演示包
-  scripts/                # seed_demo / data_health / backup_restore_drill / m0_checklist_report
+  examples/               # 样例 CSV / mock / 只读 API fixture / 错误码目录 / 演示包
+  publish/                # 对外 OpenAPI 发布包（openapi.json + 精简 README）
+  scripts/                # seed_demo / export_openapi / webhook_verify_receiver / …
   src/zzgate/             # 包
-    api/                  # FastAPI create_app + /api/v1 + HMAC
+    api/                  # FastAPI create_app + /api/v1 + HMAC + 错误码目录
     clients/              # 小程序/外部 HMAC 客户端（orders 列表+详情）
-    services/             # health / stock_low / mapping_wizard / backup_drill / m0_checklist /
+    services/             # health / soft_delete / openapi_export / metrics / retention /
                           # tenant_provision / sync_reconcile / sync_dry_run / …
     tasks/                # APScheduler 同步调度
     core/                 # 配置 / 密钥 / 演示凭证 / 吊销 / 租户上下文
@@ -62,6 +63,7 @@ cd db && alembic upgrade head
 | `db/sql/006_audit_api_call.sql` | `audit_log` 增加 `api.call` |
 | `db/sql/007_ops_closed_loop.sql` | 死信 `resolved` + `webhook_endpoint` / `webhook_delivery` |
 | `db/sql/008_alerts_biz_daily.sql` | `stock_snapshot` / `rpt_daily` + `v_ai_stock_low` / `v_ai_biz_daily` |
+| `db/sql/009_doc_soft_delete.sql` | `doc_header.deleted_at` 墓碑 + AI 视图过滤已删 |
 
 ### 管家婆同步（Sprint 2.1–2.4）
 
@@ -404,6 +406,32 @@ curl -sS http://127.0.0.1:8000/api/v1/metrics
 curl -sS http://127.0.0.1:8000/api/v1/metrics/json | python3 -m json.tool
 ```
 
+## 必做包 I · 集成友好
+
+| 能力 | 入口 |
+|------|------|
+| OpenAPI 对外发布包 | `publish/openapi.json` + `publish/README.md`；`python -m zzgate export-openapi` |
+| 错误码中文目录 | `examples/error_codes.json`；`GET /api/v1/meta/error-codes`（免鉴权） |
+| 单据软删墓碑 | 全量同步对账 → `deleted_at`；`GET /api/v1/orders` 默认过滤；`include_deleted=true` 可看 |
+| Webhook 客户验签联调 | `python scripts/webhook_verify_receiver.py demo\|serve\|send` |
+
+```bash
+# 导出 OpenAPI
+python scripts/export_openapi.py --out publish/openapi.json
+python -m zzgate export-openapi --out publish/openapi.json
+
+# 错误码目录
+curl -sS http://127.0.0.1:8000/api/v1/meta/error-codes | python3 -m json.tool
+curl -sS http://127.0.0.1:8000/api/v1/meta/error-codes/1006
+
+# Webhook HMAC 验签 + 本地 mock receiver（占位密钥 demo-webhook-secret）
+python scripts/webhook_verify_receiver.py demo
+python scripts/webhook_verify_receiver.py serve --port 8766
+python scripts/webhook_verify_receiver.py send --url http://127.0.0.1:8766/hook
+```
+
+精简对接说明见 `publish/README.md`。
+
 ### 数据健康报告 / 演示样例包（必做包 C）
 
 ```bash
@@ -447,6 +475,7 @@ cd zzgate && pytest -q
 - 交付运维（包 F）：`pytest -q tests/unit/test_credential_revoke.py tests/unit/test_mapping_wizard.py tests/unit/test_backup_drill.py tests/unit/test_m0_checklist.py`
 - 接入与对账（包 G）：`pytest -q tests/unit/test_package_g.py`
 - 稳态运行（包 H）：`pytest -q tests/unit/test_circuit_breaker.py tests/unit/test_retention_cleanup.py tests/unit/test_metrics.py`
+- 集成友好（包 I）：`pytest -q tests/unit/test_package_i_integrate.py`
 - 安全：`pytest -q tests/security/`（跨租户越权 + SQL 护栏）
 
 ## 下次加接口改哪些文件（维护地图）
@@ -463,14 +492,17 @@ cd zzgate && pytest -q
 10. `src/zzgate/adapters/circuit_breaker.py` — 管家婆熔断；开闸钩子 `sync.failed`
 11. `src/zzgate/services/retention_cleanup.py` / `services/metrics.py` — 保留期清理 / Prometheus 指标
 12. `examples/api_readonly_fixture.json` — 脱敏样例数据
-13. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
-14. `tests/security/` — 跨租户 / 注入 / 护栏用例
-15. `README.md` — curl / 签名示例补一行
+13. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录
+14. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
+15. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
+16. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
+17. `tests/security/` — 跨租户 / 注入 / 护栏用例
+18. `README.md` — curl / 签名示例补一行
 
 ## 安全注意
 
 - 禁止提交真实密钥、客户连接串、客户数据
-- 演示 `ZZ_DEMO_*` / `demo_*_not_real` 仅为本地与 CI 占位
+- 演示 `ZZ_DEMO_*` / `demo_*_not_real` / `demo-webhook-secret` 仅为本地与 CI 占位
 - 适配器旁路只读（`assert_readonly_sql` 拒绝 INSERT/UPDATE/DELETE/EXEC）
 - AI SQL 护栏：仅 SELECT、白名单 `v_ai_*`、强制 tenant_id、LIMIT（`sql_guardrail`）
-- `/api/v1/health`、`/api/v1/metrics`、`/api/v1/data-health` 免鉴权；其余核心 API、`/data-health/auth` 与 `/api/v1/ops/*` 需 HMAC
+- `/api/v1/health`、`/api/v1/metrics`、`/api/v1/data-health`、`/api/v1/meta/error-codes` 免鉴权；其余核心 API、`/data-health/auth` 与 `/api/v1/ops/*` 需 HMAC

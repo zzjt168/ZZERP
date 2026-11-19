@@ -91,6 +91,28 @@ def sign_payload(
     return hmac.new(secret.encode("utf-8"), material, hashlib.sha256).hexdigest()
 
 
+def verify_webhook_signature(
+    *,
+    secret: str,
+    timestamp: str,
+    nonce: str,
+    event: str,
+    body: bytes,
+    signature: str,
+) -> bool:
+    """客户侧验签：与 ``sign_payload`` 同一材料；constant-time compare。"""
+    if not secret or not signature:
+        return False
+    expected = sign_payload(
+        secret=secret,
+        timestamp=timestamp,
+        nonce=nonce,
+        event=event,
+        body=body,
+    )
+    return hmac.compare_digest(expected.lower(), signature.strip().lower())
+
+
 def build_signed_headers(
     *,
     secret: str,

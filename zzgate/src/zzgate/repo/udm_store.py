@@ -8,7 +8,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
-from typing import Any, Protocol
+from typing import Any, Iterable, Protocol
 
 
 def _as_date(value: Any) -> date:
@@ -46,14 +46,71 @@ class MemoryUdmStore:
     partners: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
     docs: dict[tuple[str, str, str], dict[str, Any]] = field(default_factory=dict)
 
-    def count(self, entity: str, tenant_id: str) -> int:
+    def count(self, entity: str, tenant_id: str, *, include_deleted: bool = False) -> int:
         if entity == "md_product":
             return sum(1 for k in self.products if k[0] == tenant_id)
         if entity == "md_partner":
             return sum(1 for k in self.partners if k[0] == tenant_id)
         if entity == "doc_header":
-            return sum(1 for k in self.docs if k[0] == tenant_id)
+            n = 0
+            for k, row in self.docs.items():
+                if k[0] != tenant_id:
+                    continue
+                if not include_deleted and row.get("deleted_at"):
+                    continue
+                n += 1
+            return n
         raise KeyError(entity)
+
+    def list_docs(
+        self, tenant_id: str, *, include_deleted: bool = False
+    ) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for key, row in self.docs.items():
+            if key[0] != tenant_id:
+                continue
+            if not include_deleted and row.get("deleted_at"):
+                continue
+            out.append(dict(row))
+        return out
+
+    def mark_deleted(
+        self,
+        tenant_id: str,
+        keys: Iterable[tuple[str, str]],
+        *,
+        deleted_at: datetime | None = None,
+    ) -> int:
+        """Mark docs soft-deleted by (doc_no, biz_date). Returns rows newly marked."""
+        ts = deleted_at or datetime.now(timezone.utc).replace(tzinfo=None)
+        iso = ts.strftime("%Y-%m-%dT%H:%M:%SZ") if ts.tzinfo is None else ts.strftime("%Y-%m-%dT%H:%M:%SZ")
+        # store naive UTC iso with Z for API consistency
+        marked = 0
+        for doc_no, biz in keys:
+            key = (tenant_id, str(doc_no), str(biz)[:10])
+            row = self.docs.get(key)
+            if row is None:
+                continue
+            if row.get("deleted_at"):
+                continue
+            row = {**row, "deleted_at": iso, "updated_at": iso}
+            self.docs[key] = row
+            marked += 1
+        return marked
+
+    def clear_deleted(self, tenant_id: str, keys: Iterable[tuple[str, str]]) -> int:
+        """Clear tombstone when source doc reappears."""
+        cleared = 0
+        now = datetime.now(timezone.utc).replace(tzinfo=None).strftime("%Y-%m-%dT%H:%M:%SZ")
+        for doc_no, biz in keys:
+            key = (tenant_id, str(doc_no), str(biz)[:10])
+            row = self.docs.get(key)
+            if row is None or not row.get("deleted_at"):
+                continue
+            row = {**row, "deleted_at": None, "updated_at": now}
+            self.docs[key] = row
+            cleared += 1
+        return cleared
 
     def upsert(
         self, entity: str, tenant_id: str, rows: list[dict[str, Any]]
@@ -93,16 +150,23 @@ class MemoryUdmStore:
             return result
         if entity == "doc_header":
             for row in rows:
+                if row.get("_deleted"):
+                    # tombstone-only rows are handled by soft_delete helpers
+                    continue
                 biz = _as_date(row["biz_date"]).isoformat()
                 key = (tenant_id, str(row["doc_no"]), biz)
                 payload = {**row, "tenant_id": tenant_id, "biz_date": biz}
                 payload.setdefault("doc_id", str(uuid.uuid4()))
+                # revive if re-synced
+                payload["deleted_at"] = None
                 prev = self.docs.get(key)
                 if prev is None:
                     self.docs[key] = payload
                     result.inserted += 1
                 elif _business_equal(
-                    prev, payload, ("doc_type", "total_amount_fen", "tax_amount_fen", "status", "source_ref")
+                    prev,
+                    payload,
+                    ("doc_type", "total_amount_fen", "tax_amount_fen", "status", "source_ref", "deleted_at"),
                 ):
                     result.unchanged += 1
                 else:

@@ -13,6 +13,7 @@ REQUIRED_SQL = (
     "006_audit_api_call.sql",
     "007_ops_closed_loop.sql",
     "008_alerts_biz_daily.sql",
+    "009_doc_soft_delete.sql",
 )
 
 REQUIRED_TABLES = (
@@ -89,6 +90,7 @@ def test_migration_revision_exists() -> None:
     assert list(versions.glob("*audit_api_call.py")), "expected alembic revision for api.call"
     assert list(versions.glob("*ops_closed_loop.py")), "expected alembic revision for ops closed-loop"
     assert list(versions.glob("*alerts_biz_daily.py")), "expected alembic revision for package E"
+    assert list(versions.glob("*doc_soft_delete.py")), "expected alembic revision for package I"
 
 
 def test_ops_closed_loop_sql(sql_dir: Path) -> None:
@@ -108,6 +110,13 @@ def test_alerts_biz_daily_sql(sql_dir: Path) -> None:
     assert "CREATE OR REPLACE VIEW zz.v_ai_biz_daily" in ddl
     assert "safety_qty" in ddl
     assert "qty_on_hand < s.safety_qty" in ddl
+
+
+def test_doc_soft_delete_sql(sql_dir: Path) -> None:
+    ddl = (sql_dir / "009_doc_soft_delete.sql").read_text(encoding="utf-8")
+    assert "deleted_at" in ddl
+    assert "ADD COLUMN IF NOT EXISTS deleted_at" in ddl
+    assert "h.deleted_at IS NULL" in ddl
 
 
 def test_package_layout() -> None:

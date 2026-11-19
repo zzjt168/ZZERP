@@ -1,4 +1,4 @@
-"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F 交付运维 / 包 G 接入对账 / 包 H 稳态。
+"""ZZGate CLI — 数据健康 / 演示包 / 每日同步 / 包 F/G/H/I。
 
 用法：
   python -m zzgate.cli data-health --format json
@@ -13,6 +13,7 @@
   python -m zzgate.cli sync-reconcile --format markdown
   python -m zzgate.cli sync-dry-run --entity doc_header
   python -m zzgate.cli retention-cleanup --format text
+  python -m zzgate.cli export-openapi --out publish/openapi.json
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ from zzgate.services.m0_checklist import (
     report_to_markdown as m0_to_markdown,
 )
 from zzgate.services.mapping_wizard import run_mapping_wizard
+from zzgate.services.openapi_export import export_openapi_json
 from zzgate.services.tenant_provision import provision_tenant
 
 
@@ -169,6 +171,12 @@ def _cmd_retention_cleanup(args: argparse.Namespace) -> int:
     else:
         sys.stdout.write(text if text.endswith("\n") else text + "\n")
     return 0 if report.ok else 1
+
+
+def _cmd_export_openapi(args: argparse.Namespace) -> int:
+    path = export_openapi_json(args.out)
+    sys.stdout.write(json.dumps({"path": str(path), "bytes": path.stat().st_size}, indent=2) + "\n")
+    return 0
 
 
 def _cmd_m0_checklist(args: argparse.Namespace) -> int:
@@ -409,6 +417,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_ret.add_argument("--format", choices=("json", "text"), default="text")
     p_ret.add_argument("--out", default="")
     p_ret.set_defaults(func=_cmd_retention_cleanup)
+
+    p_oa = sub.add_parser("export-openapi", help="导出 OpenAPI JSON（对外发布包）")
+    p_oa.add_argument(
+        "--out",
+        default="publish/openapi.json",
+        help="输出路径（默认 publish/openapi.json）",
+    )
+    p_oa.set_defaults(func=_cmd_export_openapi)
 
     return parser
 

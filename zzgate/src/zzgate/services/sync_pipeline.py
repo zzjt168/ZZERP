@@ -32,6 +32,8 @@ class SyncBatchResult:
     rows_updated: int = 0
     rows_unchanged: int = 0
     rows_dead_letter: int = 0
+    rows_tombstoned: int = 0
+    rows_revived: int = 0
     quality: dict[str, Any] = field(default_factory=dict)
     watermark: datetime | None = None
     status: str = "success"
@@ -47,11 +49,13 @@ class SyncPipeline:
         store: UdmStore | None = None,
         sync_state: MemorySyncStateStore | None = None,
         dead_letters: MemoryDeadLetterStore | None = None,
+        reconcile_tombstones: bool = True,
     ) -> None:
         self.adapter = adapter
         self.store = store or MemoryUdmStore()
         self.sync_state = sync_state or MemorySyncStateStore()
         self.dead_letters = dead_letters or MemoryDeadLetterStore()
+        self.reconcile_tombstones = reconcile_tombstones
 
     def run_entity(
         self,
@@ -59,6 +63,7 @@ class SyncPipeline:
         entity: str,
         *,
         doc_types: set[str] | None = None,
+        reconcile_tombstones: bool | None = None,
     ) -> SyncBatchResult:
         sync_id = str(uuid.uuid4())
         prior = self.sync_state.get(tenant_id, entity)
@@ -75,6 +80,7 @@ class SyncPipeline:
         quality: dict[str, Any] = {}
         allowed_types = doc_types
 
+        tombstone_rows: list[dict[str, Any]] = []
         for row in mapped:
             quality = row.get("_quality") or quality
             if "_reject" in row:
@@ -90,6 +96,10 @@ class SyncPipeline:
                 )
                 dlq_count += 1
                 continue
+            if row.get("_deleted") or row.get("deleted_at"):
+                # 源端显式墓碑行：不 upsert，稍后 mark_deleted
+                tombstone_rows.append(row)
+                continue
             if (
                 entity == "doc_header"
                 and allowed_types is not None
@@ -104,6 +114,28 @@ class SyncPipeline:
             good.append(clean)
 
         upsert = self.store.upsert(entity, tenant_id, good)
+
+        rows_tombstoned = 0
+        rows_revived = 0
+        want_reconcile = (
+            self.reconcile_tombstones if reconcile_tombstones is None else reconcile_tombstones
+        )
+        # 仅全量（无水位）对账墓碑，避免增量批把历史单据误标删除
+        full_snapshot = since is None
+        if entity == "doc_header" and isinstance(self.store, MemoryUdmStore):
+            from zzgate.services.soft_delete import (
+                apply_row_tombstones,
+                live_doc_keys,
+                reconcile_doc_tombstones,
+            )
+
+            rows_tombstoned += apply_row_tombstones(self.store, tenant_id, tombstone_rows)
+            if want_reconcile and full_snapshot:
+                live = live_doc_keys(tenant_id, good)
+                rec = reconcile_doc_tombstones(self.store, tenant_id, live)
+                rows_tombstoned += rec.marked_deleted
+                rows_revived += rec.revived
+
         watermark = _compute_watermark(entity, raw_rows, mapped, since)
 
         self.sync_state.save(
@@ -117,6 +149,8 @@ class SyncPipeline:
                     "rows_read": len(raw_rows),
                     "rows_ok": len(good),
                     "rows_dead_letter": dlq_count,
+                    "rows_tombstoned": rows_tombstoned,
+                    "rows_revived": rows_revived,
                     "quality": quality,
                 },
             )
@@ -138,6 +172,8 @@ class SyncPipeline:
             rows_updated=upsert.updated,
             rows_unchanged=upsert.unchanged,
             rows_dead_letter=dlq_count,
+            rows_tombstoned=rows_tombstoned,
+            rows_revived=rows_revived,
             quality=quality,
             watermark=watermark,
             status=status,
