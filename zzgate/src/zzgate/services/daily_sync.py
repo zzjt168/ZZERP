@@ -37,6 +37,12 @@ from zzgate.repo.udm_store import (
     UdmStore,
 )
 from zzgate.services.audit import AuditEvent, MemoryAuditSink, get_audit_sink
+from zzgate.services.sync_idempotent_lock import (
+    SyncIdempotentLock,
+    SyncLockAlreadyDoneError,
+    SyncLockBusyError,
+    get_sync_idempotent_lock,
+)
 from zzgate.services.sync_pipeline import SyncBatchResult, SyncPipeline
 from zzgate.services.webhook import WebhookDispatcher
 
@@ -167,6 +173,8 @@ class DailyDocSyncRunner:
         *,
         now: datetime | None = None,
         force: bool = False,
+        idempotent_lock: SyncIdempotentLock | None = None,
+        use_idempotent_lock: bool = True,
     ) -> DailySyncResult:
         cfg = self.settings
         if not cfg.sync.enabled and not force:
@@ -182,6 +190,42 @@ class DailyDocSyncRunner:
         day_floor = local_day_start(timezone_name=tz_name, now=now)
         adapter_type = getattr(self.pipeline.adapter, "adapter_type", "gjp")
 
+        # 包 P：同租户同窗口幂等锁（force 可强跑）
+        lock_svc: SyncIdempotentLock | None = None
+        window_id: str | None = None
+        if use_idempotent_lock:
+            lock_svc = idempotent_lock or get_sync_idempotent_lock(
+                timezone_name=tz_name,
+                schedule_cron=cfg.sync.schedule_cron,
+            )
+            # 对齐 cron 时区
+            lock_svc.timezone_name = tz_name
+            lock_svc.schedule_cron = cfg.sync.schedule_cron
+            window_id = lock_svc.window_id(now=now)
+            try:
+                lock_svc.try_acquire(
+                    tid,
+                    window_id=window_id,
+                    now=now,
+                    force=force,
+                    holder="zzgate.daily_sync",
+                    meta={"mode": "daily_incremental"},
+                )
+            except SyncLockAlreadyDoneError:
+                return DailySyncResult(
+                    tenant_id=tid,
+                    status="skipped",
+                    skipped=True,
+                    reason="sync.window_done",
+                )
+            except SyncLockBusyError:
+                return DailySyncResult(
+                    tenant_id=tid,
+                    status="skipped",
+                    skipped=True,
+                    reason="sync.window_busy",
+                )
+
         log = self.sync_log.start(
             tenant_id=tid,
             adapter_type=str(adapter_type),
@@ -191,13 +235,14 @@ class DailyDocSyncRunner:
                 "doc_types": list(self.doc_types),
                 "day_floor_utc": day_floor.isoformat(),
                 "mode": "daily_incremental",
+                "window_id": window_id,
             },
         )
         self._audit(
             "sync.start",
             tid,
             resource="doc_header",
-            detail={"sync_id": log.sync_id, "timezone": tz_name},
+            detail={"sync_id": log.sync_id, "timezone": tz_name, "window_id": window_id},
         )
 
         try:
@@ -239,6 +284,10 @@ class DailyDocSyncRunner:
             )
             if status == "failed":
                 self._alert_failed(tid, log, error="batch failed", batch=batch)
+                if lock_svc is not None and window_id is not None:
+                    lock_svc.mark_failed(tid, window_id)
+            elif lock_svc is not None and window_id is not None:
+                lock_svc.mark_done(tid, window_id, result_sync_id=log.sync_id)
             return DailySyncResult(
                 tenant_id=tid,
                 status=status,
@@ -265,6 +314,8 @@ class DailyDocSyncRunner:
             )
             # 开闸告警已由 breaker.on_open 投递；此处补一条日志级 ALERT
             self._alert_failed(tid, log, error=str(exc))
+            if lock_svc is not None and window_id is not None:
+                lock_svc.mark_failed(tid, window_id)
             return DailySyncResult(
                 tenant_id=tid,
                 status="failed",
@@ -286,6 +337,8 @@ class DailyDocSyncRunner:
                 detail={"sync_id": log.sync_id, "error": str(exc)[:300]},
             )
             self._alert_failed(tid, log, error=str(exc))
+            if lock_svc is not None and window_id is not None:
+                lock_svc.mark_failed(tid, window_id)
             return DailySyncResult(
                 tenant_id=tid,
                 status="failed",

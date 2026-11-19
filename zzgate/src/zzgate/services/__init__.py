@@ -172,10 +172,31 @@ from zzgate.services.stock_low import (
     scan_low_stock,
 )
 from zzgate.services.sync_dry_run import SyncDryRunResult, run_sync_dry_run
+from zzgate.services.sync_idempotent_lock import (
+    SyncIdempotentLock,
+    SyncLockAlreadyDoneError,
+    SyncLockBusyError,
+    SyncWindowLock,
+    get_sync_idempotent_lock,
+    reset_sync_idempotent_lock,
+    window_id_for,
+)
 from zzgate.services.sync_pipeline import SyncBatchResult, SyncPipeline
 from zzgate.services.sync_reconcile import (
     SyncReconcileReport,
     build_sync_reconcile_report,
+)
+from zzgate.services.sync_resume import (
+    DEFAULT_SYNC_ENTITIES,
+    SyncResumeCheckpoint,
+    SyncResumeResult,
+    get_resume_checkpoint,
+    reset_resume_store,
+    run_sync_with_resume,
+)
+from zzgate.services.sync_sample_compare import (
+    SyncSampleCompareReport,
+    build_sync_sample_compare,
 )
 from zzgate.services.sync_status import SyncStatusBoard, build_sync_status_board
 from zzgate.services.sync_watermark_health import (
@@ -224,6 +245,7 @@ __all__ = [
     "DEFAULT_BIZ_DAILY_CRON",
     "DEFAULT_SAFETY_QTY",
     "DEFAULT_THRESHOLDS",
+    "DEFAULT_SYNC_ENTITIES",
     "DailyDocSyncRunner",
     "DailyOpsReport",
     "DailySyncResult",
@@ -263,12 +285,19 @@ __all__ = [
     "SyncBatchResult",
     "SyncDryRunResult",
     "SyncFailureTicket",
+    "SyncIdempotentLock",
+    "SyncLockAlreadyDoneError",
+    "SyncLockBusyError",
     "SyncPipeline",
     "SyncReconcileReport",
+    "SyncResumeCheckpoint",
+    "SyncResumeResult",
+    "SyncSampleCompareReport",
     "SyncStatusBoard",
     "SyncWatermarkHealth",
     "SyncWindowCalendar",
     "SyncWindowDay",
+    "SyncWindowLock",
     "TombstoneReconcileResult",
     "VALID_GRADES",
     "WEBHOOK_EVENTS",
@@ -296,6 +325,7 @@ __all__ = [
     "build_stock_turnover",
     "build_sync_failure_ticket",
     "build_sync_reconcile_report",
+    "build_sync_sample_compare",
     "build_sync_status_board",
     "build_sync_watermark_health",
     "build_sync_window_calendar",
@@ -319,7 +349,9 @@ __all__ = [
     "get_metrics_registry",
     "get_readonly_cache",
     "get_request_log_store",
+    "get_resume_checkpoint",
     "get_store",
+    "get_sync_idempotent_lock",
     "list_attachment_index",
     "load_ar_fixture",
     "load_biz_daily_settings",
@@ -337,6 +369,8 @@ __all__ = [
     "reset_provision_store",
     "reset_readonly_cache",
     "reset_request_log_store",
+    "reset_resume_store",
+    "reset_sync_idempotent_lock",
     "run_backup_restore_drill",
     "run_connectivity_diag",
     "run_daily_sync_once",
@@ -345,6 +379,7 @@ __all__ = [
     "run_release_checklist",
     "run_retention_cleanup",
     "run_sync_dry_run",
+    "run_sync_with_resume",
     "sanitize_attachment_meta",
     "scan_and_push",
     "scan_low_stock",
@@ -355,6 +390,7 @@ __all__ = [
     "validate_ai_sql",
     "validate_mapping_against_probe",
     "verify_webhook_signature",
+    "window_id_for",
     "write_demo_pack",
     "write_report",
     "yuan_to_fen",

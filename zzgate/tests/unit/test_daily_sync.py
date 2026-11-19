@@ -104,7 +104,12 @@ def test_daily_sync_idempotent_mock() -> None:
     assert count1 >= 1
     assert slog.latest(TENANT, "doc_header") is not None
 
-    r2 = runner.run(TENANT, now=datetime(2026, 11, 1, 1, 0, tzinfo=timezone.utc))
+    # force=True 绕过同窗口幂等锁，专门验 upsert 幂等（包 P 锁另测）
+    r2 = runner.run(
+        TENANT,
+        now=datetime(2026, 11, 1, 1, 0, tzinfo=timezone.utc),
+        force=True,
+    )
     count2 = store.count("doc_header", TENANT)
     assert count2 == count1
     assert r2.batch is not None

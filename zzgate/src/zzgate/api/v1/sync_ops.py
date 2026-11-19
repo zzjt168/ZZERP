@@ -1,4 +1,4 @@
-"""同步对账 / dry-run API（包 G）+ 昨日核对 / 水位健康分（包 J）。"""
+"""同步对账 / dry-run API（包 G）+ 昨日核对 / 水位健康分（包 J）+ 可靠性（包 P）。"""
 
 from __future__ import annotations
 
@@ -13,12 +13,29 @@ from zzgate.api.auth import HmacAuth
 from zzgate.api.deps import get_ops_runtime
 from zzgate.api.middleware import get_request_id
 from zzgate.api.responses import ok_response
-from zzgate.repo.udm_store import MemoryUdmStore
+from zzgate.repo.udm_store import MemorySyncStateStore, MemoryUdmStore
 from zzgate.services.sync_dry_run import run_sync_dry_run
+from zzgate.services.sync_idempotent_lock import (
+    SyncLockAlreadyDoneError,
+    SyncLockBusyError,
+    get_sync_idempotent_lock,
+    reset_sync_idempotent_lock,
+    window_id_for,
+)
 from zzgate.services.sync_pipeline import SyncPipeline
 from zzgate.services.sync_reconcile import (
     build_sync_reconcile_report,
     report_to_markdown,
+)
+from zzgate.services.sync_resume import (
+    DEFAULT_SYNC_ENTITIES,
+    get_resume_checkpoint,
+    reset_resume_store,
+    run_sync_with_resume,
+)
+from zzgate.services.sync_sample_compare import (
+    build_sync_sample_compare,
+    report_to_markdown as sample_md,
 )
 from zzgate.services.sync_watermark_health import (
     build_sync_watermark_health,
@@ -94,6 +111,34 @@ class WatermarkHealthBody(BaseModel):
     tenant_id: str = Field(default="")
     gap_count: int = Field(default=0, ge=0, description="缺号/缺口数；可接昨日核对")
     lag_seconds: float | None = Field(default=None, description="显式延迟；空则读 sync_log")
+
+
+class IdempotentLockBody(BaseModel):
+    tenant_id: str = Field(default="")
+    window_id: str = Field(default="", description="空则按 cron 生成当日窗口")
+    force: bool = Field(default=False)
+    action: str = Field(
+        default="acquire",
+        pattern="^(acquire|status|release|reset)$",
+    )
+
+
+class SyncResumeBody(BaseModel):
+    tenant_id: str = Field(default="")
+    resume: bool = Field(default=True, description="按检查点续跑；false 则新开 run")
+    entities: list[str] = Field(default_factory=list)
+    mapping: str = ""
+    fixture: str = ""
+    seed_from_mock: bool = Field(default=True)
+
+
+class SampleCompareBody(BaseModel):
+    tenant_id: str = Field(default="")
+    sample_size: int = Field(default=5, ge=1, le=100)
+    seed: int = Field(default=42)
+    seed_from_mock: bool = Field(default=True)
+    mapping: str = ""
+    fixture: str = ""
 
 
 @router.post("/reconcile")
@@ -208,4 +253,117 @@ def sync_watermark_health_post(
     data = report.as_dict()
     if format == "markdown":
         data = {**data, "markdown": watermark_md(report)}
+    return ok_response(request_id=get_request_id(request), data=data)
+
+
+@router.post("/idempotent-lock")
+def sync_idempotent_lock_api(body: IdempotentLockBody, request: Request, auth: HmacAuth) -> dict:
+    """同租户同窗口幂等锁（包 P）。"""
+    tenant_id = (body.tenant_id or str(auth.tenant_id)).strip()
+    lock = get_sync_idempotent_lock()
+    if body.action == "reset":
+        reset_sync_idempotent_lock()
+        return ok_response(
+            request_id=get_request_id(request),
+            data={"action": "reset", "tenant_id": tenant_id},
+        )
+    wid = body.window_id.strip() or window_id_for()
+    if body.action == "status":
+        rec = lock.get(tenant_id, wid)
+        return ok_response(
+            request_id=get_request_id(request),
+            data={
+                "action": "status",
+                "window_id": wid,
+                "lock": None if rec is None else rec.as_dict(),
+            },
+        )
+    if body.action == "release":
+        rec = lock.store.release(tenant_id, wid)
+        return ok_response(
+            request_id=get_request_id(request),
+            data={
+                "action": "release",
+                "window_id": wid,
+                "lock": None if rec is None else rec.as_dict(),
+            },
+        )
+    try:
+        rec = lock.try_acquire(
+            tenant_id, window_id=wid, force=body.force, holder="zzgate.api"
+        )
+    except SyncLockBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except SyncLockAlreadyDoneError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return ok_response(
+        request_id=get_request_id(request),
+        data={"action": "acquire", "lock": rec.as_dict()},
+    )
+
+
+@router.post("/resume")
+def sync_resume_api(body: SyncResumeBody, request: Request, auth: HmacAuth) -> dict:
+    """部分失败按实体 checkpoint 续跑（包 P）。"""
+    tenant_id = (body.tenant_id or str(auth.tenant_id)).strip()
+    adapter = _mock_adapter(body.mapping or None, body.fixture or None)
+    store = get_demo_udm_store()
+    sync_state = MemorySyncStateStore()
+    pipe = SyncPipeline(adapter=adapter, store=store, sync_state=sync_state)
+    ents = body.entities or list(DEFAULT_SYNC_ENTITIES)
+    if body.seed_from_mock and not body.resume:
+        reset_resume_store()
+    result = run_sync_with_resume(
+        pipeline=pipe,
+        tenant_id=tenant_id,
+        entities=ents,
+        resume=body.resume,
+        sync_state=sync_state,
+    )
+    return ok_response(request_id=get_request_id(request), data=result.as_dict())
+
+
+@router.get("/resume")
+def sync_resume_status(
+    request: Request,
+    auth: HmacAuth,
+    tenant_id: str = Query(default=""),
+) -> dict:
+    tid = (tenant_id or str(auth.tenant_id)).strip()
+    cp = get_resume_checkpoint(tid)
+    return ok_response(
+        request_id=get_request_id(request),
+        data={
+            "tenant_id": tid,
+            "checkpoint": None if cp is None else cp.as_dict(),
+        },
+    )
+
+
+@router.post("/sample-compare")
+def sync_sample_compare_api(
+    body: SampleCompareBody,
+    request: Request,
+    auth: HmacAuth,
+    format: str = Query(default="json", pattern="^(json|markdown)$"),
+) -> dict:
+    """源端随机 N 单字段级对拍（包 P）。"""
+    tenant_id = (body.tenant_id or str(auth.tenant_id)).strip()
+    adapter = _mock_adapter(body.mapping or None, body.fixture or None)
+    store = get_demo_udm_store()
+    if body.seed_from_mock and store.count("doc_header", tenant_id) == 0:
+        SyncPipeline(adapter=adapter, store=store).run_entity(tenant_id, "doc_header")
+    try:
+        report = build_sync_sample_compare(
+            tenant_id=tenant_id,
+            adapter=adapter,
+            store=store,
+            sample_size=body.sample_size,
+            seed=body.seed,
+        )
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    data = report.as_dict()
+    if format == "markdown":
+        data = {**data, "markdown": sample_md(report)}
     return ok_response(request_id=get_request_id(request), data=data)
