@@ -120,6 +120,17 @@ class IssueChoiceStore:
             return None
         return max(rows, key=lambda c: c.created_at)
 
+    def get_by_id(
+        self, choice_id: str, *, tenant_id: str | None = None
+    ) -> IssueChoice | None:
+        cid = str(choice_id)
+        tid = str(tenant_id) if tenant_id else None
+        with self._lock:
+            rows = [c for c in self.choices if c.choice_id == cid]
+            if tid is not None:
+                rows = [c for c in rows if c.tenant_id == tid]
+        return rows[-1] if rows else None
+
     def clear(self) -> None:
         with self._lock:
             self.choices.clear()
