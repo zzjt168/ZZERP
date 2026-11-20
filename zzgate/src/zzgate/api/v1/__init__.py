@@ -15,6 +15,8 @@ from zzgate.api.v1.boss_health_daily import router as boss_health_daily_router
 from zzgate.api.v1.cash_accounts import router as cash_accounts_router
 from zzgate.api.v1.config_drift import router as config_drift_router
 from zzgate.api.v1.connectivity_diag import router as connectivity_diag_router
+from zzgate.api.v1.copy_coverage import router as copy_coverage_router
+from zzgate.api.v1.copy_sample_reconcile import router as copy_sample_reconcile_router
 from zzgate.api.v1.credentials import router as credentials_router
 from zzgate.api.v1.customer_prices import router as customer_prices_router
 from zzgate.api.v1.data_health import router as data_health_router
@@ -58,6 +60,7 @@ from zzgate.api.v1.sales_rank import router as sales_rank_router
 from zzgate.api.v1.sales_returns import router as sales_returns_router
 from zzgate.api.v1.schema_diff import router as schema_diff_router
 from zzgate.api.v1.scopes import router as scopes_router
+from zzgate.api.v1.seat_savings import router as seat_savings_router
 from zzgate.api.v1.sla_board import router as sla_board_router
 from zzgate.api.v1.staff_sales_rank import router as staff_sales_rank_router
 from zzgate.api.v1.stock import router as stock_router
@@ -130,6 +133,9 @@ api_v1_router.include_router(credentials_router)
 api_v1_router.include_router(quota_router)
 api_v1_router.include_router(usage_daily_router)
 api_v1_router.include_router(onboarding_health_router)
+api_v1_router.include_router(seat_savings_router)
+api_v1_router.include_router(copy_coverage_router)
+api_v1_router.include_router(copy_sample_reconcile_router)
 api_v1_router.include_router(scopes_router)
 api_v1_router.include_router(mapping_wizard_router)
 api_v1_router.include_router(m0_checklist_router)
