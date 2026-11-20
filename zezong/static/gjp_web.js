@@ -38,6 +38,7 @@
   }
   let sideOpen = true;
   let menuCache = [];
+  let _companyLabel = '公司应用';
   let flyHoverTimer = null;
   let flyPinnedNavId = '';
   let period = 'month';  // 对齐管家婆首页默认「本月」
@@ -63,6 +64,10 @@
   let docsSort = { key: '', dir: '' }; // 三态：无 → asc → desc → 无
   let docsPage = 1;
   let docsPageSize = 50;
+  let docsServerTotal = 0;
+  let docsServerSumQty = 0;
+  let docsServerSumAmt = 0;
+  let docsServerPaged = true;
   let docsLastCheckedIndex = -1;
   let docsActiveRowIndex = -1;
   let docsSelectedIds = new Set();
@@ -463,6 +468,7 @@
   function setCompanyLabel(name) {
     const raw = String(name || '公司应用').trim();
     const short = raw.replace(/^公司名称：/, '') || raw;
+    _companyLabel = short;
     const logo = $('companyLogo');
     if (logo) logo.title = short;
     document.title = short + ' · 进销存';
@@ -546,6 +552,7 @@
       if (kind === 'zero_amount') body.force_zero_amount = true;
       else if (kind === 'below_cost') body.force_below_cost = true;
       else if (kind === 'negative_stock') body.force_negative_stock = true;
+      else if (kind === 'credit_limit') body.force_credit_limit = true;
       else body['force_' + kind] = true;
     }
     return { ok: false, error: '过账确认次数过多' };
@@ -594,6 +601,7 @@
     requirePassword = !!j.require_password;
     const pwdBox = $('pwdBox');
     if (pwdBox) pwdBox.style.display = requirePassword ? '' : 'none';
+    syncLoginPwdBoxForPick();
   }
 
   function setLoginBusy(on) {
@@ -605,12 +613,25 @@
     if ($('password')) $('password').disabled = on;
   }
 
+  function isDemoLoginPick(raw) {
+    const u = String(raw || '').trim().toLowerCase();
+    return u === 'ceshi' || u === '体验演示';
+  }
+
+  function syncLoginPwdBoxForPick() {
+    const pwdBox = $('pwdBox');
+    if (!pwdBox) return;
+    const u = ($('user') && $('user').value) || '';
+    if (isDemoLoginPick(u)) pwdBox.style.display = '';
+  }
+
   async function tryAutoLoginFromPick() {
     if (_loginBusy) return;
     if (token && user && $('app').classList.contains('on')) return;
     const u = ($('user') && $('user').value) || '';
     if (!u) return;
-    if (requirePassword && !(($('password') && $('password').value) || '').trim()) {
+    const needPwd = requirePassword || isDemoLoginPick(u);
+    if (needPwd && !(($('password') && $('password').value) || '').trim()) {
       if ($('password')) $('password').focus();
       return;
     }
@@ -669,7 +690,8 @@
     if ($('btnNewGoods')) $('btnNewGoods').style.display = (hasErpPerm('erp.products.write') || hasErpPerm('erp.archives.write')) ? '' : 'none';
     await loadMenu();
     if (gen !== _enterGen) return;
-    openSide(true);
+    openSide(isPhoneShell() ? false : true);
+    syncPhoneShell(true);
     // AI·ChatGPT（CAO）默认进组织中枢，不是 ERP 工作台
     const landAi = isChatgptAgent() || /[?&#]land=ai(?:&|$)/.test(location.href) || location.pathname.indexOf('/ai') === 0;
     const stillHome = !activeTab || activeTab === 'home' || activeTab === 'favorites';
@@ -893,6 +915,22 @@
   async function loadMenu() {
     const j = await api('/api/erp/menu');
     menu = j.navs || j.menu || [];
+    // Guideline 2.3.8：商店壳内菜单/飞出标题不得残留「AI智管」
+    if (isNativeApp()) {
+      const scrub = (s) => (s || '').replace(/AI\s*智管/g, '泽众智管');
+      const walk = (nodes) => {
+        (nodes || []).forEach((n) => {
+          if (!n || typeof n !== 'object') return;
+          if (typeof n.title === 'string') n.title = scrub(n.title);
+          if (typeof n.flyout_title === 'string') n.flyout_title = scrub(n.flyout_title);
+          if (typeof n.name === 'string') n.name = scrub(n.name);
+          if (Array.isArray(n.children)) walk(n.children);
+          if (Array.isArray(n.items)) walk(n.items);
+          if (Array.isArray(n.columns)) n.columns.forEach((c) => walk(c.items || c));
+        });
+      };
+      walk(menu);
+    }
     if (j.rbac) {
       rbac = {
         erp_permissions: j.rbac.erp_permissions || rbac.erp_permissions || [],
@@ -949,6 +987,7 @@
       b.onclick = () => openItem({ id: q.id, title: q.title, status: 'live', can_new: !!q.can_new });
       qg.appendChild(b);
     });
+    renderMobileShell();
   }
 
   /** 管家婆「常用」飞出清单（截图 00-常用 / 悬浮常用）——11 项，不含快速开单 */
@@ -988,7 +1027,27 @@
     return window.matchMedia('(min-width: 901px)').matches;
   }
 
+  function useMobileFlyoutSheet() {
+    // 手机壳：单据进全屏「单据中心」，不再用悬浮飞出/底部抽屉
+    if (usePhoneShell()) return false;
+    return !desktopNavHover();
+  }
+
+  function showFlyoutSheet(on) {
+    const bd = $('msSheetBackdrop');
+    const fly = $('flyout');
+    if (bd) {
+      bd.hidden = !on;
+      bd.classList.toggle('on', !!on);
+      bd.setAttribute('aria-hidden', on ? 'false' : 'true');
+    }
+    if (fly) fly.classList.toggle('flyout-sheet', !!on);
+    if (on) document.body.classList.add('flyout-sheet-open');
+    else document.body.classList.remove('flyout-sheet-open');
+  }
+
   function positionFlyoutNear(btn) {
+    if (useMobileFlyoutSheet()) { resetFlyoutPosition(); return; }
     const fly = $('flyout');
     if (!fly || !btn) return;
     const body = $('appBody');
@@ -1150,6 +1209,12 @@
     body.appendChild(col);
     fly.classList.add('on');
     fly.setAttribute('aria-hidden', 'false');
+    if (useMobileFlyoutSheet()) {
+      showFlyoutSheet(true);
+      resetFlyoutPosition();
+    } else {
+      positionFlyoutNear(btn || document.querySelector('.nav-item[data-id="favorites"]'));
+    }
   }
 
   function onNav(nav) {
@@ -1223,6 +1288,13 @@
       closeFlyout();
       openStubTab(nav.id || 'nav', nav.title || '功能',
         `<div class="card"><h3>${nav.title || ''}</h3><p>${nav.blurb || ''} · 骨架已挂，后续接通</p></div>`);
+      return;
+    }
+    // 手机：侧栏「进货/销售/…」不再呼出悬浮窗 → 进单据中心
+    if (usePhoneShell()) {
+      closeFlyout();
+      openSide(false);
+      switchMobileTab('biz');
       return;
     }
     openFlyout(nav);
@@ -1305,17 +1377,37 @@
     btn.setAttribute('aria-expanded', 'true');
   }
 
-  async function runAbsorbGjp() {
-    if (!isBossOwner()) {
-      alert('仅老板可点「吸收管家婆」——切换节奏由老板把握');
+  function setGjpSyncHint(text, kind) {
+    const hint = $('gjpSyncHint');
+    if (!hint) return;
+    if (!text) {
+      hint.hidden = true;
+      hint.textContent = '';
+      hint.style.color = '';
       return;
     }
-    const btn = $('btnAbsorb');
-    const old = btn ? btn.textContent : '';
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = '全量吸收中…';
+    hint.hidden = false;
+    hint.textContent = text;
+    hint.style.color = kind === 'err' ? '#b91c1c' : (kind === 'ok' ? '#15803d' : '#b45309');
+  }
+
+  async function runAbsorbGjp() {
+    if (!isBossOwner()) {
+      const msg = '仅老板可同步管家婆数据';
+      setGjpSyncHint(msg, 'err');
+      toast(msg, 'err');
+      alert(msg);
+      return;
     }
+    const vis = $('btnSyncGjpData');
+    const hid = $('btnAbsorb');
+    const oldVis = vis ? vis.textContent : '同步管家婆数据';
+    const oldHid = hid ? hid.textContent : '';
+    const busy = '正在同步…请勿关闭（约 1～5 分钟）';
+    if (vis) { vis.disabled = true; vis.textContent = busy; vis.style.opacity = '0.85'; }
+    if (hid) { hid.disabled = true; hid.textContent = '全量吸收中…'; }
+    setGjpSyncHint('已开始从管家婆拉数据，页面可能暂时没动静，请等完成提示。', '');
+    toast('已开始同步管家婆', 'ok');
     try {
       const j = await api('/api/erp/absorb', {
         method: 'POST',
@@ -1327,14 +1419,20 @@
           refresh_states: true,
         }),
       });
-      alert(j.ok ? ('吸收完成\n' + (j.summary || '搞定')) : (j.error || j.summary || '失败'));
+      const ok = !!(j && j.ok);
+      const summary = (j && (j.summary || j.error)) || (ok ? '搞定' : '失败');
+      setGjpSyncHint((ok ? '同步完成：' : '同步失败：') + summary, ok ? 'ok' : 'err');
+      toast(ok ? '管家婆数据已同步' : ('同步失败：' + summary), ok ? 'ok' : 'err');
+      alert(ok ? ('同步完成\n' + summary) : ('同步失败\n' + summary));
       refreshHome(); loadGoods();
-    } catch (e) { alert(e.message); }
-    finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = old || '吸收管家婆';
-      }
+    } catch (e) {
+      const msg = e.message || '同步中断';
+      setGjpSyncHint('同步失败：' + msg, 'err');
+      toast(msg, 'err');
+      alert(msg);
+    } finally {
+      if (vis) { vis.disabled = false; vis.textContent = oldVis || '同步管家婆数据'; vis.style.opacity = '1'; }
+      if (hid) { hid.disabled = false; hid.textContent = oldHid || '吸收管家婆'; }
     }
   }
 
@@ -1498,9 +1596,17 @@
     });
     fly.classList.add('on');
     fly.setAttribute('aria-hidden', 'false');
-    const anchor = opts.hoverBtn || navBtnFor(nav.id);
-    if (anchor) positionFlyoutNear(anchor);
-    else resetFlyoutPosition();
+    const sheet = useMobileFlyoutSheet();
+    showFlyoutSheet(sheet);
+    if (sheet) {
+      resetFlyoutPosition();
+      if (!usePhoneShell()) openSide(false, true);
+    } else {
+      showFlyoutSheet(false);
+      const anchor = opts.hoverBtn || navBtnFor(nav.id);
+      if (anchor) positionFlyoutNear(anchor);
+      else resetFlyoutPosition();
+    }
   }
 
   function closeFlyout() {
@@ -1509,6 +1615,7 @@
     fly.classList.remove('flyout-wide', 'flyout-flow', 'flyout-flow2', 'flyout-flow4', 'flyout-slim', 'flyout-fav');
     fly.removeAttribute('data-cols');
     fly.setAttribute('aria-hidden', 'true');
+    showFlyoutSheet(false);
     if ($('flyFlowIco')) $('flyFlowIco').style.display = '';
     resetFlyoutPosition();
     flyPinnedNavId = '';
@@ -1639,11 +1746,12 @@
       });
     }
     // 其它智管技能（可从飞出挂入）
-    const SMART_MODS = { todo: 1, report: 1, payroll: 1, sales: 1, cash: 1, command: 1, org: 1, ai_order: 1, advisor: 1, seal: 1, onboard: 1, ai_center: 1 };
+    const SMART_MODS = { todo: 1, report: 1, payroll: 1, sales: 1, cash: 1, command: 1, org: 1, ai_order: 1, advisor: 1, wish_pool: 1, seal: 1, onboard: 1, ai_center: 1, ai_sales: 1, smart_quote: 1, smart_slow: 1 };
     const SMART_ID_MOD = {
       smart_todo: 'todo', smart_report: 'report', smart_payroll: 'payroll', smart_sales: 'sales',
       smart_cash: 'cash', smart_command: 'command', smart_org: 'org', smart_ai_order: 'ai_order',
-      smart_advisor: 'advisor', smart_seal: 'seal', smart_onboard: 'onboard', smart_ai_center: 'ai_center',
+      smart_advisor: 'advisor', smart_wish_pool: 'wish_pool', smart_seal: 'seal', smart_onboard: 'onboard', smart_ai_center: 'ai_center',
+      smart_ai_sales: 'ai_sales', smart_quote: 'smart_quote', smart_slow: 'smart_slow',
     };
     const smartMod = (it.module && SMART_MODS[it.module]) ? it.module : (SMART_ID_MOD[id] || '');
     if (smartMod === 'ai_center' || id === 'smart_ai_center') {
@@ -2234,7 +2342,10 @@
         ${_osSelect('可用库存计算口径：', 'basic.psi.avail_stock_formula', [
           { v: 'realtime', t: '可用库存 = 实时库存' },
           { v: 'realtime_minus_order', t: '可用库存 = 实时库存 − 订单占用' },
-        ])}`;
+        ])}
+        ${_osRadio('订单转单是否允许超收/超发：', 'basic.psi.allow_order_over_exec', [
+          { v: 'deny', t: '不允许' }, { v: 'allow_prompt', t: '允许并提示' }, { v: 'allow', t: '允许' },
+        ], '进货订单超收 / 销售订单超发；默认不允许，对标管家婆订单执行控制。')}`;
     } else if (_osNav === 'basic' && _osTab === 'general') {
       html = `
         ${_osSelect('数量小数位：', 'basic.general.qty_decimals', [
@@ -6133,19 +6244,1214 @@
       refreshOverview();
     }
     renderTabs();
+    syncMobileChrome(key);
+  }
+
+  let mobileShellTab = 'home';
+
+  const MOBILE_BIZ_COLORS = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#db2777', '#4f46e5', '#0d9488', '#ea580c'];
+
+  function isNativeApp() {
+    try {
+      if (window.ZZ_NATIVE_APP) return true;
+      return new URLSearchParams(location.search).get('native') === '1';
+    } catch (_) { return false; }
+  }
+
+  // 商店名 SSOT：对外一律「泽众智管」（Guideline 2.3.8）。
+  function appBrand() {
+    return '泽众智管';
+  }
+
+  function usePhoneShell() {
+    return isPhoneShell() || isNativeApp();
+  }
+
+  function applyStoreBrandChrome() {
+    const brand = appBrand();
+    const native = isNativeApp();
+    try { document.title = brand; } catch (_) {}
+    try {
+      document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', brand);
+      document.querySelector('meta[name="application-name"]')?.setAttribute('content', brand);
+    } catch (_) {}
+    const title = $('mobileTopTitle');
+    if (title) title.textContent = brand;
+    const aiBtn = $('tbAiSmart');
+    if (aiBtn) { aiBtn.textContent = brand; aiBtn.title = brand; }
+    const aiDrop = $('tbAiDrop');
+    if (aiDrop) aiDrop.setAttribute('aria-label', brand);
+    document.querySelectorAll('.b-title').forEach((el) => {
+      const span = el.querySelector('span');
+      el.childNodes.forEach((n) => {
+        if (n.nodeType === 3 && /AI\s*智管|泽众智管/.test(n.textContent || '')) n.textContent = brand + '\n';
+      });
+      if (!span && /AI\s*智管|泽众智管/.test(el.textContent || '')) el.innerHTML = brand + ' <span>· 进销存 ·</span>';
+    });
+    document.querySelectorAll('.b-logo div').forEach((el) => {
+      if (/ZZERP|AI\s*智管|泽众智管/.test(el.textContent || '')) el.textContent = 'ZZERP · ' + brand;
+    });
+    document.querySelectorAll('.b-mark').forEach((el) => {
+      const t = (el.textContent || '').trim();
+      if (native) {
+        if (t === 'AI' || t === '泽') el.textContent = '泽';
+      } else if (t === '泽' || t === 'AI') {
+        el.textContent = 'AI';
+      }
+    });
+    if (native) {
+      // 兜底：全文替换残留「AI智管 / AI 智管」
+      const scrub = (s) => (s || '').replace(/AI\s*智管/g, '泽众智管');
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = w.nextNode())) {
+        if (n.nodeValue && /AI\s*智管/.test(n.nodeValue)) n.nodeValue = scrub(n.nodeValue);
+      }
+    }
+  }
+
+  function syncPhoneShell(force) {
+    const app = $('app');
+    if (!app || !app.classList.contains('on')) return;
+    const on = usePhoneShell();
+    app.classList.toggle('phone-shell', on);
+    syncLandscapeHint();
+    const bar = $('mobileTabbar');
+    if (bar) bar.hidden = !on;
+    if (on) {
+      openSide(false);
+      if (force || mobileShellTab === 'home') switchMobileTab('home', true);
+    } else {
+      app.classList.remove('mobile-detail', 'search-open');
+      document.querySelectorAll('.mobile-shell-panel').forEach((p) => {
+        p.classList.remove('on');
+        p.hidden = true;
+      });
+    }
+  }
+
+  const ORIENT_LOCK_KEY = 'ms.orient.lock.v1'; // auto | portrait | landscape
+
+  function getOrientLock() {
+    try {
+      const v = localStorage.getItem(ORIENT_LOCK_KEY);
+      if (v === 'portrait' || v === 'landscape' || v === 'auto') return v;
+    } catch (_) { /* ignore */ }
+    return 'auto';
+  }
+
+  function setOrientLock(mode) {
+    const m = (mode === 'portrait' || mode === 'landscape') ? mode : 'auto';
+    try { localStorage.setItem(ORIENT_LOCK_KEY, m); } catch (_) { /* ignore */ }
+    applyOrientLockNative(m);
+    syncLandscapeHint();
+    syncOrientLockBtn();
+  }
+
+  function applyOrientLockNative(mode) {
+    const m = mode || getOrientLock();
+    // Android WebView bridge
+    try {
+      if (window.ZezongNative && typeof window.ZezongNative.setOrientation === 'function') {
+        window.ZezongNative.setOrientation(m);
+      }
+    } catch (_) { /* ignore */ }
+    // iOS WKWebView bridge
+    try {
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.orientationLock) {
+        window.webkit.messageHandlers.orientationLock.postMessage(m);
+      }
+    } catch (_) { /* ignore */ }
+    // Browser / some WebViews
+    try {
+      if (screen.orientation && screen.orientation.lock) {
+        if (m === 'auto') {
+          if (screen.orientation.unlock) screen.orientation.unlock();
+        } else {
+          screen.orientation.lock(m).catch(() => {});
+        }
+      }
+    } catch (_) { /* ignore */ }
+  }
+
+  function cycleOrientLock() {
+    const cur = getOrientLock();
+    const next = cur === 'auto' ? 'landscape' : (cur === 'landscape' ? 'portrait' : 'auto');
+    setOrientLock(next);
+    const tip = { auto: '已恢复自动感应', landscape: '已锁定横屏', portrait: '已锁定竖屏' }[next];
+    if (tip) toast(tip);
+  }
+
+  function syncOrientLockBtn() {
+    const btn = $('btnOrientLock');
+    if (!btn) return;
+    const phone = usePhoneShell();
+    btn.hidden = !phone;
+    if (!phone) return;
+    const m = getOrientLock();
+    btn.dataset.lock = m;
+    btn.title = m === 'auto' ? '横竖屏：自动感应（点按可锁定）'
+      : (m === 'landscape' ? '已锁定横屏（点按切换）' : '已锁定竖屏（点按切换）');
+    btn.setAttribute('aria-label', btn.title);
+    btn.textContent = m === 'auto' ? '⟳' : (m === 'landscape' ? '⬌' : '⬍');
+  }
+
+  function syncLandscapeHint() {
+    const app = $('app');
+    if (!app) return;
+    const phone = usePhoneShell();
+    const sensorLand = window.matchMedia('(orientation: landscape)').matches;
+    const lock = getOrientLock();
+    let land = sensorLand;
+    if (lock === 'portrait') land = false;
+    if (lock === 'landscape') land = true;
+    // 真机自适应：横屏用左侧导航轨；竖屏用底栏。不再强制「游戏横版」。
+    app.classList.toggle('phone-landscape', !!(phone && land));
+    app.classList.toggle('phone-portrait', !!(phone && !land));
+    app.classList.remove('ms-game-land');
+    const tip = $('msLandscapeTip');
+    if (tip) {
+      let tipOff = false;
+      try { tipOff = localStorage.getItem('ms_landscape_tip_off') === '1'; } catch (_) {}
+      tip.hidden = !(phone && !land && lock === 'auto' && !tipOff);
+    }
+    syncOrientLockBtn();
+  }
+
+  const MS_QUICK_KEY = 'ms.quick.actions.v1';
+  let _msWizard = { step: 1, dtype: 'so', partner: '', product: null, qty: 1 };
+
+  function msSkeleton(on, host) {
+    const el = $('msSkeleton');
+    if (!el) return;
+    if (!on || !usePhoneShell()) { el.hidden = true; el.setAttribute('aria-hidden', 'true'); return; }
+    const rect = (host || $('content') || document.body).getBoundingClientRect();
+    el.style.top = Math.max(0, rect.top) + 'px';
+    el.hidden = false;
+    el.setAttribute('aria-hidden', 'false');
+  }
+
+  function mobileRoleKey() {
+    const labs = ((rbac && rbac.erp_post_labels) || []).join(' ');
+    if (/财务|CFO|会计/.test(labs)) return 'finance';
+    if (/仓|库存|仓储/.test(labs)) return 'warehouse';
+    if (/老板|总经理|审计|CEO/.test(labs + (user || ''))) return 'boss';
+    return 'sales';
+  }
+
+  function msQuickCatalog() {
+    return {
+      boss: [
+        { lbl: '许愿池', color: '#0ea5e9', icon: '愿', fn: () => openSmartModule({ module: 'wish_pool', title: '许愿池', id: 'wish_pool' }) },
+        { lbl: '智能报价', color: '#0f766e', icon: '报', fn: () => openSmartModule({ module: 'smart_quote', title: '智能报价', id: 'smart_quote' }) },
+        { lbl: '滞销舱', color: '#b45309', icon: '滞', fn: () => openSmartModule({ module: 'smart_slow', title: '滞销驾驶舱', id: 'smart_slow' }) },
+        { lbl: '开销售单', color: '#2563eb', icon: '销', fn: () => openMsWizard('so') },
+        { lbl: '概况', color: '#7c3aed', icon: '况', fn: () => onNav(menu.find((n) => n.id === 'overview') || { id: 'overview', title: '概况' }) },
+      ],
+      sales: [
+        { lbl: '许愿池', color: '#0ea5e9', icon: '愿', fn: () => openSmartModule({ module: 'wish_pool', title: '许愿池', id: 'wish_pool' }) },
+        { lbl: '智能报价', color: '#0f766e', icon: '报', fn: () => openSmartModule({ module: 'smart_quote', title: '智能报价', id: 'smart_quote' }) },
+        { lbl: '开销售单', color: '#2563eb', icon: '销', fn: () => openMsWizard('so') },
+        { lbl: '查库存', color: '#059669', icon: '存', fn: () => openItem({ id: 'stock_query', title: '库存查询', status: 'live' }) },
+        { lbl: '收款', color: '#d97706', icon: '收', fn: () => openItem({ id: 'receipt', title: '收款单', status: 'live', can_new: true }) },
+      ],
+      warehouse: [
+        { lbl: '查库存', color: '#059669', icon: '存', fn: () => openItem({ id: 'stock_query', title: '库存查询', status: 'live' }) },
+        { lbl: '进货入库', color: '#2563eb', icon: '进', fn: () => openItem({ id: 'inbound', title: '进货单', status: 'live', can_new: true }) },
+        { lbl: '销售出库', color: '#d97706', icon: '出', fn: () => openItem({ id: 'outbound', title: '销售单', status: 'live', can_new: true }) },
+        { lbl: '库存预警', color: '#dc2626', icon: '警', fn: () => openItem({ id: 'stock_warning', title: '库存预警', status: 'live' }) },
+      ],
+      finance: [
+        { lbl: '收款', color: '#d97706', icon: '收', fn: () => openItem({ id: 'receipt', title: '收款单', status: 'live', can_new: true }) },
+        { lbl: '付款', color: '#2563eb', icon: '付', fn: () => openItem({ id: 'payment', title: '付款单', status: 'live', can_new: true }) },
+        { lbl: '待审核', color: '#dc2626', icon: '审', fn: () => openDocsListTab('drafts', '待审核', '', 'draft', '', '') },
+        { lbl: '概况', color: '#7c3aed', icon: '况', fn: () => onNav(menu.find((n) => n.id === 'overview') || { id: 'overview', title: '概况' }) },
+      ],
+    };
+  }
+
+  function getMsQuickActions() {
+    try {
+      const raw = localStorage.getItem(MS_QUICK_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        const pool = Object.values(msQuickCatalog()).flat();
+        if (Array.isArray(saved) && saved.length) {
+          return saved.map((lbl) => pool.find((a) => a.lbl === lbl)).filter(Boolean);
+        }
+      }
+    } catch (_) { /* ignore */ }
+    return (msQuickCatalog()[mobileRoleKey()] || msQuickCatalog().sales).slice();
+  }
+
+  function saveMsQuickOrder(labels) {
+    try { localStorage.setItem(MS_QUICK_KEY, JSON.stringify(labels)); } catch (_) { /* ignore */ }
+  }
+
+  function docStatusLabel(r) {
+    try { return statusText(r.status, r) || r.gjp_state || r.status || '—'; } catch (_) { return r.gjp_state || r.status || '—'; }
+  }
+
+  async function mobileApproveDoc(id, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = '处理中…'; }
+    try {
+      const j = await confirmDocWithOsGates(id);
+      if (!j || j.ok === false) throw new Error((j && j.error) || '过账失败');
+      toast('已通过');
+      loadDocs().catch(() => {});
+      refreshHome().catch(() => {});
+    } catch (e) {
+      toast(e.message || '操作失败', 'err');
+      if (btn) { btn.disabled = false; btn.textContent = '通过'; }
+    }
+  }
+
+  async function mobileRejectDoc(id, btn) {
+    if (!confirm('确认驳回（作废）此草稿？')) return;
+    if (btn) { btn.disabled = true; btn.textContent = '处理中…'; }
+    try {
+      const j = await api('/api/erp/docs/void', { method: 'POST', body: JSON.stringify({ id }) });
+      if (!j || j.ok === false) throw new Error((j && j.error) || '驳回失败');
+      toast('已驳回');
+      loadDocs().catch(() => {});
+      refreshHome().catch(() => {});
+    } catch (e) {
+      toast(e.message || '操作失败', 'err');
+      if (btn) { btn.disabled = false; btn.textContent = '驳回'; }
+    }
+  }
+
+  function renderMobileDocsCards(pageRows) {
+    const box = $('msDocsCards');
+    const wrap = document.querySelector('.ms-docs-table-wrap');
+    if (!box) return;
+    if (!usePhoneShell()) {
+      box.hidden = true;
+      box.setAttribute('aria-hidden', 'true');
+      if (wrap) wrap.classList.remove('ms-hide-table');
+      return;
+    }
+    box.hidden = false;
+    box.setAttribute('aria-hidden', 'false');
+    if (wrap) wrap.classList.add('ms-hide-table');
+    const isDraft = docsStatus === 'draft';
+    const rows = pageRows || [];
+    if (!rows.length) {
+      box.innerHTML = '<div class="ms-empty-card">暂无单据</div>';
+      return;
+    }
+    box.innerHTML = rows.map((r) => {
+      const st = docStatusLabel(r);
+      const stCls = String(r.status || '') === 'draft' ? 'draft' : 'ok';
+      const approveBtns = isDraft && String(r.status || '') === 'draft'
+        ? `<div class="ms-doc-actions">
+            <button type="button" class="ms-btn-pass" data-act="pass" data-id="${r.id}">通过</button>
+            <button type="button" class="ms-btn-reject" data-act="reject" data-id="${r.id}">驳回</button>
+          </div>` : '';
+      return `<article class="ms-doc-card" data-id="${r.id}">
+        <div class="ms-doc-top">
+          <span class="ms-doc-no">${r.doc_no || '—'}</span>
+          <span class="ms-doc-st ${stCls}">${st}</span>
+        </div>
+        <div class="ms-doc-mid">
+          <span class="ms-doc-partner">${r.partner_name || '—'}</span>
+          <span class="ms-doc-amt">${money(r.total_amt)}</span>
+        </div>
+        <div class="ms-doc-sub">${r.doc_date || ''} · ${r.doc_type_name || r.doc_type || ''}${r.warehouse ? ' · ' + r.warehouse : ''}</div>
+        ${approveBtns}
+      </article>`;
+    }).join('');
+    box.onclick = async (e) => {
+      const actBtn = e.target.closest('[data-act]');
+      if (actBtn) {
+        e.stopPropagation();
+        const id = Number(actBtn.dataset.id);
+        if (actBtn.dataset.act === 'pass') await mobileApproveDoc(id, actBtn);
+        else await mobileRejectDoc(id, actBtn);
+        return;
+      }
+      const card = e.target.closest('.ms-doc-card');
+      if (!card) return;
+      openDocDetail(Number(card.dataset.id)).catch((err) => toast(err.message || '打开失败', 'err'));
+    };
+  }
+
+  function renderMobileStockCards(rows) {
+    const box = $('msStockCards');
+    const wrap = document.querySelector('.ms-stock-table-wrap');
+    if (!box) return;
+    if (!usePhoneShell()) {
+      box.hidden = true;
+      if (wrap) wrap.classList.remove('ms-hide-table');
+      return;
+    }
+    box.hidden = false;
+    if (wrap) wrap.classList.add('ms-hide-table');
+    const list = rows || [];
+    if (!list.length) {
+      box.innerHTML = '<div class="ms-empty-card">暂无库存</div>';
+      return;
+    }
+    box.innerHTML = list.slice(0, 200).map((r) => {
+      const qty = Number(r.stock_qty != null ? r.stock_qty : r.qty || 0);
+      const avail = r.available_qty != null ? Number(r.available_qty) : qty;
+      const low = avail <= 0;
+      const neg = qty < -0.0001;
+      const tone = neg ? 'neg' : (low ? 'low' : '');
+      const name = String(r.name || r.sku || '—');
+      return `<article class="ms-stock-card ${tone}" data-sku="${(r.sku || '').replace(/"/g, '&quot;')}" data-wh="${(r.warehouse || '').replace(/"/g, '&quot;')}">
+        <div class="ms-stock-main">
+          <div class="ms-stock-name">${name}</div>
+          <div class="ms-stock-meta">${r.sku || ''} · ${r.warehouse || '默认仓'}</div>
+        </div>
+        <div class="ms-stock-qty ${tone}">${qty.toLocaleString('zh-CN')}<small>${r.unit || ''}</small></div>
+        <div class="ms-stock-swipe">
+          <button type="button" data-sw="in">入库</button>
+          <button type="button" data-sw="out">出库</button>
+          <button type="button" data-sw="chk">盘点</button>
+        </div>
+      </article>`;
+    }).join('');
+    box.onclick = (e) => {
+      const sw = e.target.closest('[data-sw]');
+      const card = e.target.closest('.ms-stock-card');
+      if (!card) return;
+      if (sw) {
+        e.stopPropagation();
+        const map = { in: 'inbound', out: 'outbound', chk: 'stock_check' };
+        const dtype = map[sw.dataset.sw] || 'inbound';
+        openItem({ id: dtype, title: dtype === 'inbound' ? '进货单' : dtype === 'outbound' ? '销售单' : '盘点单', status: 'live', can_new: true });
+        return;
+      }
+      viewStockDetail(card.dataset.sku, card.dataset.wh);
+    };
+    if ($('stockQ') && !box.dataset.focused) {
+      box.dataset.focused = '1';
+      setTimeout(() => { try { $('stockQ').focus(); } catch (_) {} }, 300);
+    }
+  }
+
+  function paintMsWizardStep() {
+    const body = $('msWizardBody');
+    const steps = $('msWizardSteps');
+    if (!body) return;
+    const s = _msWizard.step;
+    if (steps) steps.querySelectorAll('span').forEach((el) => el.classList.toggle('on', Number(el.dataset.s) === s));
+    if ($('msWizardPrev')) $('msWizardPrev').hidden = s <= 1;
+    if ($('msWizardNext')) $('msWizardNext').textContent = s >= 3 ? '去开单' : '下一步';
+    if (s === 1) {
+      body.innerHTML = '<input type="search" class="ms-wiz-input" id="msWizPartnerQ" placeholder="搜索客户名称 / 手机" autocomplete="off"/><div id="msWizPartnerList" class="ms-wiz-list">加载中…</div>';
+      api('/api/erp/partners?kind=customer&limit=80').then((j) => {
+        const list = $('msWizPartnerList');
+        if (!list) return;
+        const rows = (j.rows || []).slice(0, 80);
+        const paint = (q) => {
+          const ql = (q || '').trim().toLowerCase();
+          const hit = ql ? rows.filter((p) => String(p.name || '').toLowerCase().includes(ql) || String(p.mobile || '').includes(ql)) : rows;
+          list.innerHTML = hit.length ? hit.map((p) =>
+            `<button type="button" class="ms-wiz-row${_msWizard.partner === p.name ? ' on' : ''}" data-n="${(p.name || '').replace(/"/g, '&quot;')}">${p.name || '—'}<small>${p.mobile || ''}</small></button>`
+          ).join('') : '<div class="ms-empty-card">无匹配客户</div>';
+        };
+        paint('');
+        const inp = $('msWizPartnerQ');
+        if (inp) inp.oninput = () => paint(inp.value);
+        list.onclick = (ev) => {
+          const b = ev.target.closest('.ms-wiz-row');
+          if (!b) return;
+          _msWizard.partner = b.dataset.n || '';
+          list.querySelectorAll('.ms-wiz-row').forEach((x) => x.classList.toggle('on', x === b));
+        };
+      }).catch(() => { if ($('msWizPartnerList')) $('msWizPartnerList').textContent = '加载失败'; });
+      return;
+    }
+    if (s === 2) {
+      body.innerHTML = '<input type="search" class="ms-wiz-input" id="msWizProdQ" placeholder="搜商品编码 / 名称" autocomplete="off"/><div id="msWizProdList" class="ms-wiz-list">加载中…</div>';
+      api('/api/erp/products?limit=100').then((j) => {
+        const list = $('msWizProdList');
+        if (!list) return;
+        const rows = (j.rows || []).slice(0, 100);
+        const paint = (q) => {
+          const ql = (q || '').trim().toLowerCase();
+          const hit = ql ? rows.filter((p) => String(p.name || '').toLowerCase().includes(ql) || String(p.sku || '').toLowerCase().includes(ql)) : rows.slice(0, 40);
+          list.innerHTML = hit.length ? hit.map((p) =>
+            `<button type="button" class="ms-wiz-prod${(_msWizard.product && _msWizard.product.sku === p.sku) ? ' on' : ''}" data-sku="${(p.sku || '').replace(/"/g, '&quot;')}">
+              <span class="ico">品</span>
+              <span class="txt"><b>${p.name || p.sku}</b><small>${p.sku || ''} · ${money(p.price || p.trade_price || 0)}</small></span>
+            </button>`
+          ).join('') : '<div class="ms-empty-card">无匹配商品</div>';
+        };
+        paint('');
+        const inp = $('msWizProdQ');
+        if (inp) inp.oninput = () => paint(inp.value);
+        list.onclick = (ev) => {
+          const b = ev.target.closest('.ms-wiz-prod');
+          if (!b) return;
+          const sku = b.dataset.sku;
+          _msWizard.product = rows.find((x) => x.sku === sku) || { sku, name: sku };
+          list.querySelectorAll('.ms-wiz-prod').forEach((x) => x.classList.toggle('on', x === b));
+        };
+      }).catch(() => { if ($('msWizProdList')) $('msWizProdList').textContent = '加载失败'; });
+      return;
+    }
+    const p = _msWizard.product || {};
+    body.innerHTML = `<div class="ms-wiz-confirm">
+      <p><span>客户</span><strong>${_msWizard.partner || '未选'}</strong></p>
+      <p><span>商品</span><strong>${p.name || p.sku || '未选'}</strong></p>
+      <p><span>数量</span><input type="number" id="msWizQty" min="1" step="1" value="${_msWizard.qty || 1}" class="ms-wiz-input"/></p>
+      <p class="hint">确认后进入标准开单页，可继续加行、改价。</p>
+    </div>`;
+    const qinp = $('msWizQty');
+    if (qinp) qinp.onchange = () => { _msWizard.qty = Math.max(1, Number(qinp.value) || 1); };
+  }
+
+  function openMsWizard(dtype) {
+    dtype = dtype || 'so';
+    _msWizard = { step: 1, dtype, partner: '', product: null, qty: 1 };
+    const w = $('msWizard');
+    if (!w) {
+      openItem({ id: 'so', title: '销售订单', status: 'live', can_new: true });
+      return;
+    }
+    if ($('msWizardTitle')) $('msWizardTitle').textContent = dtype === 'so' ? '开销售单' : '开单';
+    w.hidden = false;
+    w.setAttribute('aria-hidden', 'false');
+    paintMsWizardStep();
+  }
+
+  function closeMsWizard() {
+    const w = $('msWizard');
+    if (!w) return;
+    w.hidden = true;
+    w.setAttribute('aria-hidden', 'true');
+  }
+
+  async function finishMsWizard() {
+    if (_msWizard.step === 1 && !_msWizard.partner) { toast('请选择客户', 'err'); return; }
+    if (_msWizard.step === 2 && !_msWizard.product) { toast('请选择商品', 'err'); return; }
+    if (_msWizard.step < 3) { _msWizard.step += 1; paintMsWizardStep(); return; }
+    const qinp = $('msWizQty');
+    if (qinp) _msWizard.qty = Math.max(1, Number(qinp.value) || 1);
+    closeMsWizard();
+    const dtype = _msWizard.dtype || 'so';
+    docsType = dtype;
+    await openNewDoc(dtype);
+    if ($('dnPartner')) $('dnPartner').value = _msWizard.partner || '';
+    if (_msWizard.product && typeof addDnLineFromProduct === 'function') {
+      try { addDnLineFromProduct(_msWizard.product, _msWizard.qty); } catch (_) { /* ponytail */ }
+    } else if (_msWizard.product && $('dnLines') && $('dnLines').querySelector('tbody')) {
+      try { $('dnPartner').dispatchEvent(new Event('change')); } catch (_) { /* ignore */ }
+    }
+    toast('已带入客户与商品，请核对后保存');
+  }
+
+  function openSuperAppTile(app) {
+    if (!app) return;
+    if (app.status && app.status !== 'live') {
+      toast((app.title || '该应用') + '即将上线', 'ok');
+      return;
+    }
+    const kind = app.route_kind || 'soon';
+    if (kind === 'erp_home') {
+      switchMobileTab('home', true);
+      ensureTab('home', '我的工作台');
+      showTab('home');
+      return;
+    }
+    if (kind === 'messages') {
+      if ($('tbMsgLive')) $('tbMsgLive').click();
+      else if ($('btnMsgCenter') || $('msgCenterModal')) {
+        try { $('msgCenterModal').hidden = false; } catch (_) { /* ignore */ }
+      }
+      return;
+    }
+    if (kind === 'nav') {
+      switchMobileTab('home', true);
+      const n = (menu || []).find((x) => x.id === app.route) || { id: app.route, title: app.title };
+      onNav(n);
+      return;
+    }
+    if (kind === 'path' && app.route) {
+      // 同 SSO：壳内路径；原生 WebView 同源即可
+      window.location.href = String(app.route);
+      return;
+    }
+    if (kind === 'smart') {
+      openSmartModule({
+        module: app.route || app.id,
+        title: app.title || app.id,
+        id: 'smart_' + (app.route || app.id),
+        blurb: app.blurb || '',
+      });
+      return;
+    }
+    toast((app.title || '应用') + '即将上线');
+  }
+
+  let _superAppsCache = null;
+  async function loadSuperAppsPortal() {
+    if (!usePhoneShell()) return;
+    const grid = $('msAppsGrid');
+    if (!grid) return;
+    try {
+      const j = await api('/api/home');
+      if (!j || !j.ok) return;
+      _superAppsCache = j.apps || [];
+      renderSuperAppsPortal(_superAppsCache);
+    } catch (_) {
+      /* 离线/未登录时保持空 */
+    }
+  }
+
+  function renderSuperAppsPortal(apps) {
+    const grid = $('msAppsGrid');
+    const zone = $('msAppsZone');
+    if (!grid) return;
+    const list = Array.isArray(apps) ? apps : [];
+    if (!list.length) {
+      if (zone) zone.hidden = true;
+      return;
+    }
+    if (zone) zone.hidden = false;
+    grid.innerHTML = list.map((a) => {
+      const soon = a.status && a.status !== 'live';
+      return `<button type="button" class="ms-app-tile${soon ? ' soon' : ''}" data-app="${a.id}">
+        <span class="ico" style="background:${a.color || '#3b78e7'}">${a.icon || '▣'}</span>
+        <span class="lbl">${a.title || a.id}</span>
+        ${soon ? '<span class="tag">即将</span>' : ''}
+      </button>`;
+    }).join('');
+    grid.onclick = (e) => {
+      const b = e.target.closest('[data-app]');
+      if (!b) return;
+      const app = list.find((x) => x.id === b.dataset.app);
+      openSuperAppTile(app);
+    };
+  }
+
+  function wireMsQuickGrid(grid) {
+    if (!grid) return;
+    const actions = getMsQuickActions();
+    grid.innerHTML = actions.map((a) =>
+      `<button type="button" class="ms-action-btn" data-act="${a.lbl}">
+        <span class="ico" style="background:${a.color}">${a.icon}</span>
+        <span class="lbl">${a.lbl}</span>
+      </button>`
+    ).join('');
+    grid.onclick = (e) => {
+      const btn = e.target.closest('.ms-action-btn');
+      if (!btn) return;
+      const act = actions.find((a) => a.lbl === btn.dataset.act);
+      if (act) act.fn();
+    };
+    if (!grid.dataset.longpress) {
+      grid.dataset.longpress = '1';
+      let tmr = null;
+      grid.addEventListener('touchstart', (ev) => {
+        const btn = ev.target.closest('.ms-action-btn');
+        if (!btn) return;
+        tmr = setTimeout(() => {
+          const order = actions.map((a) => a.lbl);
+          const pick = prompt('自定义快捷入口顺序（逗号分隔）\n' + order.join('、'), order.join(','));
+          if (pick == null) return;
+          const labels = pick.split(/[,，、]/).map((x) => x.trim()).filter(Boolean);
+          if (labels.length) { saveMsQuickOrder(labels); wireMsQuickGrid(grid); toast('快捷入口已更新'); }
+        }, 650);
+      }, { passive: true });
+      grid.addEventListener('touchend', () => { if (tmr) clearTimeout(tmr); });
+    }
+  }
+
+  function renderMobileShell() {
+    if (!usePhoneShell()) return;
+    renderMobileBizGrid();
+    renderMobileMePanel();
+    syncMobileMsgBadge();
+    loadSuperAppsPortal();
+  }
+
+  function docCenterGroups() {
+    // 任务清单：采购/销售/库存/资金 — 入口直接开单，不经悬浮窗
+    return [
+      {
+        key: 'purchase', title: '采购类', hint: '采购业务相关单据', color: '#2563eb',
+        items: [
+          { id: 'inbound', title: '进货单', icon: '进', can_new: true },
+          { id: 'purchase_return', title: '采购退货单', icon: '退', can_new: true },
+          { id: 'po', title: '进货订单', icon: '订', can_new: true },
+        ],
+      },
+      {
+        key: 'sales', title: '销售类', hint: '销售业务相关单据', color: '#059669',
+        items: [
+          { id: 'outbound', title: '销售单', icon: '销', can_new: true },
+          { id: 'sales_return', title: '销售退货单', icon: '退', can_new: true },
+          { id: 'so', title: '销售订单', icon: '订', can_new: true },
+        ],
+      },
+      {
+        key: 'stock', title: '库存类', hint: '库存管理相关单据', color: '#d97706',
+        items: [
+          { id: 'stock_transfer', title: '调拨单', icon: '拨', can_new: true },
+          { id: 'stock_check', title: '盘点单', icon: '盘', can_new: true },
+          { id: 'stock_adjust', title: '库存调整单', icon: '调', can_new: true },
+        ],
+      },
+      {
+        key: 'fund', title: '资金类', hint: '资金往来相关单据', color: '#7c3aed',
+        items: [
+          { id: 'receipt', title: '收款单', icon: '收', can_new: true },
+          { id: 'payment', title: '付款单', icon: '付', can_new: true },
+          { id: 'other_expense', title: '费用单', icon: '费', can_new: true },
+        ],
+      },
+    ];
+  }
+
+  function renderMobileBizGrid() {
+    const grid = $('mobileBizGrid');
+    const mq = $('mobileQuickGrid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    docCenterGroups().forEach((g) => {
+      const sec = document.createElement('section');
+      sec.className = 'ms-doc-group';
+      sec.dataset.group = g.key;
+      sec.innerHTML = `<header class="ms-doc-group-hd">
+        <span class="ms-doc-group-dot" style="background:${g.color}"></span>
+        <div><b>${g.title}</b><small>${g.hint}</small></div>
+      </header>`;
+      const list = document.createElement('div');
+      list.className = 'ms-doc-rows';
+      g.items.forEach((it) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ms-doc-row';
+        b.innerHTML = `<span class="ms-doc-ico" style="background:${g.color}">${it.icon || '▣'}</span>
+          <span class="ms-doc-txt">${it.title}</span>
+          <span class="ms-doc-arr">›</span>`;
+        b.onclick = () => {
+          switchMobileTab('home', true);
+          openItem({ id: it.id, title: it.title, status: 'live', can_new: !!it.can_new });
+        };
+        list.appendChild(b);
+      });
+      sec.appendChild(list);
+      grid.appendChild(sec);
+    });
+    if (mq) {
+      mq.innerHTML = '';
+      favoriteQuickItems().forEach((q) => {
+        if (!q.live) return;
+        if (q.need && !hasErpPerm(q.need)) return;
+        const b = document.createElement('button');
+        b.type = 'button';
+        const sub = q.can_new ? `<span class="qi-sub">+新增</span>` : '';
+        b.innerHTML = `<span class="qi ${q.c || 'c1'}">▣</span><span class="qi-label">${q.title}${sub}</span>`;
+        b.onclick = () => {
+          switchMobileTab('home', true);
+          openItem({ id: q.id, title: q.title, status: 'live', can_new: !!q.can_new });
+        };
+        mq.appendChild(b);
+      });
+    }
+  }
+
+  function renderMobileMePanel() {
+    const nameEl = $('mobileMeName');
+    const coEl = $('mobileMeCo');
+    const menuEl = $('mobileMeMenu');
+    if (nameEl) nameEl.textContent = user || '—';
+    if (coEl) coEl.textContent = _companyLabel || '公司应用';
+    if (!menuEl) return;
+    const rows = [
+      { t: '审核中心', fn: () => { switchMobileTab('home', true); ensureTab('home', '我的工作台'); showTab('home'); $('btnEnterAudit') && $('btnEnterAudit').click(); } },
+      { t: 'AI 组织中枢', fn: () => { switchMobileTab('home', true); ensureTab('aiCenter', 'AI组织中枢'); showTab('aiCenter'); } },
+      { t: '概况详情', fn: () => { switchMobileTab('home', true); onNav(menu.find((n) => n.id === 'overview') || { id: 'overview', title: '概况' }); } },
+      { t: '系统设置', fn: () => { switchMobileTab('home', true); openSettingsHub('base', '基础设置'); } },
+    ];
+    menuEl.innerHTML = rows.map((r) =>
+      `<button type="button" class="ms-menu-row" data-me="${r.t}"><span>${r.t}</span><span class="arr">›</span></button>`
+    ).join('');
+    menuEl.querySelectorAll('.ms-menu-row').forEach((btn, i) => {
+      btn.onclick = () => rows[i].fn();
+    });
+  }
+
+  function syncMobileMsgBadge() {
+    const src = $('tbMsgBadge');
+    const dst = $('mobileMsgBadge');
+    if (!src || !dst) return;
+    const n = parseInt(src.textContent || '0', 10) || 0;
+    dst.hidden = src.hidden || n <= 0;
+    dst.textContent = n > 99 ? '99+' : String(n);
+  }
+
+  function switchMobileTab(tab, silent) {
+    mobileShellTab = tab || 'home';
+    document.querySelectorAll('#mobileTabbar .mtab').forEach((el) => {
+      el.classList.toggle('on', el.dataset.mtab === mobileShellTab);
+    });
+    const biz = $('panelMobileBiz');
+    const me = $('panelMobileMe');
+    if (mobileShellTab === 'msg') {
+      if ($('tbMsgLive')) $('tbMsgLive').click();
+      if (!silent) {
+        document.querySelectorAll('#mobileTabbar .mtab').forEach((el) => {
+          el.classList.toggle('on', el.dataset.mtab === 'home');
+        });
+        mobileShellTab = 'home';
+      }
+      return;
+    }
+    if (mobileShellTab === 'biz') {
+      document.querySelectorAll('.panel').forEach((p) => p.classList.remove('on'));
+      if (biz) { biz.hidden = false; biz.classList.add('on'); }
+      if (me) { me.hidden = true; me.classList.remove('on'); }
+      renderMobileBizGrid();
+      setMobileTitle('业务单据');
+      // 显示返回：回首页（替代侧栏悬浮）
+      $('app').classList.add('mobile-detail');
+      return;
+    }
+    if (mobileShellTab === 'me') {
+      document.querySelectorAll('.panel').forEach((p) => p.classList.remove('on'));
+      if (me) { me.hidden = false; me.classList.add('on'); }
+      if (biz) { biz.hidden = true; biz.classList.remove('on'); }
+      renderMobileMePanel();
+      setMobileTitle('我的');
+      $('app').classList.remove('mobile-detail');
+      return;
+    }
+    // home
+    if (biz) { biz.hidden = true; biz.classList.remove('on'); }
+    if (me) { me.hidden = true; me.classList.remove('on'); }
+    if (!silent && activeTab !== 'home') showTab('home');
+    else {
+      document.querySelectorAll('.panel').forEach((p) => {
+        p.classList.toggle('on', p.dataset.key === 'home');
+      });
+    }
+    setMobileTitle(appBrand());
+    syncMobileChrome(activeTab || 'home');
+  }
+
+  function setMobileTitle(title) {
+    const el = $('mobileTopTitle');
+    if (el) el.textContent = title || appBrand();
+  }
+
+  function syncMobileChrome(tabKey) {
+    if (!usePhoneShell()) return;
+    syncMobileMsgBadge();
+    const app = $('app');
+    if (!app) return;
+    const onHome = tabKey === 'home' && mobileShellTab === 'home';
+    app.classList.toggle('mobile-detail', !onHome && mobileShellTab === 'home');
+    if (!onHome && mobileShellTab === 'home') {
+      const t = (openTabs.find((x) => x.key === tabKey) || {}).title || '详情';
+      setMobileTitle(t);
+    } else if (mobileShellTab === 'home') {
+      setMobileTitle(appBrand());
+    }
+  }
+
+  function mobileGoBack() {
+    const fly = $('flyout');
+    if (fly && fly.classList.contains('on')) {
+      closeFlyout();
+      return;
+    }
+    switchMobileTab('home');
+    showTab('home');
+  }
+
+  function drawMobileTrend(points) {
+    const svg = $('msTrendSvg');
+    if (!svg) return;
+    const vals = (points || []).slice(-7).map((p) => Number(p.amt != null ? p.amt : p.sales_amt || p.revenue || 0));
+    const labels = (points || []).slice(-7).map((p) => p.ym || p.label || p.d || '');
+    const w = 320, h = 88, pad = 8;
+    if (!vals.length) {
+      svg.innerHTML = '<text x="12" y="48" fill="#94a3b8" font-size="12">暂无走势</text>';
+      if ($('msTrendFoot')) $('msTrendFoot').textContent = '同步数据后显示近7期走势';
+      return;
+    }
+    const max = Math.max(...vals, 1);
+    const barW = Math.max(12, (w - pad * 2) / vals.length - 6);
+    svg.innerHTML = vals.map((v, i) => {
+      const bh = Math.max(4, (v / max) * (h - 24));
+      const x = pad + i * (barW + 6);
+      const y = h - pad - bh;
+      return `<rect x="${x}" y="${y}" width="${barW}" height="${bh}" rx="4" fill="#3b82f6" opacity="0.85"/>`;
+    }).join('');
+    if ($('msTrendFoot')) {
+      $('msTrendFoot').textContent = (labels[0] || '') + ' → ' + (labels[labels.length - 1] || '') + ' · 点击查看明细';
+    }
+  }
+
+  /** 旁路只读试探 /api/v1/*（无 HMAC 时不破页、不踢登录） */
+  async function tryEssenceV1(path) {
+    try {
+      const res = await fetch(path, { headers: { Accept: 'application/json' } });
+      if (!res.ok) return null;
+      const j = await res.json().catch(() => null);
+      if (!j || j.ok === false) return null;
+      return j.data != null ? j.data : j;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function setEssenceCard(step, val, sub) {
+    document.querySelectorAll('[data-essence-val="' + step + '"]').forEach((el) => {
+      el.textContent = val || '—';
+    });
+    document.querySelectorAll('[data-essence-sub="' + step + '"]').forEach((el) => {
+      el.textContent = sub || '';
+    });
+  }
+
+  let _essenceCache = {
+    findData: null,
+    topIssue: null,
+    kill: null,
+    wired: false,
+  };
+
+  function essenceFixtureTopIssue() {
+    return {
+      report: 'ai_top_issue',
+      boss_reminder: '演示：应收逾期偏高，优先催款',
+      issue_count: 3,
+      top_issue: {
+        issue_id: 'demo-ar-1',
+        priority: 1,
+        title: '应收逾期偏高',
+        boss_hint: '今天最该先催的一笔',
+        urgency: 88,
+      },
+      prompt: {
+        question: '自动处理，还是优先第几项？',
+        choices: [
+          { mode: 'auto', label: '自动处理最严重项' },
+          { mode: 'priority_n', label: '我来指定优先第几项' },
+        ],
+      },
+      readonly: true,
+      writes_source_erp: false,
+      fixture: true,
+    };
+  }
+
+  function essenceFixtureKill() {
+    return {
+      report: 'ai_remediation_progress',
+      status: 'pending_confirm',
+      status_label: '待人确认',
+      progress_pct: 40,
+      note: '改造只在泽众侧执行，不写原 ERP',
+      fixture: true,
+    };
+  }
+
+  async function loadEssenceFindData() {
+    const wm = await tryEssenceV1('/api/v1/sync/watermark');
+    if (wm && (wm.report === 'sync_watermark' || wm.overall_status)) {
+      const st = wm.overall_status || 'ok';
+      const resumable = Number(wm.resumable_count || 0);
+      const missing = Number(wm.missing_count || 0);
+      const label = st === 'ok' ? '水位正常' : (st === 'lagging' ? '有滞后' : '需补跑');
+      const sub = [
+        '实体 ' + (wm.entity_count != null ? wm.entity_count : (wm.entities || []).length),
+        resumable ? ('可补跑 ' + resumable) : null,
+        missing ? ('缺失 ' + missing) : null,
+        '旁路只读',
+      ].filter(Boolean).join(' · ');
+      _essenceCache.findData = { source: 'watermark', label, sub, raw: wm };
+      setEssenceCard('find-data', label, sub);
+      return _essenceCache.findData;
+    }
+    const hd = await tryEssenceV1('/api/v1/sync/health-daily');
+    if (hd && (hd.report || hd.summary || hd.ok !== false)) {
+      const label = hd.boss_line || hd.summary || hd.status || '同步健康已取到';
+      const sub = hd.note || 'health-daily · 旁路只读';
+      _essenceCache.findData = { source: 'health-daily', label: String(label).slice(0, 48), sub, raw: hd };
+      setEssenceCard('find-data', _essenceCache.findData.label, sub);
+      return _essenceCache.findData;
+    }
+    try {
+      const j = await api('/api/erp/gjp/sync_status');
+      if (j && j.ok) {
+        const sum = j.summary || {};
+        const pct = sum.cover_pct != null ? sum.cover_pct : null;
+        const label = pct != null ? ('明细覆盖 ' + pct + '%') : ('单据 ' + (sum.total_bills || 0));
+        const sub = [
+          sum.with_lines != null ? ('有明细 ' + sum.with_lines) : null,
+          sum.total_bills != null ? ('共 ' + sum.total_bills) : null,
+          '点开同步健康',
+        ].filter(Boolean).join(' · ');
+        _essenceCache.findData = { source: 'sync_status', label, sub, raw: j };
+        setEssenceCard('find-data', label, sub);
+        return _essenceCache.findData;
+      }
+    } catch (_) { /* ignore */ }
+    _essenceCache.findData = {
+      source: 'fixture',
+      label: '同步水位占位',
+      sub: '后端未接通时不破页 · 旁路只读',
+      raw: null,
+    };
+    setEssenceCard('find-data', _essenceCache.findData.label, _essenceCache.findData.sub);
+    return _essenceCache.findData;
+  }
+
+  async function loadEssenceFindDir() {
+    const top = await tryEssenceV1('/api/v1/ai/top-issue');
+    const payload = (top && top.report === 'ai_top_issue') ? top : essenceFixtureTopIssue();
+    const issue = payload.top_issue || null;
+    const label = payload.boss_reminder
+      || (issue && issue.title)
+      || '暂无问题点';
+    const sub = issue
+      ? ('紧急度 ' + (issue.urgency != null ? issue.urgency : '—') + ' · 点开可选自动/优先')
+      : (payload.note || '数据齐了再找方向');
+    _essenceCache.topIssue = payload;
+    setEssenceCard('find-dir', String(label).slice(0, 56), sub);
+    return payload;
+  }
+
+  async function loadEssenceKill() {
+    const gate = await tryEssenceV1('/api/v1/ai/auto-gate?priority=1');
+    if (gate && (gate.report === 'ai_auto_gate' || gate.decision)) {
+      const decision = gate.decision || gate.verdict || gate.action || '待判定';
+      const label = gate.boss_line || ('闸门：' + decision);
+      const sub = gate.note || '自动处理需过闸 · 只写泽众';
+      _essenceCache.kill = { source: 'auto-gate', label: String(label).slice(0, 48), sub, raw: gate };
+      setEssenceCard('kill-issue', _essenceCache.kill.label, sub);
+      return _essenceCache.kill;
+    }
+    const fix = essenceFixtureKill();
+    const label = '改造进度 · ' + (fix.status_label || fix.status);
+    const sub = (fix.progress_pct != null ? (fix.progress_pct + '% · ') : '') + (fix.note || '只写泽众');
+    _essenceCache.kill = { source: 'fixture', label, sub, raw: fix };
+    setEssenceCard('kill-issue', label, sub);
+    return _essenceCache.kill;
+  }
+
+  async function refreshEssenceLoop() {
+    await Promise.all([
+      loadEssenceFindData().catch(() => null),
+      loadEssenceFindDir().catch(() => null),
+      loadEssenceKill().catch(() => null),
+    ]);
+    wireEssenceLoopClicks();
+  }
+
+  function openEssenceIssueChoice() {
+    const payload = _essenceCache.topIssue || essenceFixtureTopIssue();
+    const issue = payload.top_issue || {};
+    const existing = document.getElementById('essenceChoiceMask');
+    if (existing) existing.remove();
+    const mask = document.createElement('div');
+    mask.id = 'essenceChoiceMask';
+    mask.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px';
+    const title = issue.title || payload.boss_reminder || '今天最严重一项';
+    mask.innerHTML = `
+      <div role="dialog" aria-modal="true" style="width:min(440px,100%);background:#fff;border-radius:16px 16px 12px 12px;padding:16px 16px 18px;box-shadow:0 20px 40px rgba(0,0,0,.2)">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <h3 style="margin:0;font-size:1.05rem">找方向 · 选怎么处理</h3>
+          <button type="button" id="essenceChoiceClose" style="border:0;background:#f1f5f9;width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:1.1rem">×</button>
+        </div>
+        <p style="margin:10px 0 4px;font-size:0.92rem;font-weight:600;color:#0f172a">${String(title).replace(/</g, '&lt;')}</p>
+        <p style="margin:0 0 12px;font-size:0.78rem;color:#64748b;line-height:1.45">自动处理或优先第几项。选择只记泽众侧，<strong style="color:#b45309">不写原 ERP</strong>。</p>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button type="button" class="btn-red" id="essenceChoiceAuto" style="width:100%">自动处理最严重项</button>
+          <button type="button" class="btn-ghost" id="essenceChoiceP2" style="width:100%">优先第 2 项</button>
+          <button type="button" class="btn-ghost" id="essenceChoiceP3" style="width:100%">优先第 3 项</button>
+        </div>
+      </div>`;
+    document.body.appendChild(mask);
+    const close = () => mask.remove();
+    mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+    const btnClose = mask.querySelector('#essenceChoiceClose');
+    if (btnClose) btnClose.onclick = close;
+    async function choose(mode, priority) {
+      const body = { mode: mode, priority: priority };
+      try {
+        const res = await fetch('/api/v1/ai/issue-choice', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (res.ok) {
+          const j = await res.json().catch(() => ({}));
+          toast((j.data && j.data.note) || '已记录选择（泽众侧）');
+          close();
+          return;
+        }
+      } catch (_) { /* fall through */ }
+      toast((mode === 'auto' ? '已记：自动处理最严重项' : ('已记：优先第 ' + priority + ' 项')) + '（演示占位 · 不写原 ERP）');
+      close();
+    }
+    const a = mask.querySelector('#essenceChoiceAuto');
+    const p2 = mask.querySelector('#essenceChoiceP2');
+    const p3 = mask.querySelector('#essenceChoiceP3');
+    if (a) a.onclick = () => choose('auto', 1);
+    if (p2) p2.onclick = () => choose('priority_n', 2);
+    if (p3) p3.onclick = () => choose('priority_n', 3);
+  }
+
+  function openEssenceKillPanel() {
+    const kill = _essenceCache.kill || { label: '改造进度', sub: '只写泽众', raw: essenceFixtureKill() };
+    const raw = kill.raw || {};
+    const existing = document.getElementById('essenceKillMask');
+    if (existing) existing.remove();
+    const mask = document.createElement('div');
+    mask.id = 'essenceKillMask';
+    mask.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px';
+    mask.innerHTML = `
+      <div role="dialog" aria-modal="true" style="width:min(440px,100%);background:#fff;border-radius:16px 16px 12px 12px;padding:16px 16px 18px;box-shadow:0 20px 40px rgba(0,0,0,.2)">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <h3 style="margin:0;font-size:1.05rem">消灭问题 · 改造进度</h3>
+          <button type="button" id="essenceKillClose" style="border:0;background:#f1f5f9;width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:1.1rem">×</button>
+        </div>
+        <p style="margin:12px 0 6px;font-size:0.95rem;font-weight:600">${String(kill.label || '').replace(/</g, '&lt;')}</p>
+        <p style="margin:0 0 10px;font-size:0.8rem;color:#64748b;line-height:1.45">${String(kill.sub || raw.note || '').replace(/</g, '&lt;')}</p>
+        <p style="margin:0;font-size:0.78rem;color:#b45309;line-height:1.45">红线：改造任务/通知/清单只落泽众；禁止写原 ERP 账。</p>
+        <button type="button" class="btn-ghost" id="essenceKillOk" style="width:100%;margin-top:14px">知道了</button>
+      </div>`;
+    document.body.appendChild(mask);
+    const close = () => mask.remove();
+    mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+    const c = mask.querySelector('#essenceKillClose');
+    const ok = mask.querySelector('#essenceKillOk');
+    if (c) c.onclick = close;
+    if (ok) ok.onclick = close;
+  }
+
+  function wireEssenceLoopClicks() {
+    if (_essenceCache.wired) return;
+    _essenceCache.wired = true;
+    document.querySelectorAll('.essence-card[data-essence]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const step = btn.getAttribute('data-essence');
+        if (step === 'find-data') {
+          if (typeof showGjpSyncStatus === 'function') showGjpSyncStatus();
+          else toast('同步健康入口暂不可用', 'err');
+          return;
+        }
+        if (step === 'find-dir') {
+          openEssenceIssueChoice();
+          return;
+        }
+        if (step === 'kill-issue') {
+          openEssenceKillPanel();
+        }
+      });
+    });
+  }
+
+  function renderMobileHomeCockpit(j) {
+    if (!usePhoneShell() || !j || !j.ok) return;
+    const k = j.kpi || {};
+    const t = j.todos || {};
+    const mask = hideKpiData ? '******' : null;
+    const periodLabel = { all: '全部', today: '今日', yesterday: '昨日', week: '本周', month: '本月', quarter: '本季', year: '本年' }[period] || '本月';
+    if ($('msHeroPeriodLabel')) $('msHeroPeriodLabel').textContent = periodLabel + '营收';
+    if ($('msHeroRevenue')) $('msHeroRevenue').textContent = mask || money(k.revenue != null ? k.revenue : k.sales_amt);
+    const momRev = (k.mom || {}).revenue;
+    if ($('msHeroTrend')) {
+      if (mask) $('msHeroTrend').textContent = '月环比 **** · 年同比 ****';
+      else if (momRev != null) {
+        const cls = momRev >= 0 ? 'up' : 'down';
+        const sign = momRev >= 0 ? '+' : '';
+        $('msHeroTrend').innerHTML = `月环比 <span class="${cls}">${sign}${momRev}%</span>`;
+      } else $('msHeroTrend').textContent = '月环比 —';
+    }
+    const todayCnt = Number(t.today_outbound_cnt || 0);
+    const todayAmt = t.today_outbound_amt;
+    if ($('msStatTodayVal')) {
+      $('msStatTodayVal').textContent = mask ? '****' : `${todayCnt} 笔 · ${money(todayAmt)}`;
+    }
+    if ($('msStatProfitVal')) $('msStatProfitVal').textContent = mask || money(k.profit != null ? k.profit : k.profit_amt);
+
+    const pending = Number(t.pending_review != null ? t.pending_review : (t.draft || 0));
+    const openN = Number(t.open_orders || 0);
+    const low = Number(t.notify_me != null ? t.notify_me : (t.low_stock || 0));
+    const stack = $('msTodoStack');
+    if (stack) {
+      const todos = [
+        { go: 'audit', tone: 'red', n: pending, t: '待我审核', d: pending ? '点击直接处理待审单据' : '暂无待审', show: true },
+        { go: 'open_orders', tone: 'amber', n: openN, t: '未完成订单', d: '部分调用或未完结', show: openN > 0 },
+        { go: 'warn', tone: 'blue', n: low, t: '库存预警', d: '低于安全库存', show: low > 0 },
+      ].filter((x) => x.show);
+      stack.innerHTML = todos.length ? todos.map((it) =>
+        `<button type="button" class="ms-todo-card tone-${it.tone}" data-go="${it.go}">
+          <span class="n">${it.n}</span>
+          <span class="txt"><span class="t">${it.t}</span><span class="d">${it.d}</span></span>
+          <span class="arr">›</span>
+        </button>`
+      ).join('') : '<div class="ms-todo-card tone-blue" style="justify-content:center"><span class="t">暂无待办，经营正常 ✓</span></div>';
+      stack.onclick = (e) => {
+        const b = e.target.closest('[data-go]');
+        if (!b) return;
+        const g = b.dataset.go;
+        if (g === 'audit') openDocsListTab('drafts', '待审核单据', '', 'draft', '', '');
+        else if (g === 'open_orders') openItem({ id: 'r_open_orders', title: '未完成订单表', status: 'live' });
+        else if (g === 'warn') openItem({ id: 'stock_warning', title: '库存预警', status: 'live' });
+      };
+    }
+
+    drawMobileTrend(j.trend || []);
+
+    const grid = $('msActionGrid');
+    if (grid) wireMsQuickGrid(grid);
+    loadSuperAppsPortal();
+    const roleEl = $('msRoleBadge');
+    if (roleEl) {
+      const rk = { boss: '老板视角', sales: '销售视角', warehouse: '仓管视角', finance: '财务视角' }[mobileRoleKey()] || '工作台';
+      roleEl.textContent = rk;
+    }
+
+    const msTb = $('msRecentTable') && $('msRecentTable').querySelector('tbody');
+    if (msTb) {
+      msTb.innerHTML = '';
+      const rows = (j.recent || []).slice(0, 12);
+      if (!rows.length) {
+        msTb.innerHTML = '<tr><td colspan="3" class="empty">暂无单据</td></tr>';
+      } else {
+        rows.forEach((r) => {
+          const tr = document.createElement('tr');
+          tr.style.cursor = 'pointer';
+          tr.onclick = () => openDocDetail(Number(r.id)).catch((e) => toast(e.message || '打开失败', 'err'));
+          tr.innerHTML = `<td>${docNoLink(r.id, r.doc_no)}</td><td>${r.doc_type_name || r.doc_type || ''}</td><td class="num">${money(r.total_amt)}</td>`;
+          msTb.appendChild(tr);
+        });
+      }
+    }
   }
 
   function isPhoneShell() {
     // 网页 / 宽屏 Mac：左侧栏固定；窄屏手机才自动藏
-    return window.matchMedia('(max-width: 900px)').matches;
+    if (window.matchMedia('(max-width: 900px)').matches) return true;
+    // 触屏平板竖屏等：仍走手机壳
+    try {
+      if (window.matchMedia('(pointer: coarse) and (max-width: 1200px)').matches) return true;
+    } catch (_) { /* ignore */ }
+    return false;
   }
 
   function openSide(open, keepFlyout) {
     // 大屏默认展开；但 flyout 打开时允许收起以腾出空间
     sideOpen = !!open;
     $('side').classList.toggle('hidden', !sideOpen);
-    $('edgeHandle').classList.toggle('on', isPhoneShell() && !sideOpen);
+    const phone = isPhoneShell() || usePhoneShell();
+    // 手机壳：永久隐藏绿色 edgeHandle（单据走单据中心，不再侧栏悬浮）
+    const eh = $('edgeHandle');
+    if (eh) eh.classList.toggle('on', !phone && isPhoneShell() && !sideOpen);
+    if (phone && eh) eh.classList.remove('on');
     $('appBody').classList.toggle('side-closed', !sideOpen);
+    $('app')?.classList.toggle('ms-side-open', phone && sideOpen);
     if (!sideOpen && !keepFlyout) closeFlyout();
   }
 
@@ -6523,7 +7829,7 @@
     openDocShareModal({
       preview: j.preview || '',
       url: j.url || (base_url + '/share/' + (j.token || '')),
-      brand: j.brand || '泽众智管',
+      brand: j.brand || appBrand(),
       doc_no: j.doc_no || '',
     });
   }
@@ -6533,7 +7839,7 @@
     const note = (($('docShareNote') && $('docShareNote').value) || '').trim().slice(0, 50);
     let text = `${_docSharePayload.preview},${_docSharePayload.url}`;
     if (note) text += ` 他还给你捎了句话：${note}`;
-    text += `【${_docSharePayload.brand || '泽众智管'}】`;
+    text += `【${_docSharePayload.brand || appBrand()}】`;
     const btn = $('btnDocShareCopy');
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -6881,8 +8187,10 @@
         ${renderDocAttachCards(d.attachments || ff[k.key] || [], id, canWrite, k.key)}
       </div>`;
     }).join('');
-    const waybillHint = svc.remark_has_waybill && !(d.waybill_no || '').trim()
-      ? '<div class="four-flow-warn">备注里疑似有运单号，请填到上方「物流单号」</div>'
+    const waybillHint = !(d.waybill_no || '').trim()
+      ? (svc.remark_has_waybill
+        ? '<div class="four-flow-warn">备注里疑似有运单号，请填到上方「物流单号」——未填正式单号不算履约完成</div>'
+        : '<div class="four-flow-warn">销售单须填写「物流单号」后，四流合一才算齐（避免系统显示完成但货未发出）</div>')
       : '';
     return `<section class="doc-gjp-sec four-flow-sec">
       <h3 class="doc-gjp-sec-title">附件 · 四流合一 <span class="four-flow-status ${complete ? 'ok' : 'miss'}">${complete ? '已齐' : '待补齐'}</span></h3>
@@ -7829,11 +9137,21 @@
   async function convertOrderById(id, convertQtys) {
     const body = { id };
     if (convertQtys && Object.keys(convertQtys).length) body.convert_qtys = convertQtys;
-    const j = await api('/api/erp/docs/convert', { method: 'POST', body: JSON.stringify(body) });
-    if (!j.ok) throw new Error(j.error || '转换失败');
-    const st = j.source_order_state || (j.doc && j.doc.source_order_state) || '';
-    toast('已生成 ' + (j.doc && j.doc.doc_no) + (st ? (' · 原订单→' + st) : ' 并过账'));
-    return j.doc;
+    for (let i = 0; i < 4; i++) {
+      const j = await api('/api/erp/docs/convert', { method: 'POST', body: JSON.stringify(body) });
+      if (j && j.ok) {
+        const st = j.source_order_state || (j.doc && j.doc.source_order_state) || '';
+        toast('已生成 ' + (j.doc && j.doc.doc_no) + (st ? (' · 原订单→' + st) : ' 并过账'));
+        return j.doc;
+      }
+      const kind = j && j.need_confirm;
+      if (!kind) throw new Error((j && j.error) || '转换失败');
+      if (!confirm((j && j.error) || '确认继续？')) throw new Error('已取消转单');
+      if (kind === 'over_recv') body.force_over_recv = true;
+      else if (kind === 'credit_limit') body.force_credit_limit = true;
+      else body['force_' + kind] = true;
+    }
+    throw new Error('转单确认次数过多');
   }
 
   /** 转单前确认：可选「全部剩余」或按行填写本次数量（部分调用） */
@@ -7844,8 +9162,9 @@
     const lines = (d.lines || []).map((ln) => {
       const key = String(ln.sku || ln.product_name || '').trim();
       const qty = Number(ln.qty || 0);
-      return { key, sku: ln.sku || '', name: ln.product_name || ln.name || '', qty };
-    }).filter((x) => x.key && x.qty > 0);
+      const remain = ln.remain_qty != null ? Number(ln.remain_qty) : qty;
+      return { key, sku: ln.sku || '', name: ln.product_name || ln.name || '', qty, remain: Math.max(0, remain) };
+    }).filter((x) => x.key && x.remain > 0);
     if (!lines.length) {
       toast('订单没有可转明细', 'err');
       return null;
@@ -7862,8 +9181,8 @@
         || `${d.doc_no || '当前订单'} · 剩余可转 ${d.convert_remaining_qty != null ? d.convert_remaining_qty : '以系统校验为准'}`;
       body.innerHTML = lines.map((l) => `
         <tr>
-          <td>${esc(l.sku || '—')}</td><td>${esc(l.name || '—')}</td><td>${l.qty}</td>
-          <td><input type="number" class="convert-line-qty" data-key="${esc(l.key)}" min="0" step="0.01" value="${l.qty}" disabled/></td>
+          <td>${esc(l.sku || '—')}</td><td>${esc(l.name || '—')}</td><td>${l.remain}${l.remain !== l.qty ? ' /订' + l.qty : ''}</td>
+          <td><input type="number" class="convert-line-qty" data-key="${esc(l.key)}" min="0" step="0.01" value="${l.remain}" disabled/></td>
         </tr>`).join('');
       const syncMode = () => {
         const partial = (radios.find((r) => r.checked) || {}).value === 'partial';
@@ -8272,6 +9591,7 @@
       }
     }
     if (btn) btn.classList.toggle('has-msg', total > 0);
+    syncMobileMsgBadge();
   }
 
   function updateTodayFlash(t) {
@@ -8412,7 +9732,7 @@
       const unit = String(ln.unit || '').trim();
       const wh = String(ln.warehouse || d.warehouse || '').trim();
       return `<section class="label-sheet">
-        <div class="lb-brand">泽众智管 · 货品标签</div>
+        <div class="lb-brand">${appBrand()} · 货品标签</div>
         <div class="lb-sku">${escAttr(sku)}</div>
         <div class="lb-name">${escAttr(name)}</div>
         <table>
@@ -8579,7 +9899,7 @@
         const lineTxt = lines.map((ln) => `${ln.sku || ''} ${ln.name || ln.product_name || ''} ×${ln.qty || 0}`).join('<br/>')
           || '（无明细）';
         sheets.push(`<section class="waybill-sheet">
-          <div class="wb-brand">泽众智管 · 物流面单</div>
+          <div class="wb-brand">${appBrand()} · 物流面单</div>
           <h2>${escAttr(logistics)}</h2>
           <div class="wb-no">${waybill ? escAttr(waybill) : '<span class="miss">未填物流单号</span>'}</div>
           <table>
@@ -8688,10 +10008,12 @@
   }
 
   async function refreshHome() {
+    msSkeleton(true, $('panelHome'));
+    try {
     const q = 'period=' + encodeURIComponent(period)
       + '&recent_period=' + encodeURIComponent(docsPeriod);
     const j = await api('/api/erp/overview?' + q);
-    if (!j.ok) return;
+    if (!j.ok) { return; }
     setCompanyLabel(j.company || '公司应用');
     const k = j.kpi || {};
     const mask = hideKpiData ? '******' : null;
@@ -8764,6 +10086,11 @@
       }
     } catch (_) { /* ignore */ }
     loadLowStockBanner().catch(() => {});
+    renderMobileHomeCockpit(j);
+    refreshEssenceLoop().catch(() => {});
+    } finally {
+      msSkeleton(false);
+    }
   }
 
   async function refreshRecentOnly() {
@@ -9472,6 +10799,7 @@
       }
       if (kpiEl) kpiEl.innerHTML = smartKpiHtml([{label:'实时库存金额',value:'0元'},{label:'可用库存数量',value:'0个'},{label:'库存不足商品数',value:0},{label:'库存积压商品数',value:0}]);
       tb.innerHTML = `<tr><td colspan="9"><div class="empty">${onlyNeg ? '暂无负库存' : '暂无匹配库存'}</div></td></tr>`;
+      renderMobileStockCards([]);
       return;
     }
     const byWh = {};
@@ -9543,6 +10871,7 @@
         <td></td>
         <td></td></tr>`;
     }
+    renderMobileStockCards(rows);
   }
 
   /** 渲染库存查询左侧商品分类树 */
@@ -10008,6 +11337,15 @@
     const contact = prompt('联系人', (existing && existing.contact) || '') || '';
     const phone = prompt('电话', (existing && existing.phone) || '') || '';
     const note = prompt('备注', (existing && (existing.note || existing.remark)) || '') || '';
+    const limitDef = existing && (existing.credit_limit != null ? existing.credit_limit : existing.ar_limit);
+    const limitRaw = prompt(
+      (kind === 'customer' ? '应收额度（元，0=不限制）' : '应付额度（元，0=不限制）'),
+      (limitDef != null && limitDef !== '') ? String(limitDef) : '0'
+    );
+    if (limitRaw === null) return;
+    const ctrlDef = (existing && (existing.credit_control || existing.ar_control)) || '不控制';
+    const ctrlRaw = prompt('额度控制：不控制 / 提示 / 严格控制', ctrlDef);
+    if (ctrlRaw === null) return;
     const j = await api('/api/erp/partners', {
       method: 'POST',
       body: JSON.stringify({
@@ -10017,6 +11355,8 @@
         contact,
         phone,
         note,
+        credit_limit: Number(limitRaw || 0),
+        credit_control: (ctrlRaw || '不控制').trim(),
       }),
     });
     if (!j.ok) { alert(j.error || '保存失败'); return; }
@@ -11011,9 +12351,13 @@
         else if (docsSort.dir === 'desc') docsSort = { key: '', type: '', dir: '' };
         else docsSort = { key, type, dir: 'asc' };
         saveDocsSortPreference();
-        applyDocsSort();
         docsPage = 1;
-        renderDocsPage();
+        if (docsServerPaged) {
+          loadDocs().catch((e) => toast(e.message || '排序失败', 'err'));
+        } else {
+          applyDocsSort();
+          renderDocsPage();
+        }
         updateDocsSortHeaders();
       };
     });
@@ -11021,24 +12365,31 @@
   }
 
   function renderDocsPage() {
-    const total = docsRowsCache.length;
+    const total = docsServerPaged ? docsServerTotal : docsRowsCache.length;
     const pages = Math.max(1, Math.ceil(total / docsPageSize));
     docsPage = Math.max(1, Math.min(docsPage, pages));
-    const start = (docsPage - 1) * docsPageSize;
-    const pageRows = docsRowsCache.slice(start, start + docsPageSize);
+    const start = docsServerPaged ? (docsPage - 1) * docsPageSize : (docsPage - 1) * docsPageSize;
+    const pageRows = docsServerPaged
+      ? docsRowsCache
+      : docsRowsCache.slice(start, start + docsPageSize);
     fmtDocsRows(pageRows, $('docsTable').querySelector('tbody'), { fullOps: true, docType: docsType, offset: start });
     [...$('docsTable').querySelectorAll('tbody tr')].forEach((tr, i) => {
       if (pageRows[i]) tr.dataset.docId = pageRows[i].id;
     });
-    const qty = docsRowsCache.reduce((sum, r) => sum + Number(r.total_qty || 0), 0);
-    const amt = docsRowsCache.reduce((sum, r) => sum + Number(r.total_amt || 0), 0);
+    const qty = docsServerPaged ? docsServerSumQty : docsRowsCache.reduce((sum, r) => sum + Number(r.total_qty || 0), 0);
+    const amt = docsServerPaged ? docsServerSumAmt : docsRowsCache.reduce((sum, r) => sum + Number(r.total_amt || 0), 0);
     const foot = $('docsTableFoot');
     if (foot) {
       let footHtml = `<tr class="docs-total-row"><td></td><td colspan="6">合计（当前筛选 ${total} 张）</td><td>${qty.toLocaleString('zh-CN')}</td><td>${money(amt)}</td><td colspan="2"></td></tr>`;
       if (docsType === 'inbound') {
         footHtml = `<tr class="docs-total-row"><td></td><td colspan="8">合计（当前筛选 ${total} 张）</td><td class="num">${qty.toLocaleString('zh-CN')}</td><td class="num">${money(amt)}</td><td colspan="3"></td></tr>`;
       } else if (docsType === 'outbound') {
-        footHtml = `<tr class="docs-total-row"><td></td><td colspan="7">合计（当前筛选 ${total} 张）</td><td class="num">${qty.toLocaleString('zh-CN')}</td><td class="num">${money(amt)}</td><td class="num">${money(docsRowsCache.reduce((s, r) => s + Number(r.cost_total || 0), 0))}</td><td class="num">${money(docsRowsCache.reduce((s, r) => s + Number(r.fee_total || 0), 0))}</td><td class="num">${money(amt)}</td><td></td><td class="num">${money(docsRowsCache.reduce((s, r) => s + Number(r.paid_amt != null ? r.paid_amt : (r.deposit_amt || 0)), 0))}</td><td></td><td class="num">${money(docsRowsCache.reduce((s, r) => s + Number(r.discount_amt != null ? r.discount_amt : (r.preferential_amt || 0)), 0))}</td><td class="num">${money(docsRowsCache.reduce((s, r) => s + Number(r.profit_amt != null ? r.profit_amt : (Number(r.total_amt || 0) - Number(r.cost_total || 0) - Number(r.fee_total || 0))), 0))}</td><td colspan="7"></td></tr>`;
+        const costS = docsServerPaged ? 0 : docsRowsCache.reduce((s, r) => s + Number(r.cost_total || 0), 0);
+        const feeS = docsServerPaged ? 0 : docsRowsCache.reduce((s, r) => s + Number(r.fee_total || 0), 0);
+        const paidS = docsServerPaged ? 0 : docsRowsCache.reduce((s, r) => s + Number(r.paid_amt != null ? r.paid_amt : (r.deposit_amt || 0)), 0);
+        const discS = docsServerPaged ? 0 : docsRowsCache.reduce((s, r) => s + Number(r.discount_amt != null ? r.discount_amt : (r.preferential_amt || 0)), 0);
+        const profitS = docsServerPaged ? 0 : docsRowsCache.reduce((s, r) => s + Number(r.profit_amt != null ? r.profit_amt : (Number(r.total_amt || 0) - Number(r.cost_total || 0) - Number(r.fee_total || 0))), 0);
+        footHtml = `<tr class="docs-total-row"><td></td><td colspan="7">合计（当前筛选 ${total} 张）</td><td class="num">${qty.toLocaleString('zh-CN')}</td><td class="num">${money(amt)}</td><td class="num">${money(costS)}</td><td class="num">${money(feeS)}</td><td class="num">${money(amt)}</td><td></td><td class="num">${money(paidS)}</td><td></td><td class="num">${money(discS)}</td><td class="num">${money(profitS)}</td><td colspan="7"></td></tr>`;
       } else if (docsType === 'sales_return') {
         footHtml = `<tr class="docs-total-row"><td></td><td colspan="7">合计（当前筛选 ${total} 张）</td><td class="num">${qty.toLocaleString('zh-CN')}</td><td class="num">${money(amt)}</td><td colspan="4"></td></tr>`;
       } else if (docsType === 'purchase_return') {
@@ -11047,16 +12398,18 @@
         footHtml = `<tr class="docs-total-row"><td></td><td colspan="8">合计（当前筛选 ${total} 张）</td><td class="num">${qty.toLocaleString('zh-CN')}</td><td class="num">${money(amt)}</td><td></td></tr>`;
       } else if (docsType === 'so') {
         footHtml = `<tr class="docs-total-row"><td></td><td colspan="5">合计（当前筛选 ${total} 张）</td><td class="num">${money(amt)}</td><td></td><td></td><td class="num">${qty.toLocaleString('zh-CN')}</td><td colspan="3"></td></tr>`;
+      } else if (!docsType && isHistoryDocsList()) {
+        footHtml = `<tr class="docs-total-row"><td></td><td colspan="8">合计（当前筛选 ${total} 张）</td><td class="num">${qty.toLocaleString('zh-CN')}</td><td class="num">${money(amt)}</td><td colspan="5"></td></tr>`;
       } else if (docsType === 'receipt') {
-        const discSum = docsRowsCache.reduce((s, r) => s + Number(r.discount_amt != null ? r.discount_amt : (r.preferential_amt != null ? r.preferential_amt : (r.fee_total || 0))), 0);
+        const discSum = docsServerPaged ? 0 : docsRowsCache.reduce((s, r) => s + Number(r.discount_amt != null ? r.discount_amt : (r.preferential_amt != null ? r.preferential_amt : (r.fee_total || 0))), 0);
         footHtml = `<tr class="docs-total-row"><td></td><td colspan="10">合计（当前筛选 ${total} 张）</td><td class="num">${money(amt)}</td><td class="num">${money(amt)}</td><td></td><td></td><td class="num">${money(discSum)}</td><td></td><td class="num">${money(amt)}</td><td colspan="3"></td></tr>`;
       } else if (docsType === 'payment') {
-        const discSum = docsRowsCache.reduce((s, r) => s + Number(r.discount_amt != null ? r.discount_amt : (r.preferential_amt != null ? r.preferential_amt : (r.fee_total || 0))), 0);
+        const discSum = docsServerPaged ? 0 : docsRowsCache.reduce((s, r) => s + Number(r.discount_amt != null ? r.discount_amt : (r.preferential_amt != null ? r.preferential_amt : (r.fee_total || 0))), 0);
         footHtml = `<tr class="docs-total-row"><td></td><td colspan="4">合计（当前筛选 ${total} 张）</td><td class="num">${money(amt)}</td><td colspan="6"></td><td class="num">${money(amt)}</td><td class="num">${money(amt)}</td><td></td><td></td><td class="num">${money(discSum)}</td><td colspan="3"></td></tr>`;
       } else if (docsType === 'pre_receipt' || docsType === 'pre_payment' || docsType === 'writeoff') {
         footHtml = `<tr class="docs-total-row"><td></td><td colspan="4">合计（当前筛选 ${total} 张）</td><td class="num">${money(amt)}</td><td colspan="6"></td></tr>`;
       } else if (docsType === 'other_in' || docsType === 'other_out') {
-        const costSum = docsRowsCache.reduce((s, r) => s + Number(r.cost_total != null ? r.cost_total : r.total_amt || 0), 0);
+        const costSum = docsServerPaged ? amt : docsRowsCache.reduce((s, r) => s + Number(r.cost_total != null ? r.cost_total : r.total_amt || 0), 0);
         footHtml = `<tr class="docs-total-row"><td></td><td colspan="7">合计（当前筛选 ${total} 张）</td><td class="num">${qty.toLocaleString('zh-CN')}</td><td class="num">${money(costSum)}</td><td colspan="3"></td></tr>`;
       } else if (docsType === 'stock_transfer') {
         footHtml = `<tr class="docs-total-row"><td></td><td colspan="8">合计（当前筛选 ${total} 张）</td><td class="num">${qty.toLocaleString('zh-CN')}</td><td class="num">${money(amt)}</td><td colspan="2"></td></tr>`;
@@ -11101,10 +12454,13 @@
     applyDocsColumnVisibility(readDocsPreference('hidden-cols', []));
     wireDocsRowInteractions();
     updateDocsSortHeaders();
+    renderMobileDocsCards(pageRows);
   }
 
   async function loadDocs() {
     docsSelectedIds.clear();
+    msSkeleton(true, $('panelDocs'));
+    try {
     try { updateDocsFilterSummary(); } catch (_) { /* ignore */ }
     $('docsTitle').textContent = docsLabel;
     const panelDocsEl = $('panelDocs');
@@ -11198,9 +12554,19 @@
     const orderLike = isOrderDocsList();
     const advLike = isAdvDocsList();
     const adv = advLike ? readDocsAdvFilters() : null;
-    // 三态排序必须覆盖完整历史，而非只排当前页/前 2000 张。
-    // 当前账套单类规模约 1.4 万，前端只渲染当前 20/50/100 行。
-    let url = '/api/erp/docs?limit=50000';
+    // 多状态高级筛选暂走全量；其余对齐管家婆服务端分页（经营历程 3 万+ 条不卡）
+    const multiStatus = !!(adv && adv.statuses && adv.statuses.length > 1);
+    docsServerPaged = !multiStatus;
+    docsSort = readDocsSortPreference();
+    let url;
+    if (docsServerPaged) {
+      url = `/api/erp/docs?page=${docsPage || 1}&page_size=${docsPageSize || 50}`;
+      if (docsSort.key && docsSort.dir) {
+        url += '&sort=' + encodeURIComponent(docsSort.key) + '&sort_dir=' + encodeURIComponent(docsSort.dir);
+      }
+    } else {
+      url = '/api/erp/docs?limit=50000';
+    }
     if (docsType) url += '&type=' + encodeURIComponent(docsType);
     // 订单/进销正式单：高级查询多状态在前端筛；其它单据仍用顶栏芯片
     if (!advLike && docsStatus) url += '&status=' + encodeURIComponent(docsStatus);
@@ -11226,7 +12592,7 @@
       partnerBalByName = {};
       (balJ.rows || []).forEach((b) => { partnerBalByName[String(b.name || '')] = b; });
     }
-    if (docsTag && q) {
+    if (!docsServerPaged && docsTag && q) {
       const ql = q.toLowerCase();
       rows = rows.filter((r) =>
         String(r.doc_no || '').toLowerCase().includes(ql)
@@ -11235,11 +12601,20 @@
         || String(r.warehouse || '').toLowerCase().includes(ql)
       );
     }
-    if (adv) rows = filterDocsByAdv(rows, adv);
+    if (!docsServerPaged && adv) rows = filterDocsByAdv(rows, adv);
     docsRowsOriginal = rows.map((r, i) => ({ ...r, __docsSeq: i }));
-    docsSort = readDocsSortPreference();
-    applyDocsSort();
-    docsPage = 1;
+    if (docsServerPaged) {
+      docsRowsCache = docsRowsOriginal.slice();
+      docsServerTotal = Number(j.total != null ? j.total : rows.length);
+      docsServerSumQty = Number(j.sum_qty || 0);
+      docsServerSumAmt = Number(j.sum_amt || 0);
+    } else {
+      applyDocsSort();
+      docsServerTotal = docsRowsCache.length;
+      docsServerSumQty = docsRowsCache.reduce((s, r) => s + Number(r.total_qty || 0), 0);
+      docsServerSumAmt = docsRowsCache.reduce((s, r) => s + Number(r.total_amt || 0), 0);
+      docsPage = 1;
+    }
     renderDocsPage();
     const cv = $('btnDocsConvert');
     const cvs = $('btnDocsConvertSettings');
@@ -11255,6 +12630,9 @@
     if ($('btnDocsLogistics')) $('btnDocsLogistics').style.display = docsType === 'outbound' ? '' : 'none';
     if ($('btnDocsSalesAnalysis')) $('btnDocsSalesAnalysis').style.display = ['so','outbound','sales_return'].includes(docsType) ? '' : 'none';
     if ($('btnDocsPurchaseAnalysis')) $('btnDocsPurchaseAnalysis').style.display = ['po','inbound','purchase_return'].includes(docsType) ? '' : 'none';
+    } finally {
+      msSkeleton(false);
+    }
   }
 
   let dnProductCache = [];
@@ -11505,9 +12883,10 @@
       // 管家婆亮点：开单带出该客户/供应商「最近成交价」
       const tradeSide = ['po', 'inbound', 'purchase_return'].includes(dtype) ? 'buy' : 'sell';
       if (['so', 'outbound', 'sales_return', 'po', 'inbound', 'purchase_return'].includes(dtype) && hit.sku) {
-        applyLastTradePrice(tr, hit, tradeSide).catch(() => {});
+        applyLastTradePrice(tr, hit, tradeSide).then(() => refreshDnLinesTotal()).catch(() => {});
       }
       refreshDnLineStock(tr).catch(() => {});
+      refreshDnLinesTotal();
     };
     if (unitEl && !unitEl._wiredScale) {
       unitEl._wiredScale = true;
@@ -11651,13 +13030,14 @@
     if (disc > 1 && disc <= 100) disc = disc / 100;
     const price0 = r.price != null ? Number(r.price) : 0;
     const dprice0 = r.discount_price != null ? Number(r.discount_price) : (price0 * disc);
+    const amt0 = r.amount != null ? Number(r.amount) : (Number(r.qty != null ? r.qty : 1) * dprice0);
     const discCols = cashish || dtype === 'stock_check'
       ? ''
       : `<td><input class="dn-disc" type="number" step="0.01" min="0" max="100" value="${disc}" title="折扣系数：1=无折，0.95=95折；也可填95" style="width:64px"/></td>
-      <td class="num dn-dprice" style="min-width:72px;color:#334155">${money(dprice0)}</td>`;
+      <td class="num"><input class="dn-dprice" type="number" step="0.01" min="0" value="${Number.isFinite(dprice0) ? dprice0 : 0}" title="折后单价（写入客户合同；改这里会反算折扣与金额）"/></td>`;
     tr.innerHTML = `
-      <td><input class="dn-sku" list="dnSkuList" value="${r.sku || ''}" placeholder="${cashish ? '科目/摘要' : '点选或输入货号'}" style="width:100%" autocomplete="off"/></td>
-      <td><input class="dn-name" list="dnNameList" value="${r.name || r.product_name || ''}" placeholder="${cashish ? '说明' : '点选或输入品名'}" style="width:100%" autocomplete="off"/></td>
+      <td class="dn-col-sku"><input class="dn-sku" list="dnSkuList" value="${r.sku || ''}" placeholder="${cashish ? '科目/摘要' : '点选或输入货号'}" autocomplete="off"/></td>
+      <td class="dn-col-name"><input class="dn-name" list="dnNameList" value="${r.name || r.product_name || ''}" placeholder="${cashish ? '说明' : '点选或输入品名'}" autocomplete="off"/></td>
       ${whCol}
       ${unitCol}
       ${bookCol}
@@ -11665,7 +13045,7 @@
       <td><input class="dn-qty" type="number" step="0.01" value="${r.qty != null ? r.qty : 1}" style="width:80px"/></td>
       <td><input class="dn-price" type="number" step="0.01" value="${price0}" style="width:90px"/></td>
       ${discCols}
-      <td class="num dn-amt" style="min-width:72px;color:#334155">¥0.00</td>
+      <td class="num"><input class="dn-amt" type="number" step="0.01" min="0" value="${Number.isFinite(amt0) ? Math.round(amt0 * 100) / 100 : 0}" title="金额（写入客户合同；改这里会反算折后单价）"/></td>
       <td style="text-align:center"><input class="dn-gift" type="checkbox" title="赠品：计数量不计金额" ${r.is_gift ? 'checked' : ''}/></td>
       <td><input class="dn-note" value="${(r.note || '').replace(/"/g, '&quot;')}" placeholder="商品备注" style="width:100%;min-width:90px" autocomplete="off"/></td>
       <td style="white-space:nowrap">
@@ -11690,12 +13070,16 @@
       copyBtn.onclick = () => {
         let d = Number((tr.querySelector('.dn-disc') || {}).value || 1);
         if (d > 1 && d <= 100) d = d / 100;
+        const dpCopy = Number((tr.querySelector('.dn-dprice') || {}).value);
+        const amCopy = Number((tr.querySelector('.dn-amt') || {}).value);
         dnAddLine({
           sku: (tr.querySelector('.dn-sku') || {}).value || '',
           name: (tr.querySelector('.dn-name') || {}).value || '',
           qty: Number((tr.querySelector('.dn-qty') || {}).value || 1),
           price: Number((tr.querySelector('.dn-price') || {}).value || 0),
           discount: d,
+          discount_price: Number.isFinite(dpCopy) ? dpCopy : undefined,
+          amount: Number.isFinite(amCopy) ? amCopy : undefined,
           unit: (tr.querySelector('.dn-unit') || {}).value || '',
           book_qty: Number((tr.querySelector('.dn-book') || {}).value || 0),
           warehouse: (tr.querySelector('.dn-wh') || {}).value || ($('dnWh') || {}).value || '默认仓',
@@ -11709,8 +13093,18 @@
     if (giftEl) giftEl.addEventListener('change', () => refreshDnLinesTotal());
     const discEl = tr.querySelector('.dn-disc');
     if (discEl) {
-      discEl.addEventListener('input', () => refreshDnLinesTotal());
-      discEl.addEventListener('change', () => refreshDnLinesTotal());
+      discEl.addEventListener('input', () => refreshDnLinesTotal(null, 'disc'));
+      discEl.addEventListener('change', () => refreshDnLinesTotal(null, 'disc'));
+    }
+    const dpriceEl = tr.querySelector('.dn-dprice');
+    if (dpriceEl) {
+      dpriceEl.addEventListener('input', () => refreshDnLinesTotal(tr, 'dprice'));
+      dpriceEl.addEventListener('change', () => refreshDnLinesTotal(tr, 'dprice'));
+    }
+    const amtInputEl = tr.querySelector('.dn-amt');
+    if (amtInputEl) {
+      amtInputEl.addEventListener('input', () => refreshDnLinesTotal(tr, 'amt'));
+      amtInputEl.addEventListener('change', () => refreshDnLinesTotal(tr, 'amt'));
     }
     if (!cashish) {
       wireDnLineInputs(tr);
@@ -11956,14 +13350,17 @@
       if (j.phone && $('dnReceiverPhone') && !($('dnReceiverPhone').value || '').trim()) {
         $('dnReceiverPhone').value = j.phone;
       }
-      // CRM-001 软提示：有欠款就醒目提示（额度字段库内尚薄，先按余额分级）
+      // CRM-001：有欠款就醒目提示；有额度则显示占用
       const bal = Number(j.balance || 0);
       const hint = $('dnBalanceHint');
-      if (hint && bal > 0.005) {
-        const level = bal >= 500000 ? '高风险欠款' : (bal >= 100000 ? '欠款偏高' : '有未结清');
+      if (hint && (bal > 0.005 || Number(j.credit_limit || 0) > 0)) {
+        const limit = Number(j.credit_limit || 0);
+        const ctrl = j.credit_control || '不控制';
+        const level = bal >= 500000 ? '高风险欠款' : (bal >= 100000 ? '欠款偏高' : (bal > 0.005 ? '有未结清' : '无欠款'));
+        const limTxt = limit > 0 ? ` · 额度 ${money(limit)}（${ctrl}）` : '';
         hint.style.display = '';
-        hint.style.color = bal >= 100000 ? '#b45309' : '#0f766e';
-        hint.innerHTML = `${kind === 'supplier' ? '累计应付' : '累计应收'} <strong>${money(bal)}</strong> · ${level} · 开单请留意`;
+        hint.style.color = (ctrl === '严格控制' && bal >= limit && limit > 0) || bal >= 100000 ? '#b45309' : '#0f766e';
+        hint.innerHTML = `${kind === 'supplier' ? '累计应付' : '累计应收'} <strong>${money(bal)}</strong> · ${level}${limTxt}`;
       }
     } catch (_) { /* ignore */ }
     refreshDnBalanceHint().catch(() => {});
@@ -12008,7 +13405,8 @@
     }
   }
 
-  function refreshDnLinesTotal() {
+  /** 对齐管家婆：折后单价/金额可改；source=dprice|amt 时反算，其余由单价×折扣推算。 */
+  function refreshDnLinesTotal(focusTr, source) {
     const tb = $('dnLines') && $('dnLines').querySelector('tbody');
     if (!tb) return;
     let qty = 0;
@@ -12016,22 +13414,55 @@
     tb.querySelectorAll('tr').forEach((tr) => {
       const q = Number((tr.querySelector('.dn-qty') || {}).value || 0);
       const p = Number((tr.querySelector('.dn-price') || {}).value || 0);
-      let disc = Number((tr.querySelector('.dn-disc') || {}).value);
+      const discEl = tr.querySelector('.dn-disc');
+      const dpEl = tr.querySelector('.dn-dprice');
+      const amtEl = tr.querySelector('.dn-amt');
+      let disc = Number((discEl || {}).value);
       if (!(disc >= 0)) disc = 1;
       if (disc > 1 && disc <= 100) disc = disc / 100;
-      const dprice = Math.round(p * disc * 100) / 100;
       const gift = !!(tr.querySelector('.dn-gift') && tr.querySelector('.dn-gift').checked);
-      const lineAmt = gift ? 0 : ((q > 0 ? q : 0) * dprice);
-      const dpEl = tr.querySelector('.dn-dprice');
-      if (dpEl) dpEl.textContent = money(dprice);
-      const amtEl = tr.querySelector('.dn-amt');
-      if (amtEl) amtEl.textContent = gift ? '赠品' : money(lineAmt);
+      let dprice;
+      let lineAmt;
+      const editHere = focusTr === tr;
+      if (editHere && source === 'dprice' && dpEl) {
+        dprice = Math.round(Number(dpEl.value || 0) * 100) / 100;
+        if (p > 0) {
+          disc = Math.round((dprice / p) * 10000) / 10000;
+          if (discEl) discEl.value = String(disc);
+        }
+        lineAmt = gift ? 0 : Math.round((q > 0 ? q : 0) * dprice * 100) / 100;
+        if (amtEl) {
+          if (gift) { amtEl.value = '0'; amtEl.disabled = true; }
+          else { amtEl.disabled = false; amtEl.value = String(lineAmt); }
+        }
+      } else if (editHere && source === 'amt' && amtEl) {
+        lineAmt = gift ? 0 : Math.round(Number(amtEl.value || 0) * 100) / 100;
+        dprice = (q > 0 && !gift) ? Math.round((lineAmt / q) * 100) / 100 : 0;
+        if (dpEl) dpEl.value = String(dprice);
+        if (p > 0 && !gift) {
+          disc = Math.round((dprice / p) * 10000) / 10000;
+          if (discEl) discEl.value = String(disc);
+        }
+        if (gift) { amtEl.value = '0'; amtEl.disabled = true; }
+        else amtEl.disabled = false;
+      } else {
+        dprice = Math.round(p * disc * 100) / 100;
+        lineAmt = gift ? 0 : Math.round((q > 0 ? q : 0) * dprice * 100) / 100;
+        if (dpEl && dpEl.tagName === 'INPUT') dpEl.value = String(dprice);
+        else if (dpEl) dpEl.textContent = money(dprice);
+        if (amtEl && amtEl.tagName === 'INPUT') {
+          amtEl.disabled = !!gift;
+          amtEl.value = String(lineAmt);
+        } else if (amtEl) {
+          amtEl.textContent = gift ? '赠品' : money(lineAmt);
+        }
+      }
       if (q > 0) { qty += q; amt += lineAmt; }
     });
-    const disc = Math.max(0, Number(($('dnDiscount') && $('dnDiscount').value) || 0));
+    const discHdr = Math.max(0, Number(($('dnDiscount') && $('dnDiscount').value) || 0));
     const fee = Math.max(0, Number(($('dnFeeTotal') && $('dnFeeTotal').value) || 0));
     const paid = Math.max(0, Number(($('dnPaidAmt') && $('dnPaidAmt').value) || 0));
-    const net = Math.max(0, amt - disc);
+    const net = Math.max(0, amt - discHdr);
     const due = Math.max(0, net + fee - paid);
     if ($('dnTotQty')) $('dnTotQty').textContent = qty.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
     if ($('dnTotAmt')) $('dnTotAmt').textContent = money(amt);
@@ -12143,7 +13574,10 @@
         let discount = Number((tr.querySelector('.dn-disc') || {}).value);
         if (!(discount >= 0)) discount = 1;
         if (discount > 1 && discount <= 100) discount = discount / 100;
-        const discount_price = Math.round(price * discount * 100) / 100;
+        const dpInput = tr.querySelector('.dn-dprice');
+        let discount_price = dpInput && dpInput.tagName === 'INPUT'
+          ? Math.round(Number(dpInput.value || 0) * 100) / 100
+          : Math.round(price * discount * 100) / 100;
         const unitEl = tr.querySelector('.dn-unit');
         const unit = unitEl ? (unitEl.value || 'PCS') : 'PCS';
         const bookEl = tr.querySelector('.dn-book');
@@ -12154,7 +13588,16 @@
         const lineNote = noteEl ? (noteEl.value || '').trim() : '';
         const giftEl = tr.querySelector('.dn-gift');
         const is_gift = !!(giftEl && giftEl.checked) ? 1 : 0;
-        const amount = is_gift ? 0 : (qty > 0 ? qty * discount_price : 0);
+        const amtInput = tr.querySelector('.dn-amt');
+        let amount = is_gift ? 0 : (
+          amtInput && amtInput.tagName === 'INPUT'
+            ? Math.round(Number(amtInput.value || 0) * 100) / 100
+            : (qty > 0 ? qty * discount_price : 0)
+        );
+        if (!is_gift && qty > 0 && amtInput && amtInput.tagName === 'INPUT') {
+          // 以界面金额为准，反推折后单价，保证合同数字一致
+          discount_price = Math.round((amount / qty) * 100) / 100;
+        }
         if (!name || qty <= 0) return;
         lines.push({ sku: sku || name, product_name: name, qty, price, discount, discount_price, amount, unit, book_qty, warehouse: lineWh, note: lineNote, is_gift });
       });
@@ -12339,6 +13782,436 @@
     });
   }
 
+  async function renderSmartQuote(body, title, nav) {
+    const HIST_KEY = 'zezong_smart_quote_hist_v1';
+    const WARN_KEY = 'zezong_smart_quote_warn_v1';
+    let hist = [];
+    try { hist = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); if (!Array.isArray(hist)) hist = []; } catch (_) { hist = []; }
+    const state = {
+      rows: [], selected: null,
+      warnPct: Number(localStorage.getItem(WARN_KEY) || 15) || 15,
+      company: '', loading: false, cart: [],
+    };
+
+    const moneyTxt = (v) => (v == null || v === '' || Number.isNaN(Number(v)) ? '—' : money(v));
+    const pushHist = (q) => {
+      const s = String(q || '').trim();
+      if (!s) return;
+      hist = [s, ...hist.filter((x) => x !== s)].slice(0, 8);
+      try { localStorage.setItem(HIST_KEY, JSON.stringify(hist)); } catch (_) {}
+    };
+    const copyText = async (txt) => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(txt);
+        else {
+          const ta = document.createElement('textarea');
+          ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+        }
+        toast('已复制');
+      } catch (e) { toast('复制失败', 'err'); }
+    };
+
+    const paint = () => {
+      const sel = state.selected;
+      const warn = sel && sel.margin_warn;
+      const flags = (sel && sel.risk_flags) || [];
+      body.innerHTML = `<div class="smart-page">
+        <div class="smart-hd"><div><h3>${escAttr(title || '智能报价')}</h3>
+          <p class="smart-sub">${escAttr(nav.blurb || '搜货号 → 库存·进价·客户最近售价·毛利/加价 · 报价图/文案发微信')}</p></div>
+          <button type="button" class="btn-ghost" id="sqSlow" style="min-height:40px">滞销驾驶舱</button></div>
+        <div class="card" style="margin-top:8px">
+          <div class="toolbar" style="gap:8px;flex-wrap:wrap;align-items:center">
+            <input id="sqQ" type="search" list="sqHistList" autocomplete="off" placeholder="货号/品名/条码；多货号用逗号" style="flex:1;min-width:160px;min-height:44px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px" />
+            <datalist id="sqHistList">${hist.map((h) => `<option value="${escAttr(h)}"></option>`).join('')}</datalist>
+            <input id="sqPartner" type="text" placeholder="客户名(可选)" style="width:120px;min-height:44px;padding:8px;border:1px solid #cbd5e1;border-radius:8px" title="带入该客户最近成交价" />
+            <input id="sqSell" type="number" step="0.01" inputmode="decimal" placeholder="想卖价" style="width:100px;min-height:44px;padding:8px;border:1px solid #cbd5e1;border-radius:8px" />
+            <input id="sqQty" type="number" step="1" inputmode="numeric" placeholder="数量" style="width:80px;min-height:44px;padding:8px;border:1px solid #cbd5e1;border-radius:8px" />
+            <input id="sqWarn" type="number" step="0.5" value="${state.warnPct}" style="width:68px;min-height:44px;padding:8px;border:1px solid #cbd5e1;border-radius:8px" title="毛利警戒%" />
+            <button type="button" class="btn-red" id="sqGo" style="min-height:44px;min-width:72px">${state.loading ? '…' : '查询'}</button>
+          </div>
+          <p style="margin:8px 0 0;font-size:12px;color:#64748b">警戒 ${state.warnPct}% · 显示毛利率与加价率 · 零库存/超卖会黄标 · 最近搜索可下拉</p>
+        </div>
+        <div class="card" style="margin-top:10px">
+          <h4 style="margin:0 0 8px">匹配商品 ${state.rows.length ? '(' + state.rows.length + ')' : ''}</h4>
+          <div class="table-wrap"><table class="gjp"><thead><tr>
+            <th>货号</th><th>品名</th><th>规格</th><th>可用</th><th>进价</th><th>最近售</th><th>建议零售</th><th></th>
+          </tr></thead><tbody>${
+            state.loading ? '<tr><td colspan="8" class="empty">查询中…</td></tr>'
+            : (state.rows || []).length
+              ? state.rows.map((r) => `<tr class="${sel && sel.product_id === r.product_id ? 'on' : ''}" data-pid="${r.product_id}">
+                  <td>${escAttr(r.sku)}</td>
+                  <td>${escAttr(r.name)}${(r.risk_flags || []).length ? ' <span style="color:#b45309;font-size:11px">' + escAttr((r.risk_flags || []).join('/')) + '</span>' : ''}</td>
+                  <td>${escAttr(r.spec || r.model || '—')}</td>
+                  <td>${r.available_qty}</td>
+                  <td>${moneyTxt(r.last_buy_price)}</td>
+                  <td>${moneyTxt(r.last_sell_price)}</td>
+                  <td>${moneyTxt(r.suggest_retail_price)}</td>
+                  <td><button type="button" class="link-red sq-pick" data-pid="${r.product_id}">选</button></td>
+                </tr>`).join('')
+              : '<tr><td colspan="8" class="empty">输入关键词查询（或点最近搜索）</td></tr>'
+          }</tbody></table></div>
+          ${hist.length ? `<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">${hist.map((h) =>
+            `<button type="button" class="btn-ghost sq-hist" data-q="${escAttr(h)}" style="min-height:36px;font-size:12px">${escAttr(h)}</button>`
+          ).join('')}</div>` : ''}
+        </div>
+        ${sel ? `<div class="card" style="margin-top:10px;border:${warn ? '1px solid #fecaca' : '1px solid #e2e8f0'};background:${warn ? '#fff1f2' : '#fff'}">
+          <div class="kpi-bar" style="flex-wrap:wrap;gap:8px">
+            <h3 style="margin:0;flex:1">${escAttr(sel.sku)} · ${escAttr(sel.name)}</h3>
+            <button type="button" class="btn-ghost" id="sqCopy" style="min-height:44px">复制话术</button>
+            <button type="button" class="btn-ghost" id="sqAddCart" style="min-height:44px">加入报价篮</button>
+            <button type="button" class="btn-red" id="sqImg" style="min-height:44px">生成报价图</button>
+            <button type="button" class="btn-ghost" id="sqOpenSo" style="min-height:44px">去开销售单</button>
+          </div>
+          ${flags.length ? `<p style="margin:8px 0 0;color:#b45309;font-weight:600">风险：${escAttr(flags.join(' · '))}</p>` : ''}
+          <div class="kpi-row" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr));margin-top:10px">
+            <div class="kpi"><div class="lab">可用/实际</div><div class="val">${sel.available_qty}</div><div class="sub">占用 ${sel.reserved_qty} · 资金 ${moneyTxt(sel.stock_value)}</div></div>
+            <div class="kpi"><div class="lab">最近进价</div><div class="val">${moneyTxt(sel.last_buy_price)}</div><div class="sub">${escAttr((sel.last_buy_date || '') + ' ' + (sel.last_buy_partner || ''))}</div></div>
+            <div class="kpi"><div class="lab">最近售价</div><div class="val">${moneyTxt(sel.last_sell_price)}</div><div class="sub">${sel.last_sell_customer_scoped ? '该客户' : '全库'} ${escAttr(sel.last_sell_date || '')}</div></div>
+            <div class="kpi"><div class="lab">历史低/均/高</div><div class="val" style="font-size:14px">${moneyTxt(sel.hist_min_sell_price)} / ${moneyTxt(sel.hist_avg_sell_price)} / ${moneyTxt(sel.hist_max_sell_price)}</div><div class="sub">成交 ${sel.sell_trade_count || 0} · 未销 ${sel.never_sold ? '从未' : (sel.days_unsold != null ? sel.days_unsold + '天' : '—')}</div></div>
+            <div class="kpi ${warn ? 'red' : 'green'}"><div class="lab">毛利 / 加价</div><div class="val" style="${warn ? 'color:#dc2626;font-size:16px' : 'font-size:16px'}">${sel.margin_pct != null ? sel.margin_pct + '%' : '—'} / ${sel.markup_pct != null ? sel.markup_pct + '%' : '—'}</div>
+              <div class="sub">${escAttr(sel.cost_source || '—')} ${moneyTxt(sel.cost_basis)} · 报价 ${moneyTxt(sel.quote_price)}${sel.line_amount != null ? ' · 行额 ' + moneyTxt(sel.line_amount) : ''}</div></div>
+          </div>
+          ${(sel.warehouses || []).length ? `<p style="margin:10px 0 0;font-size:12px;color:#475569">分仓：${escAttr((sel.warehouses || []).map((w) => w.warehouse + ' ' + w.qty).join(' · '))}</p>` : ''}
+          ${warn ? `<p style="margin:10px 0 0;color:#b91c1c;font-weight:600">⚠ 毛利率低于 ${sel.margin_warn_pct}% 警戒线，确认后再发给客户。</p>` : ''}
+          <canvas id="sqCanvas" width="720" height="520" style="display:none"></canvas>
+          <div id="sqPreview" style="margin-top:12px"></div>
+        </div>` : ''}
+        ${state.cart.length ? `<div class="card" style="margin-top:10px">
+          <div class="kpi-bar"><h4 style="margin:0">报价篮 ${state.cart.length} 行</h4>
+            <button type="button" class="btn-ghost" id="sqCartImg" style="min-height:40px">生成多品报价图</button>
+            <button type="button" class="btn-ghost" id="sqCartClear" style="min-height:40px">清空</button></div>
+          <ul style="margin:8px 0 0;padding-left:18px;font-size:13px">${state.cart.map((c) =>
+            `<li>${escAttr(c.sku)} ${escAttr(c.name)} × ${c.qty || 1} @ ${moneyTxt(c.quote_price)}</li>`).join('')}</ul>
+        </div>` : ''}
+      </div>`;
+
+      const run = async (opts) => {
+        opts = opts || {};
+        const q = (opts.q != null ? opts.q : (($('sqQ') && $('sqQ').value) || '')).trim();
+        const sell = (($('sqSell') && $('sqSell').value) || '').trim();
+        const qty = (($('sqQty') && $('sqQty').value) || '').trim();
+        const partner = (($('sqPartner') && $('sqPartner').value) || '').trim();
+        const warnPct = Number(($('sqWarn') && $('sqWarn').value) || 15);
+        state.warnPct = Number.isFinite(warnPct) ? warnPct : 15;
+        try { localStorage.setItem(WARN_KEY, String(state.warnPct)); } catch (_) {}
+        if (!q && !(state.selected && state.selected.product_id)) {
+          toast('请输入货号或品名', 'err');
+          return;
+        }
+        state.loading = true; paint();
+        if ($('sqQ')) $('sqQ').value = q;
+        if ($('sqSell')) $('sqSell').value = sell;
+        if ($('sqQty')) $('sqQty').value = qty;
+        if ($('sqPartner')) $('sqPartner').value = partner;
+        if ($('sqWarn')) $('sqWarn').value = String(state.warnPct);
+        try {
+          let url = '/api/erp/smart-quote?margin_warn_pct=' + encodeURIComponent(state.warnPct);
+          if (opts.keepSelected && state.selected && !q) url += '&product_id=' + state.selected.product_id;
+          else url += '&q=' + encodeURIComponent(q);
+          if (sell) url += '&sell_price=' + encodeURIComponent(sell);
+          if (qty) url += '&qty=' + encodeURIComponent(qty);
+          if (partner) url += '&partner=' + encodeURIComponent(partner);
+          const j = await api(url);
+          if (!j || !j.ok) { toast((j && j.error) || '查询失败', 'err'); state.loading = false; paint(); return; }
+          state.rows = j.rows || [];
+          state.company = j.company || state.company || '';
+          pushHist(q);
+          if (state.selected) {
+            const hit = state.rows.find((r) => r.product_id === state.selected.product_id);
+            state.selected = hit || state.rows[0] || null;
+          } else if (state.rows.length === 1) {
+            state.selected = state.rows[0];
+          }
+          state.loading = false;
+          paint();
+          if ($('sqQ')) $('sqQ').value = q;
+          if ($('sqSell')) $('sqSell').value = sell;
+          if ($('sqQty')) $('sqQty').value = qty;
+          if ($('sqPartner')) $('sqPartner').value = partner;
+          if ($('sqWarn')) $('sqWarn').value = String(state.warnPct);
+        } catch (e) {
+          state.loading = false;
+          paint();
+          toast((e && e.message) || '查询失败', 'err');
+        }
+      };
+
+      const drawQuote = (items, single) => {
+        const list = items && items.length ? items : (single ? [single] : []);
+        if (!list.length) return;
+        const c = $('sqCanvas');
+        if (!c || !c.getContext) { toast('当前环境不支持画布', 'err'); return; }
+        const ctx = c.getContext('2d');
+        const rowH = 36;
+        const H = Math.max(420, 140 + list.length * rowH + 80);
+        c.height = H;
+        const W = c.width;
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, W, H);
+        const g = ctx.createLinearGradient(0, 0, W, 0);
+        g.addColorStop(0, '#0f766e'); g.addColorStop(1, '#115e59');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, 92);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 26px "PingFang SC","Microsoft YaHei",sans-serif';
+        ctx.fillText((state.company || appBrand()) + ' · 报价单', 28, 42);
+        ctx.font = '13px "PingFang SC","Microsoft YaHei",sans-serif';
+        ctx.fillStyle = 'rgba(255,255,255,.88)';
+        ctx.fillText(new Date().toLocaleString('zh-CN') + ' · 有效期以确认订单为准', 28, 70);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(16, 108, W - 32, H - 140);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '12px "PingFang SC","Microsoft YaHei",sans-serif';
+        ['货号', '品名', '数量', '单价', '金额'].forEach((h, i) => {
+          const xs = [28, 140, 420, 500, 600];
+          ctx.fillText(h, xs[i], 132);
+        });
+        list.forEach((r, idx) => {
+          const y = 168 + idx * rowH;
+          const qn = Number(r.qty || 1);
+          const up = Number(r.quote_price || 0);
+          const amt = r.line_amount != null ? r.line_amount : (up * qn);
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 14px ui-monospace,Menlo,monospace';
+          ctx.fillText(String(r.sku || '—').slice(0, 14), 28, y);
+          ctx.font = '14px "PingFang SC","Microsoft YaHei",sans-serif';
+          ctx.fillText(String(r.name || '—').slice(0, 16), 140, y);
+          ctx.fillText(String(qn), 420, y);
+          ctx.fillText(up ? String(up) : '—', 500, y);
+          ctx.fillText(amt ? String(amt) : '—', 600, y);
+        });
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '12px "PingFang SC","Microsoft YaHei",sans-serif';
+        ctx.fillText('不含成本信息 · 长按发微信 · 泽众工厂直联', 28, H - 24);
+        const url = c.toDataURL('image/png');
+        const prev = $('sqPreview');
+        if (prev) {
+          prev.innerHTML = `<img alt="报价单" src="${url}" style="max-width:100%;border-radius:12px;border:1px solid #e2e8f0"/>
+            <p style="font-size:12px;color:#64748b;margin:8px 0 0">手机长按保存/转发；电脑可下载。</p>
+            <a class="btn-ghost" download="quote-${Date.now()}.png" href="${url}" style="display:inline-flex;min-height:40px;align-items:center;margin-top:8px">下载 PNG</a>`;
+        }
+        toast('报价单已生成');
+      };
+
+      if ($('sqGo')) $('sqGo').onclick = () => { run().catch(() => {}); };
+      if ($('sqSlow')) $('sqSlow').onclick = () => openSmartModule({ module: 'smart_slow', title: '滞销驾驶舱', id: 'smart_slow' });
+      if ($('sqQ')) {
+        $('sqQ').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); run().catch(() => {}); } };
+        let t = null;
+        $('sqQ').oninput = () => {
+          clearTimeout(t);
+          t = setTimeout(() => {
+            const v = ($('sqQ').value || '').trim();
+            if (v.length >= 2) run({ q: v }).catch(() => {});
+          }, 380);
+        };
+      }
+      body.querySelectorAll('.sq-hist').forEach((b) => {
+        b.onclick = () => { run({ q: b.getAttribute('data-q') || '' }).catch(() => {}); };
+      });
+      body.querySelectorAll('.sq-pick').forEach((btn) => {
+        btn.onclick = () => {
+          const pid = Number(btn.getAttribute('data-pid'));
+          state.selected = state.rows.find((r) => r.product_id === pid) || null;
+          paint();
+          if ($('sqQ') && state.selected) $('sqQ').value = state.selected.sku || '';
+        };
+      });
+      ['sqSell', 'sqQty', 'sqPartner', 'sqWarn'].forEach((id) => {
+        if ($(id)) $(id).onchange = () => { run({ keepSelected: true }).catch(() => {}); };
+      });
+      if ($('sqImg') && state.selected) $('sqImg').onclick = () => drawQuote(null, state.selected);
+      if ($('sqCartImg')) $('sqCartImg').onclick = () => drawQuote(state.cart, null);
+      if ($('sqCartClear')) $('sqCartClear').onclick = () => { state.cart = []; paint(); };
+      if ($('sqAddCart') && state.selected) {
+        $('sqAddCart').onclick = () => {
+          const r = { ...state.selected };
+          r.qty = Number(($('sqQty') && $('sqQty').value) || r.qty || 1) || 1;
+          state.cart = [...state.cart.filter((x) => x.product_id !== r.product_id), r];
+          toast('已加入报价篮');
+          paint();
+        };
+      }
+      if ($('sqCopy') && state.selected) {
+        $('sqCopy').onclick = () => {
+          const r = state.selected;
+          const txt = `${state.company || '泽众'}报价\n货号：${r.sku}\n品名：${r.name}\n可用库存：${r.available_qty}\n单价：${r.quote_price != null ? r.quote_price : '面议'}${r.qty ? `\n数量：${r.qty}\n金额：${r.line_amount != null ? r.line_amount : ''}` : ''}\n备注：本报价仅供参考，以书面订单为准`;
+          copyText(txt);
+        };
+      }
+      if ($('sqOpenSo') && state.selected) {
+        $('sqOpenSo').onclick = () => {
+          try { sessionStorage.setItem('zezong_quote_prefetch', JSON.stringify({ sku: state.selected.sku, price: state.selected.quote_price, qty: state.selected.qty || 1 })); } catch (_) {}
+          openItem({ id: 'outbound', title: '销售单', status: 'live', can_new: true });
+        };
+      }
+    };
+
+    const seed = String((nav && nav.blurb) || '').trim();
+    paint();
+    if (seed && seed.length < 80 && !/搜货号|库存/.test(seed)) {
+      setTimeout(() => {
+        if ($('sqQ')) {
+          $('sqQ').value = seed;
+          const btn = $('sqGo');
+          if (btn) btn.click();
+        }
+      }, 30);
+    }
+  }
+
+  async function renderSmartSlow(body, title, nav) {
+    body.innerHTML = `<div class="smart-page"><div class="smart-hd"><div><h3>${escAttr(title || '滞销驾驶舱')}</h3>
+      <p class="smart-sub">90天未销 / 周转偏慢 · 按占用资金排序 · 一键复制清仓文案</p></div>
+      <button type="button" class="btn-ghost" id="ssQuote" style="min-height:40px">去智能报价</button></div>
+      <div class="card"><div class="empty">加载中…</div></div></div>`;
+    if ($('ssQuote')) $('ssQuote').onclick = () => openSmartModule({ module: 'smart_quote', title: '智能报价', id: 'smart_quote' });
+    try {
+      const j = await api('/api/erp/smart-quote/risk?limit=50');
+      if (!j || !j.ok) throw new Error((j && j.error) || '加载失败');
+      const rows = j.rows || [];
+      body.innerHTML = `<div class="smart-page">
+        <div class="smart-hd"><div><h3>${escAttr(title || '滞销驾驶舱')}</h3>
+          <p class="smart-sub">${escAttr(j.note || '')}</p></div>
+          <button type="button" class="btn-ghost" id="ssQuote" style="min-height:40px">去智能报价</button></div>
+        <div class="kpi-row" style="grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0">
+          <div class="kpi red"><div class="lab">高风险 SKU</div><div class="val">${j.count || 0}</div></div>
+          <div class="kpi orange"><div class="lab">占用资金</div><div class="val">${money(j.total_stock_amt || 0)}</div></div>
+        </div>
+        <div class="card"><div class="table-wrap"><table class="gjp"><thead><tr>
+          <th>货号</th><th>品名</th><th>库存</th><th>占用资金</th><th>未销天</th><th>原因</th><th></th>
+        </tr></thead><tbody>${
+          rows.length ? rows.map((r) => `<tr>
+            <td>${escAttr(r.sku)}</td><td>${escAttr(r.name)}</td>
+            <td>${r.stock_qty}</td><td>${money(r.stock_amt)}</td>
+            <td>${r.days_unsold != null ? r.days_unsold : '从未'}</td>
+            <td>${escAttr(r.risk_reason || '')}</td>
+            <td style="white-space:nowrap">
+              <button type="button" class="link-red ss-copy" data-txt="${escAttr(r.promo_seed || '')}">文案</button>
+              <button type="button" class="link-red ss-quote" data-sku="${escAttr(r.sku)}">报价</button>
+            </td>
+          </tr>`).join('') : '<tr><td colspan="7" class="empty">暂无高风险滞销</td></tr>'
+        }</tbody></table></div></div>
+      </div>`;
+      if ($('ssQuote')) $('ssQuote').onclick = () => openSmartModule({ module: 'smart_quote', title: '智能报价', id: 'smart_quote' });
+      body.querySelectorAll('.ss-copy').forEach((b) => {
+        b.onclick = async () => {
+          const txt = b.getAttribute('data-txt') || '';
+          try {
+            if (navigator.clipboard) await navigator.clipboard.writeText(txt);
+            toast('清仓文案已复制');
+          } catch (_) { toast('复制失败', 'err'); }
+        };
+      });
+      body.querySelectorAll('.ss-quote').forEach((b) => {
+        b.onclick = () => openSmartModule({ module: 'smart_quote', title: '智能报价', id: 'smart_quote', blurb: b.getAttribute('data-sku') || '' });
+      });
+    } catch (e) {
+      body.innerHTML = `<div class="card empty">${(e && e.message) || '加载失败'}</div>`;
+    }
+  }
+
+  async function renderBizIntel(body, title, nav) {
+    body.innerHTML = `<div class="smart-page">
+      <div class="smart-hd"><div>
+        <h3>${title || '商业调查'}</h3>
+        <p class="smart-sub">合作前摸底公司官网与域名公开面；也可自查自家暴露。不做查人开盒。</p>
+      </div></div>
+      <div class="card" style="margin-top:10px">
+        <label style="display:block;margin:0 0 6px;font-size:13px;color:#64748b">公司名称</label>
+        <input id="biCompany" type="text" placeholder="如：深圳市某某电子有限公司" style="width:100%;padding:10px;border:1px solid var(--gjp-line);border-radius:8px;margin-bottom:10px"/>
+        <label style="display:block;margin:0 0 6px;font-size:13px;color:#64748b">官网域名</label>
+        <input id="biDomain" type="text" placeholder="如：example.com（可只填域名）" style="width:100%;padding:10px;border:1px solid var(--gjp-line);border-radius:8px"/>
+        <label style="display:flex;align-items:center;gap:8px;margin:12px 0;font-size:14px">
+          <input id="biSelf" type="checkbox"/> 自查模式（自家域名暴露检查提示）
+        </label>
+        <div class="smart-actions" style="flex-wrap:wrap">
+          <button type="button" class="btn-red" id="biRun">开始调查</button>
+          <button type="button" class="btn-ghost" id="biHist">历史报告</button>
+        </div>
+        <p style="margin-top:12px;font-size:12px;color:#94a3b8;line-height:1.5">仅解析公开 DNS / 打开官网首页标题，不扫他人端口、不查个人社交账号。</p>
+      </div>
+      <div id="biOut" style="margin-top:12px"></div>
+    </div>`;
+
+    const out = $('biOut');
+    const paint = (j) => {
+      if (!j || !j.ok) {
+        out.innerHTML = `<div class="card empty">${(j && j.error) || '调查失败'}</div>`;
+        return;
+      }
+      const dns = j.dns || {};
+      const home = j.homepage || {};
+      const subs = j.subdomains_dns || [];
+      const risks = j.risks || [];
+      const tips = j.tips || [];
+      const checks = j.checklist || [];
+      out.innerHTML = `<div class="card">
+        <h4>${j.domain || (j.input && j.input.company) || '调查结果'}</h4>
+        <p class="smart-hint">${j.disclaimer || ''}</p>
+        ${risks.length ? `<div style="margin:10px 0;padding:10px;background:#fef2f2;border-radius:8px;color:#b91c1c"><b>风险提示</b><ul class="smart-bullets">${risks.map((x)=>`<li>${x}</li>`).join('')}</ul></div>` : ''}
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:12px 0">
+          <div class="card" style="padding:10px"><div style="font-size:12px;color:#64748b">解析 IP</div><div style="font-weight:600;word-break:break-all">${(dns.a||[]).join(', ') || '—'}</div></div>
+          <div class="card" style="padding:10px"><div style="font-size:12px;color:#64748b">官网状态</div><div style="font-weight:600">${home.ok ? (home.status || 'OK') : '不可达'}</div></div>
+          <div class="card" style="padding:10px"><div style="font-size:12px;color:#64748b">子域命中</div><div style="font-weight:600">${subs.length}</div></div>
+        </div>
+        <p><b>官网标题</b> ${home.title || '—'}</p>
+        <p><b>访问地址</b> ${home.url || '—'}</p>
+        <p><b>Server</b> ${home.server || '—'} ${home.powered_by ? '· ' + home.powered_by : ''}</p>
+        <p><b>MX</b> ${(dns.mx||[]).join(', ') || '—'}</p>
+        ${subs.length ? `<h4 style="margin-top:14px">常见子域（仅 DNS）</h4><ul class="smart-bullets">${subs.map((s)=>`<li>${s.host} → ${(s.ips||[]).join(', ')}</li>`).join('')}</ul>` : ''}
+        ${tips.length ? `<h4 style="margin-top:14px">建议</h4><ul class="smart-bullets">${tips.map((x)=>`<li>${x}</li>`).join('')}</ul>` : ''}
+        <h4 style="margin-top:14px">尽调清单</h4>
+        <ul class="smart-bullets">${checks.map((c)=>`<li>${c.label}</li>`).join('')}</ul>
+        <p style="font-size:12px;color:#94a3b8;margin-top:10px">耗时 ${j.elapsed_ms || 0} ms · ${j.at || ''}</p>
+      </div>`;
+    };
+
+    $('biRun').onclick = async () => {
+      out.innerHTML = `<div class="card"><div class="empty">调查中…</div></div>`;
+      try {
+        const j = await api('/api/bizintel/investigate', {
+          method: 'POST',
+          body: JSON.stringify({
+            company: ($('biCompany') && $('biCompany').value) || '',
+            domain: ($('biDomain') && $('biDomain').value) || '',
+            self_check: !!( $('biSelf') && $('biSelf').checked ),
+            save: true,
+          }),
+        });
+        paint(j);
+      } catch (e) {
+        out.innerHTML = `<div class="card empty">${e.message || '失败'}</div>`;
+      }
+    };
+
+    $('biHist').onclick = async () => {
+      out.innerHTML = `<div class="card"><div class="empty">加载历史…</div></div>`;
+      try {
+        const j = await api('/api/bizintel/reports');
+        const rows = (j && j.rows) || [];
+        if (!rows.length) {
+          out.innerHTML = `<div class="card empty">暂无历史报告</div>`;
+          return;
+        }
+        out.innerHTML = `<div class="card"><h4>历史报告</h4>
+          ${rows.map((r) => `<button type="button" class="btn-ghost bi-hist-row" data-id="${r.id}" style="display:block;width:100%;text-align:left;margin:6px 0">
+            <b>${r.company || r.domain || r.id}</b>
+            <span style="color:#64748b;font-size:12px"> · ${r.at || ''} · 风险 ${(r.risks||[]).length}</span>
+          </button>`).join('')}
+        </div>`;
+        out.querySelectorAll('.bi-hist-row').forEach((b) => {
+          b.onclick = async () => {
+            const d = await api('/api/bizintel/reports?id=' + encodeURIComponent(b.dataset.id));
+            if (d && d.ok && d.row && d.row.report) paint(d.row.report);
+            else out.innerHTML = `<div class="card empty">${(d && d.error) || '打不开'}</div>`;
+          };
+        });
+      } catch (e) {
+        out.innerHTML = `<div class="card empty">${e.message || '失败'}</div>`;
+      }
+    };
+  }
+
   async function openSmartModule(nav) {
     const mod = nav.module || '';
     const title = nav.title || mod;
@@ -12370,9 +14243,14 @@
       if (mod === 'cash') { await renderSmartCash(body, title, seq); return; }
       if (mod === 'command') { await renderSmartCommand(body, title, nav); return; }
       if (mod === 'advisor') { await renderSmartAdvisor(body, title, nav, seq); return; }
+      if (mod === 'wish_pool') { await renderWishPool(body, title, nav, seq); return; }
       if (mod === 'ai_order') { await renderSmartAiOrder(body, title, nav); return; }
+      if (mod === 'smart_quote') { await renderSmartQuote(body, title, nav); return; }
+      if (mod === 'smart_slow') { await renderSmartSlow(body, title, nav); return; }
+      if (mod === 'ai_sales') { await renderSmartAiSales(body, title, seq); return; }
       if (mod === 'onboard') { await renderOnboardingGuide(body, title); return; }
       if (mod === 'org') { await renderSmartOrg(body, title, nav); return; }
+      if (mod === 'bizintel') { await renderBizIntel(body, title, nav); return; }
       if (body.dataset.loadSeq !== String(seq)) return;
       body.innerHTML = `<div class="card"><h3>${title}</h3><p>${nav.blurb || ''} · 已挂菜单。</p></div>`;
     } catch (e) {
@@ -13537,6 +15415,170 @@
     body.innerHTML = html;
   }
 
+  async function renderSmartAiSales(body, title, seq) {
+    const my = String(seq != null ? seq : (body.dataset.loadSeq || ''));
+    body.innerHTML = `<div class="smart-page"><div class="card"><h3>${title || 'AI主动销售'}</h3><div class="empty">加载中…</div></div></div>`;
+    let board, handoffs, wecom;
+    try {
+      [board, handoffs, wecom] = await Promise.all([
+        api('/api/erp/ai-sales/board?period=month&limit=80'),
+        api('/api/erp/ai-sales/handoffs?status=handoff'),
+        api('/api/erp/ai-sales/wecom-status'),
+      ]);
+    } catch (e) {
+      if (body.dataset.loadSeq !== my) return;
+      body.innerHTML = `<div class="card empty">${e.message || '加载失败'}</div>`;
+      return;
+    }
+    if (body.dataset.loadSeq !== my) return;
+    const sum = board.summary || {};
+    const outreach = board.outreach || [];
+    const items = handoffs.items || [];
+    const escapeHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    let html = `<div class="smart-page">
+      <div class="smart-hd">
+        <div>
+          <h3>${title || 'AI主动销售'}</h3>
+          <p class="smart-sub">ERP 客户分层 → 触达文案 → 高意向接管。企微自动发送需配置；默认一键复制。</p>
+        </div>
+        <div class="smart-actions">
+          <button type="button" class="btn-ghost" id="aiSalesRefresh">刷新</button>
+        </div>
+      </div>
+      ${smartKpiHtml([
+        { label: '高价值', value: String(sum['高价值'] || 0) },
+        { label: '活跃跟进', value: String(sum['活跃跟进'] || 0) },
+        { label: '沉睡', value: String(sum['沉睡客户'] || 0) },
+        { label: '待成交接管', value: String(items.length) },
+      ])}
+      <div class="card smart-light ${wecom.ready ? 'green' : ''}">
+        <strong>通道：${wecom.ready ? '企业微信已就绪' : '复制发送模式'}</strong>
+        <div class="smart-sub">${escapeHtml(wecom.reason || '')} · ${escapeHtml(wecom.policy || '')}</div>
+      </div>
+      <div class="card">
+        <h4>今日建议触达（Top）</h4>
+        <div id="aiSalesOutreach">
+          ${outreach.length ? outreach.slice(0, 12).map((o, i) => `
+            <div class="smart-list-item" data-i="${i}">
+              <div class="t">${escapeHtml(o.partner)} · <span class="smart-sub">${escapeHtml(o.tag)}</span></div>
+              <div class="m">${escapeHtml(o.strategy)}<br/>${escapeHtml(o.draft)}</div>
+              <div class="smart-actions" style="margin-top:6px">
+                <button type="button" class="btn-ghost ai-sales-copy" data-draft="${escapeHtml(o.draft)}">复制文案</button>
+                <button type="button" class="btn-ghost ai-sales-handoff" data-partner="${escapeHtml(o.partner)}" data-tag="${escapeHtml(o.tag)}" data-score="75">申请人工接管</button>
+              </div>
+            </div>`).join('') : '<div class="empty">暂无触达建议（先确认 ERP 有客户出库数据）</div>'}
+        </div>
+      </div>
+      <div class="card">
+        <h4>模拟客户来信 → AI 回复 / 接管</h4>
+        <label class="smart-sub">客户名</label>
+        <input id="aiSalesPartner" placeholder="往来单位名称" style="width:100%;padding:8px;margin:6px 0;border:1px solid var(--gjp-line);border-radius:8px"/>
+        <label class="smart-sub">客户消息</label>
+        <textarea id="aiSalesIn" rows="2" placeholder="例如：最低折多少？怎么付？" style="width:100%;padding:8px;margin:6px 0;border:1px solid var(--gjp-line);border-radius:8px"></textarea>
+        <div class="smart-actions">
+          <button type="button" class="btn-red" id="aiSalesReply">生成回复</button>
+        </div>
+        <div id="aiSalesReplyBox" class="smart-sub" style="margin-top:10px"></div>
+      </div>
+      <div class="card">
+        <h4>待成交 · 人工接管台</h4>
+        ${items.length ? items.map((t) => `
+          <div class="smart-list-item">
+            <div class="t">${escapeHtml(t.partner_name)} · 意向 ${Math.round(t.intent_score || 0)}</div>
+            <div class="m">${escapeHtml(t.summary || '')}<br/>负责人：${escapeHtml(t.assignee || '未认领')}</div>
+            <div class="smart-actions" style="margin-top:6px">
+              <button type="button" class="btn-ghost ai-sales-claim" data-id="${t.id}">我来跟</button>
+              <button type="button" class="btn-ghost ai-sales-won" data-id="${t.id}">标记成交</button>
+              <button type="button" class="btn-ghost ai-sales-lost" data-id="${t.id}">未成交</button>
+            </div>
+          </div>`).join('') : '<div class="empty">暂无待接管任务</div>'}
+      </div>
+      <p class="smart-sub">${escapeHtml(board.note || '')}</p>
+    </div>`;
+    body.innerHTML = html;
+
+    const refresh = () => renderSmartAiSales(body, title, seq);
+    if ($('aiSalesRefresh')) $('aiSalesRefresh').onclick = refresh;
+    body.querySelectorAll('.ai-sales-copy').forEach((btn) => {
+      btn.onclick = async () => {
+        const t = btn.getAttribute('data-draft') || '';
+        try { await navigator.clipboard.writeText(t); toast('已复制'); }
+        catch (_) { toast(t); }
+      };
+    });
+    body.querySelectorAll('.ai-sales-handoff').forEach((btn) => {
+      btn.onclick = async () => {
+        try {
+          await api('/api/erp/ai-sales/handoff/create', {
+            method: 'POST',
+            body: JSON.stringify({
+              partner: btn.getAttribute('data-partner'),
+              tag: btn.getAttribute('data-tag'),
+              score: Number(btn.getAttribute('data-score') || 75),
+              summary: '触达列表申请接管',
+            }),
+          });
+          toast('已加入接管台');
+          refresh();
+        } catch (e) { toast(e.message || '失败', 'err'); }
+      };
+    });
+    if ($('aiSalesReply')) {
+      $('aiSalesReply').onclick = async () => {
+        const partner = ($('aiSalesPartner') && $('aiSalesPartner').value || '').trim();
+        const text = ($('aiSalesIn') && $('aiSalesIn').value || '').trim();
+        if (!partner || !text) { toast('请填客户与消息', 'err'); return; }
+        try {
+          const j = await api('/api/erp/ai-sales/reply', {
+            method: 'POST',
+            body: JSON.stringify({ partner, text, use_llm: true }),
+          });
+          const s = j.suggestion || {};
+          const intent = s.intent || {};
+          $('aiSalesReplyBox').innerHTML =
+            `<strong>建议回复</strong><br/>${escapeHtml(s.reply || '')}<br/>` +
+            `<span class="smart-sub">${escapeHtml(intent.reason || '')} · 分数 ${intent.score || 0}` +
+            `${s.suggest_handoff ? ' · 已触发人工接管' : ''}</span>` +
+            `<div class="smart-actions" style="margin-top:8px"><button type="button" class="btn-ghost" id="aiSalesCopyReply">复制回复</button></div>`;
+          if ($('aiSalesCopyReply')) {
+            $('aiSalesCopyReply').onclick = async () => {
+              try { await navigator.clipboard.writeText(s.reply || ''); toast('已复制'); } catch (_) {}
+            };
+          }
+          if (s.suggest_handoff) refresh();
+        } catch (e) { toast(e.message || '失败', 'err'); }
+      };
+    }
+    body.querySelectorAll('.ai-sales-claim').forEach((btn) => {
+      btn.onclick = async () => {
+        try {
+          await api('/api/erp/ai-sales/handoff/claim', {
+            method: 'POST',
+            body: JSON.stringify({ thread_id: Number(btn.getAttribute('data-id')) }),
+          });
+          toast('已认领');
+          refresh();
+        } catch (e) { toast(e.message || '失败', 'err'); }
+      };
+    });
+    const feedback = async (id, result) => {
+      try {
+        await api('/api/erp/ai-sales/feedback', {
+          method: 'POST',
+          body: JSON.stringify({ thread_id: id, result }),
+        });
+        toast(result === 'won' ? '已记成交' : '已记未成交');
+        refresh();
+      } catch (e) { toast(e.message || '失败', 'err'); }
+    };
+    body.querySelectorAll('.ai-sales-won').forEach((btn) => {
+      btn.onclick = () => feedback(Number(btn.getAttribute('data-id')), 'won');
+    });
+    body.querySelectorAll('.ai-sales-lost').forEach((btn) => {
+      btn.onclick = () => feedback(Number(btn.getAttribute('data-id')), 'lost');
+    });
+  }
+
   async function renderSmartCash(body, title, seq) {
     const my = String(seq != null ? seq : (body.dataset.loadSeq || ''));
     body.innerHTML = `<div class="smart-page"><div class="card"><h3>${title}</h3><div class="empty">加载中…</div></div></div>`;
@@ -13710,6 +15752,156 @@
     paint(null);
   }
 
+  async function renderWishPool(body, title, nav, seq) {
+    const my = String(seq != null ? seq : (body.dataset.loadSeq || ''));
+    const hist = [];
+    const paintShell = (ctx) => {
+      if (body.dataset.loadSeq !== my) return;
+      const tenant = (ctx && ctx.tenant) || '本租户';
+      const lights = (ctx && ctx.traffic_lights) || {};
+      const tips = ((ctx && ctx.suggestions) || []).map((s) =>
+        `<button type="button" class="wish-chip" data-q="${String(s).replace(/"/g, '&quot;')}">${s}</button>`
+      ).join('');
+      body.innerHTML = `<div class="smart-page wish-pool">
+        <div class="smart-hd">
+          <div>
+            <h3>${title || '许愿池'}</h3>
+            <p class="smart-sub">AI 经营参谋 · 只读「${tenant}」舱内数据 · 像许愿一样说出今天的困惑</p>
+          </div>
+          <button type="button" class="btn-ghost" id="wishRefresh">刷新上下文</button>
+        </div>
+        ${smartKpiHtml([
+          { label: '红灯', value: String(lights.red || 0) },
+          { label: '黄灯', value: String(lights.yellow || 0) },
+          { label: '租户', value: tenant },
+          { label: '大脑', value: '待对话' },
+        ])}
+        <div class="wish-chips" id="wishChips">${tips || ''}</div>
+        <div class="card wish-chat-card" style="margin-top:12px">
+          <div class="wish-thread" id="wishThread"></div>
+          <div class="wish-compose">
+            <textarea id="wishInput" rows="3" placeholder="例：今天应该处理哪些事情才能把公司做得更顺？"></textarea>
+            <div class="smart-actions">
+              <button type="button" class="btn-red" id="wishSend">许愿 / 发送</button>
+              <button type="button" class="btn-ghost" id="wishToday">生成今日行动清单</button>
+              <button type="button" class="btn-ghost" id="wishAdvisor">经营参谋台账</button>
+            </div>
+            <div class="smart-err" id="wishErr"></div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:12px">
+          <h4>今日行动清单</h4>
+          <div id="wishActions"><div class="empty">发送愿望后生成</div></div>
+        </div>
+      </div>`;
+      const bindChips = () => {
+        body.querySelectorAll('.wish-chip').forEach((btn) => {
+          btn.onclick = () => {
+            const q = btn.getAttribute('data-q') || btn.textContent || '';
+            if ($('wishInput')) $('wishInput').value = q;
+            doSend(q);
+          };
+        });
+      };
+      bindChips();
+      if ($('wishRefresh')) $('wishRefresh').onclick = () => loadCtx(true);
+      if ($('wishAdvisor')) $('wishAdvisor').onclick = () => openSmartModule({ module: 'advisor', title: '经营参谋' });
+      if ($('wishToday')) $('wishToday').onclick = () => {
+        const q = '今天应该处理哪些事情才能把公司做得更顺？';
+        if ($('wishInput')) $('wishInput').value = q;
+        doSend(q);
+      };
+      if ($('wishSend')) $('wishSend').onclick = () => doSend();
+      if ($('wishInput')) {
+        $('wishInput').onkeydown = (e) => {
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            doSend();
+          }
+        };
+      }
+    };
+
+    const renderActions = (actions) => {
+      const box = $('wishActions');
+      if (!box) return;
+      const arr = actions || [];
+      if (!arr.length) {
+        box.innerHTML = '<div class="empty">暂无清单项</div>';
+        return;
+      }
+      box.innerHTML = `<ul class="smart-bullets">${arr.map((it) => {
+        const lv = it.level ? `<span class="advisor-lv">${it.level}</span> ` : '';
+        const own = it.owner ? `<div class="m">责任：${it.owner}</div>` : '';
+        return `<li><div class="t">${lv}${it.title || ''}</div><div class="m">${it.detail || ''}</div>${own}</li>`;
+      }).join('')}</ul>`;
+    };
+
+    const appendBubble = (role, text, meta) => {
+      const th = $('wishThread');
+      if (!th) return;
+      const div = document.createElement('div');
+      div.className = 'wish-bubble ' + (role === 'user' ? 'wish-user' : 'wish-bot');
+      const metaHtml = meta ? `<div class="wish-meta">${meta}</div>` : '';
+      div.innerHTML = `<div class="wish-role">${role === 'user' ? '我' : '参谋'}</div>
+        <div class="wish-text">${String(text || '').replace(/</g, '&lt;').replace(/\n/g, '<br/>')}</div>${metaHtml}`;
+      th.appendChild(div);
+      th.scrollTop = th.scrollHeight;
+    };
+
+    const doSend = async (forced) => {
+      const err = $('wishErr');
+      if (err) err.textContent = '';
+      const q = String(forced != null ? forced : (($('wishInput') && $('wishInput').value) || '')).trim();
+      if (!q) {
+        if (err) err.textContent = '先说一句愿望或问题';
+        return;
+      }
+      appendBubble('user', q);
+      hist.push({ role: 'user', content: q });
+      if ($('wishInput')) $('wishInput').value = '';
+      appendBubble('bot', '思考中…');
+      const th = $('wishThread');
+      const pending = th && th.lastElementChild;
+      try {
+        const r = await api('/api/wish-pool/chat', {
+          method: 'POST',
+          body: JSON.stringify({ message: q, history: hist.slice(0, -1), use_llm: true }),
+        });
+        const reply = (r && r.reply) || '（无回复）';
+        const meta = [
+          r.used_llm ? ('大脑 · ' + (r.model || 'omlx')) : '规则参谋',
+          r.tenant ? ('租户 ' + r.tenant) : '',
+          r.at || '',
+        ].filter(Boolean).join(' · ');
+        if (pending) pending.remove();
+        appendBubble('bot', reply, meta);
+        hist.push({ role: 'assistant', content: reply });
+        renderActions(r.actions || []);
+      } catch (e) {
+        if (pending) pending.remove();
+        appendBubble('bot', e.message || '许愿失败');
+        if (err) err.textContent = e.message || '失败';
+      }
+    };
+
+    const loadCtx = async (silent) => {
+      try {
+        const ctx = await api('/api/wish-pool/context');
+        paintShell(ctx);
+        if (!silent) {
+          appendBubble('bot', `已接入「${ctx.tenant || '本租户'}」经营上下文。可以说出今天的困惑，或点快捷许愿。`);
+        }
+      } catch (e) {
+        paintShell({});
+        if ($('wishErr')) $('wishErr').textContent = e.message || '上下文加载失败';
+      }
+    };
+
+    body.innerHTML = '<div class="card"><h3>' + (title || '许愿池') + '</h3><div class="empty">加载中…</div></div>';
+    await loadCtx(false);
+  }
+
   async function renderSmartAdvisor(body, title, nav, seq) {
     const paint = async () => {
       const my = String(seq != null ? seq : (body.dataset.loadSeq || ''));
@@ -13793,6 +15985,15 @@
           ${cursorHtml}
         </div>
         <div class="card" style="margin-top:12px">
+          <h4>参谋 Agent（可执行工具）</h4>
+          <p class="smart-hint">学自 GenOffice：先调 ERP 工具再说话。例：「超期应收」「库存紧张吗」「谁没交汇报」「今天经营概况」</p>
+          <input id="webAdvAgentQ" placeholder="用一句话问经营问题…" style="width:100%;margin:8px 0;padding:8px 10px;border:1px solid var(--gjp-line);border-radius:6px"/>
+          <div class="smart-actions">
+            <button type="button" class="btn-red" id="webAdvAgentRun">跑一轮工具</button>
+          </div>
+          <pre class="advisor-pre" id="webAdvAgentOut" style="margin-top:8px;min-height:2.5em">尚未运行</pre>
+        </div>
+        <div class="card" style="margin-top:12px">
           <h4>投喂经营 / 微信汇报</h4>
           <p class="smart-hint">把群里的工作汇报或一段经营说明粘贴过来；Cursor 会拿来更新判断。</p>
           <input id="webAdvTitle" placeholder="标题（可选，如：销售群7.26汇报）" style="width:100%;margin:8px 0;padding:8px 10px;border:1px solid var(--gjp-line);border-radius:6px"/>
@@ -13809,6 +16010,25 @@
       </div>`;
       $('webAdvRefresh').onclick = () => paint();
       $('webAdvCmd').onclick = () => openSmartModule({ module: 'command', title: '司令台' });
+      if ($('webAdvAgentRun')) {
+        $('webAdvAgentRun').onclick = async () => {
+          const out = $('webAdvAgentOut');
+          const q = (($('webAdvAgentQ') && $('webAdvAgentQ').value) || '').trim() || '今天经营概况';
+          if (out) out.textContent = '执行中…';
+          try {
+            const r = await api('/api/advisor/agent', {
+              method: 'POST',
+              body: JSON.stringify({ text: q }),
+            });
+            if (!r.ok && r.error) throw new Error(r.error);
+            const bits = [r.text || ''];
+            if (r.verify) bits.push('\n[校验] ' + r.verify);
+            if (out) out.textContent = bits.join('\n');
+          } catch (e) {
+            if (out) out.textContent = e.message || 'Agent 失败';
+          }
+        };
+      }
       $('webAdvFeed').onclick = async () => {
         $('webAdvMsg').textContent = '';
         $('webAdvErr').textContent = '';
@@ -13877,9 +16097,12 @@
       ])}
       <div class="smart-actions" style="margin-top:12px">
         <button type="button" class="btn-red" id="webCmdTodo">去待办</button>
+        <button type="button" class="btn-ghost" id="webCmdWish">许愿池</button>
         <button type="button" class="btn-ghost" id="webCmdAdvisor">经营参谋</button>
         <button type="button" class="btn-ghost" id="webCmdAudit">去审核中心</button>
         <button type="button" class="btn-ghost" id="webCmdStock">库存预警</button>
+        <button type="button" class="btn-ghost" id="webCmdQuote">智能报价</button>
+        <button type="button" class="btn-ghost" id="webCmdSlow">滞销舱</button>
         <button type="button" class="btn-ghost" id="webCmdOv">经营概况</button>
       </div>
       <div class="card" style="margin-top:12px">
@@ -13893,9 +16116,12 @@
     </div>`;
     if ($('webCmdRefresh')) $('webCmdRefresh').onclick = () => openSmartModule(nav);
     if ($('webCmdTodo')) $('webCmdTodo').onclick = () => openSmartModule({ module: 'todo', title: '我的待办' });
+    if ($('webCmdWish')) $('webCmdWish').onclick = () => openSmartModule({ module: 'wish_pool', title: '许愿池' });
     if ($('webCmdAdvisor')) $('webCmdAdvisor').onclick = () => openSmartModule({ module: 'advisor', title: '经营参谋' });
     if ($('webCmdAudit')) $('webCmdAudit').onclick = () => { ensureTab('home', '我的工作台'); showTab('home'); };
     if ($('webCmdStock')) $('webCmdStock').onclick = () => openItem({ id: 'stock_warning', title: '库存预警', status: 'live' });
+    if ($('webCmdQuote')) $('webCmdQuote').onclick = () => openSmartModule({ module: 'smart_quote', title: '智能报价', id: 'smart_quote' });
+    if ($('webCmdSlow')) $('webCmdSlow').onclick = () => openSmartModule({ module: 'smart_slow', title: '滞销驾驶舱', id: 'smart_slow' });
     if ($('webCmdOv')) $('webCmdOv').onclick = () => { ensureTab('overview', '概况'); showTab('overview'); refreshOverview(); };
   }
 
@@ -14026,7 +16252,7 @@
       ? '进货单价' : '折前单价';
     const emptyMsg = (d.lines || []).length
       ? ''
-      : `<tr><td colspan="10"><div class="empty">暂无明细${isBossOwner() ? ' · 点「编辑」补录，或 AI智管→吸收管家婆' : ' · 点「编辑」补录'}</div></td></tr>`;
+      : `<tr><td colspan="10"><div class="empty">暂无明细${isBossOwner() ? ' · 点「编辑」补录，或 ' + appBrand() + '→吸收管家婆' : ' · 点「编辑」补录'}</div></td></tr>`;
     const orderFlowHint = (dtype === 'so' || dtype === 'po') && isBossOwner()
       ? `<p class="gjp-dev-only doc-hint">订单是<strong>合同/意向</strong>：草稿 → 已过账 → 部分调用 → 已完成。</p>`
       : '';
@@ -14232,7 +16458,7 @@
         <div><b>明细合计</b> ${money(sumAmt || d.total_amt)}</div>
         <div><b>备注</b> ${d.remark || '—'}</div>
       </div>
-      <p class="doc-hint-muted">金额 = 数量 × 折后单价；折扣为系数（如 0.95 = 95 折）</p>
+      <p class="doc-hint-muted">金额 = 数量 × 折后单价；折扣为系数（如 0.95 = 95 折）。折后单价与金额均可改，改后会反算写入合同。</p>
       ${orderFlowHint}
       ${billHint}
       ${childHint}
@@ -14443,6 +16669,7 @@
   // —— 事件 ——
   $('user').addEventListener('change', () => {
     $('loginErr').textContent = '';
+    syncLoginPwdBoxForPick();
     tryAutoLoginFromPick();
   });
   if ($('btnLogin')) {
@@ -14472,6 +16699,7 @@
   function showLoginErr(msg) {
     const e = $('loginErr');
     if (!e) return;
+    e.style.color = '';
     e.textContent = msg || '';
     if (msg) { e.classList.add('show'); } else { e.classList.remove('show'); }
   }
@@ -14496,11 +16724,79 @@
     });
   }
   $('btnLogout').onclick = () => logout();
-  $('edgeHandle').onclick = () => openSide(true);
+  if ($('btnMobileLogout')) $('btnMobileLogout').onclick = () => logout();
+  if ($('btnMobileBack')) $('btnMobileBack').onclick = () => mobileGoBack();
+  if ($('btnMobileSearch')) {
+    $('btnMobileSearch').onclick = () => {
+      const app = $('app');
+      if (!app) return;
+      app.classList.toggle('search-open');
+      if (app.classList.contains('search-open') && $('globalQ')) $('globalQ').focus();
+    };
+  }
+  if ($('btnOrientLock')) $('btnOrientLock').onclick = () => cycleOrientLock();
+  if ($('mobileTabbar')) {
+    $('mobileTabbar').onclick = (e) => {
+      const b = e.target.closest('.mtab');
+      if (!b || !b.dataset.mtab) return;
+      switchMobileTab(b.dataset.mtab);
+    };
+  }
+  $('edgeHandle').onclick = () => {
+    if (usePhoneShell()) return; // 手机禁用绿色轨柄
+    openSide(!sideOpen);
+  };
   window.addEventListener('resize', () => {
+    syncPhoneShell(false);
+    syncLandscapeHint();
     if (!isPhoneShell()) openSide(true);
   });
+  try {
+    window.matchMedia('(orientation: landscape)').addEventListener('change', () => syncLandscapeHint());
+  } catch (_) {
+    window.addEventListener('orientationchange', () => setTimeout(syncLandscapeHint, 120));
+  }
+  applyOrientLockNative(getOrientLock());
+  if ($('msSheetBackdrop')) $('msSheetBackdrop').onclick = () => closeFlyout();
+  if ($('msLandscapeTipClose')) {
+    $('msLandscapeTipClose').onclick = () => {
+      try { localStorage.setItem('ms_landscape_tip_off', '1'); } catch (_) {}
+      syncLandscapeHint();
+    };
+  }
   $('btnFlyoutClose').onclick = () => closeFlyout();
+  if ($('btnDemoLogin')) {
+    $('btnDemoLogin').onclick = () => {
+      // 只选账号，不填口令、不自动登录——口令仅顾问当面告知
+      const sel = $('user');
+      if (sel) {
+        let hit = [...sel.options].find((o) => o.value === 'ceshi' || String(o.textContent).includes('体验'));
+        if (!hit) {
+          hit = document.createElement('option');
+          hit.value = 'ceshi';
+          hit.textContent = '体验演示（ceshi）';
+          sel.appendChild(hit);
+        }
+        sel.value = hit.value;
+      }
+      if ($('password')) {
+        $('password').value = '';
+        $('password').focus();
+      }
+      if ($('pwdBox')) $('pwdBox').style.display = '';
+      requirePassword = true;
+      const err = $('loginErr');
+      if (err) {
+        err.style.color = '#64748b';
+        err.textContent = '已选体验账号，请输入顾问告知的口令后点登录';
+        err.classList.add('show');
+      }
+    };
+  }
+  if ($('msWizardClose')) $('msWizardClose').onclick = () => closeMsWizard();
+  if ($('msWizardBackdrop')) $('msWizardBackdrop').onclick = () => closeMsWizard();
+  if ($('msWizardNext')) $('msWizardNext').onclick = () => finishMsWizard().catch((e) => toast(e.message || '失败', 'err'));
+  if ($('msWizardPrev')) $('msWizardPrev').onclick = () => { if (_msWizard.step > 1) { _msWizard.step -= 1; paintMsWizardStep(); } };
   if ($('btnFlyoutTitle')) {
     // 对齐管家婆：红字「××业务流程图」可点；暂作收起（流程图页后续可接）
     $('btnFlyoutTitle').onclick = () => closeFlyout();
@@ -14615,7 +16911,35 @@
     $('btnHideKpiData').onclick = () => {
       hideKpiData = !hideKpiData;
       $('btnHideKpiData').textContent = hideKpiData ? '显示数据' : '隐藏数据';
-      refreshHome();
+      refreshHome().catch(() => {});
+    };
+  }
+  if ($('msHeroEye')) {
+    $('msHeroEye').onclick = () => {
+      hideKpiData = !hideKpiData;
+      refreshHome().catch(() => {});
+    };
+  }
+  if ($('msStatToday')) {
+    $('msStatToday').onclick = () => {
+      openDocsListTab('outbound', '今日销售单', 'outbound', 'confirmed', '', '');
+      setTimeout(() => { try { applyAdvDateQuick('biz', 'today', null); loadDocs().catch(() => {}); } catch (_) {} }, 400);
+    };
+  }
+  if ($('msTrendDetail')) {
+    $('msTrendDetail').onclick = () => {
+      switchMobileTab('home', true);
+      onNav(menu.find((n) => n.id === 'overview') || { id: 'overview', title: '概况' });
+    };
+  }
+  if ($('msMoreBiz')) $('msMoreBiz').onclick = () => switchMobileTab('biz');
+  if ($('msRecentSeg')) {
+    $('msRecentSeg').onclick = (e) => {
+      const b = e.target.closest('button[data-p]');
+      if (!b) return;
+      docsPeriod = b.dataset.p;
+      $('msRecentSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+      refreshRecentOnly().then(() => refreshHome()).catch(() => {});
     };
   }
   if ($('btnQuickSetup')) {
@@ -15043,23 +17367,29 @@
     const file = $('docsImportFile').files && $('docsImportFile').files[0];
     importDocsCsv(file).catch((e) => toast(e.message || '导入失败', 'err')).finally(() => { $('docsImportFile').value = ''; });
   };
-  if ($('btnDocsFirst')) $('btnDocsFirst').onclick = () => { docsPage = 1; renderDocsPage(); };
-  if ($('btnDocsPrev')) $('btnDocsPrev').onclick = () => { docsPage -= 1; renderDocsPage(); };
-  if ($('btnDocsNext')) $('btnDocsNext').onclick = () => { docsPage += 1; renderDocsPage(); };
+  function goDocsPage(nextPage) {
+    docsPage = Math.max(1, Number(nextPage) || 1);
+    if (docsServerPaged) {
+      loadDocs().catch((e) => toast(e.message || '翻页失败', 'err'));
+    } else {
+      renderDocsPage();
+    }
+  }
+  if ($('btnDocsFirst')) $('btnDocsFirst').onclick = () => goDocsPage(1);
+  if ($('btnDocsPrev')) $('btnDocsPrev').onclick = () => goDocsPage(docsPage - 1);
+  if ($('btnDocsNext')) $('btnDocsNext').onclick = () => goDocsPage(docsPage + 1);
   if ($('btnDocsLast')) $('btnDocsLast').onclick = () => {
-    docsPage = Math.max(1, Math.ceil(docsRowsCache.length / docsPageSize));
-    renderDocsPage();
+    const total = docsServerPaged ? docsServerTotal : docsRowsCache.length;
+    goDocsPage(Math.max(1, Math.ceil(total / docsPageSize)));
   };
   if ($('docsPageJump')) $('docsPageJump').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
-    docsPage = Math.max(1, Number($('docsPageJump').value) || 1);
-    renderDocsPage();
+    goDocsPage(Number($('docsPageJump').value) || 1);
   });
   if ($('docsPageSize')) $('docsPageSize').onchange = () => {
     docsPageSize = Number($('docsPageSize').value || 50);
     saveDocsPreference('page-size', docsPageSize);
-    docsPage = 1;
-    renderDocsPage();
+    goDocsPage(1);
   };
   document.addEventListener('keydown', (e) => {
     if (!$('panelDocs') || !$('panelDocs').classList.contains('on')) return;
@@ -15092,8 +17422,7 @@
       activateDocsRow(e.key === 'Home' ? 0 : rows.length - 1);
     } else if (e.key === 'PageUp' || e.key === 'PageDown') {
       e.preventDefault();
-      docsPage += e.key === 'PageDown' ? 1 : -1;
-      renderDocsPage();
+      goDocsPage(docsPage + (e.key === 'PageDown' ? 1 : -1));
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
       e.preventDefault();
       rows.forEach((row) => {
@@ -15568,6 +17897,7 @@
   }, { passive: true });
 
   (async function boot() {
+    applyStoreBrandChrome();
     try { await loadUsers(); } catch (_) {}
     if (token && user) {
       // 先静默验票，避免坏 token 连环打 401 刷红控制台
