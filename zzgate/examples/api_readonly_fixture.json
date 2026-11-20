@@ -465,5 +465,167 @@
       "doc_no": "XT-20261112-001",
       "doc_type": "sale_return"
     }
+  ],
+  "work_orders": [
+    {
+      "wo_id": "wo-1111-1111-4111-8111-111111111111",
+      "wo_no": "WO-20261119-001",
+      "product_sku": "SKU-1001",
+      "product_name": "演示商品A",
+      "qty_plan": 100.0,
+      "qty_done": 60.0,
+      "status": "in_progress",
+      "current_step": "装配",
+      "workshop": "一车间",
+      "biz_date": "2026-11-19",
+      "steps": [
+        {
+          "step_no": 1,
+          "name": "下料",
+          "status": "done",
+          "started_at": "2026-11-19T01:00:00Z",
+          "finished_at": "2026-11-19T03:00:00Z",
+          "operator_name": "王师傅"
+        },
+        {
+          "step_no": 2,
+          "name": "装配",
+          "status": "in_progress",
+          "started_at": "2026-11-19T03:30:00Z",
+          "finished_at": null,
+          "operator_name": "赵师傅"
+        },
+        {
+          "step_no": 3,
+          "name": "检验",
+          "status": "pending",
+          "started_at": null,
+          "finished_at": null,
+          "operator_name": null
+        }
+      ]
+    },
+    {
+      "wo_id": "wo-2222-2222-4222-8222-222222222222",
+      "wo_no": "WO-20261118-002",
+      "product_sku": "SKU-1002",
+      "product_name": "演示商品B",
+      "qty_plan": 40.0,
+      "qty_done": 40.0,
+      "status": "done",
+      "current_step": "检验",
+      "workshop": "二车间",
+      "biz_date": "2026-11-18",
+      "steps": [
+        {
+          "step_no": 1,
+          "name": "备料",
+          "status": "done",
+          "started_at": "2026-11-18T01:00:00Z",
+          "finished_at": "2026-11-18T02:00:00Z",
+          "operator_name": "钱师傅"
+        },
+        {
+          "step_no": 2,
+          "name": "组装",
+          "status": "done",
+          "started_at": "2026-11-18T02:30:00Z",
+          "finished_at": "2026-11-18T06:00:00Z",
+          "operator_name": "孙师傅"
+        },
+        {
+          "step_no": 3,
+          "name": "检验",
+          "status": "done",
+          "started_at": "2026-11-18T06:30:00Z",
+          "finished_at": "2026-11-18T07:00:00Z",
+          "operator_name": "周质检"
+        }
+      ]
+    },
+    {
+      "wo_id": "wo-3333-3333-4333-8333-333333333333",
+      "wo_no": "WO-20261120-003",
+      "product_sku": "SKU-1001",
+      "product_name": "演示商品A",
+      "qty_plan": 50.0,
+      "qty_done": 0.0,
+      "status": "planned",
+      "current_step": "下料",
+      "workshop": "一车间",
+      "biz_date": "2026-11-20",
+      "steps": [
+        {
+          "step_no": 1,
+          "name": "下料",
+          "status": "pending",
+          "started_at": null,
+          "finished_at": null,
+          "operator_name": null
+        },
+        {
+          "step_no": 2,
+          "name": "装配",
+          "status": "pending",
+          "started_at": null,
+          "finished_at": null,
+          "operator_name": null
+        }
+      ]
+    }
+  ],
+  "kitting_requirements": [
+    {
+      "wo_no": "WO-20261119-001",
+      "product_sku": "SKU-1001",
+      "product_name": "演示商品A",
+      "qty_plan": 100.0,
+      "materials": [
+        {
+          "sku_code": "SKU-1002",
+          "name": "演示商品B",
+          "warehouse_code": "WH-MAIN",
+          "qty_required": 80.0,
+          "uom": "pcs"
+        },
+        {
+          "sku_code": "SKU-1001",
+          "name": "演示商品A",
+          "warehouse_code": "WH-EAST",
+          "qty_required": 20.0,
+          "uom": "pcs"
+        }
+      ]
+    },
+    {
+      "wo_no": "WO-20261118-002",
+      "product_sku": "SKU-1002",
+      "product_name": "演示商品B",
+      "qty_plan": 40.0,
+      "materials": [
+        {
+          "sku_code": "SKU-1002",
+          "name": "演示商品B",
+          "warehouse_code": "WH-MAIN",
+          "qty_required": 30.0,
+          "uom": "pcs"
+        }
+      ]
+    },
+    {
+      "wo_no": "WO-20261120-003",
+      "product_sku": "SKU-1001",
+      "product_name": "演示商品A",
+      "qty_plan": 50.0,
+      "materials": [
+        {
+          "sku_code": "SKU-1002",
+          "name": "演示商品B",
+          "warehouse_code": "WH-EAST",
+          "qty_required": 25.0,
+          "uom": "pcs"
+        }
+      ]
+    }
   ]
 }

@@ -12,8 +12,10 @@ from zzgate.api.v1.audit import router as audit_router
 from zzgate.api.v1.balance import router as balance_router
 from zzgate.api.v1.biz_daily import router as biz_daily_router
 from zzgate.api.v1.biz_daily_pack import router as biz_daily_pack_router
+from zzgate.api.v1.boss_daily import router as boss_daily_router
 from zzgate.api.v1.boss_health_daily import router as boss_health_daily_router
 from zzgate.api.v1.cash_accounts import router as cash_accounts_router
+from zzgate.api.v1.kitting_gaps import router as kitting_gaps_router
 from zzgate.api.v1.config_drift import router as config_drift_router
 from zzgate.api.v1.connectivity_diag import router as connectivity_diag_router
 from zzgate.api.v1.copy_coverage import router as copy_coverage_router
@@ -70,6 +72,7 @@ from zzgate.api.v1.stock_low import router as stock_low_router
 from zzgate.api.v1.stocktake_variance import router as stocktake_variance_router
 from zzgate.api.v1.summary import router as summary_router
 from zzgate.api.v1.supervise_accounts import router as supervise_accounts_router
+from zzgate.api.v1.supervise_templates import router as supervise_templates_router
 from zzgate.api.v1.sync_calendar import router as sync_calendar_router
 from zzgate.api.v1.sync_failure_ticket import router as sync_failure_ticket_router
 from zzgate.api.v1.sync_ops import router as sync_ops_router
@@ -80,6 +83,7 @@ from zzgate.api.v1.top_selling import router as top_selling_router
 from zzgate.api.v1.transfer_in_transit import router as transfer_in_transit_router
 from zzgate.api.v1.usage_daily import router as usage_daily_router
 from zzgate.api.v1.webhooks import router as webhooks_router
+from zzgate.api.v1.work_orders import router as work_orders_router
 
 api_v1_router = APIRouter(prefix="/api/v1")
 api_v1_router.include_router(health_router)
@@ -114,7 +118,11 @@ api_v1_router.include_router(sales_rank_router)
 api_v1_router.include_router(staff_sales_rank_router)
 api_v1_router.include_router(sales_returns_router)
 api_v1_router.include_router(fulfillment_queue_router)
+api_v1_router.include_router(work_orders_router)
+api_v1_router.include_router(kitting_gaps_router)
 api_v1_router.include_router(mobile_home_card_router)
+api_v1_router.include_router(boss_daily_router)
+api_v1_router.include_router(supervise_templates_router)
 api_v1_router.include_router(movements_router)
 api_v1_router.include_router(sale_preview_router)
 api_v1_router.include_router(meta_router)

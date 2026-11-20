@@ -215,6 +215,37 @@ class ReadonlyStore:
     def finance(self) -> dict[str, Any]:
         return deepcopy(self._data.get("finance") or {})
 
+    def work_orders(
+        self,
+        *,
+        status: str | None = None,
+        workshop: str | None = None,
+        product_sku: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """工厂工序卡行（包 AD）；无键时返回空列表。"""
+        rows = deepcopy(self._data.get("work_orders") or [])
+        if status:
+            rows = [r for r in rows if r.get("status") == status]
+        if workshop:
+            rows = [r for r in rows if r.get("workshop") == workshop]
+        if product_sku:
+            rows = [r for r in rows if r.get("product_sku") == product_sku]
+        return rows
+
+    def kitting_requirements(
+        self,
+        *,
+        wo_no: str | None = None,
+        product_sku: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """齐套/BOM 需求行（包 AD）；无键时返回空列表。"""
+        rows = deepcopy(self._data.get("kitting_requirements") or [])
+        if wo_no:
+            rows = [r for r in rows if r.get("wo_no") == wo_no]
+        if product_sku:
+            rows = [r for r in rows if r.get("product_sku") == product_sku]
+        return rows
+
     def movements(
         self,
         *,
