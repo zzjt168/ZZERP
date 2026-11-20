@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）+ **必做包 J 对账与日切**（昨日单据核对 / 应收日切 / 水位健康分）+ **必做包 K 权限与配额**（只读 scopes / 配额看板 / 密钥双轨轮换）+ **必做包 L 可观测与交付**（请求日志导出 / 死信摘要工单 / schema diff / 演示剧本）+ **必做包 M 客户现场可用性**（降级只读缓存 / 同步窗口日历 / 连通性诊断）+ **必做包 N 数据质量加深**（金额分位一致性 / 重复单号与幽灵行 / 主数据字段级审计）+ **必做包 O 产品化收口**（多环境档案 / 弃用头 / 发布门禁 / 老板白话日报）+ **必做包 P 同步可靠性**（窗口幂等锁 / 实体续跑 / 源端采样对拍）+ **必做包 Q 查询与体验**（应收逾期分级 / 库存周转 / 单据附件元数据）+ **必做包 R 运维体验**（登录探针 / 配置漂移 / 静默窗口 / 回滚手册）+ **必做包 S 销售与库存决策**（畅销滞销榜 / 安全库存缺口 / 可售预估）+ **必做包 T 财务可见性**（收款核对 / 信用占用 / 月度毛利粗算）+ **必做包 U 交付与合规**（按人审计导出 / 脱敏 CSV zip / SLA 看板 / 保留策略报告）+ **必做包 V 采购与供应**（未到货清单 / 供应商应付 / 验收差异）+ **必做包 W 客户与履约**（档案联系人地址 / 销退汇总 / 当日待发货待开单）+ **必做包 X 日同步与经营简报底座**（实体水位看板 / 日报数据包 / Webhook 失败回放 / 演示种子刷新）。
+当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）+ **必做包 J 对账与日切**（昨日单据核对 / 应收日切 / 水位健康分）+ **必做包 K 权限与配额**（只读 scopes / 配额看板 / 密钥双轨轮换）+ **必做包 L 可观测与交付**（请求日志导出 / 死信摘要工单 / schema diff / 演示剧本）+ **必做包 M 客户现场可用性**（降级只读缓存 / 同步窗口日历 / 连通性诊断）+ **必做包 N 数据质量加深**（金额分位一致性 / 重复单号与幽灵行 / 主数据字段级审计）+ **必做包 O 产品化收口**（多环境档案 / 弃用头 / 发布门禁 / 老板白话日报）+ **必做包 P 同步可靠性**（窗口幂等锁 / 实体续跑 / 源端采样对拍）+ **必做包 Q 查询与体验**（应收逾期分级 / 库存周转 / 单据附件元数据）+ **必做包 R 运维体验**（登录探针 / 配置漂移 / 静默窗口 / 回滚手册）+ **必做包 S 销售与库存决策**（畅销滞销榜 / 安全库存缺口 / 可售预估）+ **必做包 T 财务可见性**（收款核对 / 信用占用 / 月度毛利粗算）+ **必做包 U 交付与合规**（按人审计导出 / 脱敏 CSV zip / SLA 看板 / 保留策略报告）+ **必做包 V 采购与供应**（未到货清单 / 供应商应付 / 验收差异）+ **必做包 W 客户与履约**（档案联系人地址 / 销退汇总 / 当日待发货待开单）+ **必做包 X 日同步与经营简报底座**（实体水位看板 / 日报数据包 / Webhook 失败回放 / 演示种子刷新）+ **必做包 Y 资金与多仓**（资金账户余额 / 多仓库存分布 / 调拨在途）。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6–§9：API、安全、部署）。
 
@@ -218,6 +218,9 @@ PY
 | GET | `/api/v1/finance/payment-reconcile` | 收款到账核对（包 T） |
 | GET | `/api/v1/finance/credit-occupation` | 客户信用占用（包 T） |
 | GET | `/api/v1/finance/monthly-gross-profit` | 月度毛利粗算（包 T） |
+| GET | `/api/v1/finance/accounts` | 资金账户余额（包 Y） |
+| GET | `/api/v1/stock/distribution` | 多仓库存分布 SKU×仓（包 Y） |
+| GET | `/api/v1/stock/transfers/in-transit` | 调拨在途清单（包 Y） |
 | GET | `/api/v1/purchase/undelivered` | 采购未到货清单（包 V） |
 | GET | `/api/v1/purchase/receipt-variance` | 到货验收差异（包 V） |
 | GET | `/api/v1/ap/balance-summary` | 供应商应付余额摘要（包 V） |
@@ -865,6 +868,33 @@ python scripts/refresh_demo_seed.py --env demo
 
 HMAC：`GET /api/v1/ops/sync/daily-board`、`GET /api/v1/ops/biz-daily-pack`、`GET /api/v1/ops/webhooks/failures`、`POST /api/v1/ops/webhooks/deliveries/{id}/replay`、`POST /api/v1/ops/demo/refresh-seed`。
 
+## 必做包 Y · 资金与多仓
+
+旁路只读；无真实密钥；演示数据 `cash_accounts_fixture.json` / `api_readonly_fixture.json` / `transfer_fixture.json`。金额单位分。
+
+| 能力 | 入口 |
+|------|------|
+| 资金账户余额（现金/银行分账户） | `GET /api/v1/finance/accounts`：`cash` / `bank`；`summary.total_fen` |
+| 多仓库存分布（SKU×仓结存） | `GET /api/v1/stock/distribution`：扁平行；异于 `/stock/summary` 跨仓合计 |
+| 调拨在途清单（发出未收） | `GET /api/v1/stock/transfers/in-transit`：`open_qty = shipped − received` |
+
+```bash
+# 资金账户（默认可启用；可按类型过滤）
+# GET /api/v1/finance/accounts
+# GET /api/v1/finance/accounts?account_type=cash
+# GET /api/v1/finance/accounts?account_type=bank&account_code=BANK-01
+
+# 多仓库存分布（SKU×仓）
+# GET /api/v1/stock/distribution
+# GET /api/v1/stock/distribution?sku_code=SKU-1001&warehouse_code=WH-EAST
+
+# 调拨在途（发出未收）
+# GET /api/v1/stock/transfers/in-transit
+# GET /api/v1/stock/transfers/in-transit?warehouse_from=WH-MAIN&sku_code=SKU-1001
+```
+
+Scope：`finance:read`（账户）、`stock:read`（分布 / 在途）。
+
 
 ### 数据健康报告 / 演示样例包（必做包 C）
 
@@ -927,6 +957,7 @@ cd zzgate && pytest -q
 - 采购与供应（包 V）：`pytest -q tests/unit/test_package_v_purchase.py`
 - 客户与履约（包 W）：`pytest -q tests/unit/test_package_w_fulfill.py`
 - 日同步与经营简报底座（包 X）：`pytest -q tests/unit/test_package_x_daily.py`
+- 资金与多仓（包 Y）：`pytest -q tests/unit/test_package_y_cash_wh.py`
 - 安全：`pytest -q tests/security/`（跨租户越权 + SQL 护栏）
 
 ## 下次加接口改哪些文件（维护地图）
@@ -992,13 +1023,17 @@ cd zzgate && pytest -q
 59. `src/zzgate/services/biz_daily_pack.py` / `api/v1/biz_daily_pack.py` — 经营日报数据包（包 X）
 60. `services/webhook.py` `list_failures`/`replay` + `api/v1/webhooks.py` `/failures` `/deliveries/{id}/replay`（包 X）
 61. `src/zzgate/services/demo_seed_refresh.py` / `api/v1/demo_seed.py` — 演示种子一键刷新；生产隔离（包 X）
-62. `examples/api_readonly_fixture.json` — 脱敏样例数据（含 waybill / attachments / safety_qty / contacts / 履约单）
-63. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录（含 1008/1009/42901）
-64. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
-65. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
-66. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
-67. `tests/security/` — 跨租户 / 注入 / 护栏用例
-68. `README.md` — curl / 签名示例补一行
+62. `src/zzgate/services/cash_accounts.py` / `api/v1/cash_accounts.py` — 资金账户余额（包 Y）
+63. `src/zzgate/services/stock_distribution.py` — 多仓库存分布；挂在 `api/v1/stock.py` `/distribution`（包 Y）
+64. `src/zzgate/services/transfer_in_transit.py` / `api/v1/transfer_in_transit.py` — 调拨在途清单（包 Y）
+65. `examples/cash_accounts_fixture.json` / `examples/transfer_fixture.json` — 资金账户 / 调拨演示样例（包 Y）
+66. `examples/api_readonly_fixture.json` — 脱敏样例数据（含 waybill / attachments / safety_qty / contacts / 履约单）
+67. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录（含 1008/1009/42901）
+68. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
+69. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
+70. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
+71. `tests/security/` — 跨租户 / 注入 / 护栏用例
+72. `README.md` — curl / 签名示例补一行
 
 ## 安全注意
 

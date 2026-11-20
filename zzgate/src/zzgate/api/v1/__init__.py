@@ -12,6 +12,7 @@ from zzgate.api.v1.balance import router as balance_router
 from zzgate.api.v1.biz_daily import router as biz_daily_router
 from zzgate.api.v1.biz_daily_pack import router as biz_daily_pack_router
 from zzgate.api.v1.boss_health_daily import router as boss_health_daily_router
+from zzgate.api.v1.cash_accounts import router as cash_accounts_router
 from zzgate.api.v1.config_drift import router as config_drift_router
 from zzgate.api.v1.connectivity_diag import router as connectivity_diag_router
 from zzgate.api.v1.credentials import router as credentials_router
@@ -64,6 +65,7 @@ from zzgate.api.v1.sync_status import router as sync_status_router
 from zzgate.api.v1.tenant_export import router as tenant_export_router
 from zzgate.api.v1.tenants import router as tenants_router
 from zzgate.api.v1.top_selling import router as top_selling_router
+from zzgate.api.v1.transfer_in_transit import router as transfer_in_transit_router
 from zzgate.api.v1.webhooks import router as webhooks_router
 
 api_v1_router = APIRouter(prefix="/api/v1")
@@ -74,6 +76,7 @@ api_v1_router.include_router(data_health_router)
 api_v1_router.include_router(data_quality_router)
 api_v1_router.include_router(products_router)
 api_v1_router.include_router(stock_router)
+api_v1_router.include_router(transfer_in_transit_router)
 api_v1_router.include_router(orders_router)
 api_v1_router.include_router(partner_profile_router)
 api_v1_router.include_router(partners_router)
@@ -83,6 +86,7 @@ api_v1_router.include_router(ar_collection_router)
 api_v1_router.include_router(ar_overdue_grades_router)
 api_v1_router.include_router(ar_daycut_router)
 api_v1_router.include_router(finance_router)
+api_v1_router.include_router(cash_accounts_router)
 api_v1_router.include_router(payment_reconcile_router)
 api_v1_router.include_router(credit_occupation_router)
 api_v1_router.include_router(monthly_gross_profit_router)
