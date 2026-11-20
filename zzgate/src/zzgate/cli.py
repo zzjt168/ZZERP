@@ -66,6 +66,9 @@
   python -m zzgate.cli issue-choice --mode priority_n --priority 2
   python -m zzgate.cli remediation-plan --priority 1
   python -m zzgate.cli remediation-guard --tenant t1
+  python -m zzgate.cli remediation-status --plan-id rp_xxx
+  python -m zzgate.cli remediation-status --plan-id rp_xxx --set-status pending_confirm
+  python -m zzgate.cli auto-gate --priority 1
   python -m zzgate.cli sync-health-daily --tenant t1
   python -m zzgate.cli issue-evidence --issue-id iss_demo_ar_worst
 """
@@ -1059,6 +1062,64 @@ def _cmd_remediation_guard(args: argparse.Namespace) -> int:
     from zzgate.services.remediation_plan import run_remediation_guard
 
     payload = run_remediation_guard(tenant_id=args.tenant)
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
+
+
+def _cmd_remediation_status(args: argparse.Namespace) -> int:
+    """包 AI：执行进度查询 / 闭环状态回写。"""
+    from zzgate.services.remediation_plan import (
+        get_remediation_progress,
+        patch_remediation_status,
+    )
+
+    try:
+        if args.set_status:
+            payload = patch_remediation_status(
+                plan_id=args.plan_id,
+                tenant_id=args.tenant,
+                status=args.set_status,
+                note=args.note or None,
+            )
+        else:
+            payload = get_remediation_progress(
+                plan_id=args.plan_id,
+                tenant_id=args.tenant,
+            )
+    except ValueError as exc:
+        sys.stderr.write(str(exc) + "\n")
+        return 2
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
+
+
+def _cmd_auto_gate(args: argparse.Namespace) -> int:
+    """包 AI：自动处理人审闸门。"""
+    from zzgate.services.auto_gate import get_auto_gate_report
+    from zzgate.services.readonly_data import ReadonlyStore
+
+    try:
+        payload = get_auto_gate_report(
+            tenant_id=args.tenant,
+            issue_id=args.issue_id or None,
+            choice_id=args.choice_id or None,
+            priority=int(args.priority) if args.priority is not None else None,
+            urgency=float(args.urgency) if args.urgency is not None else None,
+            category=args.category or None,
+            mode=args.mode,
+            store=ReadonlyStore(),
+        )
+    except ValueError as exc:
+        sys.stderr.write(str(exc) + "\n")
+        return 2
     text = json.dumps(payload, ensure_ascii=False, indent=2)
     if args.out:
         Path(args.out).write_text(text + "\n", encoding="utf-8")
@@ -2555,6 +2616,39 @@ def build_parser() -> argparse.ArgumentParser:
     p_rg.add_argument("--tenant", default="t1")
     p_rg.add_argument("--out", default="")
     p_rg.set_defaults(func=_cmd_remediation_guard)
+
+    p_rs = sub.add_parser(
+        "remediation-status",
+        help="执行进度与闭环回写（包 AI · 精髓 #11）",
+    )
+    p_rs.add_argument("--tenant", default="t1")
+    p_rs.add_argument("--plan-id", required=True, help="改造计划 ID")
+    p_rs.add_argument(
+        "--set-status",
+        default="",
+        help="可选：迁移到 in_progress|pending_confirm|resolved|cancelled",
+    )
+    p_rs.add_argument("--note", default="", help="状态变更备注")
+    p_rs.add_argument("--out", default="")
+    p_rs.set_defaults(func=_cmd_remediation_status)
+
+    p_ag = sub.add_parser(
+        "auto-gate",
+        help="自动处理人审闸门（包 AI · 精髓 #12）",
+    )
+    p_ag.add_argument("--tenant", default="t1")
+    p_ag.add_argument("--issue-id", default="")
+    p_ag.add_argument("--choice-id", default="")
+    p_ag.add_argument("--priority", type=int, default=None)
+    p_ag.add_argument("--urgency", type=float, default=None)
+    p_ag.add_argument("--category", default="")
+    p_ag.add_argument(
+        "--mode",
+        default="auto",
+        choices=("auto", "priority_n", "manual"),
+    )
+    p_ag.add_argument("--out", default="")
+    p_ag.set_defaults(func=_cmd_auto_gate)
 
     p_shd = sub.add_parser(
         "sync-health-daily",

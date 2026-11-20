@@ -53,5 +53,17 @@ def signed_json_post(
     return body, headers
 
 
+def signed_json_patch(
+    path: str,
+    payload: dict[str, Any],
+    *,
+    request_id: str | None = None,
+) -> tuple[bytes, dict[str, str]]:
+    body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    headers = signed_headers("PATCH", path, body=body, request_id=request_id)
+    headers["Content-Type"] = "application/json"
+    return body, headers
+
+
 def reset_auth() -> None:
     clear_nonce_cache()

@@ -22,18 +22,58 @@ from zzgate.services.readonly_data import ReadonlyStore, get_store
 from zzgate.services.sql_guardrail import SqlGuardrailError, validate_ai_sql
 
 __all__ = [
+    "CLOSED_LOOP_STATUSES",
     "RemediationPlan",
     "RemediationStep",
     "RemediationTask",
     "RemediationStore",
+    "STATUS_TRANSITIONS",
     "build_remediation_plan",
     "execute_remediation_plan",
+    "get_remediation_progress",
     "get_remediation_store",
     "list_remediation_tasks",
+    "patch_remediation_status",
     "reset_remediation_store",
     "run_remediation_guard",
     "set_remediation_store",
+    "update_remediation_task_status",
 ]
+
+# 执行闭环状态机（包 AI · 精髓 #11）
+# draft/executing/landed 与包 AG 兼容；其后进入进行中→待人确认→已消灭
+CLOSED_LOOP_STATUSES = frozenset(
+    {
+        "draft",
+        "executing",
+        "landed",
+        "in_progress",
+        "pending_confirm",
+        "resolved",
+        "cancelled",
+    }
+)
+
+STATUS_TRANSITIONS: dict[str, frozenset[str]] = {
+    "draft": frozenset({"executing", "in_progress", "cancelled"}),
+    "executing": frozenset({"landed", "in_progress", "cancelled"}),
+    "landed": frozenset({"in_progress", "pending_confirm", "resolved", "cancelled"}),
+    "in_progress": frozenset({"pending_confirm", "resolved", "cancelled"}),
+    "pending_confirm": frozenset({"resolved", "in_progress", "cancelled"}),
+    "resolved": frozenset(),
+    "cancelled": frozenset(),
+}
+
+_TERMINAL_STATUSES = frozenset({"resolved", "cancelled"})
+_BOSS_VISIBLE = {
+    "draft": "草稿",
+    "executing": "执行中",
+    "landed": "已落泽众任务",
+    "in_progress": "进行中",
+    "pending_confirm": "待人确认",
+    "resolved": "已消灭",
+    "cancelled": "已取消",
+}
 
 # 改造动作只允许泽众侧目标
 _ALLOWED_TARGETS = frozenset({"zezong", "zezong_task", "zezong_notify", "zezong_checklist"})
@@ -171,6 +211,14 @@ class RemediationStore:
             for p in self.plans:
                 if p.plan_id == pid:
                     return p
+        return None
+
+    def get_task(self, task_id: str) -> RemediationTask | None:
+        tid = str(task_id)
+        with self._lock:
+            for t in self.tasks:
+                if t.task_id == tid:
+                    return t
         return None
 
     def list_tasks(
@@ -692,6 +740,282 @@ def run_remediation_guard(
             "红线演示：改造计划执行只落泽众任务/通知；"
             "原 ERP 开单照旧，账本不被 AI 改乱"
         ),
+    }
+
+
+def _progress_snapshot(
+    plan: RemediationPlan,
+    tasks: list[RemediationTask],
+) -> dict[str, Any]:
+    total = len(tasks)
+    done = sum(1 for t in tasks if t.status == "done")
+    open_n = sum(1 for t in tasks if t.status == "open")
+    pct = round(100.0 * done / total, 1) if total else 0.0
+    status = str(plan.status)
+    return {
+        "plan_id": plan.plan_id,
+        "tenant_id": plan.tenant_id,
+        "issue_id": plan.issue_id,
+        "status": status,
+        "status_label": _BOSS_VISIBLE.get(status, status),
+        "terminal": status in _TERMINAL_STATUSES,
+        "allowed_next": sorted(STATUS_TRANSITIONS.get(status, frozenset())),
+        "task_total": total,
+        "task_done": done,
+        "task_open": open_n,
+        "progress_pct": pct,
+        "closed_loop": status in {"in_progress", "pending_confirm", "resolved", "cancelled"}
+        or (status == "landed" and total > 0),
+        "boss_can_close": status in {"landed", "in_progress", "pending_confirm"},
+        "writes_source_erp": False,
+        "target": "zezong_only",
+    }
+
+
+def get_remediation_progress(
+    *,
+    plan_id: str,
+    tenant_id: str,
+    remediation_store: RemediationStore | None = None,
+) -> dict[str, Any]:
+    """执行进度与闭环视图（精髓 #11）。"""
+    tid = str(tenant_id)
+    rst = remediation_store or get_remediation_store()
+    plan = rst.get_plan(plan_id)
+    if plan is None:
+        raise ValueError(f"plan_id not found: {plan_id!r}")
+    if plan.tenant_id != tid:
+        raise ValueError("plan tenant mismatch")
+
+    tasks = rst.list_tasks(tenant_id=tid, plan_id=plan.plan_id, limit=1000)
+    # list_tasks sorts newest-first; keep stable seq for display
+    tasks_sorted = sorted(
+        tasks,
+        key=lambda t: (int((t.detail or {}).get("seq") or 0), t.created_at),
+    )
+    progress = _progress_snapshot(plan, tasks_sorted)
+    return {
+        "report": "ai_remediation_progress",
+        "plan": plan.as_dict(),
+        "progress": progress,
+        "tasks": [t.as_dict() for t in tasks_sorted],
+        "acceptance": {
+            "trackable": True,
+            "boss_can_close": progress["boss_can_close"],
+            "status_updates_with_execution": True,
+        },
+        "writes_source_erp": False,
+        "readonly_erp": True,
+        "note": "改造进度可追踪：进行中→待人确认/已消灭；只写泽众",
+        "boss_hint": (
+            f"当前状态「{progress['status_label']}」；"
+            f"任务 {progress['task_done']}/{progress['task_total']} 完成"
+            + (
+                "；可结案"
+                if progress["boss_can_close"]
+                else ("；已结案" if progress["terminal"] else "")
+            )
+        ),
+    }
+
+
+def patch_remediation_status(
+    *,
+    plan_id: str,
+    tenant_id: str,
+    status: str,
+    note: str | None = None,
+    remediation_store: RemediationStore | None = None,
+    request_id: str | None = None,
+    actor: str | None = None,
+) -> dict[str, Any]:
+    """闭环状态机迁移：进行中 ↔ 待人确认 → 已消灭 / 取消。"""
+    tid = str(tenant_id)
+    new_status = str(status or "").strip()
+    if new_status not in CLOSED_LOOP_STATUSES:
+        raise ValueError(
+            f"invalid status {status!r}; "
+            f"allowed={sorted(CLOSED_LOOP_STATUSES)}"
+        )
+
+    rst = remediation_store or get_remediation_store()
+    plan = rst.get_plan(plan_id)
+    if plan is None:
+        raise ValueError(f"plan_id not found: {plan_id!r}")
+    if plan.tenant_id != tid:
+        raise ValueError("plan tenant mismatch")
+
+    current = str(plan.status)
+    allowed = STATUS_TRANSITIONS.get(current, frozenset())
+    if new_status == current:
+        # idempotent no-op
+        payload = get_remediation_progress(
+            plan_id=plan.plan_id, tenant_id=tid, remediation_store=rst
+        )
+        payload["report"] = "ai_remediation_status_patch"
+        payload["changed"] = False
+        payload["from_status"] = current
+        payload["to_status"] = new_status
+        return payload
+
+    if new_status not in allowed:
+        raise ValueError(
+            f"illegal transition {current!r} → {new_status!r}; "
+            f"allowed_next={sorted(allowed)}"
+        )
+
+    # 高风险结案：resolved 从 in_progress/landed 直达时，若仍有 open 任务则要求 pending_confirm
+    if new_status == "resolved" and current in {"landed", "in_progress"}:
+        tasks = rst.list_tasks(tenant_id=tid, plan_id=plan.plan_id, limit=1000)
+        open_left = [t for t in tasks if t.status == "open"]
+        if open_left:
+            raise ValueError(
+                f"cannot resolve with {len(open_left)} open tasks; "
+                "mark tasks done or move to pending_confirm first"
+            )
+
+    prev = current
+    plan.status = new_status
+    history = list(plan.detail.get("status_history") or [])
+    history.append(
+        {
+            "from": prev,
+            "to": new_status,
+            "at": _utc_iso(),
+            "actor": actor or tid,
+            "note": (note or "")[:240] or None,
+            "writes_source_erp": False,
+        }
+    )
+    plan.detail = {
+        **plan.detail,
+        "status_history": history,
+        "status_updated_at": _utc_iso(),
+        "writes_source_erp": False,
+        "last_status_note": (note or "")[:240] or None,
+    }
+
+    record_ai_call(
+        tenant_id=tid,
+        intent="remediation_status",
+        tool_name="remediation_plan.patch_remediation_status",
+        params={"plan_id": plan.plan_id, "from": prev, "to": new_status},
+        status="ok",
+        answer_preview=f"{prev} → {new_status}",
+        request_id=request_id,
+        actor=actor or tid,
+        detail={
+            "plan_id": plan.plan_id,
+            "from_status": prev,
+            "to_status": new_status,
+            "writes_source_erp": False,
+            "target": "zezong_only",
+        },
+    )
+
+    payload = get_remediation_progress(
+        plan_id=plan.plan_id, tenant_id=tid, remediation_store=rst
+    )
+    payload["report"] = "ai_remediation_status_patch"
+    payload["changed"] = True
+    payload["from_status"] = prev
+    payload["to_status"] = new_status
+    payload["note"] = (
+        f"状态已回写：{_BOSS_VISIBLE.get(prev, prev)} → "
+        f"{_BOSS_VISIBLE.get(new_status, new_status)}；只写泽众侧"
+    )
+    return payload
+
+
+def update_remediation_task_status(
+    *,
+    task_id: str,
+    tenant_id: str,
+    status: str,
+    remediation_store: RemediationStore | None = None,
+    auto_advance_plan: bool = True,
+    request_id: str | None = None,
+    actor: str | None = None,
+) -> dict[str, Any]:
+    """更新泽众侧任务状态；可选推进计划到 in_progress / pending_confirm。"""
+    tid = str(tenant_id)
+    new_status = str(status or "").strip()
+    if new_status not in {"open", "done"}:
+        raise ValueError(f"invalid task status {status!r}; allowed=open|done")
+
+    rst = remediation_store or get_remediation_store()
+    task = rst.get_task(task_id)
+    if task is None:
+        raise ValueError(f"task_id not found: {task_id!r}")
+    if task.tenant_id != tid:
+        raise ValueError("task tenant mismatch")
+
+    task.status = new_status
+    task.detail = {
+        **task.detail,
+        "status_updated_at": _utc_iso(),
+        "writes_source_erp": False,
+        "target": "zezong",
+    }
+
+    plan = rst.get_plan(task.plan_id)
+    advanced: dict[str, Any] | None = None
+    if auto_advance_plan and plan is not None and plan.tenant_id == tid:
+        tasks = rst.list_tasks(tenant_id=tid, plan_id=plan.plan_id, limit=1000)
+        all_done = bool(tasks) and all(t.status == "done" for t in tasks)
+        if all_done and plan.status in {"landed", "in_progress"}:
+            # 全部完成 → 待人确认（闭环；高风险需确认，低风险也可由此结案）
+            advanced = patch_remediation_status(
+                plan_id=plan.plan_id,
+                tenant_id=tid,
+                status="pending_confirm",
+                note="all tasks done → pending_confirm",
+                remediation_store=rst,
+                request_id=request_id,
+                actor=actor,
+            )
+        elif plan.status == "landed" and new_status == "done":
+            # 首个完成 → 进行中
+            advanced = patch_remediation_status(
+                plan_id=plan.plan_id,
+                tenant_id=tid,
+                status="in_progress",
+                note="task progress → in_progress",
+                remediation_store=rst,
+                request_id=request_id,
+                actor=actor,
+            )
+
+    record_ai_call(
+        tenant_id=tid,
+        intent="remediation_task_status",
+        tool_name="remediation_plan.update_remediation_task_status",
+        params={"task_id": task.task_id, "status": new_status},
+        status="ok",
+        answer_preview=f"{task.task_id}={new_status}",
+        request_id=request_id,
+        actor=actor or tid,
+        detail={
+            "plan_id": task.plan_id,
+            "task_id": task.task_id,
+            "writes_source_erp": False,
+            "target": "zezong",
+        },
+    )
+
+    progress = None
+    if plan is not None:
+        progress = get_remediation_progress(
+            plan_id=plan.plan_id, tenant_id=tid, remediation_store=rst
+        )
+
+    return {
+        "report": "ai_remediation_task_status",
+        "task": task.as_dict(),
+        "plan_advanced": advanced,
+        "progress": None if progress is None else progress.get("progress"),
+        "writes_source_erp": False,
+        "note": "泽众侧任务状态已更新；不写原 ERP",
     }
 
 
