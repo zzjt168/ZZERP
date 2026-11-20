@@ -85,13 +85,16 @@ class CopyCoverageReport:
     overall_coverage_bps: int = 0
     expected_cells: int = 0
     covered_cells: int = 0
+    # 包 AE：可选挂载水位 + 失败可补跑（精髓 #1）
+    watermark: dict[str, Any] | None = None
+    resume: dict[str, Any] | None = None
 
     @property
     def gap_count(self) -> int:
         return len(self.gaps)
 
     def as_dict(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "report": "copy_coverage",
             "tenant_id": self.tenant_id,
             "window_start": self.window_start,
@@ -106,6 +109,14 @@ class CopyCoverageReport:
             "readonly": True,
             "note": "单据类型 × 业务日覆盖率；缺口=期望窗口内复制库无行",
         }
+        if self.watermark is not None:
+            out["watermark"] = dict(self.watermark)
+            out["note"] = (
+                "单据类型 × 业务日覆盖率 + 实体水位/失败可补跑（包 AE）"
+            )
+        if self.resume is not None:
+            out["resume"] = dict(self.resume)
+        return out
 
 
 def _as_date(value: Any) -> date:
@@ -156,11 +167,15 @@ def build_copy_coverage(
     presence: Mapping[str, Mapping[str, int]] | None = None,
     doc_types: Sequence[str] | None = None,
     copy_rows: Iterable[Mapping[str, Any]] | None = None,
+    include_watermark: bool = False,
+    watermark: Mapping[str, Any] | None = None,
+    resume: Mapping[str, Any] | None = None,
 ) -> CopyCoverageReport:
     """Build doc_type × date coverage report from presence map or copy rows.
 
     ``presence``: ``{doc_type: {biz_date: row_count}}``
     ``copy_rows``: iterable of ``{doc_type, biz_date}`` (optional alternative).
+    ``include_watermark``: 包 AE — 挂载水位与失败可补跑摘要。
     """
     start = _as_date(window_start)
     end = _as_date(window_end)
@@ -236,6 +251,16 @@ def build_copy_coverage(
     overall = (
         int(round(covered_cells * 10000 / expected_cells)) if expected_cells else 0
     )
+
+    wm_payload: dict[str, Any] | None = dict(watermark) if watermark else None
+    resume_payload: dict[str, Any] | None = dict(resume) if resume else None
+    if include_watermark and wm_payload is None:
+        from zzgate.services.sync_watermark import build_sync_watermark
+
+        wm_report = build_sync_watermark(tenant_id=str(tenant_id))
+        wm_payload = wm_report.as_dict()
+        resume_payload = resume_payload or dict(wm_report.resume)
+
     return CopyCoverageReport(
         tenant_id=str(tenant_id),
         window_start=start.isoformat(),
@@ -245,4 +270,6 @@ def build_copy_coverage(
         overall_coverage_bps=overall,
         expected_cells=expected_cells,
         covered_cells=covered_cells,
+        watermark=wm_payload,
+        resume=resume_payload,
     )

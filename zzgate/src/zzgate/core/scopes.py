@@ -74,7 +74,8 @@ _PATH_SCOPE_PREFIXES: tuple[tuple[str, str], ...] = (
     ("/api/v1/meta", "meta:read"),
     ("/api/v1/data-health", "meta:read"),
     ("/api/v1/ops", "ops:read"),
-    ("/api/v1/sync", "ops:read"),  # 复制覆盖率 / 抽样对拍（包 AB）
+    ("/api/v1/sync", "ops:read"),  # 复制覆盖率 / 抽样对拍（包 AB）；水位（包 AE）
+    ("/api/v1/native", "ops:read"),  # 泽众自有录入（包 AE；POST → ops:admin）
     ("/api/v1/auth", "ops:read"),  # 监管账号元数据（包 AC；POST → ops:admin）
     ("/api/v1/ai", "summary:read"),  # AI 护栏 / NL 查数 Demo（包 AC）
 )

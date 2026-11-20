@@ -43,6 +43,7 @@ from zzgate.api.v1.metrics import router as metrics_router
 from zzgate.api.v1.mobile_home_card import router as mobile_home_card_router
 from zzgate.api.v1.monthly_gross_profit import router as monthly_gross_profit_router
 from zzgate.api.v1.movements import router as movements_router
+from zzgate.api.v1.native_entries import router as native_entries_router
 from zzgate.api.v1.nl_query_demo import router as nl_query_demo_router
 from zzgate.api.v1.onboarding_health import router as onboarding_health_router
 from zzgate.api.v1.ops_report import router as ops_report_router
@@ -77,10 +78,12 @@ from zzgate.api.v1.sync_calendar import router as sync_calendar_router
 from zzgate.api.v1.sync_failure_ticket import router as sync_failure_ticket_router
 from zzgate.api.v1.sync_ops import router as sync_ops_router
 from zzgate.api.v1.sync_status import router as sync_status_router
+from zzgate.api.v1.sync_watermark import router as sync_watermark_router
 from zzgate.api.v1.tenant_export import router as tenant_export_router
 from zzgate.api.v1.tenants import router as tenants_router
 from zzgate.api.v1.top_selling import router as top_selling_router
 from zzgate.api.v1.transfer_in_transit import router as transfer_in_transit_router
+from zzgate.api.v1.unified_ops_view import router as unified_ops_view_router
 from zzgate.api.v1.usage_daily import router as usage_daily_router
 from zzgate.api.v1.webhooks import router as webhooks_router
 from zzgate.api.v1.work_orders import router as work_orders_router
@@ -146,7 +149,10 @@ api_v1_router.include_router(usage_daily_router)
 api_v1_router.include_router(onboarding_health_router)
 api_v1_router.include_router(seat_savings_router)
 api_v1_router.include_router(copy_coverage_router)
+api_v1_router.include_router(sync_watermark_router)
 api_v1_router.include_router(copy_sample_reconcile_router)
+api_v1_router.include_router(native_entries_router)
+api_v1_router.include_router(unified_ops_view_router)
 api_v1_router.include_router(scopes_router)
 api_v1_router.include_router(mapping_wizard_router)
 api_v1_router.include_router(m0_checklist_router)
