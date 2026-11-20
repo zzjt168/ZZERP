@@ -1,0 +1,50 @@
+{
+  "_meta": {
+    "note": "盘点差异演示样例；账面 vs 实盘；禁止当真实客户数据",
+    "tenant_id": "00000000-0000-4000-8000-000000000001",
+    "tenant_code": "demo-tenant"
+  },
+  "as_of_date": "2026-11-19",
+  "items": [
+    {
+      "sku_code": "SKU-1001",
+      "sku_name": "演示商品A",
+      "warehouse_code": "WH-MAIN",
+      "count_doc_no": "PD-20261119-001",
+      "biz_date": "2026-11-19",
+      "qty_book": 120.0,
+      "qty_counted": 118.0,
+      "unit_cost_fen": 1200
+    },
+    {
+      "sku_code": "SKU-1001",
+      "sku_name": "演示商品A",
+      "warehouse_code": "WH-EAST",
+      "count_doc_no": "PD-20261119-001",
+      "biz_date": "2026-11-19",
+      "qty_book": 30.0,
+      "qty_counted": 30.0,
+      "unit_cost_fen": 1200
+    },
+    {
+      "sku_code": "SKU-1002",
+      "sku_name": "演示商品B",
+      "warehouse_code": "WH-MAIN",
+      "count_doc_no": "PD-20261119-001",
+      "biz_date": "2026-11-19",
+      "qty_book": 40.0,
+      "qty_counted": 42.0,
+      "unit_cost_fen": 5000
+    },
+    {
+      "sku_code": "SKU-1002",
+      "sku_name": "演示商品B",
+      "warehouse_code": "WH-EAST",
+      "count_doc_no": "PD-20261119-002",
+      "biz_date": "2026-11-19",
+      "qty_book": 10.0,
+      "qty_counted": 7.0,
+      "unit_cost_fen": 5100
+    }
+  ]
+}

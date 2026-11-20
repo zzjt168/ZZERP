@@ -140,6 +140,26 @@
       "ship_addresses": []
     }
   ],
+  "price_lists": [
+    {
+      "partner_code": "C-001",
+      "sku_code": "SKU-1001",
+      "agreed_price_fen": 1900,
+      "effective_from": "2026-01-01"
+    },
+    {
+      "partner_code": "C-001",
+      "sku_code": "SKU-1002",
+      "agreed_price_fen": 8500,
+      "effective_from": "2026-06-01"
+    },
+    {
+      "partner_code": "C-002",
+      "sku_code": "SKU-1002",
+      "agreed_price_fen": 8600,
+      "effective_from": "2026-09-01"
+    }
+  ],
   "stock": [
     {
       "sku_code": "SKU-1001",

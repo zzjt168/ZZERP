@@ -1,0 +1,42 @@
+{
+  "_meta": {
+    "note": "批次/效期临期演示样例；禁止当真实客户数据",
+    "tenant_id": "00000000-0000-4000-8000-000000000001",
+    "tenant_code": "demo-tenant"
+  },
+  "as_of_date": "2026-11-19",
+  "lots": [
+    {
+      "sku_code": "SKU-1001",
+      "sku_name": "演示商品A",
+      "warehouse_code": "WH-MAIN",
+      "batch_no": "LOT-A-202605",
+      "expire_date": "2026-11-22",
+      "qty_on_hand": 40.0
+    },
+    {
+      "sku_code": "SKU-1001",
+      "sku_name": "演示商品A",
+      "warehouse_code": "WH-EAST",
+      "batch_no": "LOT-A-202608",
+      "expire_date": "2026-12-10",
+      "qty_on_hand": 15.0
+    },
+    {
+      "sku_code": "SKU-1002",
+      "sku_name": "演示商品B",
+      "warehouse_code": "WH-MAIN",
+      "batch_no": "LOT-B-202510",
+      "expire_date": "2026-11-10",
+      "qty_on_hand": 8.0
+    },
+    {
+      "sku_code": "SKU-1002",
+      "sku_name": "演示商品B",
+      "warehouse_code": "WH-MAIN",
+      "batch_no": "LOT-B-202701",
+      "expire_date": "2027-06-01",
+      "qty_on_hand": 20.0
+    }
+  ]
+}

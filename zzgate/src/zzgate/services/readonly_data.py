@@ -120,6 +120,34 @@ class ReadonlyStore:
             rows = [r for r in rows if r.get("warehouse_code") == warehouse_code]
         return rows
 
+    def price_lists(
+        self,
+        *,
+        partner_code: str | None = None,
+        sku_code: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """客户价目约定价；缺省键返回空列表。"""
+        rows = deepcopy(self._data.get("price_lists") or [])
+        if partner_code:
+            rows = [r for r in rows if r.get("partner_code") == partner_code]
+        if sku_code:
+            rows = [r for r in rows if r.get("sku_code") == sku_code]
+        return rows
+
+    def lots(
+        self,
+        *,
+        sku_code: str | None = None,
+        warehouse_code: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """批次/效期行；无 ``lots`` 键时返回空列表（临期预警不报错）。"""
+        rows = deepcopy(self._data.get("lots") or [])
+        if sku_code:
+            rows = [r for r in rows if r.get("sku_code") == sku_code]
+        if warehouse_code:
+            rows = [r for r in rows if r.get("warehouse_code") == warehouse_code]
+        return rows
+
     def stock_summary(
         self,
         *,
