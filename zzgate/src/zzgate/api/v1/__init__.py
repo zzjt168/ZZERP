@@ -16,6 +16,7 @@ from zzgate.api.v1.cash_accounts import router as cash_accounts_router
 from zzgate.api.v1.config_drift import router as config_drift_router
 from zzgate.api.v1.connectivity_diag import router as connectivity_diag_router
 from zzgate.api.v1.credentials import router as credentials_router
+from zzgate.api.v1.customer_prices import router as customer_prices_router
 from zzgate.api.v1.data_health import router as data_health_router
 from zzgate.api.v1.data_quality import router as data_quality_router
 from zzgate.api.v1.dead_letters import router as dead_letters_router
@@ -29,6 +30,7 @@ from zzgate.api.v1.fulfillment_queue import router as fulfillment_queue_router
 from zzgate.api.v1.health import router as health_router
 from zzgate.api.v1.legacy import router as legacy_router
 from zzgate.api.v1.login_probe import router as login_probe_router
+from zzgate.api.v1.lot_expiry_alerts import router as lot_expiry_alerts_router
 from zzgate.api.v1.m0_checklist import router as m0_checklist_router
 from zzgate.api.v1.mapping_wizard import router as mapping_wizard_router
 from zzgate.api.v1.meta import router as meta_router
@@ -57,6 +59,7 @@ from zzgate.api.v1.scopes import router as scopes_router
 from zzgate.api.v1.sla_board import router as sla_board_router
 from zzgate.api.v1.stock import router as stock_router
 from zzgate.api.v1.stock_low import router as stock_low_router
+from zzgate.api.v1.stocktake_variance import router as stocktake_variance_router
 from zzgate.api.v1.summary import router as summary_router
 from zzgate.api.v1.sync_calendar import router as sync_calendar_router
 from zzgate.api.v1.sync_failure_ticket import router as sync_failure_ticket_router
@@ -77,8 +80,11 @@ api_v1_router.include_router(data_quality_router)
 api_v1_router.include_router(products_router)
 api_v1_router.include_router(stock_router)
 api_v1_router.include_router(transfer_in_transit_router)
+api_v1_router.include_router(stocktake_variance_router)
+api_v1_router.include_router(lot_expiry_alerts_router)
 api_v1_router.include_router(orders_router)
 api_v1_router.include_router(partner_profile_router)
+api_v1_router.include_router(customer_prices_router)
 api_v1_router.include_router(partners_router)
 api_v1_router.include_router(balance_router)
 api_v1_router.include_router(ap_balance_summary_router)

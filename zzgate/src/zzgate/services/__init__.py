@@ -49,6 +49,21 @@ from zzgate.services.fulfillment_queue import (
     build_fulfillment_queue,
     classify_fulfillment,
 )
+from zzgate.services.customer_prices import build_customer_prices
+from zzgate.services.stocktake_variance import (
+    VALID_STOCKTAKE_STATUSES,
+    build_stocktake_variance,
+    build_stocktake_variance_from_fixture,
+    classify_stocktake_status,
+)
+from zzgate.services.lot_expiry_alerts import (
+    DEFAULT_CRITICAL_DAYS,
+    DEFAULT_WITHIN_DAYS,
+    VALID_LOT_STATUSES,
+    build_lot_expiry_alerts,
+    build_lot_expiry_alerts_from_fixture,
+    classify_lot_status,
+)
 from zzgate.services.safety_stock_gaps import (
     annotate_safety_qty,
     build_safety_stock_gaps,
@@ -402,6 +417,17 @@ __all__ = [
     "VALID_QUEUE_KINDS",
     "build_fulfillment_queue",
     "classify_fulfillment",
+    "build_customer_prices",
+    "VALID_STOCKTAKE_STATUSES",
+    "build_stocktake_variance",
+    "build_stocktake_variance_from_fixture",
+    "classify_stocktake_status",
+    "DEFAULT_CRITICAL_DAYS",
+    "DEFAULT_WITHIN_DAYS",
+    "VALID_LOT_STATUSES",
+    "build_lot_expiry_alerts",
+    "build_lot_expiry_alerts_from_fixture",
+    "classify_lot_status",
 
     "build_safety_stock_gaps",
     "annotate_safety_qty",
