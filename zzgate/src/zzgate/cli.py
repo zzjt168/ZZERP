@@ -52,6 +52,10 @@
   python -m zzgate.cli seat-savings --original-seats 50 --frontline-seats 2
   python -m zzgate.cli copy-coverage --from 2026-11-01 --to 2026-11-07
   python -m zzgate.cli sample-reconcile --sample-size 4
+  python -m zzgate.cli factory-work-orders --status in_progress
+  python -m zzgate.cli factory-kitting-gaps --short-only
+  python -m zzgate.cli boss-daily --as-of 2026-11-10
+  python -m zzgate.cli supervise-templates
 """
 
 from __future__ import annotations
@@ -833,6 +837,7 @@ def _cmd_mobile_home_card(args: argparse.Namespace) -> int:
     return 0
 
 
+
 def _cmd_seat_savings(args: argparse.Namespace) -> int:
     """包 AB：ERP 席位降本估算。"""
     from zzgate.services.seat_savings import build_seat_savings
@@ -893,6 +898,84 @@ def _cmd_sample_reconcile(args: argparse.Namespace) -> int:
     else:
         sys.stdout.write(text + "\n")
     return 0 if report.all_matched else 1
+
+
+def _cmd_factory_work_orders(args: argparse.Namespace) -> int:
+    """包 AD：工厂工序卡只读清单。"""
+    from zzgate.services.readonly_data import ReadonlyStore
+    from zzgate.services.work_orders import build_work_orders_from_store
+
+    payload = build_work_orders_from_store(
+        ReadonlyStore(),
+        status=args.status or None,
+        workshop=args.workshop or None,
+        product_sku=args.sku or None,
+        limit=args.limit,
+    )
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
+
+
+def _cmd_factory_kitting_gaps(args: argparse.Namespace) -> int:
+    """包 AD：齐套缺口只读视图。"""
+    from zzgate.services.kitting_gaps import build_kitting_gaps_from_store
+    from zzgate.services.readonly_data import ReadonlyStore
+
+    payload = build_kitting_gaps_from_store(
+        ReadonlyStore(),
+        wo_no=args.wo or None,
+        product_sku=args.sku or None,
+        short_only=bool(args.short_only),
+        limit=args.limit,
+    )
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
+
+
+def _cmd_boss_daily(args: argparse.Namespace) -> int:
+    """包 AD：老板一页经营日报（含席位降本摘要）。"""
+    from datetime import date
+
+    from zzgate.services.boss_daily import build_boss_daily_from_store
+    from zzgate.services.readonly_data import ReadonlyStore
+
+    as_of = date.fromisoformat(args.as_of) if args.as_of else None
+    payload = build_boss_daily_from_store(
+        ReadonlyStore(),
+        as_of=as_of,
+        alert_limit=args.alert_limit,
+        erp_seats_before=args.erp_seats_before,
+        erp_entry_seats_after=args.erp_entry_seats,
+        seat_price_fen_per_year=args.seat_price_fen,
+        zz_annual_fee_fen=args.zz_annual_fee_fen,
+    )
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
+
+
+def _cmd_supervise_templates(args: argparse.Namespace) -> int:
+    """包 AD：监管端权限模板（老板/运营/仓管）。"""
+    from zzgate.services.supervise_templates import list_supervise_templates
+
+    payload = list_supervise_templates(template_id=args.template or None)
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
 
 
 def _cmd_m0_checklist(args: argparse.Namespace) -> int:
@@ -2131,6 +2214,65 @@ def build_parser() -> argparse.ArgumentParser:
     p_sr.add_argument("--format", choices=("json", "markdown"), default="json")
     p_sr.add_argument("--out", default="")
     p_sr.set_defaults(func=_cmd_sample_reconcile)
+
+    p_fwo = sub.add_parser(
+        "factory-work-orders",
+        help="工厂工序卡只读清单：现场工序状态（包 AD）",
+    )
+    p_fwo.add_argument(
+        "--status",
+        default="",
+        choices=("", "planned", "in_progress", "done", "hold"),
+    )
+    p_fwo.add_argument("--workshop", default="")
+    p_fwo.add_argument("--sku", default="", help="product_sku")
+    p_fwo.add_argument("--limit", type=int, default=100)
+    p_fwo.add_argument("--out", default="")
+    p_fwo.set_defaults(func=_cmd_factory_work_orders)
+
+    p_fkg = sub.add_parser(
+        "factory-kitting-gaps",
+        help="齐套缺口只读视图：物料齐套（包 AD）",
+    )
+    p_fkg.add_argument("--wo", default="", help="工单号")
+    p_fkg.add_argument("--sku", default="", help="成品 SKU")
+    p_fkg.add_argument("--short-only", action="store_true")
+    p_fkg.add_argument("--limit", type=int, default=100)
+    p_fkg.add_argument("--out", default="")
+    p_fkg.set_defaults(func=_cmd_factory_kitting_gaps)
+
+    from zzgate.services.boss_daily import (
+        DEFAULT_ERP_ENTRY_SEATS_AFTER as _AD_FRONTLINE,
+        DEFAULT_ERP_SEATS_BEFORE as _AD_ORIGINAL,
+        DEFAULT_SEAT_PRICE_FEN_PER_YEAR as _AD_SEAT_PRICE,
+    )
+    from zzgate.services.seat_savings import DEFAULT_ZZ_ANNUAL_FEE_FEN as _AD_ZZ_FEE
+
+    p_bd = sub.add_parser(
+        "boss-daily",
+        help="老板一页经营日报：销/收/欠/库存告警 + 席位降本摘要（包 AD）",
+    )
+    p_bd.add_argument("--as-of", default="", help="经营日 YYYY-MM-DD")
+    p_bd.add_argument("--alert-limit", type=int, default=5)
+    p_bd.add_argument("--erp-seats-before", type=int, default=_AD_ORIGINAL)
+    p_bd.add_argument("--erp-entry-seats", type=int, default=_AD_FRONTLINE)
+    p_bd.add_argument("--seat-price-fen", type=int, default=_AD_SEAT_PRICE)
+    p_bd.add_argument("--zz-annual-fee-fen", type=int, default=_AD_ZZ_FEE)
+    p_bd.add_argument("--out", default="")
+    p_bd.set_defaults(func=_cmd_boss_daily)
+
+    p_st = sub.add_parser(
+        "supervise-templates",
+        help="监管端权限模板：老板/运营/仓管只读套装（包 AD）",
+    )
+    p_st.add_argument(
+        "--template",
+        default="",
+        choices=("", "boss", "ops", "warehouse"),
+    )
+    p_st.add_argument("--out", default="")
+    p_st.set_defaults(func=_cmd_supervise_templates)
+
 
     return parser
 
