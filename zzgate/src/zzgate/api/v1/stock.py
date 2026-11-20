@@ -1,4 +1,4 @@
-"""GET /api/v1/stock — on-hand / available；summary / turnover / safety-gaps / available-estimate。"""
+"""GET /api/v1/stock — on-hand / available；summary / distribution / turnover / safety-gaps / available-estimate。"""
 
 from __future__ import annotations
 
@@ -12,10 +12,45 @@ from zzgate.api.responses import ok_response
 from zzgate.services.available_stock import build_available_stock_estimate
 from zzgate.services.readonly_data import get_store
 from zzgate.services.safety_stock_gaps import annotate_safety_qty, build_safety_stock_gaps
+from zzgate.services.stock_distribution import build_stock_distribution
 from zzgate.services.stock_low import DEFAULT_SAFETY_QTY
 from zzgate.services.stock_turnover import build_stock_turnover
 
 router = APIRouter(tags=["stock"])
+
+
+@router.get("/stock/distribution")
+def stock_distribution(
+    request: Request,
+    _auth: HmacAuth,
+    sku_code: str | None = Query(None),
+    warehouse_code: list[str] | None = Query(
+        None,
+        description="可重复；限定仓库编码（SKU×仓扁平行）",
+    ),
+    min_qty_on_hand: float | None = Query(
+        None,
+        description="结存下限过滤；不传则不过滤",
+    ),
+    limit: int = Query(200, ge=1, le=1000),
+) -> dict:
+    """多仓库存分布：SKU×仓结存扁平行（异于 /stock/summary 跨仓合计）。"""
+    store = get_store()
+    names = {
+        str(p.get("sku_code")): p.get("name")
+        for p in store.products(limit=500)
+        if p.get("sku_code")
+    }
+    payload = build_stock_distribution(
+        store.stock(),
+        sku_code=sku_code,
+        warehouse_codes=warehouse_code,
+        product_names=names,
+        min_qty_on_hand=min_qty_on_hand,
+        limit=limit,
+    )
+    payload["tenant_id"] = str(store.tenant_id)
+    return ok_response(request_id=get_request_id(request), data=payload)
 
 
 @router.get("/stock/summary")
