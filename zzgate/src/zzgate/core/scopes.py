@@ -72,6 +72,7 @@ _PATH_SCOPE_PREFIXES: tuple[tuple[str, str], ...] = (
     ("/api/v1/meta", "meta:read"),
     ("/api/v1/data-health", "meta:read"),
     ("/api/v1/ops", "ops:read"),
+    ("/api/v1/sync", "ops:read"),
 )
 
 SCOPE_DENIED_CODE = 1008

@@ -49,6 +49,9 @@
   python -m zzgate.cli onboarding-health --tenant t1
   python -m zzgate.cli usage-daily --tenant all
   python -m zzgate.cli mobile-home-card --as-of 2026-11-10
+  python -m zzgate.cli seat-savings --original-seats 50 --frontline-seats 2
+  python -m zzgate.cli copy-coverage --from 2026-11-01 --to 2026-11-07
+  python -m zzgate.cli sample-reconcile --sample-size 4
 """
 
 from __future__ import annotations
@@ -828,6 +831,68 @@ def _cmd_mobile_home_card(args: argparse.Namespace) -> int:
     else:
         sys.stdout.write(text + "\n")
     return 0
+
+
+def _cmd_seat_savings(args: argparse.Namespace) -> int:
+    """包 AB：ERP 席位降本估算。"""
+    from zzgate.services.seat_savings import build_seat_savings
+
+    report = build_seat_savings(
+        original_seats=args.original_seats,
+        frontline_seats=args.frontline_seats,
+        seat_annual_price_fen=args.seat_annual_price_fen,
+        zz_annual_fee_fen=args.zz_annual_fee_fen,
+    )
+    text = json.dumps(report.as_dict(), ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
+
+
+def _cmd_copy_coverage(args: argparse.Namespace) -> int:
+    """包 AB：全量复制同步覆盖率。"""
+    from datetime import date
+
+    from zzgate.services.copy_coverage import build_copy_coverage
+
+    start = date.fromisoformat(args.window_from) if args.window_from else date(2026, 11, 1)
+    end = date.fromisoformat(args.window_to) if args.window_to else date(2026, 11, 7)
+    report = build_copy_coverage(
+        tenant_id=args.tenant,
+        window_start=start,
+        window_end=end,
+    )
+    text = json.dumps(report.as_dict(), ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0 if report.gap_count == 0 else 1
+
+
+def _cmd_sample_reconcile(args: argparse.Namespace) -> int:
+    """包 AB：复制库抽样对拍（金额/单号）。"""
+    from zzgate.services.copy_sample_reconcile import (
+        build_copy_sample_reconcile,
+        report_to_markdown,
+    )
+
+    report = build_copy_sample_reconcile(
+        tenant_id=args.tenant,
+        sample_size=args.sample_size,
+        seed=args.seed,
+    )
+    if args.format == "markdown":
+        text = report_to_markdown(report)
+    else:
+        text = json.dumps(report.as_dict(), ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0 if report.all_matched else 1
 
 
 def _cmd_m0_checklist(args: argparse.Namespace) -> int:
@@ -2019,6 +2084,53 @@ def build_parser() -> argparse.ArgumentParser:
     p_mhc.add_argument("--alert-limit", type=int, default=5)
     p_mhc.add_argument("--out", default="")
     p_mhc.set_defaults(func=_cmd_mobile_home_card)
+
+    from zzgate.services.seat_savings import (
+        DEFAULT_FRONTLINE_SEATS,
+        DEFAULT_ORIGINAL_SEATS,
+        DEFAULT_SEAT_ANNUAL_FEN,
+        DEFAULT_ZZ_ANNUAL_FEE_FEN,
+    )
+
+    p_ss = sub.add_parser(
+        "seat-savings",
+        help="ERP 席位降本估算：原 N 席 vs 一线录入 + 泽众（包 AB）",
+    )
+    p_ss.add_argument("--original-seats", type=int, default=DEFAULT_ORIGINAL_SEATS)
+    p_ss.add_argument("--frontline-seats", type=int, default=DEFAULT_FRONTLINE_SEATS)
+    p_ss.add_argument(
+        "--seat-annual-price-fen",
+        type=int,
+        default=DEFAULT_SEAT_ANNUAL_FEN,
+    )
+    p_ss.add_argument(
+        "--zz-annual-fee-fen",
+        type=int,
+        default=DEFAULT_ZZ_ANNUAL_FEE_FEN,
+    )
+    p_ss.add_argument("--out", default="")
+    p_ss.set_defaults(func=_cmd_seat_savings)
+
+    p_cc = sub.add_parser(
+        "copy-coverage",
+        help="全量复制同步覆盖率：单据类型 × 日期缺口（包 AB）",
+    )
+    p_cc.add_argument("--tenant", default="t1")
+    p_cc.add_argument("--from", dest="window_from", default="2026-11-01")
+    p_cc.add_argument("--to", dest="window_to", default="2026-11-07")
+    p_cc.add_argument("--out", default="")
+    p_cc.set_defaults(func=_cmd_copy_coverage)
+
+    p_sr = sub.add_parser(
+        "sample-reconcile",
+        help="复制库与源端抽样对拍：金额/单号（包 AB）",
+    )
+    p_sr.add_argument("--tenant", default="t1")
+    p_sr.add_argument("--sample-size", type=int, default=5)
+    p_sr.add_argument("--seed", type=int, default=42)
+    p_sr.add_argument("--format", choices=("json", "markdown"), default="json")
+    p_sr.add_argument("--out", default="")
+    p_sr.set_defaults(func=_cmd_sample_reconcile)
 
     return parser
 
