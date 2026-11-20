@@ -25,8 +25,10 @@ __all__ = [
     "Issue",
     "IssueChoice",
     "IssueChoiceStore",
+    "build_issue_evidence",
     "build_issue_list",
     "build_issue_list_from_store",
+    "get_issue_by_id",
     "get_issue_choice_store",
     "get_top_issue",
     "record_issue_choice",
@@ -537,6 +539,181 @@ def get_top_issue(
         "readonly": True,
         "writes_source_erp": False,
         "note": "打开泽众先推最严重一项；再问自动处理或优先第几项",
+    }
+
+
+def get_issue_by_id(
+    store: ReadonlyStore | None = None,
+    *,
+    tenant_id: str,
+    issue_id: str,
+    limit: int = 200,
+) -> dict[str, Any] | None:
+    """按 issue_id 取问题点（含 evidence 原文）。"""
+    iid = str(issue_id or "").strip()
+    if not iid:
+        return None
+    payload = build_issue_list_from_store(
+        store, tenant_id=tenant_id, limit=limit
+    )
+    for item in payload.get("items") or []:
+        if str(item.get("issue_id")) == iid:
+            return item
+    return None
+
+
+_EVIDENCE_LABELS: dict[str, str] = {
+    "sku_code": "SKU",
+    "warehouse_code": "仓库",
+    "qty_on_hand": "现存量",
+    "safety_qty": "安全线",
+    "qty_short": "缺口数量",
+    "partner_code": "客户/供应商编码",
+    "overdue_fen": "逾期金额（分）",
+    "closing_fen": "结余金额（分）",
+    "as_of_date": "截止日期",
+    "entry_id": "泽众录入 ID",
+    "staff_code": "员工编码",
+    "staff_name": "员工姓名",
+    "biz_date": "业务日",
+    "status": "状态",
+    "entity": "复制实体",
+    "resumable": "可补跑",
+    "last_error": "最近错误",
+    "lag_seconds": "滞后秒数",
+    "wo_no": "工单号",
+    "qty_plan": "计划数量",
+    "qty_done": "完成数量",
+    "current_step": "当前工序",
+    "caliber": "口径",
+    "doc_no": "单据号",
+    "amount_fen": "金额（分）",
+}
+
+
+def _evidence_kind(key: str, category: str) -> str:
+    if key in {"doc_no", "wo_no", "entry_id"}:
+        return "doc"
+    if key in {
+        "qty_on_hand",
+        "safety_qty",
+        "qty_short",
+        "overdue_fen",
+        "closing_fen",
+        "amount_fen",
+        "lag_seconds",
+        "qty_plan",
+        "qty_done",
+    }:
+        return "metric"
+    if key in {"entity", "resumable", "last_error"} or category == "sync_resume":
+        return "sync_entity"
+    if key.startswith("staff_") or category == "attendance_anomaly":
+        return "native_entry"
+    return "field"
+
+
+def build_issue_evidence(
+    *,
+    tenant_id: str,
+    issue_id: str,
+    store: ReadonlyStore | None = None,
+) -> dict[str, Any]:
+    """问题证据链：点开可对拍到具体单号/指标数字（精髓 #8）。"""
+    tid = str(tenant_id)
+    iid = str(issue_id or "").strip()
+    if not iid:
+        raise ValueError("issue_id is required")
+
+    issue = get_issue_by_id(store, tenant_id=tid, issue_id=iid)
+    if issue is None:
+        raise ValueError(f"issue not found: {iid}")
+
+    raw_evidence = dict(issue.get("evidence") or {})
+    category = str(issue.get("category") or "")
+    chain: list[dict[str, Any]] = []
+    for key, value in raw_evidence.items():
+        if value is None or value == "":
+            continue
+        kind = _evidence_kind(str(key), category)
+        verifiable = kind in {"doc", "metric", "sync_entity", "native_entry"} or isinstance(
+            value, (int, float, bool)
+        )
+        chain.append(
+            {
+                "key": str(key),
+                "label": _EVIDENCE_LABELS.get(str(key), str(key)),
+                "kind": kind,
+                "value": value,
+                "verifiable": bool(verifiable),
+                "source": issue.get("source"),
+                "caliber": raw_evidence.get("caliber"),
+            }
+        )
+
+    # 补充摘要级对拍锚点（标题里的单号/SKU 等）
+    if not any(c["kind"] == "doc" for c in chain):
+        for cand_key in ("wo_no", "doc_no", "entry_id", "partner_code", "sku_code"):
+            if cand_key in raw_evidence and raw_evidence[cand_key] not in (None, ""):
+                break
+        else:
+            # 至少挂上 issue_id 作为可检索锚点
+            chain.append(
+                {
+                    "key": "issue_id",
+                    "label": "问题点 ID",
+                    "kind": "anchor",
+                    "value": iid,
+                    "verifiable": True,
+                    "source": issue.get("source"),
+                    "caliber": raw_evidence.get("caliber"),
+                }
+            )
+
+    concrete = [
+        c
+        for c in chain
+        if c.get("verifiable")
+        and c.get("kind") in {"doc", "metric", "sync_entity", "native_entry", "anchor", "field"}
+        and c.get("value") not in (None, "", [], {})
+    ]
+    has_number = any(
+        isinstance(c.get("value"), (int, float)) and not isinstance(c.get("value"), bool)
+        for c in concrete
+    )
+    has_ref = any(
+        c.get("kind") in {"doc", "sync_entity", "native_entry", "anchor"}
+        or c.get("key")
+        in {"sku_code", "partner_code", "wo_no", "doc_no", "entry_id", "entity", "staff_code"}
+        for c in concrete
+    )
+
+    return {
+        "report": "ai_issue_evidence",
+        "tenant_id": tid,
+        "generated_at": _utc_iso(),
+        "issue_id": iid,
+        "issue": {
+            "issue_id": issue.get("issue_id"),
+            "priority": issue.get("priority"),
+            "urgency": issue.get("urgency"),
+            "category": issue.get("category"),
+            "title": issue.get("title"),
+            "summary": issue.get("summary"),
+            "source": issue.get("source"),
+            "boss_hint": issue.get("boss_hint"),
+        },
+        "evidence": raw_evidence,
+        "evidence_chain": chain,
+        "evidence_count": len(chain),
+        "acceptance": {
+            "has_concrete_refs": bool(has_ref or has_number),
+            "has_metric_or_doc": bool(has_number or has_ref),
+            "not_empty_talk": len(concrete) >= 1,
+        },
+        "readonly": True,
+        "writes_source_erp": False,
+        "note": "问题证据链可对拍（精髓 #8）；点开核对单据/指标；不写原 ERP",
     }
 
 
