@@ -30,6 +30,10 @@ def copy_coverage(
         None,
         description="窗口止 YYYY-MM-DD；默认 2026-11-07（演示）或今日",
     ),
+    include_watermark: bool = Query(
+        False,
+        description="包 AE：同时返回实体水位 + 失败可补跑",
+    ),
 ) -> dict:
     """单据类型 × 业务日覆盖率与缺口清单。"""
     tid = (tenant_id or "").strip() or str(auth.tenant_id)
@@ -40,6 +44,7 @@ def copy_coverage(
             tenant_id=tid,
             window_start=start,
             window_end=end,
+            include_watermark=include_watermark,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

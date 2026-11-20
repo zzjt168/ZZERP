@@ -2,7 +2,7 @@
 
 中间层服务地基。**本目录独立于泽众 ERP 运行主路径**，不改动 `:8765` 现网。
 
-当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）+ **必做包 J 对账与日切**（昨日单据核对 / 应收日切 / 水位健康分）+ **必做包 K 权限与配额**（只读 scopes / 配额看板 / 密钥双轨轮换）+ **必做包 L 可观测与交付**（请求日志导出 / 死信摘要工单 / schema diff / 演示剧本）+ **必做包 M 客户现场可用性**（降级只读缓存 / 同步窗口日历 / 连通性诊断）+ **必做包 N 数据质量加深**（金额分位一致性 / 重复单号与幽灵行 / 主数据字段级审计）+ **必做包 O 产品化收口**（多环境档案 / 弃用头 / 发布门禁 / 老板白话日报）+ **必做包 P 同步可靠性**（窗口幂等锁 / 实体续跑 / 源端采样对拍）+ **必做包 Q 查询与体验**（应收逾期分级 / 库存周转 / 单据附件元数据）+ **必做包 R 运维体验**（登录探针 / 配置漂移 / 静默窗口 / 回滚手册）+ **必做包 S 销售与库存决策**（畅销滞销榜 / 安全库存缺口 / 可售预估）+ **必做包 T 财务可见性**（收款核对 / 信用占用 / 月度毛利粗算）+ **必做包 U 交付与合规**（按人审计导出 / 脱敏 CSV zip / SLA 看板 / 保留策略报告）+ **必做包 V 采购与供应**（未到货清单 / 供应商应付 / 验收差异）+ **必做包 W 客户与履约**（档案联系人地址 / 销退汇总 / 当日待发货待开单）+ **必做包 X 日同步与经营简报底座**（实体水位看板 / 日报数据包 / Webhook 失败回放 / 演示种子刷新）+ **必做包 Y 资金与多仓**（资金账户余额 / 多仓库存分布 / 调拨在途）+ **必做包 Z 价目与盘点**（客户价目/最近成交价 / 盘点差异 / 批次效期临期预警）+ **必做包 AA 人效与接入体验**（业务员排行 / 接入健康 / 用量日报 / 移动首页卡）+ **必做包 AB 复制同步与降本可见**（席位降本估算 / 复制覆盖率 / 抽样对拍）+ **必做包 AC 监管账号与 AI 隔离**（监管角色账号 / AI 护栏自检与审计 / NL 查数 Demo）+ **必做包 AD 经营可见与工厂前端**（工序卡 / 齐套缺口 / 老板经营日报 / 监管权限模板）。
+当前范围：**Sprint 1–2.7** + **12 核心只读 API**（HMAC，#7）+ **Sprint 3.1**（#8）+ **必做包 B 运维闭环**（#10）+ **必做包 C**（#9）+ **每日 17:30 管家婆→泽众单据同步** + **必做包 D 对外可卖查询**（#12）+ **必做包 E 预警与日报**（#13）+ **必做包 F 交付运维**（凭证吊销 / 映射向导 / 备份演练 / M0 自检）+ **必做包 G 接入与对账**（租户一键开通 / 同步对账 / dry-run）+ **必做包 H 稳态运行**（熔断 / 保留期清理 / Prometheus 指标）+ **必做包 I 集成友好**（OpenAPI 发布包 / 错误码目录 / 软删墓碑 / Webhook 验签脚本）+ **必做包 J 对账与日切**（昨日单据核对 / 应收日切 / 水位健康分）+ **必做包 K 权限与配额**（只读 scopes / 配额看板 / 密钥双轨轮换）+ **必做包 L 可观测与交付**（请求日志导出 / 死信摘要工单 / schema diff / 演示剧本）+ **必做包 M 客户现场可用性**（降级只读缓存 / 同步窗口日历 / 连通性诊断）+ **必做包 N 数据质量加深**（金额分位一致性 / 重复单号与幽灵行 / 主数据字段级审计）+ **必做包 O 产品化收口**（多环境档案 / 弃用头 / 发布门禁 / 老板白话日报）+ **必做包 P 同步可靠性**（窗口幂等锁 / 实体续跑 / 源端采样对拍）+ **必做包 Q 查询与体验**（应收逾期分级 / 库存周转 / 单据附件元数据）+ **必做包 R 运维体验**（登录探针 / 配置漂移 / 静默窗口 / 回滚手册）+ **必做包 S 销售与库存决策**（畅销滞销榜 / 安全库存缺口 / 可售预估）+ **必做包 T 财务可见性**（收款核对 / 信用占用 / 月度毛利粗算）+ **必做包 U 交付与合规**（按人审计导出 / 脱敏 CSV zip / SLA 看板 / 保留策略报告）+ **必做包 V 采购与供应**（未到货清单 / 供应商应付 / 验收差异）+ **必做包 W 客户与履约**（档案联系人地址 / 销退汇总 / 当日待发货待开单）+ **必做包 X 日同步与经营简报底座**（实体水位看板 / 日报数据包 / Webhook 失败回放 / 演示种子刷新）+ **必做包 Y 资金与多仓**（资金账户余额 / 多仓库存分布 / 调拨在途）+ **必做包 Z 价目与盘点**（客户价目/最近成交价 / 盘点差异 / 批次效期临期预警）+ **必做包 AA 人效与接入体验**（业务员排行 / 接入健康 / 用量日报 / 移动首页卡）+ **必做包 AB 复制同步与降本可见**（席位降本估算 / 复制覆盖率 / 抽样对拍）+ **必做包 AC 监管账号与 AI 隔离**（监管角色账号 / AI 护栏自检与审计 / NL 查数 Demo）+ **必做包 AD 经营可见与工厂前端**（工序卡 / 齐套缺口 / 老板经营日报 / 监管权限模板）+ **必做包 AE 找数据三件套**（复制水位可见 / 泽众自有考勤薪资 / 双源汇合统一口径）。
 
 规范：Project 入库 `docs/zzgate-tech-v1.md` / 会话 V1.0（§6–§9：API、安全、部署）。
 
@@ -233,8 +233,12 @@ PY
 | GET | `/api/v1/ops/onboarding-health` | 租户接入健康检查（包 AA） |
 | GET | `/api/v1/ops/usage-daily` | API 用量日报（包 AA） |
 | GET | `/api/v1/ops/seat-savings` | ERP 席位降本估算（包 AB） |
-| GET | `/api/v1/sync/copy-coverage` | 全量复制同步覆盖率（包 AB） |
+| GET | `/api/v1/sync/copy-coverage` | 全量复制同步覆盖率（包 AB；`include_watermark` 包 AE） |
+| GET | `/api/v1/sync/watermark` | 实体复制水位 + 失败可补跑（包 AE） |
 | GET | `/api/v1/sync/sample-reconcile` | 复制库抽样对拍金额/单号（包 AB） |
+| GET/POST | `/api/v1/native/attendance` | 泽众自有考勤录入（包 AE；不写原 ERP） |
+| GET/POST | `/api/v1/native/payroll` | 泽众自有薪资录入（包 AE；不写原 ERP） |
+| GET | `/api/v1/ops/unified-view` | 双源汇合统一口径（包 AE） |
 | GET | `/api/v1/mobile/home-card` | 移动端经营首页卡（包 AA） |
 | GET | `/api/v1/factory/work-orders` | 工厂工序卡只读清单（包 AD） |
 | GET | `/api/v1/factory/kitting-gaps` | 齐套缺口只读视图（包 AD） |
@@ -1054,6 +1058,35 @@ python scripts/supervise_templates.py --template boss
 
 HMAC：`GET /api/v1/factory/work-orders`、`GET /api/v1/factory/kitting-gaps`、`GET /api/v1/reports/boss-daily`、`GET /api/v1/auth/supervise-templates`。
 
+## 必做包 AE · 找数据三件套（精髓 #1–3）
+
+进程内可测；ERP 侧旁路只读；考勤/薪资只写泽众侧；双源汇合每行带 `source`/`caliber` 不串口径。对齐产品精髓「找数据」。
+
+| 能力 | 入口 |
+|------|------|
+| ERP 复制覆盖与水位可见（缺口 + 水位 + 失败可补跑） | `GET /api/v1/sync/watermark`；`GET /api/v1/sync/copy-coverage?include_watermark=true`；CLI `sync-watermark` / `copy-coverage --include-watermark` |
+| 泽众自有录入（考勤·薪资） | `POST/GET /api/v1/native/attendance`、`/api/v1/native/payroll`；CLI `native-attendance` / `native-payroll` |
+| 双源汇合统一口径 | `GET /api/v1/ops/unified-view`；CLI `unified-view` |
+
+```bash
+# 水位 + 可补跑
+python -m zzgate sync-watermark --tenant t1
+python scripts/sync_watermark.py --tenant t1
+python -m zzgate copy-coverage --from 2026-11-01 --to 2026-11-07 --include-watermark
+
+# 泽众自有考勤 / 薪资（不写原 ERP）
+python -m zzgate native-attendance --staff-code E001 --staff-name 张三 --biz-date 2026-11-20
+python -m zzgate native-payroll --staff-code E001 --staff-name 张三 --period 2026-11 --amount-fen 850000
+python scripts/native_attendance.py --list
+python scripts/native_payroll.py --list --period 2026-11
+
+# 双源一张表
+python -m zzgate unified-view --biz-date 2026-11-10
+python scripts/unified_ops_view.py --source zezong_native
+```
+
+HMAC：`GET /api/v1/sync/watermark`、`GET|POST /api/v1/native/attendance`、`GET|POST /api/v1/native/payroll`、`GET /api/v1/ops/unified-view`。  
+Scope：`/api/v1/sync` → `ops:read`；`/api/v1/native` → `ops:read`（POST → `ops:admin`）；`/api/v1/ops` → `ops:read`。
 
 ### 数据健康报告 / 演示样例包（必做包 C）
 
@@ -1122,6 +1155,7 @@ cd zzgate && pytest -q
 - 复制同步与降本可见（包 AB）：`pytest -q tests/unit/test_package_ab_sync_cost.py`
 - 监管账号与 AI 隔离（包 AC）：`pytest -q tests/unit/test_package_ac_supervise_ai.py`
 - 经营可见与工厂前端（包 AD）：`pytest -q tests/unit/test_package_ad_factory_ops.py`
+- 找数据三件套（包 AE）：`pytest -q tests/unit/test_package_ae_find_data.py`
 - 安全：`pytest -q tests/security/`（跨租户越权 + SQL 护栏）
 
 ## 下次加接口改哪些文件（维护地图）
@@ -1209,14 +1243,17 @@ cd zzgate && pytest -q
 81. `src/zzgate/services/kitting_gaps.py` / `api/v1/kitting_gaps.py` — 齐套缺口只读视图（包 AD）
 82. `src/zzgate/services/boss_daily.py` / `api/v1/boss_daily.py` — 老板一页经营日报 + 席位降本摘要（包 AD）
 83. `src/zzgate/services/supervise_templates.py` / `api/v1/supervise_templates.py` — 监管端权限模板（包 AD）
-84. `src/zzgate/core/scopes.py` — `/api/v1/sync` → ops:read（包 AB）；`/api/v1/auth` → ops；`/api/v1/ai` → summary:read（包 AC）；`/factory`→orders:read、`/reports`→summary:read（包 AD）
-85. `examples/api_readonly_fixture.json` — 脱敏样例数据（含 waybill / attachments / safety_qty / contacts / 履约单 / price_lists / staff / work_orders / kitting_requirements）
-86. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录（含 1008/1009/42901）
-87. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
-88. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
-89. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
-90. `tests/security/` — 跨租户 / 注入 / 护栏用例
-91. `README.md` — curl / 签名示例补一行
+84. `src/zzgate/services/sync_watermark.py` / `api/v1/sync_watermark.py` — 实体水位 + 失败可补跑（包 AE）；`copy_coverage` 可挂载
+85. `src/zzgate/services/native_entries.py` / `api/v1/native_entries.py` — 泽众自有考勤/薪资（包 AE；不写原 ERP）
+86. `src/zzgate/services/unified_ops_view.py` / `api/v1/unified_ops_view.py` — 双源汇合统一口径（包 AE）
+87. `src/zzgate/core/scopes.py` — `/api/v1/sync` → ops:read（包 AB/AE）；`/api/v1/native` → ops（包 AE）；`/api/v1/auth` → ops；`/api/v1/ai` → summary:read（包 AC）；`/factory`→orders:read、`/reports`→summary:read（包 AD）
+88. `examples/api_readonly_fixture.json` — 脱敏样例数据（含 waybill / attachments / safety_qty / contacts / 履约单 / price_lists / staff / work_orders / kitting_requirements）
+89. `examples/error_codes.json` + `api/error_catalog.py` — 新增业务错误码时同步中文目录（含 1008/1009/42901）
+90. `publish/openapi.json` — 接口变更后重跑 `export-openapi`；精简说明改 `publish/README.md`
+91. `services/soft_delete.py` / `repo/udm_store.py` — 单据墓碑与列表过滤
+92. `tests/unit/test_<name>.py` — 至少成功 / 鉴权失败各一条 + 断言 `code`、`request_id`
+93. `tests/security/` — 跨租户 / 注入 / 护栏用例
+94. `README.md` — curl / 签名示例补一行
 
 ## 安全注意
 

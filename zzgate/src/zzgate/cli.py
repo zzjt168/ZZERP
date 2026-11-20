@@ -51,11 +51,15 @@
   python -m zzgate.cli mobile-home-card --as-of 2026-11-10
   python -m zzgate.cli seat-savings --original-seats 50 --frontline-seats 2
   python -m zzgate.cli copy-coverage --from 2026-11-01 --to 2026-11-07
+  python -m zzgate.cli sync-watermark --tenant t1
   python -m zzgate.cli sample-reconcile --sample-size 4
   python -m zzgate.cli factory-work-orders --status in_progress
   python -m zzgate.cli factory-kitting-gaps --short-only
   python -m zzgate.cli boss-daily --as-of 2026-11-10
   python -m zzgate.cli supervise-templates
+  python -m zzgate.cli native-attendance --list
+  python -m zzgate.cli native-payroll --list
+  python -m zzgate.cli unified-view --source erp_copy
 """
 
 from __future__ import annotations
@@ -857,7 +861,7 @@ def _cmd_seat_savings(args: argparse.Namespace) -> int:
 
 
 def _cmd_copy_coverage(args: argparse.Namespace) -> int:
-    """包 AB：全量复制同步覆盖率。"""
+    """包 AB/AE：全量复制同步覆盖率（可选挂水位）。"""
     from datetime import date
 
     from zzgate.services.copy_coverage import build_copy_coverage
@@ -868,6 +872,7 @@ def _cmd_copy_coverage(args: argparse.Namespace) -> int:
         tenant_id=args.tenant,
         window_start=start,
         window_end=end,
+        include_watermark=bool(getattr(args, "include_watermark", False)),
     )
     text = json.dumps(report.as_dict(), ensure_ascii=False, indent=2)
     if args.out:
@@ -875,6 +880,98 @@ def _cmd_copy_coverage(args: argparse.Namespace) -> int:
     else:
         sys.stdout.write(text + "\n")
     return 0 if report.gap_count == 0 else 1
+
+
+def _cmd_sync_watermark(args: argparse.Namespace) -> int:
+    """包 AE：实体水位 + 失败可补跑。"""
+    from zzgate.services.sync_watermark import build_sync_watermark
+
+    report = build_sync_watermark(
+        tenant_id=args.tenant,
+        lag_threshold_seconds=int(args.lag_threshold),
+    )
+    text = json.dumps(report.as_dict(), ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0 if report.overall_status == "ok" else 1
+
+
+def _cmd_native_attendance(args: argparse.Namespace) -> int:
+    """包 AE：泽众自有考勤录入 / 列表。"""
+    from zzgate.services.native_entries import create_attendance, list_attendance
+
+    if args.list or not args.staff_code:
+        payload = list_attendance(
+            tenant_id=args.tenant,
+            biz_date=args.biz_date or None,
+            staff_code=args.staff_code or None,
+        )
+    else:
+        payload = create_attendance(
+            tenant_id=args.tenant,
+            staff_code=args.staff_code,
+            staff_name=args.staff_name or args.staff_code,
+            biz_date=args.biz_date or "2026-11-20",
+            status=args.status,
+            hours=float(args.hours),
+            note=args.note or None,
+        )
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
+
+
+def _cmd_native_payroll(args: argparse.Namespace) -> int:
+    """包 AE：泽众自有薪资录入 / 列表。"""
+    from zzgate.services.native_entries import create_payroll, list_payroll
+
+    if args.list or args.amount_fen is None:
+        payload = list_payroll(
+            tenant_id=args.tenant,
+            period=args.period or None,
+            staff_code=args.staff_code or None,
+        )
+    else:
+        payload = create_payroll(
+            tenant_id=args.tenant,
+            staff_code=args.staff_code,
+            staff_name=args.staff_name or args.staff_code,
+            period=args.period or "2026-11",
+            amount_fen=int(args.amount_fen),
+            note=args.note or None,
+        )
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
+
+
+def _cmd_unified_view(args: argparse.Namespace) -> int:
+    """包 AE：双源汇合统一口径。"""
+    from zzgate.services.readonly_data import ReadonlyStore
+    from zzgate.services.unified_ops_view import build_unified_ops_view_from_store
+
+    payload = build_unified_ops_view_from_store(
+        ReadonlyStore(),
+        tenant_id=args.tenant,
+        source=args.source or None,
+        kind=args.kind or None,
+        biz_date=args.biz_date or None,
+        limit=int(args.limit),
+    )
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
 
 
 def _cmd_sample_reconcile(args: argparse.Namespace) -> int:
@@ -2196,13 +2293,68 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_cc = sub.add_parser(
         "copy-coverage",
-        help="全量复制同步覆盖率：单据类型 × 日期缺口（包 AB）",
+        help="全量复制同步覆盖率：单据类型 × 日期缺口（包 AB；--include-watermark 包 AE）",
     )
     p_cc.add_argument("--tenant", default="t1")
     p_cc.add_argument("--from", dest="window_from", default="2026-11-01")
     p_cc.add_argument("--to", dest="window_to", default="2026-11-07")
+    p_cc.add_argument(
+        "--include-watermark",
+        action="store_true",
+        help="挂载实体水位与失败可补跑（包 AE）",
+    )
     p_cc.add_argument("--out", default="")
     p_cc.set_defaults(func=_cmd_copy_coverage)
+
+    p_sw = sub.add_parser(
+        "sync-watermark",
+        help="实体复制水位 + 失败可补跑状态（包 AE · 找数据 #1）",
+    )
+    p_sw.add_argument("--tenant", default="t1")
+    p_sw.add_argument("--lag-threshold", type=int, default=3600)
+    p_sw.add_argument("--out", default="")
+    p_sw.set_defaults(func=_cmd_sync_watermark)
+
+    p_na = sub.add_parser(
+        "native-attendance",
+        help="泽众自有考勤录入/列表（包 AE · 找数据 #2；不写原 ERP）",
+    )
+    p_na.add_argument("--tenant", default="t1")
+    p_na.add_argument("--list", action="store_true")
+    p_na.add_argument("--staff-code", default="")
+    p_na.add_argument("--staff-name", default="")
+    p_na.add_argument("--biz-date", default="")
+    p_na.add_argument("--status", default="present")
+    p_na.add_argument("--hours", type=float, default=8.0)
+    p_na.add_argument("--note", default="")
+    p_na.add_argument("--out", default="")
+    p_na.set_defaults(func=_cmd_native_attendance)
+
+    p_np = sub.add_parser(
+        "native-payroll",
+        help="泽众自有薪资录入/列表（包 AE · 找数据 #2；不写原 ERP）",
+    )
+    p_np.add_argument("--tenant", default="t1")
+    p_np.add_argument("--list", action="store_true")
+    p_np.add_argument("--staff-code", default="")
+    p_np.add_argument("--staff-name", default="")
+    p_np.add_argument("--period", default="")
+    p_np.add_argument("--amount-fen", type=int, default=None)
+    p_np.add_argument("--note", default="")
+    p_np.add_argument("--out", default="")
+    p_np.set_defaults(func=_cmd_native_payroll)
+
+    p_uv = sub.add_parser(
+        "unified-view",
+        help="双源汇合统一口径：ERP 副本 + 自有录入（包 AE · 找数据 #3）",
+    )
+    p_uv.add_argument("--tenant", default="t1")
+    p_uv.add_argument("--source", default="", help="erp_copy | zezong_native")
+    p_uv.add_argument("--kind", default="")
+    p_uv.add_argument("--biz-date", default="")
+    p_uv.add_argument("--limit", type=int, default=200)
+    p_uv.add_argument("--out", default="")
+    p_uv.set_defaults(func=_cmd_unified_view)
 
     p_sr = sub.add_parser(
         "sample-reconcile",
