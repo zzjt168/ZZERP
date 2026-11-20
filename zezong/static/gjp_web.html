@@ -10,8 +10,50 @@
 <meta name="apple-mobile-web-app-title" content="泽众智管"/>
 <meta name="application-name" content="泽众智管"/>
 <meta name="description" content="泽众智管 ZZ ERP 进销存。手机浏览器打开后可「添加到主屏幕」，全屏接近 App。"/>
-<title>进销存</title>
-<link rel="stylesheet" href="/static/gjp_web.min.css?v=20260731min"/>
+<title>泽众智管</title>
+<script>
+/* 商店壳（native）对外永远「泽众智管」。浏览器可显示内部名。 */
+(function () {
+  try {
+    var native = (window.ZZ_NATIVE_APP === true) ||
+      (new URLSearchParams(location.search).get('native') === '1');
+    var brand = '泽众智管';
+    if (!native) brand = '泽众智管'; // 审包期间登录页也不再露出另一套产品名
+    document.title = brand;
+    var m1 = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    var m2 = document.querySelector('meta[name="application-name"]');
+    var m3 = document.querySelector('meta[name="description"]');
+    if (m1) m1.setAttribute('content', brand);
+    if (m2) m2.setAttribute('content', brand);
+    if (m3) m3.setAttribute('content', brand + ' ZZ ERP 进销存（移动端）。');
+    document.documentElement.setAttribute('data-store-brand', brand);
+    if (!native) return;
+    // Guideline 2.3.8：首屏 scrub 旧内部名（AI + 智管，含空格）
+    var scrubText = function (s) { return (s || '').replace(/AI\s*智管/g, '泽众智管'); };
+    var scrubDom = function () {
+      if (!document.body) return;
+      var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      var n; while ((n = w.nextNode())) {
+        if (n.nodeValue && /AI\s*智管/.test(n.nodeValue)) n.nodeValue = scrubText(n.nodeValue);
+      }
+      document.querySelectorAll('.b-mark').forEach(function (el) {
+        if ((el.textContent || '').trim() === 'AI') el.textContent = '泽';
+      });
+      document.querySelectorAll('[title],[aria-label]').forEach(function (el) {
+        ['title', 'aria-label'].forEach(function (a) {
+          var v = el.getAttribute(a);
+          if (v && /AI\s*智管/.test(v)) el.setAttribute(a, scrubText(v));
+        });
+      });
+    };
+    scrubDom();
+    var obs = new MutationObserver(scrubDom);
+    obs.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    window.__ZZ_STORE_BRAND_OBS = obs;
+  } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="/static/gjp_web.css?v=20261120essence"/>
 <link rel="manifest" href="/static/manifest.webmanifest"/>
 <link rel="apple-touch-icon" href="/static/icon-192.png"/>
 <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png"/>
@@ -36,9 +78,10 @@
       <ul class="b-features">
         <li>客商 · 商品 · 价格策略</li>
         <li>采购 · 销售 · 库存对账</li>
-        <li>AI 智管 · 委外审计</li>
+        <li>泽众智管 · 委外审计</li>
         <li>iShop / 微信小程序无缝衔接</li>
       </ul>
+      <p class="b-slogan" style="margin-top:14px;opacity:.95">企业开通 <b>¥6,800 / 年</b><br/>人效增强 +¥20,000+ / 年 · 咨询 18550127168</p>
       <div class="b-foot">© 2024–2026 ZEZONG · 制造企业数字化伙伴</div>
     </aside>
     <!-- 右侧：表单区 -->
@@ -56,6 +99,8 @@
         <label class="lp-remember"><input id="lpRemember" type="checkbox" checked/> 记住密码</label>
       </div>
       <button type="button" class="btn-primary" id="btnLogin">登录</button>
+      <button type="button" class="btn-demo-login" id="btnDemoLogin">选用体验账号 · ceshi</button>
+      <p class="demo-login-hint">新客户购买前可先体验界面与流程；演示口令由顾问当面告知，演示数据与正式账套隔离。</p>
       <div class="login-busy" id="loginBusy" hidden>正在进入…</div>
       <div class="err" id="loginErr"></div>
     </section>
@@ -64,14 +109,22 @@
 
 <!-- 主应用 -->
 <div id="app" class="app">
+  <div class="ms-landscape-tip" id="msLandscapeTip" hidden>
+    <span>开单、查表、审单据建议<strong>横屏</strong>使用，表格视野更宽。</span>
+    <button type="button" id="msLandscapeTipClose" aria-label="关闭">×</button>
+  </div>
   <header class="topbar">
+    <button type="button" class="mobile-back-btn" id="btnMobileBack" title="返回" aria-label="返回">‹</button>
     <a class="company-logo" id="companyLogo" href="#home" title="公司首页">
       <img src="/static/brand/zezong-logo.png" alt="泽众" width="36" height="36" />
     </a>
-    <div class="search"><input id="globalQ" type="search" placeholder="搜索" autocomplete="off"/></div>
+    <div class="mobile-top-title" id="mobileTopTitle">泽众智管</div>
+    <div class="search"><input id="globalQ" type="search" placeholder="搜索商品、单号、客户" autocomplete="off"/></div>
+    <button type="button" class="mobile-search-btn" id="btnMobileSearch" title="搜索" aria-label="搜索">⌕</button>
+    <button type="button" class="mobile-orient-btn" id="btnOrientLock" title="横竖屏：自动感应" aria-label="横竖屏切换" hidden>⟳</button>
     <div class="global-hits" id="globalHits" style="display:none"></div>
     <div class="spacer"></div>
-    <!-- 原顶栏「消息/资金/帮助/吸收管家婆」已并入 AI智管「快捷入口」 -->
+    <!-- 原顶栏「消息/资金/帮助/吸收管家婆」已并入快捷入口 -->
     <div class="topbar-icons" id="topbarIconsLegacy" hidden aria-hidden="true" style="display:none !important">
       <button type="button" class="tb-ico" id="tbMsg" title="消息">消息</button>
       <button type="button" class="tb-ico" id="tbCash" title="资金周转">资金</button>
@@ -82,8 +135,8 @@
       消息<span class="tb-msg-badge" id="tbMsgBadge" hidden>0</span>
     </button>
     <div class="tb-ai-wrap" id="tbAiWrap">
-      <button type="button" class="tb-ai-btn" id="tbAiSmart" aria-expanded="false" aria-haspopup="true" title="AI智管">AI智管</button>
-      <div class="tb-ai-drop" id="tbAiDrop" hidden role="menu" aria-label="AI智管"></div>
+      <button type="button" class="tb-ai-btn" id="tbAiSmart" aria-expanded="false" aria-haspopup="true" title="泽众智管">泽众智管</button>
+      <div class="tb-ai-drop" id="tbAiDrop" hidden role="menu" aria-label="泽众智管"></div>
     </div>
     <span class="user" id="who">—</span>
     <button type="button" class="icon-btn" id="btnLogout" title="切换账号">⎋</button>
@@ -95,6 +148,7 @@
       <div class="side-foot" id="sideFoot"></div>
     </aside>
     <button type="button" class="edge-handle" id="edgeHandle" title="展开菜单" aria-label="展开菜单"></button>
+    <div class="ms-sheet-backdrop" id="msSheetBackdrop" hidden aria-hidden="true"></div>
     <div class="flyout" id="flyout" aria-hidden="true">
       <div class="flyout-hd">
         <button type="button" id="btnFlyoutClose" class="fly-back" title="收起" aria-label="收起">‹</button>
@@ -110,6 +164,104 @@
 
       <!-- 首页 / 工作台（图纸：html-skeletons/workSpace） -->
       <section class="panel on" id="panelHome" data-key="home">
+
+        <!-- 手机端 2.0：数据驾驶舱（桌面端隐藏） -->
+        <div class="ms-home-cockpit" id="msHomeCockpit">
+          <div class="ms-hero-card">
+            <div class="ms-hero-top">
+              <span class="ms-hero-label" id="msHeroPeriodLabel">本月营收</span>
+              <button type="button" class="ms-hero-eye" id="msHeroEye" title="隐藏/显示金额" aria-label="隐藏数据">👁</button>
+            </div>
+            <div class="ms-hero-val" id="msHeroRevenue">—</div>
+            <div class="ms-hero-trend" id="msHeroTrend">—</div>
+            <div class="ms-hero-stats">
+              <button type="button" class="ms-stat" id="msStatToday">
+                <span class="l">今日销售</span>
+                <span class="v" id="msStatTodayVal">—</span>
+              </button>
+              <button type="button" class="ms-stat" id="msStatProfit">
+                <span class="l">本月利润</span>
+                <span class="v" id="msStatProfitVal">—</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="ms-todo-stack" id="msTodoStack"></div>
+
+          <!-- 产品精髓三步：找数据 → 找方向 → 消灭问题（App WebView 首屏可见） -->
+          <div class="ms-essence-loop" id="msEssenceLoop" aria-label="AI 优化闭环">
+            <div class="ms-section-head">
+              <h3>AI 优化闭环</h3>
+              <span class="ms-apps-hint">找数据 → 找方向 → 消灭问题</span>
+            </div>
+            <div class="essence-grid">
+              <button type="button" class="essence-card" data-essence="find-data">
+                <span class="essence-step">1</span>
+                <span class="essence-title">找数据</span>
+                <span class="essence-val" data-essence-val="find-data">加载中…</span>
+                <span class="essence-sub" data-essence-sub="find-data">同步水位 / 覆盖摘要</span>
+              </button>
+              <button type="button" class="essence-card" data-essence="find-dir">
+                <span class="essence-step">2</span>
+                <span class="essence-title">找方向</span>
+                <span class="essence-val" data-essence-val="find-dir">加载中…</span>
+                <span class="essence-sub" data-essence-sub="find-dir">今天最严重一项</span>
+              </button>
+              <button type="button" class="essence-card" data-essence="kill-issue">
+                <span class="essence-step">3</span>
+                <span class="essence-title">消灭问题</span>
+                <span class="essence-val" data-essence-val="kill-issue">加载中…</span>
+                <span class="essence-sub" data-essence-sub="kill-issue">泽众侧改造进度</span>
+              </button>
+            </div>
+            <p class="essence-foot">旁路只读 · AI 只改泽众侧 · <strong>不写原 ERP</strong></p>
+          </div>
+
+          <!-- 超级 App 九宫格（配置化模块入口 · /api/home apps） -->
+          <div class="ms-apps-zone" id="msAppsZone">
+            <div class="ms-section-head">
+              <h3>应用</h3>
+              <span class="ms-apps-hint">一次登录 · 按权限显示</span>
+            </div>
+            <div class="ms-apps-grid" id="msAppsGrid"></div>
+          </div>
+
+          <div class="ms-trend-card">
+            <div class="ms-section-head">
+              <h3>销售走势</h3>
+              <button type="button" class="ms-link-btn" id="msTrendDetail">明细 ›</button>
+            </div>
+            <svg class="ms-trend-svg" id="msTrendSvg" viewBox="0 0 320 88" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div class="ms-trend-foot" id="msTrendFoot">—</div>
+          </div>
+
+          <div class="ms-action-zone">
+            <div class="ms-section-head">
+              <h3>快捷开单 <span class="ms-role-badge" id="msRoleBadge"></span></h3>
+              <button type="button" class="ms-link-btn" id="msMoreBiz">全部业务 ›</button>
+            </div>
+            <div class="ms-action-grid" id="msActionGrid"></div>
+          </div>
+
+          <div class="ms-recent-card card">
+            <div class="ms-section-head">
+              <h3>我的单据</h3>
+              <div class="seg ms-recent-seg" id="msRecentSeg">
+                <button type="button" data-p="yesterday" class="on">昨日</button>
+                <button type="button" data-p="today">今日</button>
+                <button type="button" data-p="week">本周</button>
+              </div>
+            </div>
+            <div class="doc-table-wrap ms-recent-table">
+              <table class="doc-table" id="msRecentTable">
+                <thead><tr><th>单号</th><th>类型</th><th>金额</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="home-desktop-layout">
         <div class="wb-page-title">我的工作台</div>
         <div class="wb-today-flash" id="wbTodayFlash" hidden></div>
         <button type="button" class="btn-sync-gjp-data" id="btnSyncGjpData"
@@ -117,6 +269,38 @@
           border-radius:6px;padding:10px 24px;font-size:15px;cursor:pointer;font-weight:600;
           box-shadow:0 2px 6px rgba(245,158,11,0.3);"
           title="从管家婆同步最新单据数据">同步管家婆数据</button>
+        <div id="gjpSyncHint" hidden
+          style="margin:4px 0 8px;font-size:13px;font-weight:600;line-height:1.45"></div>
+
+        <div class="card desk-essence-loop" id="deskEssenceLoop" aria-label="AI 优化闭环">
+          <div class="kpi-bar">
+            <div class="wb-kpi-left">
+              <h3 style="margin:0">AI 优化闭环</h3>
+              <span class="wb-kpi-refresh">找数据 → 找方向 → 消灭问题</span>
+            </div>
+          </div>
+          <div class="essence-grid essence-grid--desk">
+            <button type="button" class="essence-card" data-essence="find-data">
+              <span class="essence-step">1</span>
+              <span class="essence-title">找数据</span>
+              <span class="essence-val" data-essence-val="find-data">加载中…</span>
+              <span class="essence-sub" data-essence-sub="find-data">同步水位 / 覆盖摘要</span>
+            </button>
+            <button type="button" class="essence-card" data-essence="find-dir">
+              <span class="essence-step">2</span>
+              <span class="essence-title">找方向</span>
+              <span class="essence-val" data-essence-val="find-dir">加载中…</span>
+              <span class="essence-sub" data-essence-sub="find-dir">今天最严重一项</span>
+            </button>
+            <button type="button" class="essence-card" data-essence="kill-issue">
+              <span class="essence-step">3</span>
+              <span class="essence-title">消灭问题</span>
+              <span class="essence-val" data-essence-val="kill-issue">加载中…</span>
+              <span class="essence-sub" data-essence-sub="kill-issue">泽众侧改造进度</span>
+            </button>
+          </div>
+          <p class="essence-foot">旁路只读 · AI 只改泽众侧 · <strong>不写原 ERP</strong></p>
+        </div>
 
         <div class="home-top-row">
           <div class="card home-quick">
@@ -180,6 +364,7 @@
             <div class="kpi orange"><div class="lab">费用</div><div class="val" id="kpiExpense">—</div><div class="sub">月环比 — · 年同比 —</div></div>
             <div class="kpi red"><div class="lab">利润</div><div class="val" id="kpiProfit">—</div><div class="sub">月环比 — · 年同比 —</div></div>
           </div>
+          <p class="kpi-scope-hint" style="margin:8px 0 0;font-size:12px;color:#64748b;line-height:1.45">此处为<strong>经营概况</strong>（含其他入/出库等，对齐管家婆首页四卡）。纯销货请看「销售分析」——两套口径勿混用。</p>
           <div class="wb-card-foot">
             <button type="button" class="wb-enter-link" id="btnEnterOverview">进入概况详情</button>
           </div>
@@ -249,6 +434,7 @@
             </table>
           </div>
         </div>
+        </div><!-- /.home-desktop-layout -->
       </section>
 
       <!-- 概况（严格对齐管家婆：页内「概况 | 智能分析」+ 期间选项卡 + 趋势/排行） -->
@@ -472,7 +658,8 @@
           </aside>
           <div class="stock-main card" style="margin:0;padding:0;overflow:hidden">
             <div id="stockDistSummary" style="padding:10px 14px;font-size:13px;color:#334155;border-bottom:1px solid #e2e8f0"></div>
-            <div class="table-wrap">
+            <div id="msStockCards" class="ms-stock-cards" hidden aria-hidden="true"></div>
+            <div class="table-wrap ms-stock-table-wrap">
               <table class="gjp" id="stockTable">
                 <thead>
                   <tr>
@@ -1060,7 +1247,8 @@
           </div>
         </div>
         <div class="card" style="padding:0;overflow:hidden">
-          <div class="table-wrap">
+          <div id="msDocsCards" class="ms-docs-cards" hidden aria-hidden="true"></div>
+          <div class="table-wrap ms-docs-table-wrap">
             <table class="gjp" id="docsTable">
               <thead>
                 <tr id="docsTableHead">
@@ -1515,7 +1703,60 @@
       <section class="panel" id="panelSoon" data-key="soon">
         <div class="card empty" id="soonBody">此功能骨架已挂，内容后续接通。</div>
       </section>
+      <!-- 手机端 · 单据中心（全屏分组列表，替代侧栏悬浮飞出） -->
+      <section class="panel mobile-shell-panel" id="panelMobileBiz" data-key="mobileBiz" hidden>
+        <div class="ms-page-hd">
+          <h2>业务单据</h2>
+          <p class="ms-sub">按业务分类平铺 · 点击直接开单/查单</p>
+        </div>
+        <div class="ms-doc-center" id="mobileBizGrid"></div>
+        <div class="ms-section-title">快捷开单</div>
+        <div class="ms-quick-grid quick-grid fum-grid" id="mobileQuickGrid"></div>
+      </section>
+
+      <!-- 手机端 · 我的 -->
+      <section class="panel mobile-shell-panel" id="panelMobileMe" data-key="mobileMe" hidden>
+        <div class="ms-me-card">
+          <div class="ms-me-avatar" aria-hidden="true">AI</div>
+          <div>
+            <div class="ms-me-name" id="mobileMeName">—</div>
+            <div class="ms-me-co" id="mobileMeCo">—</div>
+          </div>
+        </div>
+        <div class="ms-menu-list" id="mobileMeMenu"></div>
+        <button type="button" class="ms-logout" id="btnMobileLogout">切换账号</button>
+      </section>
     </main>
+  </div>
+
+  <nav class="mobile-tabbar" id="mobileTabbar" aria-label="主导航" hidden>
+    <button type="button" class="mtab on" data-mtab="home"><span class="mi" aria-hidden="true">⌂</span><span>首页</span></button>
+    <button type="button" class="mtab" data-mtab="biz"><span class="mi" aria-hidden="true">▦</span><span>单据</span></button>
+    <button type="button" class="mtab" data-mtab="msg"><span class="mi" aria-hidden="true">◉</span><span>消息</span><span class="mtab-badge" id="mobileMsgBadge" hidden>0</span></button>
+    <button type="button" class="mtab" data-mtab="me"><span class="mi" aria-hidden="true">☺</span><span>我的</span></button>
+  </nav>
+</div>
+
+<div id="msSkeleton" class="ms-skeleton-layer" hidden aria-hidden="true">
+  <div class="ms-skel-block"></div><div class="ms-skel-block short"></div><div class="ms-skel-block"></div>
+</div>
+
+<div id="msWizard" class="ms-wizard" hidden aria-hidden="true">
+  <div class="ms-wizard-backdrop" id="msWizardBackdrop"></div>
+  <div class="ms-wizard-panel" role="dialog" aria-modal="true" aria-labelledby="msWizardTitle">
+    <div class="ms-wizard-hd">
+      <button type="button" class="ms-wizard-back" id="msWizardBack" hidden aria-label="上一步">‹</button>
+      <h3 id="msWizardTitle">开销售单</h3>
+      <button type="button" class="ms-wizard-close" id="msWizardClose" aria-label="关闭">×</button>
+    </div>
+    <div class="ms-wizard-steps" id="msWizardSteps">
+      <span class="on" data-s="1">1 客户</span><span data-s="2">2 商品</span><span data-s="3">3 确认</span>
+    </div>
+    <div class="ms-wizard-body" id="msWizardBody"></div>
+    <div class="ms-wizard-ft">
+      <button type="button" class="btn-ghost" id="msWizardPrev" hidden>上一步</button>
+      <button type="button" class="btn-red" id="msWizardNext">下一步</button>
+    </div>
   </div>
 </div>
 
@@ -1530,6 +1771,6 @@
   </div>
 </div>
 
-<script src="/static/gjp_web.js?v=20260804gjp"></script>
+<script src="/static/gjp_web.js?v=20261120essence"></script>
 </body>
 </html>
