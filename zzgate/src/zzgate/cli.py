@@ -60,6 +60,10 @@
   python -m zzgate.cli native-attendance --list
   python -m zzgate.cli native-payroll --list
   python -m zzgate.cli unified-view --source erp_copy
+  python -m zzgate.cli issues --tenant t1
+  python -m zzgate.cli top-issue --tenant t1
+  python -m zzgate.cli issue-choice --mode auto
+  python -m zzgate.cli issue-choice --mode priority_n --priority 2
 """
 
 from __future__ import annotations
@@ -965,6 +969,57 @@ def _cmd_unified_view(args: argparse.Namespace) -> int:
         kind=args.kind or None,
         biz_date=args.biz_date or None,
         limit=int(args.limit),
+    )
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
+
+
+def _cmd_issues(args: argparse.Namespace) -> int:
+    """包 AF：问题点挖掘清单（紧急度降序）。"""
+    from zzgate.services.issue_miner import build_issue_list_from_store
+    from zzgate.services.readonly_data import ReadonlyStore
+
+    payload = build_issue_list_from_store(
+        ReadonlyStore(),
+        tenant_id=args.tenant,
+        limit=int(args.limit),
+    )
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
+
+
+def _cmd_top_issue(args: argparse.Namespace) -> int:
+    """包 AF：最严重项老板提醒。"""
+    from zzgate.services.issue_miner import get_top_issue
+    from zzgate.services.readonly_data import ReadonlyStore
+
+    payload = get_top_issue(ReadonlyStore(), tenant_id=args.tenant)
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
+
+
+def _cmd_issue_choice(args: argparse.Namespace) -> int:
+    """包 AF：自动处理 / 优先第几项。"""
+    from zzgate.services.issue_miner import record_issue_choice
+    from zzgate.services.readonly_data import ReadonlyStore
+
+    payload = record_issue_choice(
+        tenant_id=args.tenant,
+        mode=args.mode,
+        priority=int(args.priority) if args.priority is not None else None,
+        store=ReadonlyStore(),
     )
     text = json.dumps(payload, ensure_ascii=False, indent=2)
     if args.out:
@@ -2355,6 +2410,43 @@ def build_parser() -> argparse.ArgumentParser:
     p_uv.add_argument("--limit", type=int, default=200)
     p_uv.add_argument("--out", default="")
     p_uv.set_defaults(func=_cmd_unified_view)
+
+    p_iss = sub.add_parser(
+        "issues",
+        help="问题点挖掘清单：紧急度降序（包 AF · 找方向 #5）",
+    )
+    p_iss.add_argument("--tenant", default="t1")
+    p_iss.add_argument("--limit", type=int, default=50)
+    p_iss.add_argument("--out", default="")
+    p_iss.set_defaults(func=_cmd_issues)
+
+    p_top = sub.add_parser(
+        "top-issue",
+        help="最严重项老板提醒（包 AF · 找方向 #6）",
+    )
+    p_top.add_argument("--tenant", default="t1")
+    p_top.add_argument("--out", default="")
+    p_top.set_defaults(func=_cmd_top_issue)
+
+    p_ich = sub.add_parser(
+        "issue-choice",
+        help="自动处理 / 优先第几项（包 AF · 找方向 #7；不写原 ERP）",
+    )
+    p_ich.add_argument("--tenant", default="t1")
+    p_ich.add_argument(
+        "--mode",
+        required=True,
+        choices=("auto", "priority_n"),
+        help="auto | priority_n",
+    )
+    p_ich.add_argument(
+        "--priority",
+        type=int,
+        default=None,
+        help="priority_n 时必填：优先第几项（1-based）",
+    )
+    p_ich.add_argument("--out", default="")
+    p_ich.set_defaults(func=_cmd_issue_choice)
 
     p_sr = sub.add_parser(
         "sample-reconcile",
