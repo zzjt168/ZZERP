@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from zzgate.api.v1.alert_silence import router as alert_silence_router
+from zzgate.api.v1.ai_guardrails import router as ai_guardrails_router
 from zzgate.api.v1.ap_balance_summary import router as ap_balance_summary_router
 from zzgate.api.v1.ar_collection import router as ar_collection_router
 from zzgate.api.v1.ar_daycut import router as ar_daycut_router
@@ -40,6 +41,7 @@ from zzgate.api.v1.metrics import router as metrics_router
 from zzgate.api.v1.mobile_home_card import router as mobile_home_card_router
 from zzgate.api.v1.monthly_gross_profit import router as monthly_gross_profit_router
 from zzgate.api.v1.movements import router as movements_router
+from zzgate.api.v1.nl_query_demo import router as nl_query_demo_router
 from zzgate.api.v1.onboarding_health import router as onboarding_health_router
 from zzgate.api.v1.ops_report import router as ops_report_router
 from zzgate.api.v1.orders import router as orders_router
@@ -67,6 +69,7 @@ from zzgate.api.v1.stock import router as stock_router
 from zzgate.api.v1.stock_low import router as stock_low_router
 from zzgate.api.v1.stocktake_variance import router as stocktake_variance_router
 from zzgate.api.v1.summary import router as summary_router
+from zzgate.api.v1.supervise_accounts import router as supervise_accounts_router
 from zzgate.api.v1.sync_calendar import router as sync_calendar_router
 from zzgate.api.v1.sync_failure_ticket import router as sync_failure_ticket_router
 from zzgate.api.v1.sync_ops import router as sync_ops_router
@@ -154,5 +157,8 @@ api_v1_router.include_router(rollback_handbook_router)
 api_v1_router.include_router(tenant_export_router)
 api_v1_router.include_router(sla_board_router)
 api_v1_router.include_router(retention_report_router)
+api_v1_router.include_router(supervise_accounts_router)
+api_v1_router.include_router(ai_guardrails_router)
+api_v1_router.include_router(nl_query_demo_router)
 
 __all__ = ["api_v1_router"]
