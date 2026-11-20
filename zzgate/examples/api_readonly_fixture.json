@@ -237,7 +237,9 @@
           "amount_fen": 19800,
           "cost_fen": 12000
         }
-      ]
+      ],
+      "staff_code": "STAFF-01",
+      "staff_name": "张三"
     },
     {
       "doc_id": "d2222222-2222-4222-8222-222222222222",
@@ -269,7 +271,9 @@
           "amount_fen": 17600,
           "cost_fen": 10000
         }
-      ]
+      ],
+      "staff_code": "STAFF-02",
+      "staff_name": "李四"
     },
     {
       "doc_id": "d3333333-3333-4333-8333-333333333333",
@@ -291,7 +295,9 @@
           "amount_fen": 8800,
           "cost_fen": 5000
         }
-      ]
+      ],
+      "staff_code": "STAFF-02",
+      "staff_name": "李四"
     },
     {
       "doc_id": "d4444444-4444-4444-8444-444444444444",
@@ -314,7 +320,9 @@
           "amount_fen": 1980,
           "cost_fen": 1200
         }
-      ]
+      ],
+      "staff_code": "STAFF-01",
+      "staff_name": "张三"
     },
     {
       "doc_id": "d5555555-5555-4555-8555-555555555555",
@@ -338,7 +346,9 @@
           "amount_fen": 5940,
           "cost_fen": 3600
         }
-      ]
+      ],
+      "staff_code": "STAFF-01",
+      "staff_name": "张三"
     },
     {
       "doc_id": "d6666666-6666-4666-8666-666666666666",
@@ -363,7 +373,9 @@
           "amount_fen": 8800,
           "cost_fen": 5000
         }
-      ]
+      ],
+      "staff_code": "STAFF-02",
+      "staff_name": "李四"
     },
     {
       "doc_id": "d7777777-7777-4777-8777-777777777777",
@@ -385,7 +397,9 @@
           "amount_fen": 1980,
           "cost_fen": 1200
         }
-      ]
+      ],
+      "staff_code": "STAFF-01",
+      "staff_name": "张三"
     }
   ],
   "balances": [

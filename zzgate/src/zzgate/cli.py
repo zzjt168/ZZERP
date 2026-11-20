@@ -45,6 +45,10 @@
   python -m zzgate.cli sync-daily-board --tenant t1
   python -m zzgate.cli biz-daily-pack --tenant t1 --seed-demo
   python -m zzgate.cli refresh-demo-seed --out examples/demo_tenant_pack.json
+  python -m zzgate.cli staff-sales-rank --period month --as-of 2026-11-19
+  python -m zzgate.cli onboarding-health --tenant t1
+  python -m zzgate.cli usage-daily --tenant all
+  python -m zzgate.cli mobile-home-card --as-of 2026-11-10
 """
 
 from __future__ import annotations
@@ -719,6 +723,110 @@ def _cmd_refresh_demo_seed(args: argparse.Namespace) -> int:
         sys.stderr.write(str(exc) + "\n")
         return 2
     sys.stdout.write(json.dumps(result.as_dict(), ensure_ascii=False, indent=2) + "\n")
+    return 0
+
+
+def _cmd_staff_sales_rank(args: argparse.Namespace) -> int:
+    """包 AA：业务员销售排行（日/月）。"""
+    from datetime import date
+
+    from zzgate.services.readonly_data import ReadonlyStore
+    from zzgate.services.staff_sales_rank import build_staff_sales_rank
+
+    as_of = date.fromisoformat(args.as_of) if args.as_of else None
+    store = ReadonlyStore()
+    if as_of is None:
+        raw = (store.finance() or {}).get("as_of_date")
+        as_of = date.fromisoformat(str(raw)[:10]) if raw else date.today()
+    payload = build_staff_sales_rank(
+        orders=store.orders(limit=500),
+        period=args.period,
+        as_of=as_of,
+        limit=args.limit,
+        staff_code=args.staff or None,
+    )
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
+
+
+def _cmd_onboarding_health(args: argparse.Namespace) -> int:
+    """包 AA：租户接入健康检查（密钥/同步/webhook）。"""
+    from zzgate.api.deps import get_ops_runtime
+    from zzgate.core.demo_credentials import DEMO_API_KEY, DEMO_API_SECRET
+    from zzgate.services.onboarding_health import (
+        build_onboarding_health,
+        sync_signals_from_log,
+    )
+    from zzgate.services.tenant_provision import get_provision_store
+
+    tid = args.tenant or "t1"
+    rt = get_ops_runtime()
+    success, last_ok, last_fail = sync_signals_from_log(rt.sync_log.records, tenant_id=tid)
+    provisioned = False
+    has_hmac = False
+    for tenant in get_provision_store().list_tenants():
+        if str(tenant.tenant_id) == str(tid):
+            provisioned = True
+            has_hmac = bool(tenant.hmac_ciphertext)
+            break
+    report = build_onboarding_health(
+        tenant_id=tid,
+        has_demo_pair=bool(DEMO_API_KEY) and bool(DEMO_API_SECRET),
+        provisioned=provisioned,
+        has_encrypted_hmac_slot=has_hmac,
+        sync_success_count=success,
+        last_ok_at=last_ok,
+        last_fail_reason=last_fail,
+        webhook_endpoints=rt.webhooks.list_endpoints(tenant_id=tid),
+    )
+    text = json.dumps(report.as_dict(), ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0 if report.overall_ready else 1
+
+
+def _cmd_usage_daily(args: argparse.Namespace) -> int:
+    """包 AA：API 用量日报 + 配额预警。"""
+    from zzgate.services.usage_daily import build_usage_daily
+
+    tid = None if (args.tenant or "").strip().lower() == "all" else (args.tenant or None)
+    report = build_usage_daily(
+        tenant_id=tid,
+        warn_bps=args.warn_bps,
+        critical_bps=args.critical_bps,
+    )
+    text = json.dumps(report.as_dict(), ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 1 if report.critical_count else 0
+
+
+def _cmd_mobile_home_card(args: argparse.Namespace) -> int:
+    """包 AA：移动端经营首页一张卡。"""
+    from datetime import date
+
+    from zzgate.services.mobile_home_card import build_mobile_home_card_from_store
+    from zzgate.services.readonly_data import ReadonlyStore
+
+    as_of = date.fromisoformat(args.as_of) if args.as_of else None
+    card = build_mobile_home_card_from_store(
+        ReadonlyStore(),
+        as_of=as_of,
+        alert_limit=args.alert_limit,
+    )
+    text = json.dumps(card, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
     return 0
 
 
@@ -1873,6 +1981,44 @@ def build_parser() -> argparse.ArgumentParser:
         help="只写 JSON，不刷新进程内只读仓",
     )
     p_rds.set_defaults(func=_cmd_refresh_demo_seed)
+
+    p_ssr = sub.add_parser(
+        "staff-sales-rank",
+        help="业务员销售排行：日/月 · 金额与单量（包 AA）",
+    )
+    p_ssr.add_argument("--period", choices=("day", "month"), default="day")
+    p_ssr.add_argument("--as-of", default="", help="截止日 YYYY-MM-DD")
+    p_ssr.add_argument("--limit", type=int, default=50)
+    p_ssr.add_argument("--staff", default="", help="按 staff_code 过滤")
+    p_ssr.add_argument("--out", default="")
+    p_ssr.set_defaults(func=_cmd_staff_sales_rank)
+
+    p_oh = sub.add_parser(
+        "onboarding-health",
+        help="租户接入健康检查：密钥/同步/webhook（包 AA）",
+    )
+    p_oh.add_argument("--tenant", default="t1")
+    p_oh.add_argument("--out", default="")
+    p_oh.set_defaults(func=_cmd_onboarding_health)
+
+    p_ud = sub.add_parser(
+        "usage-daily",
+        help="API 用量日报：按租户调用量 + 配额预警（包 AA）",
+    )
+    p_ud.add_argument("--tenant", default="all", help="租户 id；all=进程内全部")
+    p_ud.add_argument("--warn-bps", type=int, default=7000)
+    p_ud.add_argument("--critical-bps", type=int, default=9000)
+    p_ud.add_argument("--out", default="")
+    p_ud.set_defaults(func=_cmd_usage_daily)
+
+    p_mhc = sub.add_parser(
+        "mobile-home-card",
+        help="移动端经营首页一张卡：销/收/欠/库存告警（包 AA）",
+    )
+    p_mhc.add_argument("--as-of", default="", help="经营日 YYYY-MM-DD")
+    p_mhc.add_argument("--alert-limit", type=int, default=5)
+    p_mhc.add_argument("--out", default="")
+    p_mhc.set_defaults(func=_cmd_mobile_home_card)
 
     return parser
 
