@@ -77,7 +77,7 @@ _PATH_SCOPE_PREFIXES: tuple[tuple[str, str], ...] = (
     ("/api/v1/sync", "ops:read"),  # 复制覆盖率 / 抽样对拍（包 AB）；水位（包 AE）；健康日报/补跑（包 AH；POST → ops:admin）
     ("/api/v1/native", "ops:read"),  # 泽众自有录入（包 AE；POST → ops:admin）
     ("/api/v1/auth", "ops:read"),  # 监管账号元数据（包 AC；POST → ops:admin）
-    ("/api/v1/ai", "summary:read"),  # AI 护栏 / NL 查数（包 AC）；找方向（包 AF/AH）；消灭问题（包 AG）
+    ("/api/v1/ai", "summary:read"),  # AI 护栏 / NL 查数（包 AC）；找方向（包 AF/AH）；消灭问题（包 AG/AI）
 )
 
 SCOPE_DENIED_CODE = 1008

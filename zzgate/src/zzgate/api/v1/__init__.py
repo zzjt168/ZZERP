@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from zzgate.api.v1.alert_silence import router as alert_silence_router
 from zzgate.api.v1.ai_guardrails import router as ai_guardrails_router
+from zzgate.api.v1.auto_gate import router as auto_gate_router
 from zzgate.api.v1.ap_balance_summary import router as ap_balance_summary_router
 from zzgate.api.v1.ar_collection import router as ar_collection_router
 from zzgate.api.v1.ar_daycut import router as ar_daycut_router
@@ -59,6 +60,7 @@ from zzgate.api.v1.readonly_cache import router as readonly_cache_router
 from zzgate.api.v1.receipt_variance import router as receipt_variance_router
 from zzgate.api.v1.release_checklist import router as release_checklist_router
 from zzgate.api.v1.remediation_plan import router as remediation_plan_router
+from zzgate.api.v1.remediation_status import router as remediation_status_router
 from zzgate.api.v1.request_logs import router as request_logs_router
 from zzgate.api.v1.retention_report import router as retention_report_router
 from zzgate.api.v1.rollback_handbook import router as rollback_handbook_router
@@ -182,5 +184,7 @@ api_v1_router.include_router(ai_guardrails_router)
 api_v1_router.include_router(nl_query_demo_router)
 api_v1_router.include_router(issue_miner_router)
 api_v1_router.include_router(remediation_plan_router)
+api_v1_router.include_router(remediation_status_router)
+api_v1_router.include_router(auto_gate_router)
 
 __all__ = ["api_v1_router"]
