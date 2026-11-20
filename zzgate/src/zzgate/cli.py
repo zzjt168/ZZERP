@@ -66,6 +66,8 @@
   python -m zzgate.cli issue-choice --mode priority_n --priority 2
   python -m zzgate.cli remediation-plan --priority 1
   python -m zzgate.cli remediation-guard --tenant t1
+  python -m zzgate.cli sync-health-daily --tenant t1
+  python -m zzgate.cli issue-evidence --issue-id iss_demo_ar_worst
 """
 
 from __future__ import annotations
@@ -1057,6 +1059,47 @@ def _cmd_remediation_guard(args: argparse.Namespace) -> int:
     from zzgate.services.remediation_plan import run_remediation_guard
 
     payload = run_remediation_guard(tenant_id=args.tenant)
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
+
+
+def _cmd_sync_health_daily(args: argparse.Namespace) -> int:
+    """包 AH：同步健康日报（白话 + 一键补跑入口）。"""
+    from zzgate.services.sync_health_daily import build_sync_health_daily
+
+    lag = None if args.lag_seconds < 0 else float(args.lag_seconds)
+    report = build_sync_health_daily(
+        tenant_id=args.tenant,
+        lag_seconds=lag,
+        gap_count=int(args.gap_count) if args.gap_count >= 0 else None,
+        dead_letter_open=int(args.dead_letters),
+    )
+    text = json.dumps(report.as_dict(), ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0 if report.light == "green" and report.resumable_count == 0 else 1
+
+
+def _cmd_issue_evidence(args: argparse.Namespace) -> int:
+    """包 AH：问题证据链可对拍。"""
+    from zzgate.services.issue_miner import build_issue_evidence
+    from zzgate.services.readonly_data import ReadonlyStore
+
+    try:
+        payload = build_issue_evidence(
+            tenant_id=args.tenant,
+            issue_id=args.issue_id,
+            store=ReadonlyStore(),
+        )
+    except ValueError as exc:
+        sys.stderr.write(str(exc) + "\n")
+        return 2
     text = json.dumps(payload, ensure_ascii=False, indent=2)
     if args.out:
         Path(args.out).write_text(text + "\n", encoding="utf-8")
@@ -2512,6 +2555,36 @@ def build_parser() -> argparse.ArgumentParser:
     p_rg.add_argument("--tenant", default="t1")
     p_rg.add_argument("--out", default="")
     p_rg.set_defaults(func=_cmd_remediation_guard)
+
+    p_shd = sub.add_parser(
+        "sync-health-daily",
+        help="同步健康日报 + 一键补跑入口（包 AH · 精髓 #4）",
+    )
+    p_shd.add_argument("--tenant", default="t1")
+    p_shd.add_argument(
+        "--lag-seconds",
+        type=float,
+        default=-1.0,
+        help="显式延迟秒数；-1 表示从水位推导",
+    )
+    p_shd.add_argument(
+        "--gap-count",
+        type=int,
+        default=-1,
+        help="缺号/失败类数；-1 表示从水位推导",
+    )
+    p_shd.add_argument("--dead-letters", type=int, default=0)
+    p_shd.add_argument("--out", default="")
+    p_shd.set_defaults(func=_cmd_sync_health_daily)
+
+    p_iev = sub.add_parser(
+        "issue-evidence",
+        help="问题证据链可对拍（包 AH · 精髓 #8）",
+    )
+    p_iev.add_argument("--tenant", default="t1")
+    p_iev.add_argument("--issue-id", required=True, help="问题点 ID")
+    p_iev.add_argument("--out", default="")
+    p_iev.set_defaults(func=_cmd_issue_evidence)
 
     p_sr = sub.add_parser(
         "sample-reconcile",

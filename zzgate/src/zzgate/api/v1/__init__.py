@@ -80,6 +80,8 @@ from zzgate.api.v1.sync_calendar import router as sync_calendar_router
 from zzgate.api.v1.sync_failure_ticket import router as sync_failure_ticket_router
 from zzgate.api.v1.sync_ops import router as sync_ops_router
 from zzgate.api.v1.sync_status import router as sync_status_router
+from zzgate.api.v1.sync_health_daily import router as sync_health_daily_router
+from zzgate.api.v1.sync_resume_api import router as sync_resume_api_router
 from zzgate.api.v1.sync_watermark import router as sync_watermark_router
 from zzgate.api.v1.tenant_export import router as tenant_export_router
 from zzgate.api.v1.tenants import router as tenants_router
@@ -152,6 +154,8 @@ api_v1_router.include_router(onboarding_health_router)
 api_v1_router.include_router(seat_savings_router)
 api_v1_router.include_router(copy_coverage_router)
 api_v1_router.include_router(sync_watermark_router)
+api_v1_router.include_router(sync_health_daily_router)
+api_v1_router.include_router(sync_resume_api_router)
 api_v1_router.include_router(copy_sample_reconcile_router)
 api_v1_router.include_router(native_entries_router)
 api_v1_router.include_router(unified_ops_view_router)
