@@ -64,6 +64,8 @@
   python -m zzgate.cli top-issue --tenant t1
   python -m zzgate.cli issue-choice --mode auto
   python -m zzgate.cli issue-choice --mode priority_n --priority 2
+  python -m zzgate.cli remediation-plan --priority 1
+  python -m zzgate.cli remediation-guard --tenant t1
 """
 
 from __future__ import annotations
@@ -1021,6 +1023,40 @@ def _cmd_issue_choice(args: argparse.Namespace) -> int:
         priority=int(args.priority) if args.priority is not None else None,
         store=ReadonlyStore(),
     )
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
+
+
+def _cmd_remediation_plan(args: argparse.Namespace) -> int:
+    """包 AG：泽众侧改造计划生成（可选立即落任务）。"""
+    from zzgate.services.readonly_data import ReadonlyStore
+    from zzgate.services.remediation_plan import build_remediation_plan
+
+    payload = build_remediation_plan(
+        tenant_id=args.tenant,
+        issue_id=args.issue_id or None,
+        choice_id=args.choice_id or None,
+        priority=int(args.priority) if args.priority is not None else None,
+        execute=not bool(args.no_execute),
+        store=ReadonlyStore(),
+    )
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0
+
+
+def _cmd_remediation_guard(args: argparse.Namespace) -> int:
+    """包 AG：改造只写泽众、禁写原 ERP 自检。"""
+    from zzgate.services.remediation_plan import run_remediation_guard
+
+    payload = run_remediation_guard(tenant_id=args.tenant)
     text = json.dumps(payload, ensure_ascii=False, indent=2)
     if args.out:
         Path(args.out).write_text(text + "\n", encoding="utf-8")
@@ -2447,6 +2483,35 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_ich.add_argument("--out", default="")
     p_ich.set_defaults(func=_cmd_issue_choice)
+
+    p_rp = sub.add_parser(
+        "remediation-plan",
+        help="泽众侧改造计划生成（包 AG · 消灭问题 #9；不写原 ERP）",
+    )
+    p_rp.add_argument("--tenant", default="t1")
+    p_rp.add_argument("--issue-id", default="", help="选定问题点 ID")
+    p_rp.add_argument("--choice-id", default="", help="issue-choice 的 choice_id")
+    p_rp.add_argument(
+        "--priority",
+        type=int,
+        default=None,
+        help="按紧急度第 n 项（1-based）",
+    )
+    p_rp.add_argument(
+        "--no-execute",
+        action="store_true",
+        help="只生成计划，不落泽众任务",
+    )
+    p_rp.add_argument("--out", default="")
+    p_rp.set_defaults(func=_cmd_remediation_plan)
+
+    p_rg = sub.add_parser(
+        "remediation-guard",
+        help="改造只写泽众、禁写原 ERP 自检（包 AG · 消灭问题 #10）",
+    )
+    p_rg.add_argument("--tenant", default="t1")
+    p_rg.add_argument("--out", default="")
+    p_rg.set_defaults(func=_cmd_remediation_guard)
 
     p_sr = sub.add_parser(
         "sample-reconcile",

@@ -58,6 +58,7 @@ from zzgate.api.v1.quota import router as quota_router
 from zzgate.api.v1.readonly_cache import router as readonly_cache_router
 from zzgate.api.v1.receipt_variance import router as receipt_variance_router
 from zzgate.api.v1.release_checklist import router as release_checklist_router
+from zzgate.api.v1.remediation_plan import router as remediation_plan_router
 from zzgate.api.v1.request_logs import router as request_logs_router
 from zzgate.api.v1.retention_report import router as retention_report_router
 from zzgate.api.v1.rollback_handbook import router as rollback_handbook_router
@@ -176,5 +177,6 @@ api_v1_router.include_router(supervise_accounts_router)
 api_v1_router.include_router(ai_guardrails_router)
 api_v1_router.include_router(nl_query_demo_router)
 api_v1_router.include_router(issue_miner_router)
+api_v1_router.include_router(remediation_plan_router)
 
 __all__ = ["api_v1_router"]
