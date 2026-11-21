@@ -15291,6 +15291,7 @@
     const openAp = async (id) => {
       const box = $('webApDetail');
       box.style.display = '';
+      box.classList.add('is-loading');
       box.innerHTML = '<div class="empty">加载详情…</div>';
       try {
         const j = await api('/api/approve/' + id);
@@ -15300,6 +15301,7 @@
         if (a.kind === 'leave') extra = `起止：${p.start || ''} ~ ${p.end || ''}<br/>事由：${p.reason || ''}`;
         else if (a.kind === 'expense') extra = `类别：${p.category || ''} · 金额：¥${p.amount || ''}<br/>说明：${p.reason || ''}`;
         else extra = `印章：${p.company || ''}<br/>文件：${p.file || ''}<br/>事由：${p.reason || ''}`;
+        box.classList.remove('is-loading');
         box.innerHTML = `
           <h4>#${a.id} · ${a.kind_label || ''} ${statusPill(a.status)}</h4>
           <p><strong>${a.title || ''}</strong></p>
@@ -15327,6 +15329,7 @@
         if ($('webApOk')) $('webApOk').onclick = () => decide(true);
         if ($('webApNo')) $('webApNo').onclick = () => decide(false);
       } catch (e) {
+        box.classList.remove('is-loading');
         box.innerHTML = `<div class="empty">${e.message || '打不开'}</div>`;
       }
     };
@@ -16886,11 +16889,11 @@
     syncLandscapeHint();
     if (!isPhoneShell()) openSide(true);
   });
+  /* #19：matchMedia + orientationchange 双通道，避免部分 WebView 只派其一 */
   try {
     window.matchMedia('(orientation: landscape)').addEventListener('change', () => syncLandscapeHint());
-  } catch (_) {
-    window.addEventListener('orientationchange', () => setTimeout(syncLandscapeHint, 120));
-  }
+  } catch (_) { /* ignore */ }
+  window.addEventListener('orientationchange', () => setTimeout(syncLandscapeHint, 120));
   applyOrientLockNative(getOrientLock());
   tryPreferLandscapeOnLoad();
   bindSmartTopbarScroll();
