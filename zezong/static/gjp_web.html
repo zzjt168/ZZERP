@@ -53,7 +53,7 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="/static/gjp_web.css?v=20261121zz100top"/>
+<link rel="stylesheet" href="/static/gjp_web.css?v=20261121zz102mom"/>
 <link rel="manifest" href="/static/manifest.webmanifest"/>
 <link rel="apple-touch-icon" href="/static/icon-192.png"/>
 <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png"/>
@@ -168,11 +168,13 @@
         <div class="ms-home-cockpit" id="msHomeCockpit">
           <div class="ms-hero-card">
             <div class="ms-hero-top">
-              <span class="ms-hero-label" id="msHeroPeriodLabel">本月营收</span>
+              <div class="ms-hero-heading">
+                <span class="ms-hero-label" id="msHeroPeriodLabel">本月营收</span>
+                <div class="ms-hero-trend" id="msHeroTrend">—</div>
+              </div>
               <button type="button" class="ms-hero-eye" id="msHeroEye" title="隐藏/显示金额" aria-label="隐藏数据">👁</button>
             </div>
             <div class="ms-hero-val" id="msHeroRevenue">—</div>
-            <div class="ms-hero-trend" id="msHeroTrend">—</div>
             <div class="ms-hero-stats">
               <button type="button" class="ms-stat" id="msStatToday">
                 <span class="l">今日销售</span>
@@ -1770,6 +1772,6 @@
   </div>
 </div>
 
-<script src="/static/gjp_web.js?v=20261121zz100top"></script>
+<script src="/static/gjp_web.js?v=20261121zz102mom"></script>
 </body>
 </html>
