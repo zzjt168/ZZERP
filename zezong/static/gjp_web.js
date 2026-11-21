@@ -6426,11 +6426,16 @@
     btn.hidden = !phone;
     if (!phone) return;
     const m = getOrientLock();
+    const isAuto = m === 'auto';
     btn.dataset.lock = m;
-    btn.title = m === 'auto' ? '横竖屏：自动感应（点按可锁定）'
-      : (m === 'landscape' ? '已锁定横屏（点按切换）' : '已锁定竖屏（点按切换）');
+    btn.classList.toggle('is-auto', isAuto);
+    btn.classList.toggle('is-manual', !isAuto);
+    // 视觉 AUTO/MANUAL；点击仍走 cycleOrientLock（横竖屏自动感应/锁定），非首页数据刷新
+    btn.title = isAuto ? '自动感应：开' : '自动感应：关（已手动锁定）';
     btn.setAttribute('aria-label', btn.title);
-    btn.textContent = m === 'auto' ? '⟳' : (m === 'landscape' ? '⬌' : '⬍');
+    btn.innerHTML = isAuto
+      ? 'AUTO<span class="ms-auto-dot" aria-hidden="true"></span>'
+      : 'MANUAL';
   }
 
   function syncLandscapeHint() {
@@ -16758,11 +16763,14 @@
   if ($('btnMobileLogout')) $('btnMobileLogout').onclick = () => logout();
   if ($('btnMobileBack')) $('btnMobileBack').onclick = () => mobileGoBack();
   if ($('btnMobileSearch')) {
+    // 手机壳搜索条已常显；旧放大镜钮仅作兜底聚焦
     $('btnMobileSearch').onclick = () => {
-      const app = $('app');
-      if (!app) return;
-      app.classList.toggle('search-open');
-      if (app.classList.contains('search-open') && $('globalQ')) $('globalQ').focus();
+      if ($('globalQ')) $('globalQ').focus();
+    };
+  }
+  if ($('btnSearchGo')) {
+    $('btnSearchGo').onclick = () => {
+      runGlobalSearch().catch((err) => toast(err.message, 'err'));
     };
   }
   if ($('btnOrientLock')) $('btnOrientLock').onclick = () => cycleOrientLock();
