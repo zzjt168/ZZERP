@@ -6374,6 +6374,43 @@
     } catch (_) { /* ignore */ }
   }
 
+  /** 竖屏加载时静默尝试全屏 + 锁定横屏；不支持或失败一律跳过，无弹窗/无刷屏日志。 */
+  function tryPreferLandscapeOnLoad() {
+    try {
+      const portrait = window.matchMedia('(orientation: portrait)').matches
+        || (!window.matchMedia('(orientation: landscape)').matches && window.innerHeight >= window.innerWidth);
+      if (!portrait) return;
+
+      const root = document.documentElement;
+      const reqFs = root && (root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen);
+      const orient = (typeof screen !== 'undefined') ? screen.orientation : null;
+      const canLock = !!(orient && typeof orient.lock === 'function');
+
+      const lockLandscape = () => {
+        if (!canLock) return;
+        try {
+          const p = orient.lock('landscape');
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch (_) { /* silent */ }
+      };
+
+      if (typeof reqFs === 'function') {
+        try {
+          const ret = reqFs.call(root);
+          if (ret && typeof ret.then === 'function') {
+            ret.then(lockLandscape).catch(() => { lockLandscape(); });
+          } else {
+            lockLandscape();
+          }
+        } catch (_) {
+          lockLandscape();
+        }
+      } else {
+        lockLandscape();
+      }
+    } catch (_) { /* silent */ }
+  }
+
   function cycleOrientLock() {
     const cur = getOrientLock();
     const next = cur === 'auto' ? 'landscape' : (cur === 'landscape' ? 'portrait' : 'auto');
@@ -6400,21 +6437,15 @@
     const app = $('app');
     if (!app) return;
     const phone = usePhoneShell();
-    const sensorLand = window.matchMedia('(orientation: landscape)').matches;
     const lock = getOrientLock();
-    let land = sensorLand;
+    // 横屏优先（游戏模式）：手机壳默认左侧导航轨横版壳，不跟传感器挂 phone-portrait。
+    // 仅用户显式锁竖屏时才用竖屏壳；第3步 CSS rotate 不做。
+    let land = true;
     if (lock === 'portrait') land = false;
     if (lock === 'landscape') land = true;
-    // 真机自适应：横屏用左侧导航轨；竖屏用底栏。不再强制「游戏横版」。
     app.classList.toggle('phone-landscape', !!(phone && land));
     app.classList.toggle('phone-portrait', !!(phone && !land));
-    app.classList.remove('ms-game-land');
-    const tip = $('msLandscapeTip');
-    if (tip) {
-      let tipOff = false;
-      try { tipOff = localStorage.getItem('ms_landscape_tip_off') === '1'; } catch (_) {}
-      tip.hidden = !(phone && !land && lock === 'auto' && !tipOff);
-    }
+    app.classList.toggle('ms-game-land', !!(phone && land));
     syncOrientLockBtn();
   }
 
@@ -16757,13 +16788,8 @@
     window.addEventListener('orientationchange', () => setTimeout(syncLandscapeHint, 120));
   }
   applyOrientLockNative(getOrientLock());
+  tryPreferLandscapeOnLoad();
   if ($('msSheetBackdrop')) $('msSheetBackdrop').onclick = () => closeFlyout();
-  if ($('msLandscapeTipClose')) {
-    $('msLandscapeTipClose').onclick = () => {
-      try { localStorage.setItem('ms_landscape_tip_off', '1'); } catch (_) {}
-      syncLandscapeHint();
-    };
-  }
   $('btnFlyoutClose').onclick = () => closeFlyout();
   if ($('btnDemoLogin')) {
     $('btnDemoLogin').onclick = () => {

@@ -3407,31 +3407,6 @@ body.docs-col-resizing * {
   font-size: 15px;
 }
 
-/* 横屏 ERP 推荐条 */
-.ms-landscape-tip {
-  display: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 12px;
-  background: #eff6ff;
-  border-bottom: 1px solid #bfdbfe;
-  color: #1e3a8a;
-  font-size: 0.82rem;
-  line-height: 1.4;
-  z-index: 90;
-}
-.ms-landscape-tip button {
-  flex-shrink: 0;
-  border: 0;
-  background: transparent;
-  color: #64748b;
-  font-size: 1.2rem;
-  width: 36px;
-  height: 36px;
-  cursor: pointer;
-}
-.phone-shell.phone-portrait .ms-landscape-tip { display: flex; }
 .phone-shell.phone-landscape .content { padding-bottom: 8px; }
 .phone-shell.phone-landscape .flyout.flyout-sheet {
   max-height: min(88vh, calc(100vh - 56px));
@@ -3891,10 +3866,6 @@ body.flyout-sheet-open { overflow: hidden; }
 .phone-shell.phone-portrait .edge-handle.on,
 .phone-shell.phone-landscape.ms-side-open .edge-handle,
 .phone-shell.ms-game-land.ms-side-open .edge-handle {
-  display: none !important;
-}
-.phone-shell.phone-landscape .ms-landscape-tip,
-.phone-shell.ms-game-land .ms-landscape-tip {
   display: none !important;
 }
 .phone-shell.phone-landscape ~ #msSkeleton,
