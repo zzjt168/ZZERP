@@ -3179,6 +3179,14 @@ body.docs-col-resizing * {
   padding-top: var(--ms-safe-top);
   height: calc(48px + var(--ms-safe-top));
   gap: 8px;
+  /* ZZ-96：滚动隐藏只用 transform，不改内容区 padding，避免跳动 */
+  transition: transform 0.22s ease;
+  will-change: transform;
+  transform: translateY(0);
+}
+.phone-shell.ms-topbar-hide .topbar {
+  transform: translateY(-110%);
+  pointer-events: none;
 }
 .phone-shell .mobile-top-title {
   flex: 0 1 auto;
