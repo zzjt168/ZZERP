@@ -3530,10 +3530,15 @@ body.docs-col-resizing * {
 }
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-hero-card .ms-hero-val,
 .phone-shell.ms-game-land .ms-home-cockpit > .ms-hero-card .ms-hero-val {
-  font-size: 1.35rem;
+  /* #5：千万级金额用 clamp 缩字，单行省略，不顶破蓝卡 */
+  font-size: clamp(1.05rem, 3.2vw, 1.35rem);
   margin-top: 4px;
   flex: 0 1 auto;
   min-height: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-hero-card .ms-hero-stats,
 .phone-shell.ms-game-land .ms-home-cockpit > .ms-hero-card .ms-hero-stats {
@@ -3577,13 +3582,24 @@ body.docs-col-resizing * {
   width: 36px; min-width: 36px; height: 36px;
   font-size: 0.95rem;
 }
+.phone-shell.phone-landscape .ms-home-cockpit > .ms-todo-stack .ms-todo-card .txt,
+.phone-shell.ms-game-land .ms-home-cockpit > .ms-todo-stack .ms-todo-card .txt {
+  min-width: 0;
+  width: 100%;
+}
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-todo-stack .ms-todo-card .t,
 .phone-shell.ms-game-land .ms-home-cockpit > .ms-todo-stack .ms-todo-card .t {
+  /* #4：标题单行、副文两行，三卡高度一致 */
   font-size: 0.82rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-todo-stack .ms-todo-card .d,
 .phone-shell.ms-game-land .ms-home-cockpit > .ms-todo-stack .ms-todo-card .d {
   font-size: 0.68rem;
+  line-height: 1.25;
+  min-height: calc(1.25em * 2);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -3602,17 +3618,56 @@ body.docs-col-resizing * {
 }
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-essence-loop .essence-grid,
 .phone-shell.ms-game-land .ms-home-cockpit > .ms-essence-loop .essence-grid {
+  /* #6：三卡同行等高 */
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin-top: 0;
+  align-items: stretch;
 }
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-essence-loop .essence-card,
 .phone-shell.ms-game-land .ms-home-cockpit > .ms-essence-loop .essence-card {
   padding: 8px 10px;
+  height: 100%;
+  min-height: 0;
+  align-content: start;
+  box-sizing: border-box;
+}
+.phone-shell.phone-landscape .ms-home-cockpit > .ms-essence-loop .essence-val,
+.phone-shell.ms-game-land .ms-home-cockpit > .ms-essence-loop .essence-val {
+  -webkit-line-clamp: 1;
+  min-height: 1.35em;
+}
+.phone-shell.phone-landscape .ms-home-cockpit > .ms-essence-loop .essence-sub,
+.phone-shell.ms-game-land .ms-home-cockpit > .ms-essence-loop .essence-sub {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 1.35em;
 }
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-essence-loop .essence-foot,
 .phone-shell.ms-game-land .ms-home-cockpit > .ms-essence-loop .essence-foot {
   display: none;
+}
+
+/* #7：竖屏驾驶舱 — 月环比上移后间距收紧，避免顶区过挤 */
+.phone-shell.phone-portrait .ms-hero-card {
+  padding: 16px 14px 12px;
+}
+.phone-shell.phone-portrait .ms-hero-val {
+  margin-top: 8px;
+  font-size: clamp(1.45rem, 7vw, 2rem);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone-shell.phone-portrait .ms-hero-trend {
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+.phone-shell.phone-portrait .ms-hero-stats {
+  margin-top: 12px;
 }
 /* 一屏优先：应用/走势/快捷/最近单据横屏首页先藏，避免滚动 */
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-apps-zone,
