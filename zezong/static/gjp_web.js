@@ -6646,12 +6646,29 @@
     btn.dataset.lock = m;
     btn.classList.toggle('is-auto', isAuto);
     btn.classList.toggle('is-manual', !isAuto);
-    // 视觉 AUTO/MANUAL；点击仍走 cycleOrientLock（横竖屏自动感应/锁定），非首页数据刷新
-    btn.title = isAuto ? '自动感应：开' : '自动感应：关（已手动锁定）';
-    btn.setAttribute('aria-label', btn.title);
+    btn.classList.toggle('is-land', m === 'landscape');
+    btn.classList.toggle('is-port', m === 'portrait');
+    // ZZ-115：望远镜右侧三态中文 — 自动 / 横屏 / 竖屏（勿再用 AUTO/MANUAL）
+    const label = { auto: '自动', landscape: '横屏', portrait: '竖屏' }[m] || '自动';
+    const title = {
+      auto: '自动：跟手机横竖转',
+      landscape: '已锁定横屏',
+      portrait: '已锁定竖屏',
+    }[m] || '自动：跟手机横竖转';
+    btn.title = title;
+    btn.setAttribute('aria-label', title);
     btn.innerHTML = isAuto
-      ? 'AUTO<span class="ms-auto-dot" aria-hidden="true"></span>'
-      : 'MANUAL';
+      ? (label + '<span class="ms-auto-dot" aria-hidden="true"></span>')
+      : label;
+  }
+
+  /** 真实横竖：AUTO 跟传感器；窄宽（≈竖屏 App）绝不走横屏一屏多列。 */
+  function isPhysicalLandscape() {
+    try {
+      if (window.matchMedia('(orientation: landscape)').matches) return true;
+      if (window.matchMedia('(orientation: portrait)').matches) return false;
+    } catch (_) { /* ignore */ }
+    return !!(window.innerWidth > window.innerHeight);
   }
 
   function syncLandscapeHint() {
@@ -6659,11 +6676,18 @@
     if (!app) return;
     const phone = usePhoneShell();
     const lock = getOrientLock();
-    // 横屏优先（游戏模式）：手机壳默认左侧导航轨横版壳，不跟传感器挂 phone-portrait。
-    // 仅用户显式锁竖屏时才用竖屏壳；第3步 CSS rotate 不做。
-    let land = true;
-    if (lock === 'portrait') land = false;
+    // ZZ-115：AUTO 跟真实方向；锁横/锁竖仍尊重用户。
+    // 旧逻辑默认 land=true → iOS 竖屏套壳仍挂 phone-landscape，四卡挤成竖条。
+    // 横屏左轨 / onescreen 仅在真横屏（或显式锁横）启用；第3步 CSS rotate 仍跳过。
+    let land = false;
     if (lock === 'landscape') land = true;
+    else if (lock === 'portrait') land = false;
+    else land = isPhysicalLandscape();
+    // 窄视口保底：即便误判横屏，也不开左轨 onescreen（≈390pt 竖屏 App）
+    if (lock !== 'landscape' && Math.min(window.innerWidth || 0, window.clientWidth || 0) > 0
+        && Math.min(window.innerWidth || 9999, document.documentElement.clientWidth || 9999) < 520) {
+      land = false;
+    }
     app.classList.toggle('phone-landscape', !!(phone && land));
     app.classList.toggle('phone-portrait', !!(phone && !land));
     app.classList.toggle('ms-game-land', !!(phone && land));

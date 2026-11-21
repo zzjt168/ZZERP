@@ -2442,7 +2442,20 @@ body.docs-col-resizing * {
   .cat-side button { white-space: nowrap; }
 }
 @media (max-width: 560px) {
-  .kpi-row { grid-template-columns: 1fr; }
+  /* ZZ-115：窄宽 KPI 用 2×2，避免单列过高；标签不竖排 */
+  .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .kpi {
+    height: auto;
+    min-height: 0;
+    align-self: start;
+    padding: 12px 10px;
+  }
+  .kpi .lab,
+  .kpi .val {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .audit-grid { grid-template-columns: 1fr 1fr; }
   .seg button { padding: 5px 8px; font-size: 0.75rem; }
 }
@@ -2568,6 +2581,13 @@ body.docs-col-resizing * {
 }
 @media (max-width: 900px) {
   .smart-kpi { grid-template-columns: 1fr 1fr; }
+  .smart-kpi-card { height: auto; min-height: 0; align-self: start; }
+  .smart-kpi-card .l,
+  .smart-kpi-card .v {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .smart-seal-grid { grid-template-columns: 1fr; }
 }
 
@@ -3659,9 +3679,58 @@ body.docs-col-resizing * {
   display: none;
 }
 
-/* #7：竖屏驾驶舱 — 月环比上移后间距收紧，避免顶区过挤 */
+/* #7 / ZZ-115：竖屏驾驶舱 — 底栏 + 自然高度；勿 inherit 横屏 onescreen stretch */
+.phone-shell.phone-portrait .topbar,
+.phone-shell.phone-portrait .app-body {
+  margin-left: 0 !important;
+  width: auto;
+}
+.phone-shell.phone-portrait .mobile-tabbar {
+  /* 竖屏：底部 Tab，释放内容宽（与横屏左轨互斥） */
+  top: auto !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: auto !important;
+  height: calc(var(--ms-tab-h) + var(--ms-safe-bottom)) !important;
+  padding: 0 0 var(--ms-safe-bottom) 0 !important;
+  flex-direction: row !important;
+  justify-content: space-around !important;
+  border-top: 1px solid #e2e8f0 !important;
+  border-right: 0 !important;
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06) !important;
+  display: flex !important;
+}
+.phone-shell.phone-portrait .mobile-tabbar .mtab {
+  flex: 1 1 0;
+  width: auto;
+  min-height: 0;
+  padding: 4px 0;
+  font-size: 0.68rem;
+}
+.phone-shell.phone-portrait .content {
+  padding-bottom: calc(var(--ms-tab-h) + var(--ms-safe-bottom) + 8px) !important;
+}
+.phone-shell.phone-portrait #panelHome {
+  overflow: visible !important;
+  display: block !important;
+  min-height: 0;
+  height: auto;
+  padding: 8px 12px 12px !important;
+}
+.phone-shell.phone-portrait .ms-home-cockpit {
+  display: block !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  grid-template-columns: none !important;
+  grid-template-rows: none !important;
+}
 .phone-shell.phone-portrait .ms-hero-card {
   padding: 16px 14px 12px;
+  height: auto !important;
+  min-height: 0;
+  margin: 4px 0 14px;
 }
 .phone-shell.phone-portrait .ms-hero-val {
   margin-top: 8px;
@@ -3677,6 +3746,77 @@ body.docs-col-resizing * {
 }
 .phone-shell.phone-portrait .ms-hero-stats {
   margin-top: 12px;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+}
+.phone-shell.phone-portrait .ms-stat {
+  height: auto;
+  min-height: 0;
+  align-self: start;
+}
+.phone-shell.phone-portrait .ms-stat .l,
+.phone-shell.phone-portrait .ms-stat .v {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.phone-shell.phone-portrait .ms-todo-stack {
+  display: flex !important;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 14px;
+  height: auto !important;
+  min-height: 0;
+  align-content: start;
+  grid-template-columns: none !important;
+}
+.phone-shell.phone-portrait .ms-todo-stack .ms-todo-card {
+  height: auto !important;
+  min-height: 56px;
+  flex-direction: row;
+  align-items: center;
+}
+.phone-shell.phone-portrait .ms-todo-stack .ms-todo-card .t {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.phone-shell.phone-portrait .ms-essence-loop {
+  margin: 0 0 14px;
+  height: auto !important;
+}
+.phone-shell.phone-portrait .essence-grid {
+  grid-template-columns: 1fr !important;
+  align-items: start !important;
+  gap: 8px;
+}
+.phone-shell.phone-portrait .essence-card {
+  height: auto !important;
+  min-height: 0;
+}
+.phone-shell.phone-portrait .essence-title,
+.phone-shell.phone-portrait .essence-val {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  -webkit-line-clamp: unset;
+}
+.phone-shell.phone-portrait .ms-apps-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.phone-shell.phone-portrait .ms-app-tile .lbl,
+.phone-shell.phone-portrait .ms-biz-item .lbl {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 竖屏仍显示应用/走势等（横屏 onescreen 才藏） */
+.phone-shell.phone-portrait .ms-home-cockpit > .ms-apps-zone,
+.phone-shell.phone-portrait .ms-home-cockpit > .ms-trend-card,
+.phone-shell.phone-portrait .ms-home-cockpit > .ms-action-zone,
+.phone-shell.phone-portrait .ms-home-cockpit > .ms-recent-card {
+  display: block !important;
 }
 /* 一屏优先：应用/走势/快捷/最近单据横屏首页先藏，避免滚动 */
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-apps-zone,
@@ -4207,19 +4347,20 @@ body.flyout-sheet-open { overflow: hidden; }
   justify-content: center;
   gap: 5px;
   width: auto;
-  min-width: 52px;
+  min-width: 44px;
   height: 34px;
   margin-left: 4px;
   padding: 0 8px;
   border: 0; border-radius: 8px;
   background: transparent;
   color: #1677ff;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
   line-height: 1;
   cursor: pointer;
   flex-shrink: 0;
+  white-space: nowrap;
 }
 .phone-shell .mobile-orient-btn .ms-auto-dot {
   width: 6px; height: 6px; border-radius: 50%;
@@ -4753,4 +4894,85 @@ body.flyout-sheet-open { overflow: hidden; }
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-action-zone,
 .phone-shell.ms-game-land .ms-home-cockpit > .ms-action-zone {
   display: none !important;
+}
+
+/* ZZ-115 窄宽保底：即使误挂 phone-landscape，也不走多列 stretch（治竖条） */
+@media (max-width: 519px) {
+  .phone-shell.phone-landscape .topbar,
+  .phone-shell.ms-game-land .topbar,
+  .phone-shell.phone-landscape .app-body,
+  .phone-shell.ms-game-land .app-body {
+    margin-left: 0 !important;
+  }
+  .phone-shell.phone-landscape .mobile-tabbar,
+  .phone-shell.ms-game-land .mobile-tabbar {
+    top: auto !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: auto !important;
+    height: calc(var(--ms-tab-h) + var(--ms-safe-bottom)) !important;
+    flex-direction: row !important;
+    justify-content: space-around !important;
+    border-right: 0 !important;
+    border-top: 1px solid #e2e8f0 !important;
+    padding: 0 0 var(--ms-safe-bottom) 0 !important;
+  }
+  .phone-shell.phone-landscape #panelHome,
+  .phone-shell.ms-game-land #panelHome {
+    overflow: visible !important;
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  .phone-shell.phone-landscape .ms-home-cockpit,
+  .phone-shell.ms-game-land .ms-home-cockpit {
+    display: block !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    grid-template-columns: none !important;
+    grid-template-rows: none !important;
+  }
+  .phone-shell.phone-landscape .ms-home-cockpit > .ms-hero-card,
+  .phone-shell.ms-game-land .ms-home-cockpit > .ms-hero-card,
+  .phone-shell.phone-landscape .ms-home-cockpit > .ms-todo-stack .ms-todo-card,
+  .phone-shell.ms-game-land .ms-home-cockpit > .ms-todo-stack .ms-todo-card,
+  .phone-shell.phone-landscape .ms-home-cockpit > .ms-essence-loop .essence-card,
+  .phone-shell.ms-game-land .ms-home-cockpit > .ms-essence-loop .essence-card {
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  .phone-shell.phone-landscape .ms-home-cockpit > .ms-todo-stack,
+  .phone-shell.ms-game-land .ms-home-cockpit > .ms-todo-stack {
+    display: flex !important;
+    flex-direction: column !important;
+    grid-template-columns: none !important;
+    height: auto !important;
+  }
+  .phone-shell.phone-landscape .ms-home-cockpit > .ms-essence-loop .essence-grid,
+  .phone-shell.ms-game-land .ms-home-cockpit > .ms-essence-loop .essence-grid {
+    grid-template-columns: 1fr !important;
+    align-items: start !important;
+  }
+  .phone-shell.phone-landscape .ms-stat .l,
+  .phone-shell.ms-game-land .ms-stat .l,
+  .phone-shell.phone-landscape .ms-todo-card .t,
+  .phone-shell.ms-game-land .ms-todo-card .t,
+  .phone-shell.phone-landscape .essence-title,
+  .phone-shell.ms-game-land .essence-title {
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  .phone-shell.phone-landscape .ms-home-cockpit > .ms-apps-zone,
+  .phone-shell.ms-game-land .ms-home-cockpit > .ms-apps-zone,
+  .phone-shell.phone-landscape .ms-home-cockpit > .ms-trend-card,
+  .phone-shell.ms-game-land .ms-home-cockpit > .ms-trend-card,
+  .phone-shell.phone-landscape .ms-home-cockpit > .ms-action-zone,
+  .phone-shell.ms-game-land .ms-home-cockpit > .ms-action-zone,
+  .phone-shell.phone-landscape .ms-home-cockpit > .ms-recent-card,
+  .phone-shell.ms-game-land .ms-home-cockpit > .ms-recent-card {
+    display: block !important;
+  }
 }
