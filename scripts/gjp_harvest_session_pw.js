@@ -2,7 +2,7 @@ async (page) => {
   const fs = require("fs");
   const path = require("path");
   const SESSION =
-    "/Users/admin/ai-hq/泽众人效管理系统/_系统/gjp_web_session.local.json";
+    "/Users/kk/zzerp/data/_系统/gjp_web_session.local.json";
 
   await page.evaluate(() => {
     if (window.__gjpHooked) return;
