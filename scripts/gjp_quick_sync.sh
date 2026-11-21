@@ -4,7 +4,7 @@ set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 
-PYTHON="/Users/admin/.workbuddy/binaries/python/versions/3.13.12/bin/python3"
+PYTHON="/../.venv/bin/python"
 
 # 用法: ./scripts/gjp_quick_sync.sh <token> <esn>
 TOKEN="${1:-}"
@@ -21,7 +21,7 @@ fi
 # 写入 session
 python3 -c "
 import json, os
-path = '/Users/admin/ai-hq/泽众人效管理系统/_系统/gjp_web_session.local.json'
+path = '/Users/kk/zzerp/data/_系统/gjp_web_session.local.json'
 os.makedirs(os.path.dirname(path), exist_ok=True)
 with open(path,'w') as f:
     json.dump({

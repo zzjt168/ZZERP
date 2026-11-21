@@ -1,27 +1,36 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  管家婆→泽众 每天北京时间 17:30 只读增量复制。
+  本机时区可能是 America/Los_Angeles；由 run_gjp_auto_sync_1730.sh 按 Asia/Shanghai 窗口判断。
+  LaunchAgent 每 15 分钟唤醒一次；窗口外直接 SKIP。
+  安装：bash scripts/install_gjp_auto_sync.sh install
+  立刻补跑：GJP_SYNC_FORCE=1 bash scripts/run_gjp_auto_sync_1730.sh
+-->
 <plist version="1.0">
 <dict>
   <key>Label</key>
   <string>com.zezong.gjp-auto-sync</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/Users/admin/AI_Workspace/zezong-zhiguan/.venv/bin/python</string>
-    <string>-u</string>
-    <string>-m</string>
-    <string>zezong.gjp_auto_sync</string>
+    <string>/bin/bash</string>
+    <string>__ZZ_ROOT__/scripts/run_gjp_auto_sync_1730.sh</string>
   </array>
   <key>WorkingDirectory</key>
-  <string>/Users/admin/AI_Workspace/zezong-zhiguan</string>
+  <string>__ZZ_ROOT__</string>
   <key>EnvironmentVariables</key>
   <dict>
     <key>PYTHONPATH</key>
-    <string>/Users/admin/AI_Workspace/zezong-zhiguan</string>
+    <string>__ZZ_ROOT__</string>
+    <key>TZ</key>
+    <string>Asia/Shanghai</string>
   </dict>
   <key>StartInterval</key>
-  <integer>3600</integer>
+  <integer>900</integer>
   <key>RunAtLoad</key>
-  <true/>
+  <false/>
+  <key>Nice</key>
+  <integer>15</integer>
   <key>StandardOutPath</key>
   <string>/tmp/gjp_auto_sync.out</string>
   <key>StandardErrorPath</key>
