@@ -7492,10 +7492,12 @@
     const low = Number(t.notify_me != null ? t.notify_me : (t.low_stock || 0));
     const stack = $('msTodoStack');
     if (stack) {
+      // 横屏一屏：三待办始终占位横排；竖屏仍可只显示有数的项
+      const landHome = !!(usePhoneShell() && ($('app')?.classList.contains('phone-landscape') || $('app')?.classList.contains('ms-game-land')));
       const todos = [
         { go: 'audit', tone: 'red', n: pending, t: '待我审核', d: pending ? '点击直接处理待审单据' : '暂无待审', show: true },
-        { go: 'open_orders', tone: 'amber', n: openN, t: '未完成订单', d: '部分调用或未完结', show: openN > 0 },
-        { go: 'warn', tone: 'blue', n: low, t: '库存预警', d: '低于安全库存', show: low > 0 },
+        { go: 'open_orders', tone: 'amber', n: openN, t: '未完成订单', d: openN ? '部分调用或未完结' : '暂无未完结', show: landHome || openN > 0 },
+        { go: 'warn', tone: 'blue', n: low, t: '库存预警', d: low ? '低于安全库存' : '库存正常', show: landHome || low > 0 },
       ].filter((x) => x.show);
       stack.innerHTML = todos.length ? todos.map((it) =>
         `<button type="button" class="ms-todo-card tone-${it.tone}" data-go="${it.go}">
