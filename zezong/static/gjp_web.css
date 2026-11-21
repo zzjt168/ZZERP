@@ -3204,6 +3204,15 @@ body.docs-col-resizing * {
 .phone-shell.ms-topbar-hide .ms-sheet-backdrop:not(.on) {
   display: none !important;
 }
+/* #8：顶栏隐藏后内容区吃满多出来的高度，横屏首页一屏不留顶空隙 */
+.phone-shell.ms-topbar-hide .content {
+  min-height: 0;
+}
+.phone-shell.ms-topbar-hide.phone-landscape #panelHome,
+.phone-shell.ms-topbar-hide.ms-game-land #panelHome {
+  min-height: calc(100dvh - var(--ms-rail-w, 56px) * 0 - 8px);
+  height: 100%;
+}
 .phone-shell .mobile-top-title {
   flex: 0 1 auto;
   max-width: 28%;
@@ -4100,10 +4109,13 @@ body.flyout-sheet-open { overflow: hidden; }
 }
 .phone-shell.phone-landscape .mobile-tabbar .mtab,
 .phone-shell.ms-game-land .mobile-tabbar .mtab {
+  /* #14：竖轨热区 ≥48px */
   flex: 0 0 auto;
   width: 100%;
+  min-height: 48px;
   padding: 8px 2px;
   font-size: 0.62rem;
+  box-sizing: border-box;
 }
 .phone-shell.phone-landscape .mobile-tabbar .mtab .mi,
 .phone-shell.ms-game-land .mobile-tabbar .mtab .mi {
@@ -4259,11 +4271,14 @@ body.flyout-sheet-open { overflow: hidden; }
 /* —— ZZ-98 其余横屏页：单据 / 开单详情 / 审批 / 报表 / 我的设置 —— */
 .phone-shell.phone-landscape #panelDocs .ms-docs-table-wrap,
 .phone-shell.ms-game-land #panelDocs .ms-docs-table-wrap {
+  /* #9：sticky 表头 + 惯性横滚 */
   display: block !important;
   overflow: auto;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   max-height: calc(100dvh - 168px);
   min-height: 0;
+  touch-action: pan-x pan-y;
 }
 .phone-shell.phone-landscape #panelDocs #msDocsCards,
 .phone-shell.ms-game-land #panelDocs #msDocsCards {
@@ -4288,6 +4303,21 @@ body.flyout-sheet-open { overflow: hidden; }
 .phone-shell.phone-landscape #panelDocNew .ge-grid,
 .phone-shell.ms-game-land #panelDocNew .ge-grid {
   grid-template-columns: 96px minmax(0, 1fr) 96px minmax(0, 1fr) !important;
+}
+/* #10：窄横屏退回「标签+字段」单列对，避免挤爆 */
+@media (max-width: 740px) {
+  .phone-shell.phone-landscape .dn-ge-grid,
+  .phone-shell.ms-game-land .dn-ge-grid,
+  .phone-shell.phone-landscape #panelDocNew .ge-grid,
+  .phone-shell.ms-game-land #panelDocNew .ge-grid,
+  .phone-shell.phone-landscape .ge-grid,
+  .phone-shell.ms-game-land .ge-grid {
+    grid-template-columns: 88px minmax(0, 1fr) !important;
+  }
+  .phone-shell.phone-landscape #panelDocNew .dn-four-flow,
+  .phone-shell.ms-game-land #panelDocNew .dn-four-flow {
+    grid-column: 2;
+  }
 }
 .phone-shell.phone-landscape #panelDocNew .dn-four-flow,
 .phone-shell.ms-game-land #panelDocNew .dn-four-flow {
@@ -4347,9 +4377,24 @@ body.flyout-sheet-open { overflow: hidden; }
 }
 .phone-shell.phone-landscape .smart-page > #webApDetail:empty::before,
 .phone-shell.ms-game-land .smart-page > #webApDetail:empty::before {
+  /* #11：空态 */
   content: '点左侧审批单查看详情';
   display: block;
   color: #94a3b8;
+  font-size: 0.86rem;
+  padding: 16px;
+  border: 1px dashed #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+  min-height: 120px;
+  box-sizing: border-box;
+}
+.phone-shell.phone-landscape .smart-page > #webApDetail.is-loading::before,
+.phone-shell.ms-game-land .smart-page > #webApDetail.is-loading::before {
+  /* #11：加载态（JS 可挂 is-loading） */
+  content: '加载审批详情…';
+  display: block;
+  color: #64748b;
   font-size: 0.86rem;
   padding: 16px;
 }
@@ -4361,6 +4406,25 @@ body.flyout-sheet-open { overflow: hidden; }
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: 12px;
   align-items: start;
+}
+/* #12：横屏 KPI 条不换行，溢出横滑 */
+.phone-shell.phone-landscape #panelReport .sa-kpi-row,
+.phone-shell.ms-game-land #panelReport .sa-kpi-row,
+.phone-shell.phone-landscape #panelReport #reportKpis.sa-kpi-row,
+.phone-shell.ms-game-land #panelReport #reportKpis.sa-kpi-row {
+  display: flex !important;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 4px;
+}
+.phone-shell.phone-landscape #panelReport .sa-kpi-row > *,
+.phone-shell.ms-game-land #panelReport .sa-kpi-row > *,
+.phone-shell.phone-landscape #panelReport .sa-kpi,
+.phone-shell.ms-game-land #panelReport .sa-kpi {
+  flex: 0 0 auto;
+  min-width: 118px;
 }
 .phone-shell.phone-landscape #reportSaLayout .sa-table-wrap,
 .phone-shell.ms-game-land #reportSaLayout .sa-table-wrap {
@@ -4383,11 +4447,16 @@ body.flyout-sheet-open { overflow: hidden; }
 /* 我的：左右分栏 */
 .phone-shell.phone-landscape #panelMobileMe,
 .phone-shell.ms-game-land #panelMobileMe {
+  /* #13：安全区 */
   display: grid;
   grid-template-columns: minmax(200px, 36%) minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   gap: 12px;
   align-content: start;
+  padding-left: max(0px, env(safe-area-inset-left, 0px));
+  padding-right: max(8px, env(safe-area-inset-right, 0px));
+  padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
 }
 .phone-shell.phone-landscape #panelMobileMe .ms-me-card,
 .phone-shell.ms-game-land #panelMobileMe .ms-me-card {
@@ -4413,9 +4482,12 @@ body.flyout-sheet-open { overflow: hidden; }
 /* 设置：左右分栏（侧栏 + 正文） */
 .phone-shell.phone-landscape #panelOsSettings .os-layout,
 .phone-shell.ms-game-land #panelOsSettings .os-layout {
+  /* #13：设置分栏安全区 */
   flex-direction: row !important;
   height: calc(100dvh - 100px);
   min-height: 0;
+  padding-bottom: max(0px, env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
 }
 .phone-shell.phone-landscape #panelOsSettings .os-side,
 .phone-shell.ms-game-land #panelOsSettings .os-side {
@@ -4424,12 +4496,14 @@ body.flyout-sheet-open { overflow: hidden; }
   overflow: auto;
   border-right: 1px solid #e2e8f0;
   border-bottom: 0;
+  padding-left: max(0px, env(safe-area-inset-left, 0px));
 }
 .phone-shell.phone-landscape #panelOsSettings .os-main,
 .phone-shell.ms-game-land #panelOsSettings .os-main {
   flex: 1;
   min-width: 0;
   overflow: auto;
+  padding-right: max(0px, env(safe-area-inset-right, 0px));
 }
 
 /* 许愿池 MVP */
