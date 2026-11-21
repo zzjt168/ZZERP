@@ -356,10 +356,11 @@ textarea.os-text { height: auto; padding: 8px 10px; }
 .topbar .search input::placeholder { color: #94a3b8; }
 .topbar .search-go-btn {
   flex-shrink: 0;
-  width: 30px; height: 30px;
+  width: 32px; height: 32px;
   border: 0; border-radius: 6px;
   background: transparent; color: #64748b;
-  font-size: 1rem; line-height: 1; cursor: pointer;
+  /* 郑总：⌕ 放大约一倍（原 1rem → 2rem） */
+  font-size: 2rem; line-height: 1; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
 }
 .topbar .search-go-btn:hover { color: #1677ff; background: #eff6ff; }
