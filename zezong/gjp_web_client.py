@@ -30,7 +30,7 @@ from .gjp_bill_sync import (
     apply_list_header,
 )
 
-API_BASE_DEFAULT = "https://v9754api.graspishop.com"
+API_BASE_DEFAULT = "https://v9756api.graspishop.com"
 
 
 DEFAULT_DATA_HUB = "/Users/kk/zzerp/data"
@@ -97,7 +97,12 @@ def _raise_if_session_dead(j: Any, *, where: str = "") -> None:
     except (TypeError, ValueError):
         code_i = None
     msg = str(j.get("RetMessage") or j.get("retMessage") or "")
-    dead = code_i in (-11, 11) or ("登录已经失效" in msg) or ("重新登录" in msg and code_i not in (0, None))
+    dead = (
+        code_i in (-11, 11)
+        or ("登录已经失效" in msg)
+        or ("版本错误" in msg)
+        or ("重新登录" in msg and code_i not in (0, None))
+    )
     if dead:
         raise SessionExpiredError(msg or "登录已经失效，请重新登录", code=code_i if code_i is not None else -11)
 
@@ -118,17 +123,10 @@ def probe_session(cfg: dict[str, Any] | None = None, *, timeout: int = 12) -> di
     meta = BILL_KINDS.get("outbound") or {"report": "Bill.SaleBillPC"}
     url = (
         f"{base}/apc/report540/summary?reportname={meta['report']}"
-        f"&pageindex=1&pagesize=1&ordertype=1&orderfield=billdate"
+        f"&pageindex=1&pagesize=1&ordertype=0&orderfield=billdate"
     )
-    body = dict(LIST_BODY_TEMPLATE)
-    body["billdate_f"] = "2026-01-01"
-    body["billdate_t"] = "2035-01-01"
-    headers = {
-        "Content-Type": "application/json;charset=UTF-8",
-        "token": session["token"],
-        "esn": session["esn"],
-        "client-src": "pcweb",
-    }
+    body: dict[str, Any] = {"filter": ""}
+    headers = _session_headers(session)
     try:
         j = _http_json("POST", url, headers=headers, body=body, timeout=timeout)
         _raise_if_session_dead(j, where="probe")
@@ -232,6 +230,22 @@ def _http_json(
     return json.loads(raw) if raw else {}
 
 
+def _session_headers(session: dict[str, str]) -> dict[str, str]:
+    return {
+        "Content-Type": "application/json;charset=UTF-8",
+        "token": session["token"],
+        "esn": session["esn"],
+        "client-src": "pcweb",
+        "X-Locale": "zh-CN",
+        "BizTimeZone": "Asia/Shanghai",
+        "Currency": "CNY",
+    }
+
+
+def _row_billdate(row: dict[str, Any]) -> str:
+    return str(row.get("billdate") or row.get("BillDate") or "")[:10]
+
+
 def fetch_bill_list(
     kind: str,
     session: dict[str, str],
@@ -241,27 +255,57 @@ def fetch_bill_list(
     date_from: str = "2026-01-01",
     date_to: str = "2035-01-01",
 ) -> list[dict[str, Any]]:
+    """拉单据列表。
+
+    现网 v9756：POST body 带 billdate_f/sdate_f/udate_f 会「系统繁忙」；
+    用空 body + ordertype=0（新→旧），再按 date_from/date_to 本地过滤。
+    """
     meta = BILL_KINDS[kind]
     base = session["api_base"].rstrip("/")
     url = (
         f"{base}/apc/report540/summary?reportname={meta['report']}"
-        f"&pageindex={pageindex}&pagesize={pagesize}&ordertype=1&orderfield=billdate"
+        f"&pageindex={pageindex}&pagesize={pagesize}&ordertype=0&orderfield=billdate"
     )
-    body = dict(LIST_BODY_TEMPLATE)
-    body["billdate_f"] = date_from
-    body["billdate_t"] = date_to
-    headers = {
-        "Content-Type": "application/json;charset=UTF-8",
-        "token": session["token"],
-        "esn": session["esn"],
-        "client-src": "pcweb",
+    # 刻意不用 LIST_BODY_TEMPLATE 的日期字段（会触发系统繁忙）
+    body: dict[str, Any] = {
+        "mshopid": "",
+        "deptid": "",
+        "supid": "",
+        "custid": "",
+        "storeid": "",
+        "goodsid": "",
+        "empid": "",
+        "detailremarks": "",
+        "billremarks": "",
+        "toAudit": "",
+        "filter": "",
     }
-    j = _http_json("POST", url, headers=headers, body=body)
+    j = _http_json("POST", url, headers=_session_headers(session), body=body)
     _raise_if_session_dead(j, where=f"list:{kind}")
+    # 非会话死但仍失败：把 RetMessage 抛给上层，避免当空页假成功
+    code = j.get("RetCode")
+    if code not in (0, "0", None) and not (j.get("RetObject") or j.get("retObject") or j.get("Data")):
+        raise RuntimeError(f"list:{kind} RetCode={code} {j.get('RetMessage')}")
     rows = j.get("RetObject") or j.get("retObject") or j.get("Data") or []
     if isinstance(rows, dict):
         rows = rows.get("List") or rows.get("list") or []
-    return [r for r in rows if isinstance(r, dict)]
+    out = [r for r in rows if isinstance(r, dict)]
+    df = (date_from or "")[:10]
+    dt = (date_to or "")[:10]
+    if df or dt:
+        filtered: list[dict[str, Any]] = []
+        for r in out:
+            d = _row_billdate(r)
+            if not d:
+                filtered.append(r)
+                continue
+            if df and d < df:
+                continue
+            if dt and d > dt:
+                continue
+            filtered.append(r)
+        return filtered
+    return out
 
 
 def fetch_bill_list_all(
@@ -273,27 +317,40 @@ def fetch_bill_list_all(
     date_to: str = "2035-01-01",
     max_pages: int = 400,
 ) -> list[dict[str, Any]]:
-    """翻页拉全量列表行（覆盖管家婆全部单据抬头与状态）。"""
+    """翻页拉列表（ordertype=0 新→旧）。增量时可在日期早于 date_from 时提前停。"""
     all_rows: list[dict[str, Any]] = []
     seen: set[str] = set()
+    df = (date_from or "")[:10]
     for page in range(1, max(1, int(max_pages)) + 1):
+        # 不过滤地拉页，再本地裁；便于「整页都早于水位」时停翻
         rows = fetch_bill_list(
             kind,
             session,
             pageindex=page,
             pagesize=pagesize,
-            date_from=date_from,
-            date_to=date_to,
+            date_from="",
+            date_to="",
         )
         if not rows:
             break
+        stop_early = False
+        kept_on_page = 0
         for r in rows:
+            d = _row_billdate(r)
+            if df and d and d < df:
+                stop_early = True
+                continue
+            if date_to and d and d > str(date_to)[:10]:
+                continue
             key = str(r.get("billid") or r.get("BillID") or r.get("billno") or r.get("BillNO") or "")
             if key and key in seen:
                 continue
             if key:
                 seen.add(key)
             all_rows.append(r)
+            kept_on_page += 1
+        if stop_early and kept_on_page == 0:
+            break
         if len(rows) < pagesize:
             break
     return all_rows
@@ -303,12 +360,7 @@ def fetch_bill_detail(kind: str, bill_id: Any, session: dict[str, str]) -> dict[
     meta = BILL_KINDS[kind]
     base = session["api_base"].rstrip("/")
     url = f"{base}{meta['detail']}?billId={bill_id}"
-    headers = {
-        "Content-Type": "application/json;charset=UTF-8",
-        "token": session["token"],
-        "esn": session["esn"],
-        "client-src": "pcweb",
-    }
+    headers = _session_headers(session)
     j = _http_json("GET", url, headers=headers)
     _raise_if_session_dead(j, where=f"detail:{kind}")
     detail = j.get("RetObject") or j.get("retObject") or j

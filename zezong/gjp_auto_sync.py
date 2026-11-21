@@ -40,6 +40,16 @@ from zezong.gjp_web_client import (
     write_sync_alert,
 )
 
+
+def _refresh_main_account_session(cfg: dict) -> dict:
+    """17:30 窗优先用主账号密码换会话，避免网页 JWT 过期。"""
+    try:
+        from zezong.gjp_main_account_login import ensure_session_via_main_account
+
+        return ensure_session_via_main_account(cfg)
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+
 LOG = Path("/tmp/gjp_auto_sync.log")
 LOCK_FILE = "/tmp/gjp_auto_sync.lock"
 LOCK_MAX_AGE = 7200  # 2 小时，超过视为僵尸锁
@@ -139,12 +149,22 @@ def main() -> int:
         cfg = load_config()
         started = datetime.now().isoformat(timespec="seconds")
 
+        # 优先主账号登录刷新会话（有本机凭证才做）
+        refresh = _refresh_main_account_session(cfg)
+        if refresh.get("ok"):
+            _log(
+                f"[AUTH] main_account login ok phone={refresh.get('phone')} "
+                f"api={refresh.get('api_base')} token_len={refresh.get('token_len')}\n"
+            )
+        elif not refresh.get("skipped"):
+            _log(f"[AUTH] main_account login fail: {refresh.get('error')}\n")
+
         # 开跑前探针：失效则立刻告警，仍进入重试（会话可能中途被人刷新）
         probe = probe_session(cfg, timeout=10)
         if probe.get("expired"):
             _log(
                 f"[ALERT] ★★★ 管家婆会话失效 RetCode={probe.get('code')} "
-                f"{probe.get('message')} — 请只在 Cursor 右侧浏览器重登并导出会话 ★★★\n"
+                f"{probe.get('message')} — 检查本机 gjp_main_account.local.json 或右侧重登 ★★★\n"
             )
 
         last_result: dict = {}
