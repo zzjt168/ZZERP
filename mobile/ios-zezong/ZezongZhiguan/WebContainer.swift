@@ -16,6 +16,10 @@ struct WebContainer: UIViewRepresentable {
         web.navigationDelegate = context.coordinator
         web.allowsBackForwardNavigationGestures = true
         web.scrollView.contentInsetAdjustmentBehavior = .automatic
+        // ZZ-115：允许双指缩放（viewport 未锁 maximum-scale；scrollView 放开 zoom）
+        web.scrollView.minimumZoomScale = 1.0
+        web.scrollView.maximumZoomScale = 5.0
+        web.scrollView.bouncesZoom = true
         context.coordinator.loadIfNeeded(web, url: url)
         return web
     }
