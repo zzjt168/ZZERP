@@ -856,10 +856,11 @@ def handle_erp_get(
                    LIMIT ?""",
                 (limit,),
             ).fetchall()
-        # 会话健康（白话条幅用）：有无 token + JWT exp 是否过期
+        # 会话健康（白话条幅用）：token + JWT exp + sync_alert + 可选轻量探针
         session_info = {"ok": False, "has_token": False, "expired": False, "updated_at": None}
+        sync_alert = None
         try:
-            from .gjp_web_client import load_session, session_path
+            from .gjp_web_client import load_session, probe_session, read_sync_alert, session_path
             import base64
             import json as _json
             from datetime import datetime as _dt
@@ -884,8 +885,33 @@ def handle_erp_get(
                     if exp and exp < int(_dt.now().timestamp()):
                         expired = True
                 except Exception:  # noqa: BLE001
-                    # 解不开就按有 token 但未知，不误判过期
+                    # 解不开就按有 token 但未知，不误判过期（后面用探针/告警兜底）
                     expired = False
+            sync_alert = read_sync_alert(cfg)
+            if isinstance(sync_alert, dict) and sync_alert.get("session_expired"):
+                expired = True
+            # 水位偏旧且有 token：轻量探针一次，避免 opaque token 假「未过期」
+            latest_sync_probe = None
+            for row in coverage:
+                ls = row.get("last_sync")
+                if ls and (latest_sync_probe is None or str(ls) > str(latest_sync_probe)):
+                    latest_sync_probe = ls
+            stale_days = None
+            if latest_sync_probe:
+                try:
+                    ts = _dt.fromisoformat(str(latest_sync_probe)[:19])
+                    stale_days = (_dt.now() - ts).days
+                except Exception:  # noqa: BLE001
+                    stale_days = None
+            if token and (expired or (stale_days is not None and stale_days >= 2) or (isinstance(sync_alert, dict) and not sync_alert.get("ok", True))):
+                probe = probe_session(cfg, timeout=8)
+                session_info["probe"] = {
+                    "ok": probe.get("ok"),
+                    "code": probe.get("code"),
+                    "message": probe.get("message"),
+                }
+                if probe.get("expired"):
+                    expired = True
             session_info["expired"] = bool(expired)
             session_info["ok"] = bool(token) and not expired
         except Exception:  # noqa: BLE001
@@ -907,6 +933,7 @@ def handle_erp_get(
                 "latest_sync": latest_sync,
             },
             "session": session_info,
+            "sync_alert": sync_alert,
             "recent": [dict(r) for r in recent],
             "user": user,
         }

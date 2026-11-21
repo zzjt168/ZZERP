@@ -504,20 +504,24 @@
         if (t && t > latest) latest = t;
       });
       const sess = j.session || {};
+      const alert = j.sync_alert || null;
       const sessOk = sess.ok !== false && !!sess.has_token;
-      const sessExpired = !!sess.expired || sess.ok === false;
+      const sessExpired = !!sess.expired || sess.ok === false || !!(alert && alert.session_expired);
       let days = null;
       if (latest) {
         const t = Date.parse(latest.replace(' ', 'T'));
         if (!Number.isNaN(t)) days = Math.floor((Date.now() - t) / 86400000);
       }
       const stale = days == null || days >= 2;
-      if (!sessExpired && !stale && sessOk) { el.hidden = true; el.innerHTML = ''; return; }
+      const hasAlert = !!(alert && alert.ok === false);
+      if (!sessExpired && !stale && sessOk && !hasAlert) { el.hidden = true; el.innerHTML = ''; return; }
       el.hidden = false;
-      el.classList.toggle('is-bad', !!(sessExpired || !sessOk || (days != null && days >= 5)));
+      el.classList.toggle('is-bad', !!(sessExpired || !sessOk || hasAlert || (days != null && days >= 5)));
       let msg = '';
       if (sessExpired || !sessOk) {
         msg = '同步登录已过期，复制同步暂时停了。请在电脑 Cursor 右侧浏览器重新登录后再同步。';
+      } else if (hasAlert) {
+        msg = String(alert.title || alert.message || '复制同步失败，请查看消息中心或同步健康。');
       } else if (days == null) {
         msg = '还没有复制同步水位记录，数据可能不完整。';
       } else {
@@ -10032,24 +10036,37 @@
     modal.hidden = false;
     body.innerHTML = '<div class="msg-loading">加载消息…</div>';
 
-    const paint = (t, low, overdueN) => {
+    const paint = (t, low, overdueN, syncAlert) => {
       t = t || {};
       const draft = Number(t.pending_review != null ? t.pending_review : (t.draft || 0));
       const openN = Number(t.open_orders || 0);
       const todayCnt = Number(t.today_outbound_cnt || 0);
       const overdueFromTodo = Number(t.overdue_partners || 0);
       const overdueUse = Math.max(Number(overdueN || 0), overdueFromTodo);
-      const items = [
+      const syncFail = !!(syncAlert && syncAlert.ok === false);
+      const items = [];
+      if (syncFail) {
+        items.push({
+          go: 'sync_fail',
+          title: syncAlert.title || '复制同步失败',
+          desc: String(syncAlert.message || syncAlert.action || '请在 Cursor 右侧重登管家婆').slice(0, 80),
+          n: 1,
+          tone: 'rose',
+        });
+      }
+      items.push(
         { go: 'warn', title: '库存预警', desc: '低于安全库存的商品', n: low, tone: 'amber' },
         { go: 'drafts', title: '待过账草稿', desc: '未审核/未过账单据', n: draft, tone: 'blue' },
         { go: 'open_orders', title: '未完成订单', desc: '部分调用或已过账未完结', n: openN, tone: 'cyan' },
         { go: 'overdue', title: '超期应收', desc: '客户账龄超期户数', n: overdueUse, tone: 'rose' },
         { go: 'today', title: '今日已出库销售', desc: '今日已过账销售单笔数', n: todayCnt, tone: 'green' },
-      ];
-      const total = draft + low + openN + overdueUse;
+      );
+      const total = draft + low + openN + overdueUse + (syncFail ? 1 : 0);
       updateMsgBadge(Math.max(total, Number(t.msg_total || 0)));
       body.innerHTML =
-        `<div class="msg-summary">共 <strong>${total}</strong> 条待关注（对齐管家婆消息中心：预警 / 待审 / 订单 / 超期）</div>`
+        `<div class="msg-summary">共 <strong>${total}</strong> 条待关注（预警 / 待审 / 订单 / 超期` +
+        (syncFail ? ' / 同步' : '') +
+        `）</div>`
         + items.map((it) =>
           `<button type="button" class="msg-item tone-${it.tone}" data-go="${it.go}">
             <span class="msg-item-n">${it.n}</span>
@@ -10062,7 +10079,9 @@
         if (!b) return;
         const g = b.dataset.go;
         closeMsgCenter();
-        if (g === 'warn') openItem({ id: 'stock_warning', title: '库存预警', status: 'live' });
+        if (g === 'sync_fail') {
+          try { showGjpSyncStatus(); } catch (_) { refreshSyncHealthBanner(); }
+        } else if (g === 'warn') openItem({ id: 'stock_warning', title: '库存预警', status: 'live' });
         else if (g === 'drafts') openDocsListTab('drafts', '业务草稿（待过账）', '', 'draft', '', '');
         else if (g === 'open_orders') openItem({ id: 'r_open_orders', title: '未完成订单表', status: 'live' });
         else if (g === 'overdue') openItem({ id: 'overdue_arap', title: '超期应收应付查询', status: 'live' });
@@ -10083,12 +10102,17 @@
     // 先用工作台已有数字秒开（审核中心知会=库存预警）
     let t = {};
     let low = Number(($('auditNotifyVal') || {}).textContent || 0);
-    paint(t, low, 0);
+    let syncAlert = null;
+    paint(t, low, 0, syncAlert);
     try {
-      const ov = await api('/api/erp/overview?period=month&lite=1').catch(() => ({}));
+      const [ov, syncJ] = await Promise.all([
+        api('/api/erp/overview?period=month&lite=1').catch(() => ({})),
+        api('/api/erp/gjp/sync_status').catch(() => null),
+      ]);
       t = (ov && ov.todos) || {};
       if (!low) low = Number(t.notify_me != null ? t.notify_me : (t.low_stock || 0));
-      paint(t, low, 0);
+      syncAlert = (syncJ && syncJ.sync_alert) || null;
+      paint(t, low, 0, syncAlert);
     } catch (e) {
       body.innerHTML = `<div class="empty">消息加载失败：${(e && e.message) || e}</div>`;
       return;
@@ -10101,7 +10125,7 @@
       if (modal.hidden) return;
       if (lowJ && lowJ.count != null) low = Number(lowJ.count || 0);
       const overdueN = ((aging && aging.rows) || []).filter((r) => Number(r.overdue_amt || r.overdue || 0) > 0).length;
-      paint(t, low, overdueN);
+      paint(t, low, overdueN, syncAlert);
     });
   }
 
