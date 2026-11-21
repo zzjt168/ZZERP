@@ -337,14 +337,32 @@ textarea.os-text { height: auto; padding: 8px 10px; }
 }
 .topbar .search {
   flex: 1; max-width: 360px; margin-left: 8px;
-  display: flex; align-items: center;
-  border: 1px solid var(--gjp-line); border-radius: 18px;
-  padding: 0 12px; background: #f9fafb;
+  display: flex; align-items: center; gap: 4px;
+  border: 1px solid var(--gjp-line); border-radius: 8px;
+  padding: 0 6px 0 12px; background: #f1f5f9;
+  height: 34px; min-width: 0; box-sizing: border-box;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.topbar .search:focus-within {
+  background: #fff;
+  border-color: #1677ff;
+  box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.15);
 }
 .topbar .search input {
   border: none; outline: none; background: transparent;
-  width: 100%; padding: 7px 0; font-size: 0.86rem;
+  flex: 1; min-width: 0; width: 100%; padding: 6px 0; font-size: 0.86rem;
+  color: #0f172a;
 }
+.topbar .search input::placeholder { color: #94a3b8; }
+.topbar .search-go-btn {
+  flex-shrink: 0;
+  width: 30px; height: 30px;
+  border: 0; border-radius: 6px;
+  background: transparent; color: #64748b;
+  font-size: 1rem; line-height: 1; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.topbar .search-go-btn:hover { color: #1677ff; background: #eff6ff; }
 .topbar .spacer { flex: 1; }
 .topbar .user { font-size: 0.86rem; color: var(--gjp-muted); }
 .tb-ai-wrap { position: relative; flex-shrink: 0; }
@@ -3154,8 +3172,8 @@ body.docs-col-resizing * {
 .phone-shell .mobile-shell-panel.on { display: block; }
 
 .phone-shell .mobile-tabbar { display: flex; }
-.phone-shell .mobile-top-title { display: block; }
-.phone-shell .mobile-search-btn { display: inline-flex; }
+.phone-shell .mobile-top-title { display: none; }
+.phone-shell .mobile-search-btn { display: none !important; }
 
 .phone-shell .topbar {
   padding-top: var(--ms-safe-top);
@@ -3163,7 +3181,8 @@ body.docs-col-resizing * {
   gap: 8px;
 }
 .phone-shell .mobile-top-title {
-  flex: 1;
+  flex: 0 1 auto;
+  max-width: 28%;
   font-size: 1.05rem;
   font-weight: 700;
   color: #0f172a;
@@ -3180,22 +3199,29 @@ body.docs-col-resizing * {
 }
 .phone-shell.mobile-detail .mobile-back-btn { display: inline-flex; align-items: center; justify-content: center; }
 .phone-shell.mobile-detail .company-logo { display: none; }
-.phone-shell .topbar .search { display: none; }
+/* 手机壳：搜索条常显，从 logo 右撑到右侧按钮左 */
+.phone-shell .topbar .search {
+  display: flex;
+  flex: 1 1 auto;
+  max-width: none;
+  min-width: 120px;
+  margin-left: 4px;
+  height: 34px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  border: 1px solid transparent;
+  position: relative;
+  left: auto; right: auto; top: auto;
+  z-index: auto;
+  box-shadow: none;
+}
+.phone-shell .topbar .search:focus-within {
+  background: #fff;
+  border-color: #1677ff;
+  box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.15);
+}
 .phone-shell.search-open .topbar .search {
   display: flex;
-  position: absolute;
-  left: 12px; right: 12px;
-  top: calc(var(--ms-safe-top) + 6px);
-  max-width: none;
-  z-index: 70;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
-}
-.phone-shell .mobile-search-btn {
-  align-items: center; justify-content: center;
-  width: 36px; height: 36px;
-  border: 0; border-radius: 8px;
-  background: #f1f5f9; color: #334155;
-  font-size: 1.1rem; cursor: pointer;
 }
 .phone-shell .tb-ai-wrap,
 .phone-shell .topbar .user,
@@ -3407,31 +3433,6 @@ body.docs-col-resizing * {
   font-size: 15px;
 }
 
-/* 横屏 ERP 推荐条 */
-.ms-landscape-tip {
-  display: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 12px;
-  background: #eff6ff;
-  border-bottom: 1px solid #bfdbfe;
-  color: #1e3a8a;
-  font-size: 0.82rem;
-  line-height: 1.4;
-  z-index: 90;
-}
-.ms-landscape-tip button {
-  flex-shrink: 0;
-  border: 0;
-  background: transparent;
-  color: #64748b;
-  font-size: 1.2rem;
-  width: 36px;
-  height: 36px;
-  cursor: pointer;
-}
-.phone-shell.phone-portrait .ms-landscape-tip { display: flex; }
 .phone-shell.phone-landscape .content { padding-bottom: 8px; }
 .phone-shell.phone-landscape .flyout.flyout-sheet {
   max-height: min(88vh, calc(100vh - 56px));
@@ -3893,10 +3894,6 @@ body.flyout-sheet-open { overflow: hidden; }
 .phone-shell.ms-game-land.ms-side-open .edge-handle {
   display: none !important;
 }
-.phone-shell.phone-landscape .ms-landscape-tip,
-.phone-shell.ms-game-land .ms-landscape-tip {
-  display: none !important;
-}
 .phone-shell.phone-landscape ~ #msSkeleton,
 .phone-shell.ms-game-land ~ #msSkeleton {
   left: var(--ms-rail-w);
@@ -3953,16 +3950,34 @@ body.flyout-sheet-open { overflow: hidden; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px; height: 36px;
-  margin-left: 6px;
+  gap: 5px;
+  width: auto;
+  min-width: 52px;
+  height: 34px;
+  margin-left: 4px;
+  padding: 0 8px;
   border: 0; border-radius: 8px;
-  background: #f1f5f9; color: #334155;
-  font-size: 1.05rem; cursor: pointer;
+  background: transparent;
+  color: #1677ff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
 }
+.phone-shell .mobile-orient-btn .ms-auto-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: #22c55e;
+  flex-shrink: 0;
+}
+.phone-shell .mobile-orient-btn.is-manual,
 .phone-shell .mobile-orient-btn[data-lock="landscape"],
 .phone-shell .mobile-orient-btn[data-lock="portrait"] {
-  background: #ecfdf5; color: #047857;
+  color: #999;
+  background: transparent;
 }
+.phone-shell .mobile-orient-btn.is-manual .ms-auto-dot { display: none; }
 
 /* 竖屏：底栏；单据中心单列 */
 .phone-shell.phone-portrait .ms-doc-center { gap: 12px; }
