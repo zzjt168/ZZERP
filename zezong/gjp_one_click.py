@@ -216,7 +216,14 @@ def one_click_absorb(
     elif do_live:
         out["live"] = {"ok": False, "skipped": True, "error": "无网页会话"}
 
-    if do_pending and out["session_ok"]:
+    live_block = out.get("live") if isinstance(out.get("live"), dict) else {}
+    session_dead = bool(live_block.get("session_expired")) or (
+        "登录已经失效" in str(live_block.get("error") or "")
+    )
+    if session_dead:
+        out["session_ok"] = False
+
+    if do_pending and out["session_ok"] and not session_dead:
         try:
             out["pending"] = sync_pending_details(
                 cfg,
@@ -227,15 +234,23 @@ def one_click_absorb(
         except Exception as e:  # noqa: BLE001
             out["pending"] = {"ok": False, "error": str(e)[:200]}
     elif do_pending:
-        out["pending"] = {"ok": False, "skipped": True, "error": "无网页会话"}
+        out["pending"] = {
+            "ok": False,
+            "skipped": True,
+            "error": "会话失效" if session_dead else "无网页会话",
+            "session_expired": bool(session_dead),
+        }
 
-    if do_refresh_states:
+    # 会话已死时不要再重算上万订单状态（假成功路径曾在这里空转很久）
+    if do_refresh_states and not session_dead:
         try:
             from .erp_store import ErpStore
 
             out["refresh"] = ErpStore(cfg).refresh_all_order_exec_states(limit=50000)
         except Exception as e:  # noqa: BLE001
             out["refresh"] = {"ok": False, "error": str(e)[:200]}
+    elif do_refresh_states and session_dead:
+        out["refresh"] = {"ok": False, "skipped": True, "error": "会话失效，跳过状态重算"}
 
     out["coverage"] = coverage_rows(cfg)
     out["summary"] = boss_summary(out)
@@ -263,7 +278,12 @@ def one_click_absorb(
         pass
 
     # 任一步致命失败才 ok=False；导出目录空不算失败
-    if out.get("live", {}).get("ok") is False and out.get("pending", {}).get("ok") is False and not out["session_ok"]:
+    live = out.get("live") if isinstance(out.get("live"), dict) else {}
+    pending = out.get("pending") if isinstance(out.get("pending"), dict) else {}
+    if live.get("session_expired") or pending.get("session_expired"):
+        out["ok"] = False
+        out["session_ok"] = False
+    elif live.get("ok") is False and pending.get("ok") is False and not out["session_ok"]:
         # 仅有导出时仍算成功
         if not (out.get("export") and not out["export"].get("error")):
             out["ok"] = False

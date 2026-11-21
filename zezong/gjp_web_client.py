@@ -33,12 +33,139 @@ from .gjp_bill_sync import (
 API_BASE_DEFAULT = "https://v9754api.graspishop.com"
 
 
+DEFAULT_DATA_HUB = "/Users/kk/zzerp/data"
+
+
+class SessionExpiredError(RuntimeError):
+    """管家婆网页会话失效（RetCode -11 等）。"""
+
+    def __init__(self, message: str = "登录已经失效，请重新登录", *, code: Any = -11):
+        super().__init__(message)
+        self.code = code
+
+
 def _hub(cfg: dict[str, Any]) -> Path:
-    return Path(cfg.get("data_hub") or "/Users/admin/ai-hq/泽众人效管理系统")
+    return Path(cfg.get("data_hub") or DEFAULT_DATA_HUB)
 
 
 def session_path(cfg: dict[str, Any] | None = None) -> Path:
     return _hub(cfg or {}) / "_系统" / "gjp_web_session.local.json"
+
+
+def sync_alert_path(cfg: dict[str, Any] | None = None) -> Path:
+    return _hub(cfg or {}) / "_系统" / "sync_alert.json"
+
+
+def write_sync_alert(payload: dict[str, Any], cfg: dict[str, Any] | None = None) -> Path:
+    path = sync_alert_path(cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    body = {
+        "at": datetime.now().isoformat(timespec="seconds"),
+        **payload,
+    }
+    path.write_text(json.dumps(body, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+def clear_sync_alert(cfg: dict[str, Any] | None = None) -> None:
+    path = sync_alert_path(cfg)
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def read_sync_alert(cfg: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    path = sync_alert_path(cfg)
+    if not path.exists():
+        return None
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        return raw if isinstance(raw, dict) else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _raise_if_session_dead(j: Any, *, where: str = "") -> None:
+    if not isinstance(j, dict):
+        return
+    code = j.get("RetCode")
+    if code is None:
+        code = j.get("retCode")
+    try:
+        code_i = int(code) if code is not None and str(code).lstrip("-").isdigit() else None
+    except (TypeError, ValueError):
+        code_i = None
+    msg = str(j.get("RetMessage") or j.get("retMessage") or "")
+    dead = code_i in (-11, 11) or ("登录已经失效" in msg) or ("重新登录" in msg and code_i not in (0, None))
+    if dead:
+        raise SessionExpiredError(msg or "登录已经失效，请重新登录", code=code_i if code_i is not None else -11)
+
+
+def probe_session(cfg: dict[str, Any] | None = None, *, timeout: int = 12) -> dict[str, Any]:
+    """轻量探针：POST 一张销售单列表，确认会话是否仍有效。"""
+    cfg = cfg or load_config()
+    session = load_session(cfg)
+    if not session.get("token") or not session.get("esn"):
+        return {
+            "ok": False,
+            "has_token": False,
+            "expired": True,
+            "code": None,
+            "message": "缺少网页会话 token/esn",
+        }
+    base = session["api_base"].rstrip("/")
+    meta = BILL_KINDS.get("outbound") or {"report": "Bill.SaleBillPC"}
+    url = (
+        f"{base}/apc/report540/summary?reportname={meta['report']}"
+        f"&pageindex=1&pagesize=1&ordertype=1&orderfield=billdate"
+    )
+    body = dict(LIST_BODY_TEMPLATE)
+    body["billdate_f"] = "2026-01-01"
+    body["billdate_t"] = "2035-01-01"
+    headers = {
+        "Content-Type": "application/json;charset=UTF-8",
+        "token": session["token"],
+        "esn": session["esn"],
+        "client-src": "pcweb",
+    }
+    try:
+        j = _http_json("POST", url, headers=headers, body=body, timeout=timeout)
+        _raise_if_session_dead(j, where="probe")
+        code = j.get("RetCode")
+        # 成功：RetCode 0/缺省，或带有列表对象
+        has_payload = bool(j.get("RetObject") or j.get("retObject") or j.get("Data"))
+        if code not in (0, "0", None) and not has_payload:
+            return {
+                "ok": False,
+                "has_token": True,
+                "expired": False,
+                "code": code,
+                "message": str(j.get("RetMessage") or "探针失败")[:200],
+            }
+        return {
+            "ok": True,
+            "has_token": True,
+            "expired": False,
+            "code": code if code is not None else 0,
+            "message": str(j.get("RetMessage") or "ok")[:200],
+        }
+    except SessionExpiredError as e:
+        return {
+            "ok": False,
+            "has_token": True,
+            "expired": True,
+            "code": getattr(e, "code", -11),
+            "message": str(e)[:200],
+        }
+    except Exception as e:  # noqa: BLE001
+        return {
+            "ok": False,
+            "has_token": True,
+            "expired": False,
+            "code": None,
+            "message": f"{type(e).__name__}: {e}"[:200],
+        }
 
 
 def pull_dir(cfg: dict[str, Any] | None = None) -> Path:
@@ -130,6 +257,7 @@ def fetch_bill_list(
         "client-src": "pcweb",
     }
     j = _http_json("POST", url, headers=headers, body=body)
+    _raise_if_session_dead(j, where=f"list:{kind}")
     rows = j.get("RetObject") or j.get("retObject") or j.get("Data") or []
     if isinstance(rows, dict):
         rows = rows.get("List") or rows.get("list") or []
@@ -182,9 +310,13 @@ def fetch_bill_detail(kind: str, bill_id: Any, session: dict[str, str]) -> dict[
         "client-src": "pcweb",
     }
     j = _http_json("GET", url, headers=headers)
+    _raise_if_session_dead(j, where=f"detail:{kind}")
     detail = j.get("RetObject") or j.get("retObject") or j
     if not isinstance(detail, dict):
         raise RuntimeError(f"详情格式异常 billId={bill_id}")
+    # 详情偶发把失败壳当 RetObject
+    if "RetCode" in detail and detail.get("RetCode") not in (0, "0", None):
+        _raise_if_session_dead(detail, where=f"detail-shell:{kind}")
     return detail
 
 
@@ -346,41 +478,53 @@ def sync_live(
     store = ErpStore(cfg)
     results = []
     packs_out = []
-    for kind in kinds:
-        if kind not in BILL_KINDS:
-            continue
-        if full_cover:
-            rows = fetch_bill_list_all(
-                kind,
-                session,
-                pagesize=max(pagesize, 80),
-                date_from=date_from,
-                date_to=date_to,
-            )
-            # 全量覆盖：列表状态全进；明细优先本页，其余交给 pending
-            take_details = len(rows) if detail_limit <= 0 else min(len(rows), detail_limit)
-        else:
-            rows = fetch_bill_list(kind, session, pagesize=pagesize, date_from=date_from, date_to=date_to)
-            take_details = min(len(rows), detail_limit)
-        details = []
-        for row in rows[:take_details]:
-            bid = row.get("billid") or row.get("BillID")
-            if bid is None:
+    try:
+        for kind in kinds:
+            if kind not in BILL_KINDS:
                 continue
-            try:
-                details.append(fetch_bill_detail(kind, bid, session))
-            except Exception as e:  # noqa: BLE001
-                details.append({"_error": str(e), "billid": bid})
-        details_ok = [d for d in details if isinstance(d, dict) and not d.get("_error")]
-        results.append(ingest_pack(store, BILL_KINDS[kind]["doc_type"], rows, details_ok))
-        packs_out.append(
-            {
-                "kind": kind,
-                "list_count": len(rows),
-                "details": len(details_ok),
-                "full_cover": bool(full_cover),
-            }
-        )
+            if full_cover:
+                rows = fetch_bill_list_all(
+                    kind,
+                    session,
+                    pagesize=max(pagesize, 80),
+                    date_from=date_from,
+                    date_to=date_to,
+                )
+                # 全量覆盖：列表状态全进；明细优先本页，其余交给 pending
+                take_details = len(rows) if detail_limit <= 0 else min(len(rows), detail_limit)
+            else:
+                rows = fetch_bill_list(kind, session, pagesize=pagesize, date_from=date_from, date_to=date_to)
+                take_details = min(len(rows), detail_limit)
+            details = []
+            for row in rows[:take_details]:
+                bid = row.get("billid") or row.get("BillID")
+                if bid is None:
+                    continue
+                try:
+                    details.append(fetch_bill_detail(kind, bid, session))
+                except SessionExpiredError:
+                    raise
+                except Exception as e:  # noqa: BLE001
+                    details.append({"_error": str(e), "billid": bid})
+            details_ok = [d for d in details if isinstance(d, dict) and not d.get("_error")]
+            results.append(ingest_pack(store, BILL_KINDS[kind]["doc_type"], rows, details_ok))
+            packs_out.append(
+                {
+                    "kind": kind,
+                    "list_count": len(rows),
+                    "details": len(details_ok),
+                    "full_cover": bool(full_cover),
+                }
+            )
+    except SessionExpiredError as e:
+        return {
+            "ok": False,
+            "error": str(e),
+            "code": getattr(e, "code", -11),
+            "session_expired": True,
+            "results": results,
+            "full_cover": bool(full_cover),
+        }
     pull_dir(cfg).joinpath("last_live_sync.json").write_text(
         json.dumps(
             {"at": datetime.now().isoformat(timespec="seconds"), "packs": packs_out, "results": results},
