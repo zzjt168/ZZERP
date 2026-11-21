@@ -6452,6 +6452,22 @@
     app.classList.toggle('phone-landscape', !!(phone && land));
     app.classList.toggle('phone-portrait', !!(phone && !land));
     app.classList.toggle('ms-game-land', !!(phone && land));
+    // 横屏单据列表走表格；竖屏仍可用卡片
+    try {
+      const box = $('msDocsCards');
+      const wrap = document.querySelector('.ms-docs-table-wrap');
+      if (phone && box && wrap) {
+        if (land) {
+          box.hidden = true;
+          box.setAttribute('aria-hidden', 'true');
+          wrap.classList.remove('ms-hide-table');
+        } else if (box.innerHTML.trim()) {
+          box.hidden = false;
+          box.setAttribute('aria-hidden', 'false');
+          wrap.classList.add('ms-hide-table');
+        }
+      }
+    } catch (_) { /* ignore */ }
     if (!phone) revealSmartTopbar();
     syncOrientLockBtn();
   }
@@ -6637,7 +6653,9 @@
     const box = $('msDocsCards');
     const wrap = document.querySelector('.ms-docs-table-wrap');
     if (!box) return;
-    if (!usePhoneShell()) {
+    const land = !!(usePhoneShell() && ($('app')?.classList.contains('phone-landscape') || $('app')?.classList.contains('ms-game-land')));
+    // 横屏：表头固定 + 横滚表格（不用卡片）
+    if (!usePhoneShell() || land) {
       box.hidden = true;
       box.setAttribute('aria-hidden', 'true');
       if (wrap) wrap.classList.remove('ms-hide-table');
