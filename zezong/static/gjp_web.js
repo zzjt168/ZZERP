@@ -6245,6 +6245,7 @@
     }
     renderTabs();
     syncMobileChrome(key);
+    revealSmartTopbar();
   }
 
   let mobileShellTab = 'home';
@@ -6451,7 +6452,82 @@
     app.classList.toggle('phone-landscape', !!(phone && land));
     app.classList.toggle('phone-portrait', !!(phone && !land));
     app.classList.toggle('ms-game-land', !!(phone && land));
+    if (!phone) revealSmartTopbar();
     syncOrientLockBtn();
+  }
+
+  // ZZ-96 第5步：手机壳顶栏滚动智能隐藏（transform；不改内容区 padding）
+  const MS_TOPBAR_SCROLL_THRESH = 5;
+  const MS_TOPBAR_IDLE_MS = 800;
+  let _msTopbarLastY = 0;
+  let _msTopbarLastTarget = null;
+  let _msTopbarHidden = false;
+  let _msTopbarRaf = 0;
+  let _msTopbarIdleTimer = 0;
+  let _msTopbarBound = false;
+
+  function setSmartTopbarHidden(on) {
+    const app = $('app');
+    if (!app) return;
+    if (!usePhoneShell()) {
+      _msTopbarHidden = false;
+      app.classList.remove('ms-topbar-hide');
+      return;
+    }
+    _msTopbarHidden = !!on;
+    app.classList.toggle('ms-topbar-hide', _msTopbarHidden);
+  }
+
+  function revealSmartTopbar() {
+    if (_msTopbarIdleTimer) {
+      clearTimeout(_msTopbarIdleTimer);
+      _msTopbarIdleTimer = 0;
+    }
+    setSmartTopbarHidden(false);
+  }
+
+  function scheduleSmartTopbarIdleReveal() {
+    if (_msTopbarIdleTimer) clearTimeout(_msTopbarIdleTimer);
+    _msTopbarIdleTimer = setTimeout(() => {
+      _msTopbarIdleTimer = 0;
+      setSmartTopbarHidden(false);
+    }, MS_TOPBAR_IDLE_MS);
+  }
+
+  function applySmartTopbarScroll(y, target) {
+    if (target !== _msTopbarLastTarget) {
+      _msTopbarLastTarget = target;
+      _msTopbarLastY = y;
+      scheduleSmartTopbarIdleReveal();
+      return;
+    }
+    const dy = y - _msTopbarLastY;
+    if (Math.abs(dy) >= MS_TOPBAR_SCROLL_THRESH) {
+      if (dy > 0 && y > MS_TOPBAR_SCROLL_THRESH) setSmartTopbarHidden(true);
+      else if (dy < 0) setSmartTopbarHidden(false);
+      _msTopbarLastY = y;
+    }
+    scheduleSmartTopbarIdleReveal();
+  }
+
+  function onSmartTopbarScrollEvent(e) {
+    if (!usePhoneShell()) return;
+    const t = e.target;
+    if (!t || t === document || t === window) return;
+    if (!(t instanceof Element)) return;
+    const content = $('content');
+    if (!content || (!content.contains(t) && t !== content)) return;
+    if (_msTopbarRaf) return;
+    _msTopbarRaf = requestAnimationFrame(() => {
+      _msTopbarRaf = 0;
+      applySmartTopbarScroll(t.scrollTop || 0, t);
+    });
+  }
+
+  function bindSmartTopbarScroll() {
+    if (_msTopbarBound) return;
+    _msTopbarBound = true;
+    document.addEventListener('scroll', onSmartTopbarScrollEvent, { passive: true, capture: true });
   }
 
   const MS_QUICK_KEY = 'ms.quick.actions.v1';
@@ -16797,6 +16873,7 @@
   }
   applyOrientLockNative(getOrientLock());
   tryPreferLandscapeOnLoad();
+  bindSmartTopbarScroll();
   if ($('msSheetBackdrop')) $('msSheetBackdrop').onclick = () => closeFlyout();
   $('btnFlyoutClose').onclick = () => closeFlyout();
   if ($('btnDemoLogin')) {
