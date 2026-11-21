@@ -117,13 +117,22 @@ def handle_erp_get(
             return {"ok": True, "q": q, "docs": [], "products": [], "partners": [], "user": user}
         store = _store(cfg)
         ql = q.lower()
-        docs = [
+        all_docs = [
             r
-            for r in store.list_documents(limit=80)
+            for r in store.list_documents(limit=200)
             if ql in str(r.get("doc_no") or "").lower()
             or ql in str(r.get("partner_name") or "").lower()
             or ql in str(r.get("remark") or "").lower()
-        ][:12]
+        ]
+        exact_doc = next(
+            (r for r in all_docs if str(r.get("doc_no") or "").lower() == ql),
+            None,
+        )
+        docs = all_docs[:12]
+        if exact_doc:
+            # 精确单号置顶
+            docs = [exact_doc] + [r for r in docs if r.get("id") != exact_doc.get("id")]
+            docs = docs[:12]
         products = []
         try:
             products = (_goods(cfg).list_products(q=q, limit=12, offset=0).get("rows") or [])[:12]
@@ -135,7 +144,15 @@ def handle_erp_get(
             if ql in str(r.get("name") or "").lower()
             or ql in str(r.get("phone") or "").lower()
         ][:12]
-        return {"ok": True, "q": q, "docs": docs, "products": products, "partners": partners, "user": user}
+        return {
+            "ok": True,
+            "q": q,
+            "exact_doc": exact_doc,
+            "docs": docs,
+            "products": products,
+            "partners": partners,
+            "user": user,
+        }
 
     if path == "/api/erp/last-price":
         store = _store(cfg)
@@ -839,6 +856,47 @@ def handle_erp_get(
                    LIMIT ?""",
                 (limit,),
             ).fetchall()
+        # 会话健康（白话条幅用）：有无 token + JWT exp 是否过期
+        session_info = {"ok": False, "has_token": False, "expired": False, "updated_at": None}
+        try:
+            from .gjp_web_client import load_session, session_path
+            import base64
+            import json as _json
+            from datetime import datetime as _dt
+
+            sess = load_session(cfg)
+            token = str(sess.get("token") or "").strip()
+            session_info["has_token"] = bool(token)
+            sp = session_path(cfg)
+            if sp.exists():
+                try:
+                    raw = _json.loads(sp.read_text(encoding="utf-8"))
+                    session_info["updated_at"] = str(raw.get("updated_at") or "")[:19] or None
+                except Exception:  # noqa: BLE001
+                    pass
+            expired = False
+            if token and token.count(".") >= 2:
+                try:
+                    payload_b = token.split(".")[1]
+                    pad = "=" * (-len(payload_b) % 4)
+                    payload = _json.loads(base64.urlsafe_b64decode(payload_b + pad).decode("utf-8", "ignore"))
+                    exp = int(payload.get("exp") or 0)
+                    if exp and exp < int(_dt.now().timestamp()):
+                        expired = True
+                except Exception:  # noqa: BLE001
+                    # 解不开就按有 token 但未知，不误判过期
+                    expired = False
+            session_info["expired"] = bool(expired)
+            session_info["ok"] = bool(token) and not expired
+        except Exception:  # noqa: BLE001
+            session_info = {"ok": False, "has_token": False, "expired": True, "updated_at": None}
+
+        latest_sync = None
+        for row in coverage:
+            ls = row.get("last_sync")
+            if ls and (latest_sync is None or str(ls) > str(latest_sync)):
+                latest_sync = ls
+
         return {
             "ok": True,
             "coverage": coverage,
@@ -846,7 +904,9 @@ def handle_erp_get(
                 "total_bills": total_bills,
                 "with_lines": total_with_lines,
                 "cover_pct": round(100.0 * total_with_lines / total_bills, 1) if total_bills else 100.0,
+                "latest_sync": latest_sync,
             },
+            "session": session_info,
             "recent": [dict(r) for r in recent],
             "user": user,
         }

@@ -365,11 +365,219 @@
     if (btn) btn.textContent = kind === 'po' ? '存进货订单草稿' : '存销售订单草稿';
   }
 
+
+  /* ===== ZZ-107 helpers: 常用品 / 快捷筛选 / 同步条 / 应收 ===== */
+  const FREQ_SKU_KEY = 'zz_dn_freq_skus_v1';
+  function loadFreqSkus() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(FREQ_SKU_KEY) || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch (_) { return []; }
+  }
+  function saveFreqSkus(rows) {
+    try { localStorage.setItem(FREQ_SKU_KEY, JSON.stringify((rows || []).slice(0, 24))); } catch (_) { /* ignore */ }
+  }
+  function bumpFreqSku(sku, name, price, unit) {
+    const s = String(sku || '').trim();
+    const n = String(name || '').trim();
+    if (!s && !n) return;
+    const rows = loadFreqSkus();
+    const key = (s || n).toLowerCase();
+    let hit = rows.find((r) => String(r.key || '').toLowerCase() === key);
+    if (!hit) {
+      hit = { key, sku: s, name: n, price: Number(price || 0), unit: unit || '个', n: 0 };
+      rows.unshift(hit);
+    }
+    hit.n = Number(hit.n || 0) + 1;
+    hit.sku = s || hit.sku;
+    hit.name = n || hit.name;
+    if (price != null && Number(price) > 0) hit.price = Number(price);
+    if (unit) hit.unit = unit;
+    rows.sort((a, b) => Number(b.n || 0) - Number(a.n || 0));
+    saveFreqSkus(rows);
+  }
+  function renderDnFreqChips() {
+    const wrap = $('dnFreqWrap');
+    const box = $('dnFreqChips');
+    if (!wrap || !box) return;
+    const dtype = ($('dnTypeLab') && $('dnTypeLab').dataset.type) || '';
+    const cashish = ['receipt','payment','other_expense','other_income','voucher','transfer','acct_adjust'].includes(dtype);
+    if (cashish) { wrap.hidden = true; return; }
+    const rows = loadFreqSkus().slice(0, 10);
+    if (!rows.length) { wrap.hidden = true; box.innerHTML = ''; return; }
+    wrap.hidden = false;
+    box.innerHTML = rows.map((r) => {
+      const lab = (r.name || r.sku || '—').replace(/</g, '&lt;');
+      const sku = String(r.sku || '').replace(/"/g, '&quot;');
+      const name = String(r.name || '').replace(/"/g, '&quot;');
+      return `<button type="button" class="dn-freq-chip" data-sku="${sku}" data-name="${name}" data-price="${Number(r.price || 0)}" data-unit="${String(r.unit || '个').replace(/"/g, '&quot;')}" title="点一下加入明细">${lab}<small>×${r.n || 1}</small></button>`;
+    }).join('');
+    box.onclick = (e) => {
+      const b = e.target.closest('.dn-freq-chip');
+      if (!b) return;
+      dnAddLine({
+        sku: b.dataset.sku || '',
+        name: b.dataset.name || '',
+        qty: 1,
+        price: Number(b.dataset.price || 0),
+        unit: b.dataset.unit || '个',
+        warehouse: ($('dnWh') && $('dnWh').value) || '默认仓',
+      });
+      toast('已加入常用品');
+    };
+  }
+
+  function syncDocsAuditChrome() {
+    const draft = String(docsStatus || '') === 'draft';
+    if ($('btnDocsOnePass')) $('btnDocsOnePass').style.display = draft ? '' : 'none';
+    if ($('btnDocsOneReject')) $('btnDocsOneReject').style.display = draft ? '' : 'none';
+  }
+
+  function buildDraftAuditOpsHtml(r) {
+    const id = r.id;
+    return `<span class="doc-ops">
+      <button type="button" class="link doc-pass" data-id="${id}">通过</button>
+      <button type="button" class="link doc-reject" data-id="${id}">驳回</button>
+      <button type="button" class="link doc-open" data-id="${id}">详情</button>
+    </span>`;
+  }
+
+  async function batchAuditSelected(mode) {
+    const ids = [...(docsSelectedIds || [])].map((x) => Number(x)).filter((n) => n > 0);
+    if (!ids.length) { toast('请先勾选草稿', 'err'); return; }
+    const drafts = (docsRowsCache || []).filter((r) => ids.includes(Number(r.id)) && String(r.status || '') === 'draft');
+    if (!drafts.length) { toast('勾选里没有草稿', 'err'); return; }
+    const pass = mode === 'pass';
+    if (!confirm(pass ? `一键通过 ${drafts.length} 张草稿？` : `一键驳回 ${drafts.length} 张草稿？`)) return;
+    let ok = 0, fail = 0;
+    for (let i = 0; i < drafts.length; i++) {
+      const r = drafts[i];
+      toast(`${pass ? '通过' : '驳回'}进度 ${i + 1}/${drafts.length}…`);
+      try {
+        if (pass) {
+          const j = await confirmDocWithOsGates(r.id);
+          if (!j || j.ok === false) fail += 1; else ok += 1;
+        } else {
+          const j = await api('/api/erp/docs/void', { method: 'POST', body: JSON.stringify({ id: r.id }) });
+          if (!j || j.ok === false) fail += 1; else ok += 1;
+        }
+      } catch (_) { fail += 1; }
+    }
+    toast(fail ? `${pass ? '通过' : '驳回'}完成：成功 ${ok}，失败 ${fail}` : `已${pass ? '通过' : '驳回'} ${ok} 张`);
+    loadDocs().catch(() => {});
+    refreshHome().catch(() => {});
+  }
+
+  function applyDocsQuickFiltersToUrl(url) {
+    let u = url;
+    const partner = (($('docsQuickPartner') && $('docsQuickPartner').value) || '').trim();
+    const onBtn = document.querySelector('#docsQuickDates button.on');
+    const qk = (onBtn && onBtn.dataset.q) || 'all';
+    if (qk && qk !== 'all') {
+      applyAdvDateQuick('biz', qk, onBtn);
+    } else if (qk === 'all' && onBtn) {
+      // 快捷「全部」只清业务日期，不碰高级查询其它条件
+      if ($('advBizD0')) $('advBizD0').value = '';
+      if ($('advBizD1')) $('advBizD1').value = '';
+    }
+    const d0 = ($('advBizD0') && $('advBizD0').value) || '';
+    const d1 = ($('advBizD1') && $('advBizD1').value) || '';
+    if (d0 && !/[?&]d0=/.test(u)) u += '&d0=' + encodeURIComponent(d0);
+    if (d1 && !/[?&]d1=/.test(u)) u += '&d1=' + encodeURIComponent(d1);
+    if (partner) {
+      if ($('advPartner')) $('advPartner').value = partner;
+      if (!/[?&]partner=/.test(u)) u += '&partner=' + encodeURIComponent(partner);
+    }
+    return u;
+  }
+
+  async function refreshSyncHealthBanner() {
+    const el = $('msSyncBanner');
+    if (!el) return;
+    try {
+      const j = await api('/api/erp/gjp/sync_status').catch(() => null);
+      if (!j || !j.ok) { el.hidden = true; return; }
+      const cov = j.coverage || [];
+      let latest = '';
+      cov.forEach((r) => {
+        const t = String(r.last_sync || '');
+        if (t && t > latest) latest = t;
+      });
+      const sess = j.session || {};
+      const sessOk = sess.ok !== false && !!sess.has_token;
+      const sessExpired = !!sess.expired || sess.ok === false;
+      let days = null;
+      if (latest) {
+        const t = Date.parse(latest.replace(' ', 'T'));
+        if (!Number.isNaN(t)) days = Math.floor((Date.now() - t) / 86400000);
+      }
+      const stale = days == null || days >= 2;
+      if (!sessExpired && !stale && sessOk) { el.hidden = true; el.innerHTML = ''; return; }
+      el.hidden = false;
+      el.classList.toggle('is-bad', !!(sessExpired || !sessOk || (days != null && days >= 5)));
+      let msg = '';
+      if (sessExpired || !sessOk) {
+        msg = '同步登录已过期，复制同步暂时停了。请在电脑 Cursor 右侧浏览器重新登录后再同步。';
+      } else if (days == null) {
+        msg = '还没有复制同步水位记录，数据可能不完整。';
+      } else {
+        msg = `最近一次复制同步停在 ${latest.slice(0, 16)}（已 ${days} 天）。数字可能偏旧。`;
+      }
+      el.innerHTML = msg + ' <button type="button" id="btnMsSyncGo">看同步健康</button>';
+      const b = $('btnMsSyncGo');
+      if (b) b.onclick = () => {
+        try { showGjpSyncStatus(); }
+        catch (_) {
+          const fd = document.querySelector('[data-essence="find-data"]');
+          if (fd) fd.click();
+        }
+      };
+    } catch (_) { el.hidden = true; }
+  }
+
+  async function refreshHomeArStrip() {
+    const el = $('msArStrip');
+    if (!el || !usePhoneShell()) return;
+    try {
+      const [bal, aging] = await Promise.all([
+        api('/api/erp/partner-balances?kind=customer').catch(() => null),
+        api('/api/erp/partner-aging?kind=customer').catch(() => null),
+      ]);
+      const rows = (bal && bal.rows) || [];
+      let arSum = 0;
+      rows.forEach((r) => { arSum += Number(r.balance != null ? r.balance : r.ar_balance || 0); });
+      const overdueRows = ((aging && aging.rows) || []).filter((r) => Number(r.overdue_amt || r.overdue || 0) > 0);
+      const overdueAmt = overdueRows.reduce((s, r) => s + Number(r.overdue_amt || r.overdue || 0), 0);
+      const overdueN = (aging && aging.overdue_count != null) ? Number(aging.overdue_count) : overdueRows.length;
+      el.hidden = false;
+      el.innerHTML =
+        `<button type="button" class="ms-ar-chip" data-go="ar"><span class="l">客户应收合计</span><span class="v">${money(arSum)}</span></button>`
+        + `<button type="button" class="ms-ar-chip tone-rose" data-go="overdue"><span class="l">超期 ${overdueN} 户</span><span class="v">${money(overdueAmt)}</span></button>`;
+      el.onclick = (e) => {
+        const b = e.target.closest('[data-go]');
+        if (!b) return;
+        if (b.dataset.go === 'overdue') openItem({ id: 'overdue_arap', title: '超期应收应付查询', status: 'live' });
+        else openItem({ id: 'overdue_arap', title: '客户应收', status: 'live' });
+      };
+      return { overdueN, arSum, overdueAmt };
+    } catch (_) {
+      el.hidden = true;
+      return null;
+    }
+  }
+
+
   async function runGlobalSearch() {
     const q = ($('globalQ').value || '').trim();
     const box = $('globalHits');
     if (!q) { box.style.display = 'none'; return; }
     const j = await api('/api/erp/search?q=' + encodeURIComponent(q));
+    const exact = j.exact_doc || ((j.docs || []).find((d) => String(d.doc_no || '').toLowerCase() === q.toLowerCase()));
+    if (exact && exact.id) {
+      box.style.display = 'none';
+      openDocDetail(Number(exact.id)).catch((e) => toast(e.message || '打开失败', 'err'));
+      return;
+    }
     const bits = [];
     (j.docs || []).slice(0, 6).forEach((d) => {
       bits.push(`<button type="button" class="gh-item" data-kind="doc" data-id="${d.id}">单 ${d.doc_no} · ${d.partner_name || ''}</button>`);
@@ -4246,12 +4454,16 @@
               <div>金额合计 <strong>${money(tot.amt)}</strong></div>
             </div>
             <div style="color:#64748b;font-size:13px;margin-top:6px">${j.note || ''} · 双击行打开单据</div>`;
-          head.innerHTML = '<tr>' + (j.columns || []).map((c) => `<th>${c}</th>`).join('') + '</tr>';
+          head.innerHTML = '<tr>' + (j.columns || []).map((c) => `<th>${c}</th>`).join('') + '<th>跟进</th></tr>';
           (j.rows || []).forEach((r) => {
             const tr = document.createElement('tr');
             tr.style.cursor = 'pointer';
-            tr.title = '双击打开';
-            tr.ondblclick = () => openDocDetail(Number(r.id)).catch((e) => toast(e.message || '打开失败', 'err'));
+            tr.title = '点击打开单据';
+            const openOne = () => openDocDetail(Number(r.id)).catch((e) => toast(e.message || '打开失败', 'err'));
+            tr.onclick = (e) => {
+              if (e.target.closest('button')) return;
+              openOne();
+            };
             tr.innerHTML = `<td>${r.type_label || r.doc_type || ''}</td>
               <td>${r.doc_no || ''}</td>
               <td>${r.doc_date || ''}</td>
@@ -4261,10 +4473,13 @@
               <td>${r.state || ''}</td>
               <td class="num">${Number(r.qty || 0).toLocaleString('zh-CN')}</td>
               <td class="num"><strong>${money(r.amt)}</strong></td>
-              <td class="cell-ellipsis" title="${String(r.remark||'').replace(/"/g,'&quot;')}">${r.remark || ''}</td>`;
+              <td class="cell-ellipsis" title="${String(r.remark||'').replace(/"/g,'&quot;')}">${r.remark || ''}</td>
+              <td><button type="button" class="link open-order-follow" data-id="${r.id}">跟进</button></td>`;
+            const fb = tr.querySelector('.open-order-follow');
+            if (fb) fb.onclick = (e) => { e.stopPropagation(); openOne(); };
             tb.appendChild(tr);
           });
-          if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="10" class="empty">暂无未完成订单（部分调用/已过账未完结）</td></tr>';
+          if (!(j.rows || []).length) tb.innerHTML = '<tr><td colspan="11" class="empty">暂无未完成订单（部分调用/已过账未完结）</td></tr>';
           return;
         }
         if (j.note) {
@@ -6621,31 +6836,36 @@
   }
 
   async function mobileApproveDoc(id, btn) {
-    if (btn) { btn.disabled = true; btn.textContent = '处理中…'; }
+    if (btn) { btn.disabled = true; btn.textContent = '通过中…'; btn.classList.add('is-busy'); }
     try {
       const j = await confirmDocWithOsGates(id);
       if (!j || j.ok === false) throw new Error((j && j.error) || '过账失败');
       toast('已通过');
+      if (btn) { btn.textContent = '已通过'; }
       loadDocs().catch(() => {});
       refreshHome().catch(() => {});
     } catch (e) {
       toast(e.message || '操作失败', 'err');
-      if (btn) { btn.disabled = false; btn.textContent = '通过'; }
+      if (btn) { btn.disabled = false; btn.textContent = '通过'; btn.classList.remove('is-busy'); }
     }
   }
 
   async function mobileRejectDoc(id, btn) {
-    if (!confirm('确认驳回（作废）此草稿？')) return;
-    if (btn) { btn.disabled = true; btn.textContent = '处理中…'; }
+    const reason = window.prompt('驳回原因（可留空）', '');
+    if (reason === null) return; // 取消
+    if (btn) { btn.disabled = true; btn.textContent = '驳回中…'; btn.classList.add('is-busy'); }
     try {
-      const j = await api('/api/erp/docs/void', { method: 'POST', body: JSON.stringify({ id }) });
+      const body = { id };
+      if (String(reason || '').trim()) body.note = '驳回：' + String(reason).trim();
+      const j = await api('/api/erp/docs/void', { method: 'POST', body: JSON.stringify(body) });
       if (!j || j.ok === false) throw new Error((j && j.error) || '驳回失败');
       toast('已驳回');
+      if (btn) { btn.textContent = '已驳回'; }
       loadDocs().catch(() => {});
       refreshHome().catch(() => {});
     } catch (e) {
       toast(e.message || '操作失败', 'err');
-      if (btn) { btn.disabled = false; btn.textContent = '驳回'; }
+      if (btn) { btn.disabled = false; btn.textContent = '驳回'; btn.classList.remove('is-busy'); }
     }
   }
 
@@ -8701,7 +8921,9 @@
     rows.forEach((r, i) => {
       const tr = document.createElement('tr');
       let opsHtml;
-      if (isOrderList) {
+      if (fullOps && String(docsStatus || '') === 'draft' && String(r.status || '') === 'draft') {
+        opsHtml = buildDraftAuditOpsHtml(r);
+      } else if (isOrderList) {
         opsHtml = buildOrderOpsHtml(r, listType);
       } else if (fullOps && listType) {
         opsHtml = buildBillOpsHtml(r, listType);
@@ -9085,6 +9307,12 @@
     });
     tbody.querySelectorAll('.doc-open').forEach((b) => {
       b.onclick = () => openDocDetail(Number(b.dataset.id));
+    });
+    tbody.querySelectorAll('.doc-pass').forEach((b) => {
+      b.onclick = () => mobileApproveDoc(Number(b.dataset.id), b).catch((e) => toast(e.message || '通过失败', 'err'));
+    });
+    tbody.querySelectorAll('.doc-reject').forEach((b) => {
+      b.onclick = () => mobileRejectDoc(Number(b.dataset.id), b).catch((e) => toast(e.message || '驳回失败', 'err'));
     });
     bindDocNoLinks(tbody);
     if (!fullOps) return;
@@ -9785,14 +10013,16 @@
       const draft = Number(t.pending_review != null ? t.pending_review : (t.draft || 0));
       const openN = Number(t.open_orders || 0);
       const todayCnt = Number(t.today_outbound_cnt || 0);
+      const overdueFromTodo = Number(t.overdue_partners || 0);
+      const overdueUse = Math.max(Number(overdueN || 0), overdueFromTodo);
       const items = [
         { go: 'warn', title: '库存预警', desc: '低于安全库存的商品', n: low, tone: 'amber' },
         { go: 'drafts', title: '待过账草稿', desc: '未审核/未过账单据', n: draft, tone: 'blue' },
         { go: 'open_orders', title: '未完成订单', desc: '部分调用或已过账未完结', n: openN, tone: 'cyan' },
-        { go: 'overdue', title: '超期应收', desc: '客户账龄超期户数', n: overdueN, tone: 'rose' },
+        { go: 'overdue', title: '超期应收', desc: '客户账龄超期户数', n: overdueUse, tone: 'rose' },
         { go: 'today', title: '今日已出库销售', desc: '今日已过账销售单笔数', n: todayCnt, tone: 'green' },
       ];
-      const total = draft + low + openN + overdueN;
+      const total = draft + low + openN + overdueUse;
       updateMsgBadge(Math.max(total, Number(t.msg_total || 0)));
       body.innerHTML =
         `<div class="msg-summary">共 <strong>${total}</strong> 条待关注（对齐管家婆消息中心：预警 / 待审 / 订单 / 超期）</div>`
@@ -10194,10 +10424,22 @@
     $('auditRejectedVal').textContent = t.my_rejected != null ? t.my_rejected : 0;
     $('auditNotifyVal').textContent = t.notify_me != null ? t.notify_me : (t.low_stock || 0);
     updateTodayFlash(t);
-    updateMsgBadge(t.msg_total != null ? t.msg_total : (
-      Number(t.draft || 0) + Number(t.low_stock || 0) + Number(t.open_orders || 0)
-    ));
+    let msgBase = t.msg_total != null ? Number(t.msg_total) : (
+      Number(t.pending_review != null ? t.pending_review : (t.draft || 0))
+      + Number(t.notify_me != null ? t.notify_me : (t.low_stock || 0))
+      + Number(t.open_orders || 0)
+      + Number(t.overdue_partners || 0)
+    );
+    updateMsgBadge(msgBase);
     fmtDocsRows(j.recent || [], $('recentTable').querySelector('tbody'));
+    refreshSyncHealthBanner().catch(() => {});
+    refreshHomeArStrip().then((ar) => {
+      if (!ar) return;
+      const overdueN = Number(ar.overdueN || 0);
+      if (overdueN > 0 && !(t.overdue_partners > 0)) {
+        updateMsgBadge(msgBase + overdueN);
+      }
+    }).catch(() => {});
     try {
       const cov = await api('/api/erp/gjp/coverage');
       if (cov.ok && $('parityHint')) {
@@ -11153,6 +11395,10 @@
       qtySum += qty;
       amtSum += amt;
       const tr = document.createElement('tr');
+      tr.className = 'sw-row-click';
+      tr.title = '点击查看出入库明细';
+      tr.dataset.sku = r.sku || '';
+      tr.dataset.wh = r.warehouse || '';
       tr.innerHTML = `
         <td>${i + 1}</td>
         <td>${r.warehouse || ''}</td>
@@ -11165,6 +11411,10 @@
         <td class="num">${money(cost)}</td>
         <td class="num">${money(amt)}</td>
         <td>${r.unit || ''}</td>`;
+      tr.onclick = () => {
+        if (!r.sku) { toast('该行无货号', 'err'); return; }
+        viewStockDetail(r.sku, r.warehouse || '').catch((e) => toast(e.message || '打开明细失败', 'err'));
+      };
       tb.appendChild(tr);
     });
     if (foot) {
@@ -12613,6 +12863,7 @@
       if ($('btnDocsTemplate')) $('btnDocsTemplate').style.display = showImport ? '' : 'none';
     }
     syncDocsStatusChips();
+    try { syncDocsAuditChrome(); } catch (_) { /* ignore */ }
     docsPageSize = Number(readDocsPreference('page-size', 50)) || 50;
     if (![20, 50, 100].includes(docsPageSize)) docsPageSize = 50;
     if ($('docsPageSize')) $('docsPageSize').value = String(docsPageSize);
@@ -12716,6 +12967,8 @@
       if (adv.product) url += '&product=' + encodeURIComponent(adv.product);
       if (adv.remark) url += '&remark=' + encodeURIComponent(adv.remark);
     }
+    try { url = applyDocsQuickFiltersToUrl(url); } catch (_) { /* ignore */ }
+    try { syncDocsAuditChrome(); } catch (_) { /* ignore */ }
     const j = await api(url);
     let rows = j.rows || [];
     if (docsType === 'receipt' || docsType === 'payment') {
@@ -12735,6 +12988,16 @@
     }
     if (!docsServerPaged && adv) rows = filterDocsByAdv(rows, adv);
     docsRowsOriginal = rows.map((r, i) => ({ ...r, __docsSeq: i }));
+    try {
+      const qExact = (($('docsQ') && $('docsQ').value) || '').trim();
+      if (qExact && docsRowsOriginal.length) {
+        const hit = docsRowsOriginal.find((r) => String(r.doc_no || '').toLowerCase() === qExact.toLowerCase());
+        if (hit && hit.id && docsRowsOriginal.filter((r) => String(r.doc_no || '').toLowerCase() === qExact.toLowerCase()).length === 1) {
+          // 单号精确命中：直达详情（仍保留列表）
+          setTimeout(() => openDocDetail(Number(hit.id)).catch(() => {}), 0);
+        }
+      }
+    } catch (_) { /* ignore */ }
     if (docsServerPaged) {
       docsRowsCache = docsRowsOriginal.slice();
       docsServerTotal = Number(j.total != null ? j.total : rows.length);
@@ -13269,6 +13532,24 @@
     }
     tb.appendChild(tr);
     refreshDnLinesTotal();
+    try {
+      const sku = String((tr.querySelector('.dn-sku') || {}).value || r.sku || '').trim();
+      const name = String((tr.querySelector('.dn-name') || {}).value || r.name || r.product_name || '').trim();
+      if (sku || name) {
+        bumpFreqSku(sku, name, r.price, r.unit);
+        // 输入货号后也记一次
+        const skuEl = tr.querySelector('.dn-sku');
+        const nameEl = tr.querySelector('.dn-name');
+        const mark = () => {
+          const s = String((skuEl && skuEl.value) || '').trim();
+          const nm = String((nameEl && nameEl.value) || '').trim();
+          if (s || nm) bumpFreqSku(s, nm, Number((tr.querySelector('.dn-price') || {}).value || 0), (tr.querySelector('.dn-unit') || {}).value);
+        };
+        if (skuEl && !skuEl._freqBound) { skuEl._freqBound = true; skuEl.addEventListener('change', mark); }
+        if (nameEl && !nameEl._freqBound) { nameEl._freqBound = true; nameEl.addEventListener('change', mark); }
+      }
+      renderDnFreqChips();
+    } catch (_) { /* ignore */ }
   }
 
   async function openNewDoc(dtype) {
@@ -13295,6 +13576,7 @@
     tabCtx[newKey] = { dtype, tag: docsTag || '', title: '＋ 新增' + newLab };
     ensureTab(newKey, '＋ 新增' + newLab);
     showTab(newKey);
+    try { renderDnFreqChips(); } catch (_) { /* ignore */ }
     $('docNewTitle').textContent = '＋ 新增' + newLab;
     $('dnTypeLab').value = newLab;
     $('dnTypeLab').dataset.type = dtype;
@@ -17300,6 +17582,33 @@
   document.addEventListener('click', () => {
     if ($('docsBatchMenu')) $('docsBatchMenu').hidden = true;
   });
+  if ($('btnDocsOnePass')) $('btnDocsOnePass').onclick = () => batchAuditSelected('pass').catch((e) => toast(e.message || '通过失败', 'err'));
+  if ($('btnDocsOneReject')) $('btnDocsOneReject').onclick = () => batchAuditSelected('reject').catch((e) => toast(e.message || '驳回失败', 'err'));
+  if ($('docsQuickDates')) {
+    $('docsQuickDates').onclick = (e) => {
+      const b = e.target.closest('button[data-q]');
+      if (!b) return;
+      $('docsQuickDates').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+      applyAdvDateQuick('biz', b.dataset.q || 'all', b);
+      loadDocs().catch((err) => toast(err.message || '筛选失败', 'err'));
+    };
+  }
+  if ($('btnDocsQuickGo')) $('btnDocsQuickGo').onclick = () => loadDocs().catch((e) => toast(e.message || '筛选失败', 'err'));
+  if ($('docsQuickPartner')) {
+    $('docsQuickPartner').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); loadDocs().catch((err) => toast(err.message || '筛选失败', 'err')); }
+    });
+  }
+  if ($('btnDocsQuickClear')) $('btnDocsQuickClear').onclick = () => {
+    if ($('docsQuickPartner')) $('docsQuickPartner').value = '';
+    if ($('advPartner')) $('advPartner').value = '';
+    if ($('advBizD0')) $('advBizD0').value = '';
+    if ($('advBizD1')) $('advBizD1').value = '';
+    if ($('docsQuickDates')) {
+      $('docsQuickDates').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.q === 'all'));
+    }
+    loadDocs().catch((e) => toast(e.message || '筛选失败', 'err'));
+  };
   if ($('btnDocsBatchPost')) $('btnDocsBatchPost').onclick = async () => {
     const btn = $('btnDocsBatchPost');
     if (btn && btn.disabled) return; // UX-079 防重复点击

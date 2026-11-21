@@ -4285,6 +4285,7 @@ class ErpStore:
             profit_amt = float(kpi["profit_amt"])
 
         low_stock = 0 if lite else self._low_stock_count()
+        overdue_partners_n = 0 if lite else int(self._overdue_partner_count())
         mom = {} if lite else self._kpi_mom(period)
         yoy = {} if lite else self._kpi_yoy(period)
 
@@ -4334,7 +4335,13 @@ class ErpStore:
                 "today_outbound_cnt": today_out_cnt,
                 "today_outbound_amt": today_out_amt,
                 "open_orders": int(open_orders or 0),
-                "msg_total": int(draft or 0) + int(low_stock or 0) + int(open_orders or 0),
+                "overdue_partners": int(overdue_partners_n or 0),
+                "msg_total": (
+                    int(draft or 0)
+                    + int(low_stock or 0)
+                    + int(open_orders or 0)
+                    + int(overdue_partners_n or 0)
+                ),
             },
         }
 
@@ -4775,6 +4782,15 @@ class ErpStore:
                 (n,),
             ).fetchall()
         return [dict(r) for r in rows]
+
+
+    def _overdue_partner_count(self) -> int:
+        """超期应收客户户数（消息角标用，失败时返回 0）。"""
+        try:
+            rows = self.partner_aging("customer") or []
+            return sum(1 for r in rows if float(r.get("overdue_amt") or r.get("overdue") or 0) > 0)
+        except Exception:  # noqa: BLE001
+            return 0
 
     def _low_stock_count(self) -> int:
         try:
