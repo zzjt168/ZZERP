@@ -40,6 +40,7 @@ def test_yaml_placeholder_ok() -> None:
     assert s.circuit_breaker.failure_threshold == 5
     assert s.circuit_breaker.recovery_timeout_seconds == 60.0
     assert s.retention.audit_days == 180
+    assert s.retention.detail_days == 180
     assert s.retention.dead_letter_days == 90
     assert s.retention.dry_run is True
 

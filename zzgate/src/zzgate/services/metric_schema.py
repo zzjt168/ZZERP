@@ -8,7 +8,9 @@ from __future__ import annotations
 from typing import Any
 
 # Semver-ish calendar stamp: bump when口径定义变更
-METRIC_SCHEMA_VERSION = "2026.11.19.1"
+# 2026-11-22：附录七项确认后冻结（见 docs/zzgate-seven-decisions.md）
+METRIC_SCHEMA_VERSION = "2026.11.22.1"
+METRIC_SCHEMA_FROZEN_AT = "2026-11-22"
 SCHEMA_FORMAT = "zzgate.metric_schema.v1"
 
 # 第四章口径冻结文案（机器可读）
@@ -114,6 +116,8 @@ def build_metric_schema() -> dict[str, Any]:
         "schema_format": SCHEMA_FORMAT,
         "metric_schema_version": METRIC_SCHEMA_VERSION,
         "口径版本": METRIC_SCHEMA_VERSION,  # 中文别名，便于国内对接方检索
+        "frozen": True,
+        "frozen_confirmed_at": METRIC_SCHEMA_FROZEN_AT,
         "currency_subunit": "fen",
         "timezone_storage": "UTC",
         "timezone_display": "Asia/Shanghai",
@@ -129,7 +133,9 @@ def build_meta_info(*, version: str) -> dict[str, Any]:
         "api_version": "v1",
         "service_version": version,
         "metric_schema_version": METRIC_SCHEMA_VERSION,
+        "metric_schema_frozen_at": METRIC_SCHEMA_FROZEN_AT,
         "read_only": True,
+        "writes_source_erp": False,
         "auth": {
             "type": "HMAC-SHA256",
             "headers": ["Api-Key", "Timestamp", "Nonce", "Signature"],
