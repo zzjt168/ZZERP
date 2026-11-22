@@ -72,6 +72,7 @@ _PATH_SCOPE_PREFIXES: tuple[tuple[str, str], ...] = (
     ("/api/v1/movements", "movements:read"),
     ("/api/v1/sale-preview", "orders:read"),
     ("/api/v1/meta", "meta:read"),
+    ("/api/v1/delivery", "meta:read"),  # L1+L2 交付面（包 AJ）；POST demo 仍 meta:read
     ("/api/v1/data-health", "meta:read"),
     ("/api/v1/ops", "ops:read"),
     ("/api/v1/sync", "ops:read"),  # 复制覆盖率 / 抽样对拍（包 AB）；水位（包 AE）；健康日报/补跑（包 AH；POST → ops:admin）

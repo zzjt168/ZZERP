@@ -35,6 +35,7 @@ from zzgate.api.v1.finance import router as finance_router
 from zzgate.api.v1.fulfillment_queue import router as fulfillment_queue_router
 from zzgate.api.v1.health import router as health_router
 from zzgate.api.v1.issue_miner import router as issue_miner_router
+from zzgate.api.v1.l1l2_delivery import router as l1l2_delivery_router
 from zzgate.api.v1.legacy import router as legacy_router
 from zzgate.api.v1.login_probe import router as login_probe_router
 from zzgate.api.v1.lot_expiry_alerts import router as lot_expiry_alerts_router
@@ -186,5 +187,6 @@ api_v1_router.include_router(issue_miner_router)
 api_v1_router.include_router(remediation_plan_router)
 api_v1_router.include_router(remediation_status_router)
 api_v1_router.include_router(auto_gate_router)
+api_v1_router.include_router(l1l2_delivery_router)
 
 __all__ = ["api_v1_router"]

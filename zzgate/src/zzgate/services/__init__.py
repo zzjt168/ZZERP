@@ -148,6 +148,12 @@ from zzgate.services.mapping_wizard import (
     run_mapping_wizard,
     validate_mapping_against_probe,
 )
+from zzgate.services.l1l2_delivery import (
+    L1L2_DELIVERY_VERSION,
+    SEVEN_DECISIONS,
+    build_l1l2_delivery,
+    run_l1l2_demo,
+)
 from zzgate.services.metric_schema import METRIC_SCHEMA_VERSION, build_metric_schema
 from zzgate.services.metrics import (
     MetricsRegistry,
@@ -328,8 +334,12 @@ __all__ = [
     "DEFAULT_AUDIT_RETENTION_DAYS",
     "DEFAULT_DEAD_LETTER_RETENTION_DAYS",
     "DEFAULT_SYNC_LAG_SLA_SECONDS",
+    "L1L2_DELIVERY_VERSION",
     "METRIC_SCHEMA_VERSION",
     "RETENTION_REPORT_VERSION",
+    "SEVEN_DECISIONS",
+    "build_l1l2_delivery",
+    "run_l1l2_demo",
     "TENANT_EXPORT_ACTION",
     "MappingWizardReport",
     "MemoryArDaycutStore",

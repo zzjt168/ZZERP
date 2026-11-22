@@ -71,6 +71,7 @@
   python -m zzgate.cli auto-gate --priority 1
   python -m zzgate.cli sync-health-daily --tenant t1
   python -m zzgate.cli issue-evidence --issue-id iss_demo_ar_worst
+  python -m zzgate.cli l1l2-delivery --demo
 """
 
 from __future__ import annotations
@@ -773,6 +774,29 @@ def _cmd_staff_sales_rank(args: argparse.Namespace) -> int:
     else:
         sys.stdout.write(text + "\n")
     return 0
+
+
+def _cmd_l1l2_delivery(args: argparse.Namespace) -> int:
+    """包 AJ：L1+L2 开工交付面（七项确认 · 旁路只读）。"""
+    from zzgate.core.config import RetentionConfig
+    from zzgate.services.l1l2_delivery import (
+        build_l1l2_delivery,
+        report_to_markdown,
+    )
+
+    report = build_l1l2_delivery(
+        retention=RetentionConfig(),
+        run_demo=bool(args.demo),
+    )
+    if args.format == "markdown":
+        text = report_to_markdown(report)
+    else:
+        text = json.dumps(report.as_dict(), ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text + "\n")
+    return 0 if report.ok else 1
 
 
 def _cmd_onboarding_health(args: argparse.Namespace) -> int:
@@ -2649,6 +2673,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_ag.add_argument("--out", default="")
     p_ag.set_defaults(func=_cmd_auto_gate)
+
+    p_l1l2 = sub.add_parser(
+        "l1l2-delivery",
+        help="L1+L2 开工交付面：七项对齐 + 鉴权/限流/旁路只读（包 AJ）",
+    )
+    p_l1l2.add_argument(
+        "--demo",
+        action="store_true",
+        help="附带进程内演示自检步骤",
+    )
+    p_l1l2.add_argument("--format", choices=("json", "markdown"), default="json")
+    p_l1l2.add_argument("--out", default="")
+    p_l1l2.set_defaults(func=_cmd_l1l2_delivery)
 
     p_shd = sub.add_parser(
         "sync-health-daily",

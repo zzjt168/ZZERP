@@ -112,9 +112,13 @@ class CircuitBreakerConfig:
 
 @dataclass(frozen=True)
 class RetentionConfig:
-    """审计 / 死信保留期（包 H；清理默认 dry-run）。"""
+    """审计 / 明细 / 死信保留期（包 H；清理默认 dry-run）。
+
+    七项确认：明细与 AI 相关留存 ≥180 天（``detail_days``）。
+    """
 
     audit_days: int = 180
+    detail_days: int = 180
     dead_letter_days: int = 90
     dry_run: bool = True
 
@@ -306,10 +310,15 @@ def load_settings(
         ret_dry = bool(ret_dry_raw)
     retention = RetentionConfig(
         audit_days=int(ret_raw.get("audit_days", 180)),
+        detail_days=int(ret_raw.get("detail_days", 180)),
         dead_letter_days=int(ret_raw.get("dead_letter_days", 90)),
         dry_run=ret_dry,
     )
-    if retention.audit_days < 1 or retention.dead_letter_days < 1:
+    if (
+        retention.audit_days < 1
+        or retention.detail_days < 1
+        or retention.dead_letter_days < 1
+    ):
         raise ValueError("retention.*_days must be >= 1")
 
     return Settings(
