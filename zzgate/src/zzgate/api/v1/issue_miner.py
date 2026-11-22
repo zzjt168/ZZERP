@@ -12,9 +12,10 @@ from zzgate.api.middleware import get_request_id
 from zzgate.api.responses import ok_response
 from zzgate.services.issue_miner import (
     build_issue_evidence,
-    build_issue_list_from_store,
     get_top_issue,
+    list_issues_with_disposition,
     record_issue_choice,
+    record_issue_disposition,
 )
 from zzgate.services.readonly_data import get_store
 
@@ -42,6 +43,16 @@ class IssueChoiceBody(BaseModel):
     )
 
 
+class IssueDispositionBody(BaseModel):
+    issue_id: str = Field(..., min_length=1, max_length=128)
+    action: str = Field(
+        ...,
+        description="adopt | ignore",
+        min_length=1,
+        max_length=16,
+    )
+
+
 @router.get("/issues")
 def ai_issues(
     request: Request,
@@ -49,9 +60,9 @@ def ai_issues(
     tenant_id: str | None = Query(None, description="可选；默认鉴权租户"),
     limit: int = Query(50, ge=1, le=200),
 ) -> dict:
-    """问题点挖掘清单（紧急度降序 · 找方向 #5）。"""
+    """问题点挖掘清单（紧急度降序 · 找方向 #5；含采纳/忽略状态）。"""
     tid = (tenant_id or "").strip() or str(auth.tenant_id)
-    payload = build_issue_list_from_store(
+    payload = list_issues_with_disposition(
         get_store(),
         tenant_id=tid,
         limit=limit,
@@ -97,13 +108,34 @@ def ai_issue_choice(
     request: Request,
     auth: HmacAuth,
 ) -> dict:
-    """老板选择：自动处理 / 优先第几项（找方向 #7）。只记泽众侧。"""
+    """老板选择：自动处理 / 优先第几项（找方向 #7 · 兼容旧路径）。只记泽众侧。"""
     n = body.priority if body.priority is not None else body.n
     try:
         payload = record_issue_choice(
             tenant_id=str(auth.tenant_id),
             mode=body.mode,
             priority=n,
+            store=get_store(),
+            request_id=get_request_id(request),
+            actor=str(auth.tenant_id),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return ok_response(request_id=get_request_id(request), data=payload)
+
+
+@router.post("/issue-disposition")
+def ai_issue_disposition(
+    body: IssueDispositionBody,
+    request: Request,
+    auth: HmacAuth,
+) -> dict:
+    """找方向主路径：每条问题采纳 / 忽略；未采纳则第 3 步锁定。"""
+    try:
+        payload = record_issue_disposition(
+            tenant_id=str(auth.tenant_id),
+            issue_id=body.issue_id,
+            action=body.action,
             store=get_store(),
             request_id=get_request_id(request),
             actor=str(auth.tenant_id),

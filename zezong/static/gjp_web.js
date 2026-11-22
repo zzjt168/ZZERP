@@ -1620,6 +1620,18 @@
     if (hid) { hid.disabled = true; hid.textContent = '全量吸收中…'; }
     setGjpSyncHint('已开始从管家婆拉数据，页面可能暂时没动静，请等完成提示。', '');
     toast('已开始同步管家婆', 'ok');
+    // 与卡上「立即同步」共用进度态
+    try {
+      if (typeof _essenceCache !== 'undefined') {
+        _essenceCache.syncRunning = true;
+        if (typeof renderFindDataActions === 'function') {
+          renderFindDataActions({ sync_running: true, progress_pct: 20, show_gaps_link: false });
+        }
+        if (typeof setEssenceCard === 'function') {
+          setEssenceCard('find-data', '同步中…', '正在从管家婆复制到泽众…');
+        }
+      }
+    } catch (_) { /* ignore */ }
     try {
       const j = await api('/api/erp/absorb', {
         method: 'POST',
@@ -1637,12 +1649,16 @@
       toast(ok ? '管家婆数据已同步' : ('同步失败：' + summary), ok ? 'ok' : 'err');
       alert(ok ? ('同步完成\n' + summary) : ('同步失败\n' + summary));
       refreshHome(); loadGoods();
+      try { if (typeof refreshEssenceLoop === 'function') refreshEssenceLoop(); } catch (_) { /* ignore */ }
     } catch (e) {
       const msg = e.message || '同步中断';
       setGjpSyncHint('同步失败：' + msg, 'err');
       toast(msg, 'err');
       alert(msg);
     } finally {
+      try {
+        if (typeof _essenceCache !== 'undefined') _essenceCache.syncRunning = false;
+      } catch (_) { /* ignore */ }
       if (vis) { vis.disabled = false; vis.textContent = oldVis || '同步管家婆数据'; vis.style.opacity = '1'; }
       if (hid) { hid.disabled = false; hid.textContent = oldHid || '吸收管家婆'; }
     }
@@ -7489,230 +7505,426 @@
     });
   }
 
+  function escEssence(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
   let _essenceCache = {
-    findData: null,
-    topIssue: null,
-    kill: null,
+    status: null,
+    issues: null,
+    plan: null,
+    gaps: [],
+    syncRunning: false,
+    step3Unlocked: false,
     wired: false,
   };
 
-  function essenceFixtureTopIssue() {
-    return {
-      report: 'ai_top_issue',
-      boss_reminder: '演示：应收逾期偏高，优先催款',
-      issue_count: 3,
-      top_issue: {
-        issue_id: 'demo-ar-1',
-        priority: 1,
-        title: '应收逾期偏高',
-        boss_hint: '今天最该先催的一笔',
-        urgency: 88,
-      },
-      prompt: {
-        question: '自动处理，还是优先第几项？',
-        choices: [
-          { mode: 'auto', label: '自动处理最严重项' },
-          { mode: 'priority_n', label: '我来指定优先第几项' },
-        ],
-      },
-      readonly: true,
-      writes_source_erp: false,
-      fixture: true,
-    };
+  function setKillCardLocked(locked) {
+    document.querySelectorAll('.essence-card[data-essence="kill-issue"]').forEach((el) => {
+      el.classList.toggle('is-locked', !!locked);
+      el.setAttribute('aria-disabled', locked ? 'true' : 'false');
+    });
   }
 
-  function essenceFixtureKill() {
-    return {
-      report: 'ai_remediation_progress',
-      status: 'pending_confirm',
-      status_label: '待人确认',
-      progress_pct: 40,
-      note: '改造只在泽众侧执行，不写原 ERP',
-      fixture: true,
-    };
-  }
-
-  async function loadEssenceFindData() {
-    const wm = await tryEssenceV1('/api/v1/sync/watermark');
-    if (wm && (wm.report === 'sync_watermark' || wm.overall_status)) {
-      const st = wm.overall_status || 'ok';
-      const resumable = Number(wm.resumable_count || 0);
-      const missing = Number(wm.missing_count || 0);
-      const label = st === 'ok' ? '水位正常' : (st === 'lagging' ? '有滞后' : '需补跑');
-      const sub = [
-        '实体 ' + (wm.entity_count != null ? wm.entity_count : (wm.entities || []).length),
-        resumable ? ('可补跑 ' + resumable) : null,
-        missing ? ('缺失 ' + missing) : null,
-        '旁路只读',
-      ].filter(Boolean).join(' · ');
-      _essenceCache.findData = { source: 'watermark', label, sub, raw: wm };
-      setEssenceCard('find-data', label, sub);
-      return _essenceCache.findData;
-    }
-    const hd = await tryEssenceV1('/api/v1/sync/health-daily');
-    if (hd && (hd.report || hd.summary || hd.ok !== false)) {
-      const label = hd.boss_line || hd.summary || hd.status || '同步健康已取到';
-      const sub = hd.note || 'health-daily · 旁路只读';
-      _essenceCache.findData = { source: 'health-daily', label: String(label).slice(0, 48), sub, raw: hd };
-      setEssenceCard('find-data', _essenceCache.findData.label, sub);
-      return _essenceCache.findData;
-    }
-    try {
-      const j = await api('/api/erp/gjp/sync_status');
-      if (j && j.ok) {
-        const sum = j.summary || {};
-        const pct = sum.cover_pct != null ? sum.cover_pct : null;
-        const label = pct != null ? ('明细覆盖 ' + pct + '%') : ('单据 ' + (sum.total_bills || 0));
-        const sub = [
-          sum.with_lines != null ? ('有明细 ' + sum.with_lines) : null,
-          sum.total_bills != null ? ('共 ' + sum.total_bills) : null,
-          '点开同步健康',
-        ].filter(Boolean).join(' · ');
-        _essenceCache.findData = { source: 'sync_status', label, sub, raw: j };
-        setEssenceCard('find-data', label, sub);
-        return _essenceCache.findData;
+  function renderFindDataActions(fd) {
+    const running = !!(fd && fd.sync_running) || _essenceCache.syncRunning;
+    const showGaps = !!(fd && fd.show_gaps_link);
+    const pct = fd && fd.progress_pct != null ? Number(fd.progress_pct) : (running ? 35 : 0);
+    document.querySelectorAll('[data-essence-actions="find-data"]').forEach((slot) => {
+      let html = '';
+      if (running) {
+        html += '<button type="button" class="essence-mini-btn warn" disabled>同步中…</button>';
+        html += '<span class="essence-progress" aria-hidden="true"><i style="width:' + Math.max(8, Math.min(100, pct)) + '%"></i></span>';
+      } else {
+        html += '<button type="button" class="essence-mini-btn" data-essence-act="sync-now">立即同步</button>';
+        if (showGaps) {
+          html += '<button type="button" class="essence-mini-btn ghost" data-essence-act="show-gaps">查看缺失明细</button>';
+        }
       }
-    } catch (_) { /* ignore */ }
-    _essenceCache.findData = {
-      source: 'fixture',
-      label: '同步水位占位',
-      sub: '后端未接通时不破页 · 旁路只读',
-      raw: null,
-    };
-    setEssenceCard('find-data', _essenceCache.findData.label, _essenceCache.findData.sub);
-    return _essenceCache.findData;
+      slot.innerHTML = html;
+    });
+    document.querySelectorAll('.essence-card[data-essence="find-data"]').forEach((el) => {
+      el.classList.toggle('is-syncing', running);
+    });
   }
 
-  async function loadEssenceFindDir() {
-    const top = await tryEssenceV1('/api/v1/ai/top-issue');
-    const payload = (top && top.report === 'ai_top_issue') ? top : essenceFixtureTopIssue();
-    const issue = payload.top_issue || null;
-    const label = payload.boss_reminder
-      || (issue && issue.title)
-      || '暂无问题点';
-    const sub = issue
-      ? ('紧急度 ' + (issue.urgency != null ? issue.urgency : '—') + ' · 点开可选自动/优先')
-      : (payload.note || '数据齐了再找方向');
-    _essenceCache.topIssue = payload;
-    setEssenceCard('find-dir', String(label).slice(0, 56), sub);
-    return payload;
-  }
-
-  async function loadEssenceKill() {
-    const gate = await tryEssenceV1('/api/v1/ai/auto-gate?priority=1');
-    if (gate && (gate.report === 'ai_auto_gate' || gate.decision)) {
-      const decision = gate.decision || gate.verdict || gate.action || '待判定';
-      const label = gate.boss_line || ('闸门：' + decision);
-      const sub = gate.note || '自动处理需过闸 · 只写泽众';
-      _essenceCache.kill = { source: 'auto-gate', label: String(label).slice(0, 48), sub, raw: gate };
-      setEssenceCard('kill-issue', _essenceCache.kill.label, sub);
-      return _essenceCache.kill;
+  async function loadEssenceStatus() {
+    let st = null;
+    try {
+      st = await api('/api/erp/essence/status');
+    } catch (_) {
+      st = null;
     }
-    const fix = essenceFixtureKill();
-    const label = '改造进度 · ' + (fix.status_label || fix.status);
-    const sub = (fix.progress_pct != null ? (fix.progress_pct + '% · ') : '') + (fix.note || '只写泽众');
-    _essenceCache.kill = { source: 'fixture', label, sub, raw: fix };
-    setEssenceCard('kill-issue', label, sub);
-    return _essenceCache.kill;
+    if (!st || !st.ok) {
+      // 降级：只用 sync_status
+      try {
+        const j = await api('/api/erp/gjp/sync_status');
+        const sum = (j && j.summary) || {};
+        st = {
+          ok: true,
+          find_data: {
+            cover_pct: sum.cover_pct,
+            last_sync: sum.latest_sync,
+            sync_running: false,
+            progress_pct: 0,
+            show_gaps_link: sum.cover_pct != null && Number(sum.cover_pct) < 100,
+            gaps: [],
+          },
+          find_dir: { top_title: '点开勾选问题', adopted_count: 0, total: 0, step3_unlocked: false },
+          kill: { unlocked: false, lock_hint: '请先在「找方向」里点采纳，再来消灭问题' },
+          writes_source_erp: false,
+        };
+      } catch (_) {
+        st = {
+          ok: true,
+          find_data: { cover_pct: null, last_sync: null, sync_running: false, show_gaps_link: false },
+          find_dir: { top_title: '暂无问题', adopted_count: 0, total: 0, step3_unlocked: false },
+          kill: { unlocked: false },
+          writes_source_erp: false,
+        };
+      }
+    }
+    _essenceCache.status = st;
+    _essenceCache.gaps = (st.find_data && st.find_data.gaps) || [];
+    _essenceCache.step3Unlocked = !!(st.find_dir && st.find_dir.step3_unlocked) || !!(st.kill && st.kill.unlocked);
+
+    const fd = st.find_data || {};
+    const cover = fd.cover_pct != null ? ('覆盖率 ' + fd.cover_pct + '%') : '找数据';
+    let sub = '';
+    if (fd.sync_running || _essenceCache.syncRunning) {
+      sub = '正在从管家婆复制到泽众… ' + (fd.progress_pct || '') + (fd.progress_pct != null ? '%' : '');
+    } else if (fd.last_error) {
+      sub = '同步失败：' + String(fd.last_error).slice(0, 36);
+    } else if (fd.last_sync) {
+      sub = '上次同步：' + String(fd.last_sync).replace('T', ' ').slice(0, 16);
+    } else {
+      sub = '可手点立即同步 · 旁路只读';
+    }
+    setEssenceCard('find-data', cover, sub);
+    renderFindDataActions(fd);
+
+    const dir = st.find_dir || {};
+    const adopted = Number(dir.adopted_count || 0);
+    const total = Number(dir.total || 0);
+    const dirVal = adopted > 0
+      ? ('已采纳 ' + adopted + (total ? (' / 共 ' + total) : ''))
+      : String(dir.top_title || '今天最严重一项').slice(0, 56);
+    const dirSub = adopted > 0
+      ? '待你勾选 · 可进消灭问题'
+      : '待你勾选 · 不可跳过';
+    setEssenceCard('find-dir', dirVal, dirSub);
+
+    const kill = st.kill || {};
+    const unlocked = !!_essenceCache.step3Unlocked;
+    setKillCardLocked(!unlocked);
+    if (!unlocked) {
+      setEssenceCard('kill-issue', '先勾选问题', kill.lock_hint || '请先在「找方向」里点采纳，再来消灭问题');
+    } else if (kill.plan) {
+      const p = kill.plan;
+      setEssenceCard(
+        'kill-issue',
+        String(p.status_label || p.status || '待批准').slice(0, 40),
+        (p.progress_pct != null ? (p.progress_pct + '% · ') : '') + '只写泽众 · 不写原 ERP'
+      );
+    } else {
+      setEssenceCard('kill-issue', '方案待批准', '点开只读方案 · 人批准后才执行');
+    }
+    return st;
   }
 
   async function refreshEssenceLoop() {
-    await Promise.all([
-      loadEssenceFindData().catch(() => null),
-      loadEssenceFindDir().catch(() => null),
-      loadEssenceKill().catch(() => null),
-    ]);
+    await loadEssenceStatus().catch(() => null);
     wireEssenceLoopClicks();
   }
 
-  function openEssenceIssueChoice() {
-    const payload = _essenceCache.topIssue || essenceFixtureTopIssue();
-    const issue = payload.top_issue || {};
+  function openEssenceGapsPanel() {
+    const gaps = _essenceCache.gaps || [];
+    const existing = document.getElementById('essenceGapsMask');
+    if (existing) existing.remove();
+    const mask = document.createElement('div');
+    mask.id = 'essenceGapsMask';
+    mask.className = 'essence-mask';
+    let rows = gaps.length
+      ? gaps.map((g) =>
+        '<div class="essence-issue-row"><div><div class="t">' + escEssence(g.label || g.kind) +
+        '</div><div class="s">缺明细 ' + escEssence(g.empty) + ' / 共 ' + escEssence(g.total) +
+        ' · 覆盖 ' + escEssence(g.cover_pct) + '%</div></div></div>'
+      ).join('')
+      : '<p style="color:#64748b;font-size:0.85rem">暂无缺口明细，可打开「单据同步穿透」查看。</p>';
+    mask.innerHTML =
+      '<div class="essence-dialog" role="dialog" aria-modal="true">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' +
+      '<h3>覆盖还没到 100%，缺了啥</h3>' +
+      '<button type="button" class="essence-mini-btn ghost" id="essenceGapsClose">×</button></div>' +
+      '<p style="margin:8px 0 4px;font-size:0.78rem;color:#64748b">只读清单 · 旁路复制进泽众 · <strong style="color:#b45309">不写原 ERP</strong></p>' +
+      rows +
+      '<button type="button" class="btn-ghost" id="essenceGapsMore" style="width:100%;margin-top:12px">打开同步穿透</button>' +
+      '</div>';
+    document.body.appendChild(mask);
+    const close = () => mask.remove();
+    mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+    const c = mask.querySelector('#essenceGapsClose');
+    if (c) c.onclick = close;
+    const more = mask.querySelector('#essenceGapsMore');
+    if (more) more.onclick = () => { close(); if (typeof showGjpSyncStatus === 'function') showGjpSyncStatus(); };
+  }
+
+  async function openEssenceIssueChoice() {
     const existing = document.getElementById('essenceChoiceMask');
     if (existing) existing.remove();
     const mask = document.createElement('div');
     mask.id = 'essenceChoiceMask';
-    mask.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px';
-    const title = issue.title || payload.boss_reminder || '今天最严重一项';
-    mask.innerHTML = `
-      <div role="dialog" aria-modal="true" style="width:min(440px,100%);background:#fff;border-radius:16px 16px 12px 12px;padding:16px 16px 18px;box-shadow:0 20px 40px rgba(0,0,0,.2)">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-          <h3 style="margin:0;font-size:1.05rem">找方向 · 选怎么处理</h3>
-          <button type="button" id="essenceChoiceClose" style="border:0;background:#f1f5f9;width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:1.1rem">×</button>
-        </div>
-        <p style="margin:10px 0 4px;font-size:0.92rem;font-weight:600;color:#0f172a">${String(title).replace(/</g, '&lt;')}</p>
-        <p style="margin:0 0 12px;font-size:0.78rem;color:#64748b;line-height:1.45">自动处理或优先第几项。选择只记泽众侧，<strong style="color:#b45309">不写原 ERP</strong>。</p>
-        <div style="display:flex;flex-direction:column;gap:8px">
-          <button type="button" class="btn-red" id="essenceChoiceAuto" style="width:100%">自动处理最严重项</button>
-          <button type="button" class="btn-ghost" id="essenceChoiceP2" style="width:100%">优先第 2 项</button>
-          <button type="button" class="btn-ghost" id="essenceChoiceP3" style="width:100%">优先第 3 项</button>
-        </div>
-      </div>`;
+    mask.className = 'essence-mask';
+    mask.innerHTML =
+      '<div class="essence-dialog" role="dialog" aria-modal="true">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' +
+      '<h3>找方向 · 逐条勾选</h3>' +
+      '<button type="button" class="essence-mini-btn ghost" id="essenceChoiceClose">×</button></div>' +
+      '<p id="essenceChoiceHint" style="margin:8px 0;font-size:0.78rem;color:#64748b">加载问题清单…</p>' +
+      '<div id="essenceIssueList"></div>' +
+      '<p id="essenceAdoptCount" style="margin:10px 0 0;font-size:0.8rem;font-weight:600"></p>' +
+      '<button type="button" class="btn-red" id="essenceGoKill" style="width:100%;margin-top:10px" disabled>进入消灭问题</button>' +
+      '<p class="essence-redline">选择只记泽众侧 · <strong>不写原 ERP</strong></p></div>';
     document.body.appendChild(mask);
     const close = () => mask.remove();
     mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
-    const btnClose = mask.querySelector('#essenceChoiceClose');
-    if (btnClose) btnClose.onclick = close;
-    async function choose(mode, priority) {
-      const body = { mode: mode, priority: priority };
-      try {
-        const res = await fetch('/api/v1/ai/issue-choice', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify(body),
-        });
-        if (res.ok) {
-          const j = await res.json().catch(() => ({}));
-          toast((j.data && j.data.note) || '已记录选择（泽众侧）');
-          close();
-          return;
-        }
-      } catch (_) { /* fall through */ }
-      toast((mode === 'auto' ? '已记：自动处理最严重项' : ('已记：优先第 ' + priority + ' 项')) + '（演示占位 · 不写原 ERP）');
-      close();
+    mask.querySelector('#essenceChoiceClose').onclick = close;
+
+    async function reloadList() {
+      let j = null;
+      try { j = await api('/api/erp/essence/issues'); } catch (_) { j = null; }
+      const list = mask.querySelector('#essenceIssueList');
+      const hint = mask.querySelector('#essenceChoiceHint');
+      const cnt = mask.querySelector('#essenceAdoptCount');
+      const go = mask.querySelector('#essenceGoKill');
+      if (!j || !j.ok) {
+        hint.textContent = '问题清单暂不可用';
+        list.innerHTML = '';
+        return;
+      }
+      _essenceCache.issues = j;
+      _essenceCache.step3Unlocked = !!j.step3_unlocked;
+      setKillCardLocked(!_essenceCache.step3Unlocked);
+      if (j.data_incomplete_hint) {
+        hint.textContent = '数据未齐，结论仅供参考 · 仍可勾选';
+        hint.style.color = '#b45309';
+      } else {
+        hint.textContent = '每条点「采纳」或「忽略」；至少采纳 1 条才能消灭问题';
+        hint.style.color = '#64748b';
+      }
+      const items = j.items || [];
+      list.innerHTML = items.map((it) => {
+        const d = it.disposition;
+        const cls = d === 'adopt' ? ' is-adopted' : (d === 'ignore' ? ' is-ignored' : '');
+        return '<div class="essence-issue-row' + cls + '" data-issue-id="' + escEssence(it.issue_id) + '">' +
+          '<div><div class="t">' + escEssence(it.title) + '</div>' +
+          '<div class="s">紧急度 ' + escEssence(it.urgency) + ' · ' + escEssence(it.summary || it.boss_hint || '') + '</div></div>' +
+          '<div class="ops">' +
+          '<button type="button" class="adopt" data-act="adopt"' + (d === 'adopt' ? ' disabled' : '') + '>' + (d === 'adopt' ? '已采纳' : '采纳') + '</button>' +
+          '<button type="button" class="ignore" data-act="ignore"' + (d === 'ignore' ? ' disabled' : '') + '>' + (d === 'ignore' ? '已忽略' : '忽略') + '</button>' +
+          '</div></div>';
+      }).join('') || '<p style="color:#64748b;font-size:0.85rem">暂无问题点</p>';
+      cnt.textContent = '已采纳 ' + (j.adopted_count || 0) + ' · 忽略 ' + (j.ignored_count || 0) + ' · 未决 ' + (j.pending_count || 0);
+      go.disabled = !(j.step3_unlocked);
+      go.textContent = j.step3_unlocked ? '进入消灭问题' : '请先至少采纳一条';
+
+      // 同步卡面
+      const adopted = Number(j.adopted_count || 0);
+      const total = Number(j.count || 0);
+      setEssenceCard(
+        'find-dir',
+        adopted > 0 ? ('已采纳 ' + adopted + ' / 共 ' + total) : String((items[0] && items[0].title) || '暂无问题').slice(0, 56),
+        adopted > 0 ? '待你勾选 · 可进消灭问题' : '待你勾选 · 不可跳过'
+      );
+      if (j.step3_unlocked) {
+        setEssenceCard('kill-issue', '方案待批准', '点开只读方案 · 人批准后才执行');
+      } else {
+        setEssenceCard('kill-issue', '先勾选问题', '请先在「找方向」里点采纳，再来消灭问题');
+      }
     }
-    const a = mask.querySelector('#essenceChoiceAuto');
-    const p2 = mask.querySelector('#essenceChoiceP2');
-    const p3 = mask.querySelector('#essenceChoiceP3');
-    if (a) a.onclick = () => choose('auto', 1);
-    if (p2) p2.onclick = () => choose('priority_n', 2);
-    if (p3) p3.onclick = () => choose('priority_n', 3);
+
+    const list = mask.querySelector('#essenceIssueList');
+    list.onclick = async (e) => {
+      const btn = e.target.closest('button[data-act]');
+      if (!btn) return;
+      const row = btn.closest('[data-issue-id]');
+      if (!row) return;
+      const issueId = row.getAttribute('data-issue-id');
+      const action = btn.getAttribute('data-act');
+      btn.disabled = true;
+      try {
+        const r = await api('/api/erp/essence/disposition', {
+          method: 'POST',
+          body: JSON.stringify({ issue_id: issueId, action: action }),
+        });
+        if (!r || !r.ok) throw new Error((r && r.error) || '操作失败');
+        toast(action === 'adopt' ? '已采纳（泽众侧）' : '已忽略（本轮不进消灭问题）', 'ok');
+        await reloadList();
+      } catch (err) {
+        toast(err.message || '操作失败', 'err');
+        btn.disabled = false;
+      }
+    };
+    mask.querySelector('#essenceGoKill').onclick = () => {
+      if (!_essenceCache.step3Unlocked) {
+        toast('请先至少采纳一条问题', 'err');
+        return;
+      }
+      close();
+      openEssenceKillPanel();
+    };
+    await reloadList();
   }
 
-  function openEssenceKillPanel() {
-    const kill = _essenceCache.kill || { label: '改造进度', sub: '只写泽众', raw: essenceFixtureKill() };
-    const raw = kill.raw || {};
+  async function renderEssenceOplog(container) {
+    if (!container) return;
+    let j = null;
+    try { j = await api('/api/erp/essence/oplog?limit=30'); } catch (_) { j = null; }
+    const items = (j && j.items) || [];
+    container.innerHTML = '<div class="essence-log"><h4>操作记录</h4>' +
+      (items.length
+        ? items.map((r) =>
+          '<div class="essence-log-item"><b>' + escEssence(r.at) + '</b> · 第' + escEssence(r.step) + '步 · ' +
+          escEssence(r.action) + ' · ' + escEssence(r.result) +
+          ' <span style="color:#94a3b8">· 不写原 ERP</span></div>'
+        ).join('')
+        : '<div class="essence-log-item">暂无操作记录</div>') +
+      '</div>';
+  }
+
+  async function openEssenceKillPanel() {
+    if (!_essenceCache.step3Unlocked) {
+      toast('请先在「找方向」里点采纳，再来消灭问题', 'err');
+      return;
+    }
     const existing = document.getElementById('essenceKillMask');
     if (existing) existing.remove();
     const mask = document.createElement('div');
     mask.id = 'essenceKillMask';
-    mask.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px';
-    mask.innerHTML = `
-      <div role="dialog" aria-modal="true" style="width:min(440px,100%);background:#fff;border-radius:16px 16px 12px 12px;padding:16px 16px 18px;box-shadow:0 20px 40px rgba(0,0,0,.2)">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-          <h3 style="margin:0;font-size:1.05rem">消灭问题 · 改造进度</h3>
-          <button type="button" id="essenceKillClose" style="border:0;background:#f1f5f9;width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:1.1rem">×</button>
-        </div>
-        <p style="margin:12px 0 6px;font-size:0.95rem;font-weight:600">${String(kill.label || '').replace(/</g, '&lt;')}</p>
-        <p style="margin:0 0 10px;font-size:0.8rem;color:#64748b;line-height:1.45">${String(kill.sub || raw.note || '').replace(/</g, '&lt;')}</p>
-        <p style="margin:0;font-size:0.78rem;color:#b45309;line-height:1.45">红线：改造任务/通知/清单只落泽众；禁止写原 ERP 账。</p>
-        <button type="button" class="btn-ghost" id="essenceKillOk" style="width:100%;margin-top:14px">知道了</button>
-      </div>`;
+    mask.className = 'essence-mask';
+    mask.innerHTML =
+      '<div class="essence-dialog" role="dialog" aria-modal="true">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' +
+      '<h3>消灭问题 · 人审闸门</h3>' +
+      '<button type="button" class="essence-mini-btn ghost" id="essenceKillClose">×</button></div>' +
+      '<div id="essenceKillBody"><p style="color:#64748b;font-size:0.85rem">加载方案…</p></div>' +
+      '<div id="essenceKillLog"></div></div>';
     document.body.appendChild(mask);
     const close = () => mask.remove();
     mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
-    const c = mask.querySelector('#essenceKillClose');
-    const ok = mask.querySelector('#essenceKillOk');
-    if (c) c.onclick = close;
-    if (ok) ok.onclick = close;
+    mask.querySelector('#essenceKillClose').onclick = close;
+    const body = mask.querySelector('#essenceKillBody');
+
+    async function paint() {
+      let j = null;
+      try { j = await api('/api/erp/essence/plan'); } catch (_) { j = null; }
+      if (!j || !j.ok) {
+        body.innerHTML = '<p style="color:#b91c1c">' + escEssence((j && j.error) || '无法加载方案') + '</p>' +
+          '<button type="button" class="btn-ghost" id="essenceKillBack" style="width:100%;margin-top:12px">回找方向</button>';
+        const back = body.querySelector('#essenceKillBack');
+        if (back) back.onclick = () => { close(); openEssenceIssueChoice(); };
+        return;
+      }
+      const plan = j.plan || {};
+      _essenceCache.plan = plan;
+      const steps = plan.steps || [];
+      const readonly = plan.status === 'draft' || j.readonly_before_approve;
+      const pct = Number(plan.progress_pct || 0);
+      let html = '<p style="margin:10px 0 4px;font-size:0.9rem;font-weight:700">' +
+        escEssence(plan.status_label || plan.status) + '</p>';
+      html += '<div class="essence-bar" aria-hidden="true"><i style="width:' + Math.max(0, Math.min(100, pct)) + '%"></i></div>';
+      html += '<p style="margin:0 0 8px;font-size:0.75rem;color:#64748b">进度 ' + pct + '% · 已纳入 ' +
+        escEssence((plan.issue_ids || []).length) + ' 条已采纳问题</p>';
+      if (readonly) {
+        html += '<p style="margin:0 0 8px;font-size:0.8rem;color:#334155">批准前只读方案如下，点「批准执行」后才动手。</p>';
+      }
+      html += steps.map((s) =>
+        '<div class="essence-plan-step"><div class="n">' + escEssence(s.seq) + '</div><div>' +
+        '<div>' + escEssence(s.title) + '</div>' +
+        '<div class="meta">负责人：' + escEssence(s.owner) + ' · 完成：' + escEssence(s.done_when) +
+        (s.status ? (' · ' + escEssence(s.status)) : '') + '</div></div></div>'
+      ).join('');
+      html += '<p class="essence-redline">红线：只写泽众任务/通知/清单 · <strong>不写原 ERP</strong></p>';
+      if (plan.status === 'draft') {
+        html += '<div style="display:flex;gap:8px;margin-top:14px">' +
+          '<button type="button" class="btn-red" id="essenceApprove" style="flex:1">批准执行</button>' +
+          '<button type="button" class="btn-ghost" id="essenceReject" style="flex:1">驳回</button></div>';
+      } else if (plan.status === 'cancelled') {
+        html += '<p style="margin-top:12px;color:#b45309;font-size:0.85rem">已驳回。可回找方向改勾选。</p>' +
+          '<button type="button" class="btn-ghost" id="essenceKillBack2" style="width:100%;margin-top:10px">回找方向</button>';
+      } else {
+        html += '<button type="button" class="btn-ghost" id="essenceKillOk" style="width:100%;margin-top:14px">知道了</button>';
+      }
+      body.innerHTML = html;
+
+      const ap = body.querySelector('#essenceApprove');
+      const rj = body.querySelector('#essenceReject');
+      const ok = body.querySelector('#essenceKillOk');
+      const back2 = body.querySelector('#essenceKillBack2');
+      if (ap) ap.onclick = async () => {
+        ap.disabled = true; ap.textContent = '执行中…';
+        try {
+          const r = await api('/api/erp/essence/approve', { method: 'POST', body: '{}' });
+          if (!r || !r.ok) throw new Error((r && r.error) || '批准失败');
+          toast('已批准并在泽众侧执行', 'ok');
+          await paint();
+          await refreshEssenceLoop();
+        } catch (err) {
+          toast(err.message || '批准失败', 'err');
+          ap.disabled = false; ap.textContent = '批准执行';
+        }
+      };
+      if (rj) rj.onclick = async () => {
+        rj.disabled = true;
+        try {
+          const r = await api('/api/erp/essence/reject', { method: 'POST', body: '{}' });
+          if (!r || !r.ok) throw new Error((r && r.error) || '驳回失败');
+          toast('已驳回，未执行改造', 'ok');
+          await paint();
+          await refreshEssenceLoop();
+        } catch (err) {
+          toast(err.message || '驳回失败', 'err');
+          rj.disabled = false;
+        }
+      };
+      if (ok) ok.onclick = close;
+      if (back2) back2.onclick = () => { close(); openEssenceIssueChoice(); };
+      await renderEssenceOplog(mask.querySelector('#essenceKillLog'));
+    }
+    await paint();
+  }
+
+  async function runEssenceSyncNow(ev) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    if (_essenceCache.syncRunning) return;
+    if (!isBossOwner()) {
+      toast('仅老板可同步管家婆数据', 'err');
+      return;
+    }
+    _essenceCache.syncRunning = true;
+    renderFindDataActions({ sync_running: true, progress_pct: 15, show_gaps_link: false });
+    setEssenceCard('find-data', '同步中…', '正在从管家婆复制到泽众…');
+    try {
+      // 与桌面「同步管家婆数据」同一管道
+      await runAbsorbGjp();
+    } finally {
+      _essenceCache.syncRunning = false;
+      await refreshEssenceLoop();
+    }
   }
 
   function wireEssenceLoopClicks() {
-    if (_essenceCache.wired) return;
-    _essenceCache.wired = true;
-    document.querySelectorAll('.essence-card[data-essence]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const step = btn.getAttribute('data-essence');
+    if (_essenceCache.wired) {
+      // 仍需绑定卡内按钮（DOM 可能被刷新）
+    } else {
+      _essenceCache.wired = true;
+    }
+    document.querySelectorAll('.essence-card[data-essence]').forEach((card) => {
+      if (card.dataset.essenceBound === '1') return;
+      card.dataset.essenceBound = '1';
+      const activate = (e) => {
+        if (e.target.closest('[data-essence-act]')) return;
+        const step = card.getAttribute('data-essence');
         if (step === 'find-data') {
           if (typeof showGjpSyncStatus === 'function') showGjpSyncStatus();
           else toast('同步健康入口暂不可用', 'err');
@@ -7723,8 +7935,29 @@
           return;
         }
         if (step === 'kill-issue') {
+          if (card.classList.contains('is-locked') || !_essenceCache.step3Unlocked) {
+            toast('请先在「找方向」里点采纳，再来消灭问题', 'err');
+            return;
+          }
           openEssenceKillPanel();
         }
+      };
+      card.addEventListener('click', activate);
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(e); }
+      });
+    });
+    document.querySelectorAll('[data-essence-actions="find-data"]').forEach((slot) => {
+      if (slot.dataset.essenceActBound === '1') return;
+      slot.dataset.essenceActBound = '1';
+      slot.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-essence-act]');
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const act = btn.getAttribute('data-essence-act');
+        if (act === 'sync-now') runEssenceSyncNow(e);
+        else if (act === 'show-gaps') openEssenceGapsPanel();
       });
     });
   }

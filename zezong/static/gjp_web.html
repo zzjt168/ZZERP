@@ -53,7 +53,7 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="/static/gjp_web.css?v=20261121zz113sync"/>
+<link rel="stylesheet" href="/static/gjp_web.css?v=20261122zz122gate"/>
 <link rel="manifest" href="/static/manifest.webmanifest"/>
 <link rel="apple-touch-icon" href="/static/icon-192.png"/>
 <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png"/>
@@ -198,24 +198,25 @@
               <span class="ms-apps-hint">找数据 → 找方向 → 消灭问题</span>
             </div>
             <div class="essence-grid">
-              <button type="button" class="essence-card" data-essence="find-data">
+              <div class="essence-card" data-essence="find-data" role="button" tabindex="0">
                 <span class="essence-step">1</span>
                 <span class="essence-title">找数据</span>
                 <span class="essence-val" data-essence-val="find-data">加载中…</span>
                 <span class="essence-sub" data-essence-sub="find-data">同步水位 / 覆盖摘要</span>
-              </button>
-              <button type="button" class="essence-card" data-essence="find-dir">
+                <span class="essence-actions" data-essence-actions="find-data"></span>
+              </div>
+              <div class="essence-card" data-essence="find-dir" role="button" tabindex="0">
                 <span class="essence-step">2</span>
                 <span class="essence-title">找方向</span>
                 <span class="essence-val" data-essence-val="find-dir">加载中…</span>
-                <span class="essence-sub" data-essence-sub="find-dir">今天最严重一项</span>
-              </button>
-              <button type="button" class="essence-card" data-essence="kill-issue">
+                <span class="essence-sub" data-essence-sub="find-dir">待你勾选 · 不可跳过</span>
+              </div>
+              <div class="essence-card" data-essence="kill-issue" role="button" tabindex="0">
                 <span class="essence-step">3</span>
                 <span class="essence-title">消灭问题</span>
                 <span class="essence-val" data-essence-val="kill-issue">加载中…</span>
-                <span class="essence-sub" data-essence-sub="kill-issue">泽众侧改造进度</span>
-              </button>
+                <span class="essence-sub" data-essence-sub="kill-issue">人批准后才执行</span>
+              </div>
             </div>
             <p class="essence-foot">旁路只读 · AI 只改泽众侧 · <strong>不写原 ERP</strong></p>
           </div>
@@ -283,24 +284,25 @@
             </div>
           </div>
           <div class="essence-grid essence-grid--desk">
-            <button type="button" class="essence-card" data-essence="find-data">
+            <div class="essence-card" data-essence="find-data" role="button" tabindex="0">
               <span class="essence-step">1</span>
               <span class="essence-title">找数据</span>
               <span class="essence-val" data-essence-val="find-data">加载中…</span>
               <span class="essence-sub" data-essence-sub="find-data">同步水位 / 覆盖摘要</span>
-            </button>
-            <button type="button" class="essence-card" data-essence="find-dir">
+              <span class="essence-actions" data-essence-actions="find-data"></span>
+            </div>
+            <div class="essence-card" data-essence="find-dir" role="button" tabindex="0">
               <span class="essence-step">2</span>
               <span class="essence-title">找方向</span>
               <span class="essence-val" data-essence-val="find-dir">加载中…</span>
-              <span class="essence-sub" data-essence-sub="find-dir">今天最严重一项</span>
-            </button>
-            <button type="button" class="essence-card" data-essence="kill-issue">
+              <span class="essence-sub" data-essence-sub="find-dir">待你勾选 · 不可跳过</span>
+            </div>
+            <div class="essence-card" data-essence="kill-issue" role="button" tabindex="0">
               <span class="essence-step">3</span>
               <span class="essence-title">消灭问题</span>
               <span class="essence-val" data-essence-val="kill-issue">加载中…</span>
-              <span class="essence-sub" data-essence-sub="kill-issue">泽众侧改造进度</span>
-            </button>
+              <span class="essence-sub" data-essence-sub="kill-issue">人批准后才执行</span>
+            </div>
           </div>
           <p class="essence-foot">旁路只读 · AI 只改泽众侧 · <strong>不写原 ERP</strong></p>
         </div>
@@ -1792,6 +1794,6 @@
   </div>
 </div>
 
-<script src="/static/gjp_web.js?v=20261121zz113sync"></script>
+<script src="/static/gjp_web.js?v=20261122zz122gate"></script>
 </body>
 </html>

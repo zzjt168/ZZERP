@@ -936,7 +936,78 @@ def handle_erp_get(
             "sync_alert": sync_alert,
             "recent": [dict(r) for r in recent],
             "user": user,
+            "writes_source_erp": False,
         }
+
+    # ── AI 优化闭环 · 人审闸门（会话鉴权 · 只写泽众）────────────────
+    if path == "/api/erp/essence/status":
+        from .essence_loop import get_loop_status, sync_state_snapshot
+
+        # 复用 sync_status 摘要，避免两套覆盖率
+        cover_pct = None
+        latest_sync = None
+        gaps: list[dict[str, Any]] = []
+        try:
+            sync_j = handle_erp_get("/api/erp/gjp/sync_status", query, cfg, user)
+            if isinstance(sync_j, dict) and sync_j.get("ok"):
+                sum_ = sync_j.get("summary") or {}
+                cover_pct = sum_.get("cover_pct")
+                latest_sync = sum_.get("latest_sync")
+                for row in sync_j.get("coverage") or []:
+                    empty = int(row.get("empty") or 0)
+                    if empty > 0:
+                        gaps.append(
+                            {
+                                "kind": row.get("kind"),
+                                "label": row.get("label") or row.get("kind"),
+                                "empty": empty,
+                                "total": row.get("total"),
+                                "cover_pct": row.get("cover_pct"),
+                                "last_sync": row.get("last_sync"),
+                            }
+                        )
+        except Exception:  # noqa: BLE001
+            pass
+        out = get_loop_status(
+            cfg=cfg,
+            sync_summary={
+                "cover_pct": cover_pct,
+                "latest_sync": latest_sync,
+                "gaps": gaps,
+            },
+            actor=user,
+        )
+        out["sync_state"] = sync_state_snapshot()
+        out["user"] = user
+        return out
+
+    if path == "/api/erp/essence/issues":
+        from .essence_loop import list_issues_with_disposition
+
+        out = list_issues_with_disposition(cfg=cfg, actor=user)
+        out["user"] = user
+        return out
+
+    if path == "/api/erp/essence/plan":
+        from .essence_loop import get_or_build_plan
+
+        try:
+            out = get_or_build_plan(cfg=cfg, actor=user)
+        except ValueError as e:
+            return {"ok": False, "error": str(e), "writes_source_erp": False, "user": user}
+        out["user"] = user
+        return out
+
+    if path == "/api/erp/essence/oplog":
+        from .essence_loop import get_oplog
+
+        try:
+            limit = int(_q1(query, "limit", "80") or 80)
+        except ValueError:
+            limit = 80
+        out = get_oplog(limit=limit)
+        out["user"] = user
+        return out
 
     if path == "/api/erp/product-categories":
         rows = _goods(cfg).list_categories()
@@ -1840,6 +1911,60 @@ def handle_erp_post(
         data["user"] = user
         return data
 
+    if path == "/api/erp/essence/disposition":
+        """找方向：采纳 / 忽略（未采纳则第 3 步锁定）。"""
+        from .essence_loop import set_disposition
+
+        body = body if isinstance(body, dict) else {}
+        try:
+            out = set_disposition(
+                issue_id=str(body.get("issue_id") or ""),
+                action=str(body.get("action") or body.get("disposition") or ""),
+                actor=user,
+                cfg=cfg,
+            )
+        except ValueError as e:
+            return {"ok": False, "error": str(e), "writes_source_erp": False, "user": user}
+        out["user"] = user
+        return out
+
+    if path == "/api/erp/essence/approve":
+        """消灭问题：人批准后才执行（只写泽众）。"""
+        from .essence_loop import approve_plan
+
+        try:
+            out = approve_plan(actor=user, cfg=cfg)
+        except ValueError as e:
+            return {"ok": False, "error": str(e), "writes_source_erp": False, "user": user}
+        out["user"] = user
+        return out
+
+    if path == "/api/erp/essence/reject":
+        """消灭问题：驳回方案，不执行。"""
+        from .essence_loop import reject_plan
+
+        try:
+            out = reject_plan(actor=user, cfg=cfg)
+        except ValueError as e:
+            return {"ok": False, "error": str(e), "writes_source_erp": False, "user": user}
+        out["user"] = user
+        return out
+
+    if path == "/api/erp/essence/sync-mark":
+        """卡上同步进度标记（与 absorb 共用；不写原 ERP）。"""
+        from .essence_loop import set_sync_running
+
+        body = body if isinstance(body, dict) else {}
+        running = bool(body.get("running"))
+        out = set_sync_running(
+            running,
+            progress_pct=body.get("progress_pct"),
+            error=str(body.get("error") or "") or None,
+            ok_summary=str(body.get("summary") or "") or None,
+            actor=user,
+        )
+        return {"ok": True, "sync": out, "writes_source_erp": False, "user": user}
+
     if path == "/api/erp/absorb":
         """一键吸收：导出 + 落盘包 + 全量单据状态覆盖 + 空明细补齐 + 订单状态重算。仅老板。"""
         from .erp_rbac import require_boss_absorb
@@ -1847,27 +1972,47 @@ def handle_erp_post(
         denied = require_boss_absorb(user)
         if denied:
             return denied
+        from .essence_loop import set_sync_running
         from .gjp_one_click import one_click_absorb
 
         body = body if isinstance(body, dict) else {}
         # 顶栏默认 full_cover；定时增量可传 full_cover:false
         full_cover = body.get("full_cover", True) is not False
-        result = one_click_absorb(
-            cfg,
-            do_export=body.get("export", True) is not False,
-            do_pull=body.get("pull", True) is not False,
-            do_live=body.get("live", True) is not False,
-            do_pending=body.get("pending", True) is not False,
-            do_refresh_states=body.get("refresh_states", True) is not False,
-            full_cover=full_cover,
-            pagesize=int(body.get("pagesize") or (100 if full_cover else 40)),
-            detail_limit=int(body.get("detail_limit") or (80 if full_cover else 15)),
-            pending_limit=int(body.get("limit") or (800 if full_cover else 120)),
-            workers=int(body.get("workers") or 6),
-            date_from=str(body.get("date_from") or "") or None,
-            date_to=str(body.get("date_to") or "") or None,
-        )
-        return {**result, "user": user, "snap": result.get("export")}
+        set_sync_running(True, progress_pct=12, actor=user)
+        try:
+            result = one_click_absorb(
+                cfg,
+                do_export=body.get("export", True) is not False,
+                do_pull=body.get("pull", True) is not False,
+                do_live=body.get("live", True) is not False,
+                do_pending=body.get("pending", True) is not False,
+                do_refresh_states=body.get("refresh_states", True) is not False,
+                full_cover=full_cover,
+                pagesize=int(body.get("pagesize") or (100 if full_cover else 40)),
+                detail_limit=int(body.get("detail_limit") or (80 if full_cover else 15)),
+                pending_limit=int(body.get("limit") or (800 if full_cover else 120)),
+                workers=int(body.get("workers") or 6),
+                date_from=str(body.get("date_from") or "") or None,
+                date_to=str(body.get("date_to") or "") or None,
+            )
+            ok = bool(result.get("ok", True))
+            summary = str(result.get("summary") or result.get("error") or ("搞定" if ok else "失败"))
+            set_sync_running(
+                False,
+                progress_pct=100 if ok else 0,
+                error=None if ok else summary,
+                ok_summary=summary if ok else None,
+                actor=user,
+            )
+            return {
+                **result,
+                "user": user,
+                "snap": result.get("export"),
+                "writes_source_erp": False,
+            }
+        except Exception as exc:  # noqa: BLE001
+            set_sync_running(False, progress_pct=0, error=str(exc), actor=user)
+            raise
 
     if path == "/api/erp/gjp/live_sync":
         denied = require_perm(user, "erp.gjp.sync")
