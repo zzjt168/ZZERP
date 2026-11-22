@@ -10,7 +10,9 @@ from zzgate.api.middleware import get_request_id
 from zzgate.api.responses import ok_response
 from zzgate.services.readonly_data import get_store
 from zzgate.services.remediation_plan import (
+    approve_remediation_plan,
     build_remediation_plan,
+    reject_remediation_plan,
     run_remediation_guard,
 )
 
@@ -35,9 +37,13 @@ class RemediationPlanBody(BaseModel):
         le=1000,
     )
     execute: bool = Field(
-        default=True,
-        description="是否立即落泽众侧任务/通知（仍不写原 ERP）",
+        default=False,
+        description="默认只生成只读草案；首页须人批准后再执行",
     )
+
+
+class RemediationDecisionBody(BaseModel):
+    note: str | None = Field(default=None, max_length=240)
 
 
 @router.post("/remediation-plan")
@@ -72,4 +78,50 @@ def ai_remediation_guard(
     """改造只写泽众、禁写原 ERP 自检（消灭问题 #10）。"""
     tid = (tenant_id or "").strip() or str(auth.tenant_id)
     payload = run_remediation_guard(tenant_id=tid)
+    return ok_response(request_id=get_request_id(request), data=payload)
+
+
+@router.post("/remediation/{plan_id}/approve")
+def ai_remediation_approve(
+    plan_id: str,
+    request: Request,
+    auth: HmacAuth,
+    body: RemediationDecisionBody | None = None,
+) -> dict:
+    """人批准执行：校验已采纳后落泽众任务。"""
+    _ = body  # 预留备注
+    try:
+        payload = approve_remediation_plan(
+            plan_id=plan_id,
+            tenant_id=str(auth.tenant_id),
+            request_id=get_request_id(request),
+            actor=str(auth.tenant_id),
+        )
+    except ValueError as exc:
+        msg = str(exc)
+        code = 404 if "not found" in msg else 400
+        raise HTTPException(status_code=code, detail=msg) from exc
+    return ok_response(request_id=get_request_id(request), data=payload)
+
+
+@router.post("/remediation/{plan_id}/reject")
+def ai_remediation_reject(
+    plan_id: str,
+    request: Request,
+    auth: HmacAuth,
+    body: RemediationDecisionBody | None = None,
+) -> dict:
+    """驳回方案：取消计划，不执行。"""
+    try:
+        payload = reject_remediation_plan(
+            plan_id=plan_id,
+            tenant_id=str(auth.tenant_id),
+            note=(body.note if body else None),
+            request_id=get_request_id(request),
+            actor=str(auth.tenant_id),
+        )
+    except ValueError as exc:
+        msg = str(exc)
+        code = 404 if "not found" in msg else 400
+        raise HTTPException(status_code=code, detail=msg) from exc
     return ok_response(request_id=get_request_id(request), data=payload)

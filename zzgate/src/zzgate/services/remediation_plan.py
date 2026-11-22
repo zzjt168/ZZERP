@@ -16,7 +16,9 @@ from typing import Any, Mapping
 from zzgate.services.ai_guardrails import get_ai_audit_store, list_ai_audit, record_ai_call
 from zzgate.services.issue_miner import (
     build_issue_list_from_store,
+    count_adopted_issues,
     get_issue_choice_store,
+    get_issue_disposition_store,
 )
 from zzgate.services.readonly_data import ReadonlyStore, get_store
 from zzgate.services.sql_guardrail import SqlGuardrailError, validate_ai_sql
@@ -28,12 +30,15 @@ __all__ = [
     "RemediationTask",
     "RemediationStore",
     "STATUS_TRANSITIONS",
+    "approve_remediation_plan",
     "build_remediation_plan",
     "execute_remediation_plan",
     "get_remediation_progress",
     "get_remediation_store",
     "list_remediation_tasks",
     "patch_remediation_status",
+    "reject_remediation_plan",
+    "require_adopted_gate",
     "reset_remediation_store",
     "run_remediation_guard",
     "set_remediation_store",
@@ -496,6 +501,18 @@ def build_remediation_plan(
     return payload
 
 
+def require_adopted_gate(*, tenant_id: str) -> None:
+    """首页人审：至少采纳 1 条问题才允许批准/执行。"""
+    n = count_adopted_issues(tenant_id=tenant_id)
+    if n < 1:
+        # 兼容旧 issue-choice：若有 choice 视作已勾选
+        latest = get_issue_choice_store().latest(str(tenant_id))
+        if latest is None:
+            raise ValueError(
+                "请先在「找方向」采纳至少一条问题，再批准执行"
+            )
+
+
 def execute_remediation_plan(
     *,
     plan_id: str,
@@ -503,15 +520,24 @@ def execute_remediation_plan(
     remediation_store: RemediationStore | None = None,
     request_id: str | None = None,
     actor: str | None = None,
+    require_human_adopt: bool = False,
 ) -> dict[str, Any]:
-    """执行计划：落泽众侧任务/审计；拒绝任何原 ERP 写入目标。"""
+    """执行计划：落泽众侧任务/审计；拒绝任何原 ERP 写入目标。
+
+    首页主路径请走 approve_remediation_plan（人批后才执行）。
+    require_human_adopt=True 时强制校验「已采纳 + 已批准」。
+    """
     tid = str(tenant_id)
+    if require_human_adopt:
+        require_adopted_gate(tenant_id=tid)
     rst = remediation_store or get_remediation_store()
     plan = rst.get_plan(plan_id)
     if plan is None:
         raise ValueError(f"plan_id not found: {plan_id!r}")
     if plan.tenant_id != tid:
         raise ValueError("plan tenant mismatch")
+    if require_human_adopt and plan.detail.get("human_approved") is not True:
+        raise ValueError("请先点「批准执行」；批准前方案只读")
 
     for step in plan.steps:
         tgt = str(step.target or "zezong").lower()
@@ -578,6 +604,103 @@ def execute_remediation_plan(
         "writes_source_erp": False,
         "readonly_erp": True,
         "note": "执行已落泽众任务/审计；审计无原库写入",
+    }
+
+
+def approve_remediation_plan(
+    *,
+    plan_id: str,
+    tenant_id: str,
+    remediation_store: RemediationStore | None = None,
+    request_id: str | None = None,
+    actor: str | None = None,
+) -> dict[str, Any]:
+    """人批准后执行；批准前禁止 execute。"""
+    tid = str(tenant_id)
+    require_adopted_gate(tenant_id=tid)
+    rst = remediation_store or get_remediation_store()
+    plan = rst.get_plan(plan_id)
+    if plan is None:
+        raise ValueError(f"plan_id not found: {plan_id!r}")
+    if plan.tenant_id != tid:
+        raise ValueError("plan tenant mismatch")
+    if plan.status in {"cancelled", "resolved"}:
+        raise ValueError(f"plan status {plan.status!r} cannot approve")
+
+    # 若该 issue 有 disposition，必须为 adopt
+    disp = get_issue_disposition_store().get(tid, plan.issue_id)
+    if disp is not None and disp.action != "adopt":
+        raise ValueError("该问题未采纳，不能批准执行")
+
+    plan.detail = {
+        **plan.detail,
+        "human_approved": True,
+        "approved_at": _utc_iso(),
+        "approved_by": actor or tid,
+        "writes_source_erp": False,
+    }
+    landed = execute_remediation_plan(
+        plan_id=plan.plan_id,
+        tenant_id=tid,
+        remediation_store=rst,
+        request_id=request_id,
+        actor=actor,
+        require_human_adopt=True,
+    )
+    return {
+        "report": "ai_remediation_approve",
+        "plan": (rst.get_plan(plan.plan_id) or plan).as_dict(),
+        "execution": landed,
+        "writes_source_erp": False,
+        "note": "已批准并在泽众侧执行；不写原 ERP",
+    }
+
+
+def reject_remediation_plan(
+    *,
+    plan_id: str,
+    tenant_id: str,
+    note: str | None = None,
+    remediation_store: RemediationStore | None = None,
+    request_id: str | None = None,
+    actor: str | None = None,
+) -> dict[str, Any]:
+    """驳回方案：取消计划，不执行。"""
+    tid = str(tenant_id)
+    rst = remediation_store or get_remediation_store()
+    plan = rst.get_plan(plan_id)
+    if plan is None:
+        raise ValueError(f"plan_id not found: {plan_id!r}")
+    if plan.tenant_id != tid:
+        raise ValueError("plan tenant mismatch")
+    if plan.status == "resolved":
+        raise ValueError("已消灭的计划不能驳回")
+
+    plan.status = "cancelled"
+    plan.detail = {
+        **plan.detail,
+        "human_rejected": True,
+        "rejected_at": _utc_iso(),
+        "rejected_by": actor or tid,
+        "reject_note": (note or "")[:240],
+        "writes_source_erp": False,
+    }
+    record_ai_call(
+        tenant_id=tid,
+        intent="remediation_reject",
+        tool_name="remediation_plan.reject_remediation_plan",
+        params={"plan_id": plan.plan_id},
+        status="ok",
+        answer_preview=(note or "驳回")[:240],
+        request_id=request_id,
+        actor=actor or tid,
+        detail={"plan_id": plan.plan_id, "writes_source_erp": False},
+    )
+    return {
+        "report": "ai_remediation_reject",
+        "plan": plan.as_dict(),
+        "writes_source_erp": False,
+        "note": "已驳回；未执行任何改造",
     }
 
 

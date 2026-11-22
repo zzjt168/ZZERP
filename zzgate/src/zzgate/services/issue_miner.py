@@ -22,24 +22,37 @@ from zzgate.services.sync_watermark import build_sync_watermark
 __all__ = [
     "CHOICE_AUTO",
     "CHOICE_PRIORITY_N",
+    "DISPOSE_ADOPT",
+    "DISPOSE_IGNORE",
     "Issue",
     "IssueChoice",
     "IssueChoiceStore",
+    "IssueDisposition",
+    "IssueDispositionStore",
     "build_issue_evidence",
     "build_issue_list",
     "build_issue_list_from_store",
+    "count_adopted_issues",
     "get_issue_by_id",
     "get_issue_choice_store",
+    "get_issue_disposition_store",
     "get_top_issue",
+    "list_issues_with_disposition",
     "record_issue_choice",
+    "record_issue_disposition",
     "reset_issue_choice_store",
+    "reset_issue_disposition_store",
     "set_issue_choice_store",
+    "set_issue_disposition_store",
 ]
 
 CHOICE_AUTO = "auto"
 CHOICE_PRIORITY_N = "priority_n"
+DISPOSE_ADOPT = "adopt"
+DISPOSE_IGNORE = "ignore"
 
 _VALID_MODES = frozenset({CHOICE_AUTO, CHOICE_PRIORITY_N})
+_VALID_DISPOSITIONS = frozenset({DISPOSE_ADOPT, DISPOSE_IGNORE})
 
 
 def _utc_iso(ts: float | None = None) -> str:
@@ -160,6 +173,211 @@ def reset_issue_choice_store() -> IssueChoiceStore:
     store = IssueChoiceStore()
     set_issue_choice_store(store)
     return store
+
+
+@dataclass
+class IssueDisposition:
+    """单条问题采纳/忽略（找方向人审 · 不可跳过）。"""
+
+    disposition_id: str
+    tenant_id: str
+    issue_id: str
+    action: str  # adopt | ignore
+    issue: dict[str, Any] | None = None
+    created_at: float = field(default_factory=time.time)
+    actor: str = ""
+    detail: dict[str, Any] = field(default_factory=dict)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "disposition_id": self.disposition_id,
+            "tenant_id": self.tenant_id,
+            "issue_id": self.issue_id,
+            "action": self.action,
+            "issue": self.issue,
+            "created_at": _utc_iso(self.created_at),
+            "actor": self.actor,
+            "writes_source_erp": False,
+            "readonly_erp": True,
+            "detail": dict(self.detail),
+            "note": "采纳/忽略只记泽众侧；未采纳不开消灭问题",
+        }
+
+
+@dataclass
+class IssueDispositionStore:
+    rows: dict[str, IssueDisposition] = field(default_factory=dict)
+    history: list[IssueDisposition] = field(default_factory=list)
+    _lock: Lock = field(default_factory=Lock, repr=False)
+
+    def _key(self, tenant_id: str, issue_id: str) -> str:
+        return f"{tenant_id}::{issue_id}"
+
+    def set(self, row: IssueDisposition) -> IssueDisposition:
+        with self._lock:
+            self.rows[self._key(row.tenant_id, row.issue_id)] = row
+            self.history.append(row)
+        return row
+
+    def get(self, tenant_id: str, issue_id: str) -> IssueDisposition | None:
+        with self._lock:
+            return self.rows.get(self._key(str(tenant_id), str(issue_id)))
+
+    def list_for_tenant(self, tenant_id: str) -> list[IssueDisposition]:
+        tid = str(tenant_id)
+        with self._lock:
+            return [r for r in self.rows.values() if r.tenant_id == tid]
+
+    def adopted_ids(self, tenant_id: str) -> set[str]:
+        return {
+            r.issue_id
+            for r in self.list_for_tenant(tenant_id)
+            if r.action == DISPOSE_ADOPT
+        }
+
+    def clear(self) -> None:
+        with self._lock:
+            self.rows.clear()
+            self.history.clear()
+
+
+_DISP_STORE: IssueDispositionStore | None = None
+_DISP_LOCK = Lock()
+
+
+def get_issue_disposition_store() -> IssueDispositionStore:
+    global _DISP_STORE
+    with _DISP_LOCK:
+        if _DISP_STORE is None:
+            _DISP_STORE = IssueDispositionStore()
+        return _DISP_STORE
+
+
+def set_issue_disposition_store(store: IssueDispositionStore | None) -> None:
+    global _DISP_STORE
+    with _DISP_LOCK:
+        _DISP_STORE = store
+
+
+def reset_issue_disposition_store() -> IssueDispositionStore:
+    store = IssueDispositionStore()
+    set_issue_disposition_store(store)
+    return store
+
+
+def list_issues_with_disposition(
+    store: ReadonlyStore | None = None,
+    *,
+    tenant_id: str,
+    limit: int = 50,
+    disposition_store: IssueDispositionStore | None = None,
+) -> dict[str, Any]:
+    payload = build_issue_list_from_store(store, tenant_id=tenant_id, limit=limit)
+    dst = disposition_store or get_issue_disposition_store()
+    adopted = 0
+    ignored = 0
+    pending = 0
+    items: list[dict[str, Any]] = []
+    for item in list(payload.get("items") or []):
+        row = dict(item)
+        d = dst.get(tenant_id, str(row.get("issue_id")))
+        action = d.action if d else None
+        row["disposition"] = action
+        row["disposition_at"] = _utc_iso(d.created_at) if d else None
+        if action == DISPOSE_ADOPT:
+            adopted += 1
+        elif action == DISPOSE_IGNORE:
+            ignored += 1
+        else:
+            pending += 1
+        items.append(row)
+    payload["items"] = items
+    payload["adopted_count"] = adopted
+    payload["ignored_count"] = ignored
+    payload["pending_count"] = pending
+    payload["step3_unlocked"] = adopted >= 1
+    payload["writes_source_erp"] = False
+    return payload
+
+
+def count_adopted_issues(
+    *,
+    tenant_id: str,
+    disposition_store: IssueDispositionStore | None = None,
+) -> int:
+    dst = disposition_store or get_issue_disposition_store()
+    return len(dst.adopted_ids(tenant_id))
+
+
+def record_issue_disposition(
+    *,
+    tenant_id: str,
+    issue_id: str,
+    action: str,
+    store: ReadonlyStore | None = None,
+    disposition_store: IssueDispositionStore | None = None,
+    request_id: str | None = None,
+    actor: str | None = None,
+) -> dict[str, Any]:
+    """记录采纳/忽略；未采纳 ≥1 则第 3 步不可开。"""
+    tid = str(tenant_id)
+    iid = str(issue_id or "").strip()
+    act = str(action or "").strip().lower()
+    if not iid:
+        raise ValueError("issue_id is required")
+    if act not in _VALID_DISPOSITIONS:
+        raise ValueError(
+            f"action must be one of {sorted(_VALID_DISPOSITIONS)}; got {action!r}"
+        )
+
+    issue = get_issue_by_id(store, tenant_id=tid, issue_id=iid)
+    if issue is None:
+        raise ValueError(f"issue_id not found: {iid!r}")
+
+    row = IssueDisposition(
+        disposition_id=f"dp_{uuid4().hex[:12]}",
+        tenant_id=tid,
+        issue_id=iid,
+        action=act,
+        issue=issue,
+        actor=str(actor or tid),
+        detail={"next_step": "zezong_remediation_only"},
+    )
+    (disposition_store or get_issue_disposition_store()).set(row)
+
+    record_ai_call(
+        tenant_id=tid,
+        intent="issue_disposition",
+        tool_name="issue_miner.record_issue_disposition",
+        params={"issue_id": iid, "action": act},
+        status="ok",
+        answer_preview=str(issue.get("title") or "")[:240],
+        request_id=request_id,
+        actor=actor or tid,
+        detail={
+            "disposition_id": row.disposition_id,
+            "issue_id": iid,
+            "action": act,
+            "writes_source_erp": False,
+        },
+    )
+
+    listing = list_issues_with_disposition(
+        store, tenant_id=tid, disposition_store=disposition_store
+    )
+    return {
+        "report": "ai_issue_disposition",
+        "disposition": row.as_dict(),
+        "adopted_count": listing["adopted_count"],
+        "step3_unlocked": listing["step3_unlocked"],
+        "writes_source_erp": False,
+        "readonly_erp": True,
+        "note": (
+            "已采纳，可进消灭问题"
+            if act == DISPOSE_ADOPT
+            else "已忽略；本轮不进消灭问题"
+        ),
+    }
 
 
 def _clamp_urgency(value: float) -> float:
