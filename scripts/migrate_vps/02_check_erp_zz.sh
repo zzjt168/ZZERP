@@ -72,14 +72,48 @@ for host in erp.zzjt.net zz.zzjt.net; do
   fi
 done
 
+origin_http_code() {
+  # GET + --resolve；勿用 HEAD：erp 上游（Seal/Flask）对 HEAD 常回 501
+  local host="$1"
+  local code="000"
+  local attempt
+  for attempt in 1 2 3; do
+    code="$(curl -sk -o /dev/null -w '%{http_code}' \
+      --connect-timeout 15 --max-time 30 \
+      --resolve "${host}:443:${NEW_IP}" \
+      "https://${host}/" 2>/dev/null || true)"
+    [[ -z "$code" ]] && code="000"
+    if [[ "$code" != "000" ]]; then
+      break
+    fi
+    sleep 1
+  done
+  printf '%s' "$code"
+}
+
 echo
-echo "==> 3) 源站直连（--resolve → ${NEW_IP}，证明非隧道）"
+echo "==> 3) 源站直连 GET（--resolve → ${NEW_IP}，证明非隧道）"
+echo "  注: 应用不认 HEAD（erp 源站 HEAD→501 属正常）；本步只用 GET。"
 for host in erp.zzjt.net zz.zzjt.net; do
   echo "  resolve ${host}:443:${NEW_IP}"
-  curl -sIk --resolve "${host}:443:${NEW_IP}" "https://${host}/" 2>/dev/null | head -n 8 || {
-    echo "  FAIL: 源站 HTTPS 不可达"
-    STATUS=FAIL
-  }
+  ocode="$(origin_http_code "$host")"
+  echo "  GET https://${host}/ → ${ocode}"
+  if [[ "$host" == "erp.zzjt.net" ]]; then
+    if [[ "$ocode" != "200" ]]; then
+      echo "  FAIL: 源站 erp 期望 GET 200（当前 ${ocode}）"
+      STATUS=FAIL
+    else
+      echo "  OK: 源站 erp GET 200"
+    fi
+  else
+    # zz 根路径常 302 → /seal
+    if [[ "$ocode" != "200" && "$ocode" != "301" && "$ocode" != "302" ]]; then
+      echo "  FAIL: 源站 zz HTTPS 不可达或状态异常（当前 ${ocode}）"
+      STATUS=FAIL
+    else
+      echo "  OK: 源站 zz GET ${ocode}"
+    fi
+  fi
 done
 
 echo
@@ -101,6 +135,7 @@ fi
 
 echo
 echo "说明: 经橙云边缘证书常见 CN=zzjt.net Universal；源站应为 LE erp.zzjt.net（SAN 含 zz）。"
+echo "说明: 源站验收用 GET；erp 对 HEAD 回 501 不代表故障。"
 echo "手机确认点: https://erp.zzjt.net 能进；https://zz.zzjt.net 正常（跳 /seal 可接受）。"
 
 migrate_result "$STATUS"

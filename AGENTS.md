@@ -1,0 +1,44 @@
+# 项目：泽众智管（ZZERP / 泽众智管 ERP）
+
+> 权威根目录：`/Users/kk/AI_Workspace/zezong-zhiguan`  
+> 由 bootstrap 选定为权威版本；其他副本仅保留说明，未删除。  
+> 生成/更新日期：2026-11-21
+
+## 技术栈
+
+- iOS：Xcode / Swift（见仓库内 `*.xcodeproj`）
+- 后端/脚本：以仓库实际为准（Python / Node 等，见根目录依赖清单）
+- 相关产品：工厂 ERP、工序指引；含合同签章扫描子树
+
+探测摘要：xcode=True package.json=False python=True ios-seal=True
+
+## 目录结构说明
+
+顶层目录（截断）：ai-center, brand, customer-zero, data, docs, erp-clone, graphify-out, group-business, memory, mobile, plugins, product, scripts, temp, tests, zezong, zzgate
+
+- `mobile/`：移动端相关（含 ios / ios-seal 等）
+- 其他目录以仓库 README 为准
+
+## 常用命令（构建 / 运行 / 部署）
+
+- iOS：用 Xcode 打开对应 `.xcodeproj` / `.xcworkspace`，选目标设备后 Run
+- 本机 ERP 服务（若已部署）：按项目 README；对外演示常见为 `erp.zzjt.net`，局域网常见 `:8765`
+- 部署：仅在任务明文授权时执行；改完静态资源注意 bump 版本查询参数
+
+> Agent：实际命令以本机 README / scripts 为准；执行后贴真实输出。
+
+## 端口与服务（如有后端）
+
+- 以运行中的进程与项目文档为准；改端口前备份配置为 `.bak.YYYYMMDD`
+
+## 本项目特有约束
+
+- 本项目含 `mobile/ios-seal`（或同树 ios-seal），即**合同签章扫描 APP**；保持嵌套，不要拆仓库。
+- 不要修改 Info.plist Bundle ID
+- 不要擅自改 Cloudflare 隧道 / DNS / SSL
+- 双端上映规则若任务提及：本机与 VPS 需同步时按项目 deploy 脚本，勿自创破坏性步骤
+
+## 已知坑
+
+- 多副本并存时，以 `~/zezhong/README.md` 标明的权威路径为准，勿改错树
+- 配置文件覆盖前必须备份
