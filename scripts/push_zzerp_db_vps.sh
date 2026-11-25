@@ -2,8 +2,9 @@
 # 把本机泽众库三件套安全推到 vps-new（生产 72.60.232.173）。
 #
 # 三件套：zezong_erp.db / last_auto_sync.json / gjp_web_session.local.json
-# 流程：远端备份 → 停 zzerp → WAL checkpoint → rsync → 启 zzerp
+# 流程：远端备份 → 停 zzerp → WAL checkpoint → tar.gz scp → 解压 → 启 zzerp
 # 硬规则：任何失败路径都用 trap 保证 systemctl start zzerp，避免公网 502。
+# 传输用 tar.gz（~5MB）而非整库 rsync，降低 SSH 抖动导致中断的概率。
 #
 # 用法：
 #   bash scripts/push_zzerp_db_vps.sh
@@ -22,9 +23,9 @@ VPS_HOST="${NEW_VPS_HOST:-${ZZERP_VPS_HOST:-vps-new}}"
 VPS_ROOT="${ZZERP_VPS_ROOT:-/srv/zzerp}"
 REMOTE_SYS="${VPS_ROOT}/data/_系统"
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=25 -o ServerAliveInterval=8 -o ServerAliveCountMax=4)
-RSYNC_SSH="ssh -o BatchMode=yes -o ConnectTimeout=25 -o ServerAliveInterval=8"
 STAMP="$(date +%Y%m%d_%H%M%S)"
 STARTED=0
+PACK="/tmp/zzerp_db_three_${STAMP}.tgz"
 
 if [[ "$VPS_HOST" == "vps" || "$VPS_HOST" == "vps-ts" || "$VPS_HOST" == "vps-tailnet" ]]; then
   if [[ "${ZZERP_ALLOW_OLD_VPS:-0}" != "1" ]]; then
@@ -84,7 +85,14 @@ ensure_start() {
     echo "TRAP: start zzerp FAILED — 请人工 ssh ${VPS_HOST} systemctl start zzerp" >&2
   fi
 }
-trap 'ensure_start $?' EXIT
+cleanup_pack() { rm -f "$PACK" 2>/dev/null || true; }
+on_exit() {
+  local rc=$?
+  cleanup_pack
+  ensure_start "$rc"
+  return "$rc"
+}
+trap 'on_exit' EXIT
 
 DATA_HUB="$(resolve_data_hub)"
 LOCAL_SYS="${DATA_HUB}/_系统"
@@ -96,6 +104,15 @@ for name in zezong_erp.db last_auto_sync.json gjp_web_session.local.json; do
     exit 1
   }
 done
+
+echo "    0) 本机 WAL checkpoint + 打包 tar.gz"
+if command -v sqlite3 >/dev/null 2>&1; then
+  sqlite3 "${LOCAL_SYS}/zezong_erp.db" "PRAGMA wal_checkpoint(TRUNCATE);" || true
+fi
+# 禁 macOS xattr，避免 Linux tar 报 LIBARCHIVE 警告
+COPYFILE_DISABLE=1 tar -C "${LOCAL_SYS}" -czf "$PACK" \
+  zezong_erp.db last_auto_sync.json gjp_web_session.local.json
+ls -la "$PACK"
 
 echo "    1) 远端备份 + 停 zzerp"
 ssh_retry bash -s -- "$REMOTE_SYS" "$STAMP" <<'REMOTE'
@@ -112,36 +129,34 @@ done
 echo stopped_ok
 REMOTE
 
-echo "    2) 本机 WAL checkpoint"
-if command -v sqlite3 >/dev/null 2>&1; then
-  sqlite3 "${LOCAL_SYS}/zezong_erp.db" "PRAGMA wal_checkpoint(TRUNCATE);" || true
-else
-  echo "警告: 无 sqlite3，跳过 checkpoint" >&2
-fi
-
-echo "    3) rsync 三文件"
-RSYNC_OK=0
+echo "    2) scp tar.gz"
+SCP_OK=0
 for i in 1 2 3 4 5 6; do
-  if rsync -az -e "$RSYNC_SSH" \
-    "${LOCAL_SYS}/zezong_erp.db" \
-    "${LOCAL_SYS}/last_auto_sync.json" \
-    "${LOCAL_SYS}/gjp_web_session.local.json" \
-    "${VPS_HOST}:${REMOTE_SYS}/"; then
-    RSYNC_OK=1
-    echo "RSYNC_OK attempt=${i}"
+  if scp "${SSH_OPTS[@]}" "$PACK" "${VPS_HOST}:/tmp/zzerp_db_three.tgz"; then
+    SCP_OK=1
+    echo "SCP_OK attempt=${i}"
     break
   fi
-  echo "rsync fail attempt=${i}" >&2
+  echo "scp fail attempt=${i}" >&2
   sleep $((i * 4))
 done
-[[ "$RSYNC_OK" == "1" ]] || {
-  echo "RSYNC_FAILED" >&2
+[[ "$SCP_OK" == "1" ]] || {
+  echo "SCP_FAILED" >&2
   exit 1
 }
 
-echo "    4) 启 zzerp"
-ssh_retry "systemctl start zzerp && systemctl is-active zzerp"
+echo "    3) 解压 + 启 zzerp"
+ssh_retry bash -s -- "$REMOTE_SYS" <<'REMOTE'
+set -euo pipefail
+REMOTE_SYS="$1"
+tar -C "$REMOTE_SYS" -xzf /tmp/zzerp_db_three.tgz
+rm -f /tmp/zzerp_db_three.tgz
+ls -la "${REMOTE_SYS}/zezong_erp.db" "${REMOTE_SYS}/last_auto_sync.json"
+systemctl start zzerp
+systemctl is-active zzerp
+REMOTE
 STARTED=1
+cleanup_pack
 trap - EXIT
 
 echo "==> 完成 Host=${VPS_HOST} stamp=${STAMP}"
