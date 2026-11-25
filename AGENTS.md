@@ -37,8 +37,14 @@
 - 不要修改 Info.plist Bundle ID
 - 不要擅自改 Cloudflare 隧道 / DNS / SSL
 - 双端上映：`bash scripts/deploy_zzerp_dual.sh`（默认 **vps-new** / `NEW_VPS_HOST`，推静态+zezong 代码，并默认推库三文件到 `/srv/zzerp/data/_系统/`）。旧机 Host `vps` 不是生产目标。勿把密码/Token 写入仓库。
+- 运维巡检：`bash scripts/ops_health_check.sh`（公网 HTTP / VPS 服务 / 同步水位 / 隧道子域；白话报告；不改 CF DNS）。
 
 ## 已知坑
 
 - 多副本并存时，以 `~/zezhong/README.md` 标明的权威路径为准，勿改错树
 - 配置文件覆盖前必须备份
+
+## 参见母本模块2/4/5
+
+验证清单、凭证分级、长任务交接的完整细则见规范母本 `module-2-4-5.md`（与 `module-1-and-3.md` 配套）。本机全局行为摘要在 `~/.cursor/rules/zezong-ai-collab.mdc`；冲突时取更严者，并记入 `AGENTS.CHANGELOG.md`。
+
