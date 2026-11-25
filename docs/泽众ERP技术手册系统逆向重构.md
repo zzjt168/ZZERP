@@ -625,11 +625,19 @@ ssh vps-new "systemctl is-active zzerp; head -1 /srv/zzerp/zezong/static/gjp_web
 #### 5.4.4 网络拓扑
 
 ```
-用户浏览器 → erp.zzjt.net (Cloudflare DNS → Cloudflared Tunnel)
-  ├── 桌面端：Cloudflare → Tunnel mac-studio → nginx :8080 → :8765 本机
-  ├── 手机端：同上（通过互联网走 Tunnel）
-  └── VPS 端：独立域名（待确认），或直接访问 VPS 本机 IP:8765
+用户浏览器 → erp.zzjt.net (Cloudflare DNS → 新源站 72.60.232.173 / vps-new)
+  ├── 正式 ERP：erp.zzjt.net → 新 VPS nginx → zzerp.service :8765
+  ├── 官网 / 应用站：zzjt.net · rbjtglobal.com 等同机
+  └── 部分子域仍走本机 Cloudflare Tunnel（如 gen / wechat-ai；zzerp 视当期 DNS）
 ```
+
+### 5.5 运维一键巡检
+
+```bash
+bash scripts/ops_health_check.sh
+```
+
+检查：公网 erp / zzjt / 应用站 HTTP、新 VPS（`vps-new`）systemd/pm2、管家婆同步水位（今日 so/outbound）、隧道子域 gen/wechat-ai/zzerp。输出白话报告与末行 `RESULT: OK|WARN|FAIL`。零密钥；不改 CF DNS。跳过段：`OPS_SKIP_SSH=1` / `OPS_SKIP_LOCAL_DB=1`。
 
 ---
 
