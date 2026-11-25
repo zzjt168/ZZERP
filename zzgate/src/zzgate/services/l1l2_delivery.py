@@ -286,8 +286,8 @@ def dual_deploy_hint() -> str:
     return (
         "双端上映：本机保证 python -m zezong.seal_mobile_server（:8765）在跑，"
         "静态 bump gjp_web.html ?v=；"
-        "线上 bash scripts/deploy_zzerp_dual.sh（rsync 到 vps:/srv/zzerp/，"
-        "改 Python 后 ssh vps 'systemctl restart zzerp'）。"
+        "线上 bash scripts/deploy_zzerp_dual.sh（默认 vps-new / NEW_VPS_HOST→/srv/zzerp/，"
+        "推静态+zezong 代码，默认再推库三文件；旧机 Host vps 非生产）。"
         "对外演示 https://erp.zzjt.net ；团队局域网 http://<本机IP>:8765。"
         "ZZGate API 本机：cd zzgate && bash deploy/start_local.sh。"
     )
