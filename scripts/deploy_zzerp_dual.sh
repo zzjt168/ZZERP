@@ -104,49 +104,12 @@ if [[ "$SYNC_CODE" == "1" ]]; then
 fi
 
 if [[ "$PUSH_DB" == "1" ]]; then
-  DATA_HUB="$(resolve_data_hub)"
-  LOCAL_SYS="${DATA_HUB}/_系统"
-  REMOTE_SYS="${VPS_ROOT}/data/_系统"
-
-  echo "==> 推库水位文件 → ${VPS_HOST}:${REMOTE_SYS}/"
-  for name in zezong_erp.db last_auto_sync.json gjp_web_session.local.json; do
-    test -f "${LOCAL_SYS}/${name}" || {
-      echo "缺少本机文件: ${LOCAL_SYS}/${name}" >&2
-      exit 1
-    }
-  done
-
-  STAMP="$(date +%Y%m%d_%H%M%S)"
-  echo "    1) 远端备份 + 停 zzerp"
-  ssh "${SSH_OPTS[@]}" "$VPS_HOST" bash -s -- "$REMOTE_SYS" "$STAMP" <<'REMOTE'
-set -euo pipefail
-REMOTE_SYS="$1"
-STAMP="$2"
-mkdir -p "${REMOTE_SYS}/backups"
-systemctl stop zzerp
-for name in zezong_erp.db last_auto_sync.json gjp_web_session.local.json; do
-  if [[ -f "${REMOTE_SYS}/${name}" ]]; then
-    cp -a "${REMOTE_SYS}/${name}" "${REMOTE_SYS}/backups/${name}.pre-push-${STAMP}"
-  fi
-done
-REMOTE
-
-  echo "    2) 本机 WAL checkpoint"
-  if command -v sqlite3 >/dev/null 2>&1; then
-    sqlite3 "${LOCAL_SYS}/zezong_erp.db" "PRAGMA wal_checkpoint(TRUNCATE);"
-  else
-    echo "警告: 无 sqlite3，跳过 checkpoint（仍继续 rsync）" >&2
-  fi
-
-  echo "    3) rsync 三文件（db / last_auto_sync / session）"
-  rsync -az -e "$RSYNC_SSH" \
-    "${LOCAL_SYS}/zezong_erp.db" \
-    "${LOCAL_SYS}/last_auto_sync.json" \
-    "${LOCAL_SYS}/gjp_web_session.local.json" \
-    "${VPS_HOST}:${REMOTE_SYS}/"
-
-  echo "    4) 启 zzerp"
-  ssh "${SSH_OPTS[@]}" "$VPS_HOST" "systemctl start zzerp && systemctl is-active zzerp"
+  # 委托 push_zzerp_db_vps.sh：内置 trap，失败也会 systemctl start zzerp，避免 502
+  echo "==> 推库水位文件（trap 保启服）→ ${VPS_HOST}"
+  NEW_VPS_HOST="$VPS_HOST" \
+  ZZERP_VPS_ROOT="$VPS_ROOT" \
+  ZZERP_DATA_HUB="$(resolve_data_hub)" \
+    bash "$ROOT/scripts/push_zzerp_db_vps.sh"
   DID_SERVICE_CYCLE=1
   NEED_RESTART=0
   echo "VPS: 库/会话水位已推送并启动服务"
