@@ -53,7 +53,7 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="/static/gjp_web.css?v=20261122zz122gate"/>
+<link rel="stylesheet" href="/static/gjp_web.css?v=20261125zz147loop"/>
 <link rel="manifest" href="/static/manifest.webmanifest"/>
 <link rel="apple-touch-icon" href="/static/icon-192.png"/>
 <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png"/>
@@ -166,32 +166,7 @@
 
         <!-- 手机端 2.0：数据驾驶舱（桌面端隐藏） -->
         <div class="ms-home-cockpit" id="msHomeCockpit">
-          <div class="ms-hero-card">
-            <div class="ms-hero-top">
-              <div class="ms-hero-heading">
-                <span class="ms-hero-label" id="msHeroPeriodLabel">本月营收</span>
-                <div class="ms-hero-trend" id="msHeroTrend">—</div>
-              </div>
-              <button type="button" class="ms-hero-eye" id="msHeroEye" title="隐藏/显示金额" aria-label="隐藏数据">👁</button>
-            </div>
-            <div class="ms-hero-val" id="msHeroRevenue">—</div>
-            <div class="ms-hero-stats">
-              <button type="button" class="ms-stat" id="msStatToday">
-                <span class="l">今日销售</span>
-                <span class="v" id="msStatTodayVal">—</span>
-              </button>
-              <button type="button" class="ms-stat" id="msStatProfit">
-                <span class="l">本月利润</span>
-                <span class="v" id="msStatProfitVal">—</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="ms-sync-banner" id="msSyncBanner" hidden role="status"></div>
-          <div class="ms-ar-strip" id="msArStrip" hidden aria-label="客户应收"></div>
-          <div class="ms-todo-stack" id="msTodoStack"></div>
-
-          <!-- 产品精髓三步：找数据 → 找方向 → 消灭问题（App WebView 首屏可见） -->
+          <!-- 产品精髓三步置顶：找数据 → 找方向 → 消灭问题（KPI 之上） -->
           <div class="ms-essence-loop" id="msEssenceLoop" aria-label="AI 优化闭环">
             <div class="ms-section-head">
               <h3>AI 优化闭环</h3>
@@ -220,6 +195,31 @@
             </div>
             <p class="essence-foot">旁路只读 · AI 只改泽众侧 · <strong>不写原 ERP</strong></p>
           </div>
+
+          <div class="ms-hero-card">
+            <div class="ms-hero-top">
+              <div class="ms-hero-heading">
+                <span class="ms-hero-label" id="msHeroPeriodLabel">本月营收</span>
+                <div class="ms-hero-trend" id="msHeroTrend">—</div>
+              </div>
+              <button type="button" class="ms-hero-eye" id="msHeroEye" title="隐藏/显示金额" aria-label="隐藏数据">👁</button>
+            </div>
+            <div class="ms-hero-val" id="msHeroRevenue">—</div>
+            <div class="ms-hero-stats">
+              <button type="button" class="ms-stat" id="msStatToday">
+                <span class="l">今日销售</span>
+                <span class="v" id="msStatTodayVal">—</span>
+              </button>
+              <button type="button" class="ms-stat" id="msStatProfit">
+                <span class="l">本月利润</span>
+                <span class="v" id="msStatProfitVal">—</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="ms-sync-banner" id="msSyncBanner" hidden role="status"></div>
+          <div class="ms-ar-strip" id="msArStrip" hidden aria-label="客户应收"></div>
+          <div class="ms-todo-stack" id="msTodoStack"></div>
 
           <!-- 超级 App 九宫格（配置化模块入口 · /api/home apps） -->
           <div class="ms-apps-zone" id="msAppsZone">
@@ -266,16 +266,6 @@
         </div>
 
         <div class="home-desktop-layout">
-        <div class="wb-page-title">我的工作台</div>
-        <div class="wb-today-flash" id="wbTodayFlash" hidden></div>
-        <button type="button" class="btn-sync-gjp-data" id="btnSyncGjpData"
-          style="display:block;margin:8px 0 4px;background:#f59e0b;color:#fff;border:none;
-          border-radius:6px;padding:10px 24px;font-size:15px;cursor:pointer;font-weight:600;
-          box-shadow:0 2px 6px rgba(245,158,11,0.3);"
-          title="从管家婆同步最新单据数据">同步管家婆数据</button>
-        <div id="gjpSyncHint" hidden
-          style="margin:4px 0 8px;font-size:13px;font-weight:600;line-height:1.45"></div>
-
         <div class="card desk-essence-loop" id="deskEssenceLoop" aria-label="AI 优化闭环">
           <div class="kpi-bar">
             <div class="wb-kpi-left">
@@ -306,6 +296,16 @@
           </div>
           <p class="essence-foot">旁路只读 · AI 只改泽众侧 · <strong>不写原 ERP</strong></p>
         </div>
+
+        <div class="wb-page-title">我的工作台</div>
+        <div class="wb-today-flash" id="wbTodayFlash" hidden></div>
+        <button type="button" class="btn-sync-gjp-data" id="btnSyncGjpData"
+          style="display:block;margin:8px 0 4px;background:#f59e0b;color:#fff;border:none;
+          border-radius:6px;padding:10px 24px;font-size:15px;cursor:pointer;font-weight:600;
+          box-shadow:0 2px 6px rgba(245,158,11,0.3);"
+          title="从管家婆同步最新单据数据">同步管家婆数据</button>
+        <div id="gjpSyncHint" hidden
+          style="margin:4px 0 8px;font-size:13px;font-weight:600;line-height:1.45"></div>
 
         <div class="home-top-row">
           <div class="card home-quick">
@@ -1794,6 +1794,6 @@
   </div>
 </div>
 
-<script src="/static/gjp_web.js?v=20261122zz122gate"></script>
+<script src="/static/gjp_web.js?v=20261125zz147loop"></script>
 </body>
 </html>

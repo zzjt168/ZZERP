@@ -81,3 +81,19 @@ def test_loop_status_flags() -> None:
     assert st["find_data"]["cover_pct"] == 88.5
     assert st["find_data"]["show_gaps_link"] is True
     assert st["kill"]["unlocked"] is False
+
+
+def test_find_dir_lists_at_least_five_ranked() -> None:
+    """找方向禁止空清单：至少 5 条，紧急度降序，可勾选。"""
+    listing = list_issues_with_disposition()
+    assert listing["ok"] is True
+    assert listing["count"] >= 5
+    items = listing["items"]
+    assert len(items) >= 5
+    urgencies = [float(it["urgency"]) for it in items]
+    assert urgencies == sorted(urgencies, reverse=True)
+    for i, it in enumerate(items, start=1):
+        assert it["priority"] == i
+        assert it.get("writes_source_erp") is False
+        assert it.get("title")
+        assert it.get("issue_id")

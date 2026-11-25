@@ -7692,14 +7692,22 @@
 
     async function reloadList() {
       let j = null;
-      try { j = await api('/api/erp/essence/issues'); } catch (_) { j = null; }
+      let loadErr = '';
+      try { j = await api('/api/erp/essence/issues'); } catch (e) {
+        j = null;
+        loadErr = (e && e.message) ? String(e.message) : '网络异常';
+      }
       const list = mask.querySelector('#essenceIssueList');
       const hint = mask.querySelector('#essenceChoiceHint');
       const cnt = mask.querySelector('#essenceAdoptCount');
       const go = mask.querySelector('#essenceGoKill');
       if (!j || !j.ok) {
-        hint.textContent = '问题清单暂不可用';
-        list.innerHTML = '';
+        const why = (j && j.error) ? String(j.error) : (loadErr || '接口失败');
+        hint.textContent = '问题清单加载失败：' + why + '（可点下方重试）';
+        hint.style.color = '#b45309';
+        list.innerHTML = '<button type="button" class="btn-ghost" id="essenceIssuesRetry" style="width:100%;margin-top:8px">重新加载问题清单</button>';
+        const retry = list.querySelector('#essenceIssuesRetry');
+        if (retry) retry.onclick = () => { reloadList(); };
         return;
       }
       _essenceCache.issues = j;
@@ -7713,11 +7721,12 @@
         hint.style.color = '#64748b';
       }
       const items = j.items || [];
-      list.innerHTML = items.map((it) => {
+      list.innerHTML = items.map((it, idx) => {
         const d = it.disposition;
         const cls = d === 'adopt' ? ' is-adopted' : (d === 'ignore' ? ' is-ignored' : '');
+        const n = it.priority != null ? it.priority : (idx + 1);
         return '<div class="essence-issue-row' + cls + '" data-issue-id="' + escEssence(it.issue_id) + '">' +
-          '<div><div class="t">' + escEssence(it.title) + '</div>' +
+          '<div><div class="t">' + escEssence(n) + '. ' + escEssence(it.title) + '</div>' +
           '<div class="s">紧急度 ' + escEssence(it.urgency) + ' · ' + escEssence(it.summary || it.boss_hint || '') + '</div></div>' +
           '<div class="ops">' +
           '<button type="button" class="adopt" data-act="adopt"' + (d === 'adopt' ? ' disabled' : '') + '>' + (d === 'adopt' ? '已采纳' : '采纳') + '</button>' +

@@ -1134,10 +1134,11 @@ textarea.os-text { height: auto; padding: 8px 10px; }
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
 }
 .kpi {
-  border-radius: 8px; padding: 16px 14px; color: #fff; min-height: 96px;
+  border-radius: 8px; padding: 18px 14px 16px; color: #fff; min-height: 118px;
+  box-sizing: border-box; overflow: visible;
 }
-.kpi .lab { font-size: 0.82rem; opacity: 0.92; }
-.kpi .val { font-size: 1.45rem; font-weight: 700; margin-top: 8px; letter-spacing: 0.01em; }
+.kpi .lab { font-size: 0.82rem; opacity: 0.92; line-height: 1.35; white-space: normal; }
+.kpi .val { font-size: 1.45rem; font-weight: 700; margin-top: 8px; letter-spacing: 0.01em; line-height: 1.25; }
 .kpi .sub { font-size: 0.75rem; margin-top: 8px; opacity: 0.85; line-height: 1.5; }
 .kpi .sub .trend--up { color: #86efac; font-weight: 600; }
 .kpi .sub .trend--down { color: #fecaca; font-weight: 600; }
@@ -2446,11 +2447,16 @@ body.docs-col-resizing * {
   .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .kpi {
     height: auto;
-    min-height: 0;
-    align-self: start;
-    padding: 12px 10px;
+    min-height: 108px;
+    align-self: stretch;
+    padding: 14px 12px 12px;
+    overflow: visible;
   }
-  .kpi .lab,
+  .kpi .lab {
+    white-space: normal;
+    overflow: visible;
+    line-height: 1.35;
+  }
   .kpi .val {
     white-space: nowrap;
     overflow: hidden;
@@ -3509,7 +3515,8 @@ body.docs-col-resizing * {
 .phone-shell.ms-game-land .ms-home-cockpit {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); /* ≈40% / 60% */
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  /* 闭环置顶 + KPI 加高：essence / sync → KPI+待办 */
+  grid-template-rows: auto auto minmax(168px, 1fr);
   gap: 8px 10px;
   flex: 1 1 auto;
   min-height: 0;
@@ -3521,15 +3528,15 @@ body.docs-col-resizing * {
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-hero-card,
 .phone-shell.ms-game-land .ms-home-cockpit > .ms-hero-card {
   grid-column: 1;
-  grid-row: 2;
+  grid-row: 3;
   margin: 0;
   height: 100%;
-  min-height: 0;
-  padding: 10px 12px 8px;
+  min-height: 168px;
+  padding: 12px 12px 10px;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  overflow: hidden; /* 月环比/金额/双格均锁在蓝框内，横屏一屏不溢出 */
+  overflow: visible; /* 本月营收/今日销售/本月利润文案完整可见 */
 }
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-hero-card .ms-hero-top,
 .phone-shell.ms-game-land .ms-home-cockpit > .ms-hero-card .ms-hero-top {
@@ -3572,18 +3579,25 @@ body.docs-col-resizing * {
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-hero-card .ms-hero-stats,
 .phone-shell.ms-game-land .ms-home-cockpit > .ms-hero-card .ms-hero-stats {
   margin-top: auto;
-  gap: 6px;
+  gap: 8px;
   flex: 0 0 auto;
 }
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-hero-card .ms-stat,
 .phone-shell.ms-game-land .ms-home-cockpit > .ms-hero-card .ms-stat {
-  min-height: 34px;
-  padding: 6px 8px;
+  min-height: 52px;
+  padding: 8px 10px;
+}
+.phone-shell.phone-landscape .ms-home-cockpit > .ms-hero-card .ms-stat .l,
+.phone-shell.ms-game-land .ms-home-cockpit > .ms-hero-card .ms-stat .l {
+  white-space: normal;
+  overflow: visible;
+  line-height: 1.3;
+  font-size: 0.78rem;
 }
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-todo-stack,
 .phone-shell.ms-game-land .ms-home-cockpit > .ms-todo-stack {
   grid-column: 2;
-  grid-row: 2;
+  grid-row: 3;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
@@ -3637,7 +3651,7 @@ body.docs-col-resizing * {
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-essence-loop,
 .phone-shell.ms-game-land .ms-home-cockpit > .ms-essence-loop {
   grid-column: 1 / -1;
-  grid-row: 3;
+  grid-row: 1;
   margin: 0;
   padding: 8px 10px 8px;
 }
@@ -3727,10 +3741,11 @@ body.docs-col-resizing * {
   grid-template-rows: none !important;
 }
 .phone-shell.phone-portrait .ms-hero-card {
-  padding: 16px 14px 12px;
+  padding: 18px 14px 14px;
   height: auto !important;
-  min-height: 0;
+  min-height: 168px;
   margin: 4px 0 14px;
+  overflow: visible;
 }
 .phone-shell.phone-portrait .ms-hero-val {
   margin-top: 8px;
@@ -3751,10 +3766,16 @@ body.docs-col-resizing * {
 }
 .phone-shell.phone-portrait .ms-stat {
   height: auto;
-  min-height: 0;
-  align-self: start;
+  min-height: 56px;
+  align-self: stretch;
+  padding: 10px 12px;
+  overflow: visible;
 }
-.phone-shell.phone-portrait .ms-stat .l,
+.phone-shell.phone-portrait .ms-stat .l {
+  white-space: normal;
+  overflow: visible;
+  line-height: 1.35;
+}
 .phone-shell.phone-portrait .ms-stat .v {
   white-space: nowrap;
   overflow: hidden;
@@ -3847,43 +3868,49 @@ body.docs-col-resizing * {
 
 .ms-hero-card {
   margin: 4px 0 14px;
-  padding: 18px 16px 14px;
+  padding: 18px 16px 16px;
   border-radius: 16px;
   color: #fff;
   background: linear-gradient(145deg, #1e40af 0%, #2563eb 55%, #3b82f6 100%);
   box-shadow: 0 10px 28px rgba(37, 99, 235, 0.28);
+  min-height: 168px;
+  box-sizing: border-box;
+  overflow: visible;
 }
 .ms-hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .ms-hero-heading { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
-.ms-hero-label { font-size: 0.82rem; opacity: 0.9; }
+.ms-hero-label { font-size: 0.88rem; opacity: 0.95; line-height: 1.35; white-space: normal; }
 .ms-hero-eye {
   border: 0; background: rgba(255,255,255,0.18); color: #fff;
   width: 36px; height: 36px; border-radius: 10px; font-size: 1rem; cursor: pointer;
   flex: 0 0 auto;
 }
 .ms-hero-val {
-  margin-top: 6px;
+  margin-top: 8px;
   font-size: 2rem;
   font-weight: 800;
   letter-spacing: -0.02em;
-  line-height: 1.15;
+  line-height: 1.2;
 }
 /* 月环比紧贴「本月营收」标题下方（上移进蓝框顶区，避免横屏一屏被裁出） */
-.ms-hero-trend { margin-top: 0; font-size: 0.86rem; opacity: 0.92; line-height: 1.3; }
+.ms-hero-trend { margin-top: 0; font-size: 0.86rem; opacity: 0.92; line-height: 1.35; }
 .ms-hero-trend .up { color: #bbf7d0; }
 .ms-hero-trend .down { color: #fecaca; }
 .ms-hero-stats {
   display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
   margin-top: 14px;
+  align-items: stretch;
 }
 .ms-stat {
   border: 0; text-align: left; cursor: pointer;
   background: rgba(255,255,255,0.14);
-  border-radius: 12px; padding: 10px 12px; color: #fff;
-  min-height: 48px;
+  border-radius: 12px; padding: 12px 12px; color: #fff;
+  min-height: 58px;
+  box-sizing: border-box;
+  overflow: visible;
 }
-.ms-stat .l { display: block; font-size: 0.72rem; opacity: 0.85; }
-.ms-stat .v { display: block; margin-top: 4px; font-size: 1rem; font-weight: 700; }
+.ms-stat .l { display: block; font-size: 0.78rem; opacity: 0.9; line-height: 1.35; white-space: normal; }
+.ms-stat .v { display: block; margin-top: 6px; font-size: 1rem; font-weight: 700; line-height: 1.25; }
 
 .ms-todo-stack { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
 
@@ -4949,24 +4976,25 @@ body.flyout-sheet-open { overflow: hidden; }
 .sw-row-click:hover { background: #eff6ff; }
 .open-order-follow { color: #1d4ed8; font-weight: 600; }
 
-/* #9 横屏首页再压一屏 */
+/* #9 横屏首页：闭环置顶后仍压间距，但 KPI 文案不加裁切 */
 .phone-shell.phone-landscape .ms-home-cockpit,
 .phone-shell.ms-game-land .ms-home-cockpit {
   gap: 6px 8px;
 }
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-hero-card,
 .phone-shell.ms-game-land .ms-home-cockpit > .ms-hero-card {
-  padding: 8px 10px 6px;
+  padding: 12px 12px 10px;
+  min-height: 168px;
 }
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-hero-card .ms-hero-val,
 .phone-shell.ms-game-land .ms-home-cockpit > .ms-hero-card .ms-hero-val {
-  font-size: clamp(0.98rem, 2.8vw, 1.22rem);
-  margin-top: 2px;
+  font-size: clamp(1.05rem, 2.8vw, 1.28rem);
+  margin-top: 4px;
 }
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-hero-card .ms-stat,
 .phone-shell.ms-game-land .ms-home-cockpit > .ms-hero-card .ms-stat {
-  min-height: 30px;
-  padding: 4px 6px;
+  min-height: 52px;
+  padding: 8px 10px;
 }
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-todo-stack,
 .phone-shell.ms-game-land .ms-home-cockpit > .ms-todo-stack {
@@ -4993,7 +5021,7 @@ body.flyout-sheet-open { overflow: hidden; }
 .phone-shell.phone-landscape .ms-home-cockpit > .ms-sync-banner,
 .phone-shell.ms-game-land .ms-home-cockpit > .ms-sync-banner {
   grid-column: 1 / -1;
-  grid-row: 1;
+  grid-row: 2;
   margin: 0;
   padding: 6px 10px;
   font-size: 12px;
