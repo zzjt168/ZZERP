@@ -580,12 +580,12 @@ Mac 开发机（本机）
   │
   └── Cloudflared Tunnel: mac-studio → erp.zzjt.net → localhost:8080 (nginx → 127.0.0.1:8765)
 
-VPS 生产机（Windows Server · 31.220.60.129）
-  ├── SSH: ssh vps (直连) / ssh vps-ts (Tailscale)
-  ├── /srv/zzerp/zezong/static/gjp_web.html  ← scp 从此处接收
-  ├── /srv/zzerp/zezong/static/gjp_web.css
+VPS 生产机（新机 · 72.60.232.173 · SSH Host `vps-new`；公网 erp.zzjt.net）
+  ├── SSH: ssh vps-new（可用 NEW_VPS_HOST 覆盖）；旧机 Host `vps`=31.220.60.129 仅冷备，勿当生产
+  ├── /srv/zzerp/zezong/static/gjp_web.*  ← deploy_zzerp_dual 默认同步
+  ├── /srv/zzerp/data/_系统/{zezong_erp.db,last_auto_sync.json,gjp_web_session.local.json}
   ├── 服务: zzerp.service（systemctl） → /srv/zzerp/venv/bin/python -m zezong.seal_mobile_server
-  └── 静态文件修改无需重启服务，刷新即生效
+  └── 一键：bash scripts/deploy_zzerp_dual.sh（静态+代码；默认推库：backup→停服→WAL checkpoint→rsync→启服）
 
 Tailscale 信任网格
   ├── mac-ts: adminmac-studio.tailea82db.ts.net
@@ -596,33 +596,31 @@ Tailscale 信任网格
 #### 5.4.2 标准同步命令（Marvis / 团队 AI 执行）
 
 ```bash
-# 1. Git 提交并推送
-cd /Users/admin/AI_Workspace/zezong-zhiguan
-git add zezong/static/gjp_web.html zezong/static/gjp_web.css
-git commit -m "feat: xxx"
-git push origin main
+# 1. Git 提交并推送（代码权威）
+cd /Users/kk/AI_Workspace/zezong-zhiguan   # 或本机权威根
+git add -A && git commit -m "feat: xxx" && git push origin main
 
-# 2. 同步到 VPS（scp 直推，实时生效）
-scp zezong/static/gjp_web.html vps:/srv/zzerp/zezong/static/gjp_web.html
-scp zezong/static/gjp_web.css  vps:/srv/zzerp/zezong/static/gjp_web.css
+# 2. 双端上映（默认 → vps-new；含静态+zezong 代码+库三文件）
+bash scripts/deploy_zzerp_dual.sh
 
-# 3. 同步到本地资料库副本
-cp zezong/static/gjp_web.html "/Users/admin/ai-hq/泽众人效管理系统/zezong/static/gjp_web.html"
-cp zezong/static/gjp_web.css  "/Users/admin/ai-hq/泽众人效管理系统/zezong/static/gjp_web.css"
+# 只要代码/静态、不推库：
+ZZERP_PUSH_DB=0 bash scripts/deploy_zzerp_dual.sh
 
-# 4. 验证 VPS 已更新
-ssh vps "head -1 /srv/zzerp/zezong/static/gjp_web.html"
+# 3. 验证
+ssh vps-new "systemctl is-active zzerp; head -1 /srv/zzerp/zezong/static/gjp_web.html"
 ```
+
+对照水位说明见项目 sync-waterline 文档；会话/密码勿写入仓库。
 
 #### 5.4.3 同步纪律
 
 | 规则 | 说明 |
 |------|------|
-| **先 Git，后 scp** | 代码变动以 GitHub 为权威备份；scp 只是部署动作 |
-| **静态文件不重启** | HTML/CSS/JS 修改直接 scp 覆盖，VPS 服务无需重启 |
-| **Python 文件需重启** | 改 `erp_store.py` / `erp_api.py` 等后端文件后，需 `ssh vps "systemctl restart zzerp"` |
-| **资料库副本对齐** | 每次改完代码后 `cp` 到 `ai-hq/泽众人效管理系统/`，确保 RAGFlow 索引到最新版本 |
-| **数据库不动** | `zezong_erp.db` 不进 Git、不 scp；VPS 和本机各有独立生产库 |
+| **目标机** | 生产 = `vps-new`（或 `NEW_VPS_HOST`）；旧机 `vps` 拒绝除非 `ZZERP_ALLOW_OLD_VPS=1` |
+| **先 Git，后 deploy** | 代码以 GitHub 为权威；`deploy_zzerp_dual.sh` 负责上映 |
+| **静态可不单独重启** | 仅静态改动可 `ZZERP_SYNC_CODE=0 ZZERP_PUSH_DB=0`；强刷即可 |
+| **Python / 推库需服务周期** | 脚本默认同步代码会 restart；推库会 stop→rsync→start |
+| **库文件可推、不进 Git** | 默认推 `zezong_erp.db` + `last_auto_sync.json` + `gjp_web_session.local.json` 到 `/srv/zzerp/data/_系统/`（先远端 backup）；**永不 commit** |
 
 #### 5.4.4 网络拓扑
 

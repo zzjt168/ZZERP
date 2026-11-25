@@ -36,7 +36,7 @@
 - 本项目含 `mobile/ios-seal`（或同树 ios-seal），即**合同签章扫描 APP**；保持嵌套，不要拆仓库。
 - 不要修改 Info.plist Bundle ID
 - 不要擅自改 Cloudflare 隧道 / DNS / SSL
-- 双端上映规则若任务提及：本机与 VPS 需同步时按项目 deploy 脚本，勿自创破坏性步骤
+- 双端上映：`bash scripts/deploy_zzerp_dual.sh`（默认 **vps-new** / `NEW_VPS_HOST`，推静态+zezong 代码，并默认推库三文件到 `/srv/zzerp/data/_系统/`）。旧机 Host `vps` 不是生产目标。勿把密码/Token 写入仓库。
 
 ## 已知坑
 
