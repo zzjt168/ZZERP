@@ -503,16 +503,38 @@ def apply_bill_detail(store: ErpStore, detail: dict[str, Any]) -> dict[str, Any]
     )
     wh = str(detail.get("OutStoreName") or detail.get("StoreName") or doc.get("warehouse") or "默认仓")
     wh_to = str(detail.get("InStoreName") or "").strip()
+    # 交货日期（交期风险用）：兼容管家婆常见字段名
+    raw_delivery = (
+        detail.get("StopDateString")
+        or detail.get("DeliveryDateString")
+        or detail.get("ArriveDateString")
+        or detail.get("ExpectDateString")
+        or detail.get("StopDate")
+        or detail.get("DeliveryDate")
+        or detail.get("ArriveDate")
+        or detail.get("ExpectDate")
+        or detail.get("delivery_date")
+        or ""
+    )
+    delivery_date = str(raw_delivery or "").strip().replace("/", "-")[:10]
+    if delivery_date and len(delivery_date) >= 10:
+        delivery_date = delivery_date[:10]
+    else:
+        delivery_date = ""
     with store._conn() as con:  # noqa: SLF001
         con.execute(
             """UPDATE documents SET partner_name=?, warehouse=?, warehouse_to=COALESCE(NULLIF(?,''), warehouse_to),
-               remark=?, ref_doc_no=COALESCE(NULLIF(?,''), ref_doc_no) WHERE doc_no=?""",
+               remark=?, ref_doc_no=COALESCE(NULLIF(?,''), ref_doc_no),
+               delivery_date=CASE WHEN ?!='' THEN ? ELSE delivery_date END
+               WHERE doc_no=?""",
             (
                 str(detail.get("SupName") or detail.get("CustName") or doc.get("partner_name") or ""),
                 wh,
                 wh_to,
                 str(detail.get("Remarks") or doc.get("remark") or ""),
                 obill,
+                delivery_date,
+                delivery_date,
                 billno,
             ),
         )

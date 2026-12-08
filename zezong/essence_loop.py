@@ -384,6 +384,74 @@ def _mine_local_issues(cfg: dict[str, Any] | None) -> list[dict[str, Any]]:
                             },
                         )
                     )
+            # 交期风险：已逾期 / 三日内到期（风险提醒，非自动排产）
+            due_rep: dict[str, Any] = {}
+            try:
+                due_rep = store.delivery_risk_report(due_soon_days=3, limit=8)
+            except Exception:  # noqa: BLE001
+                due_rep = {}
+            due_over = int(due_rep.get("overdue_n") or 0)
+            due_soon = int(due_rep.get("due_soon_n") or 0)
+            due_top = list(due_rep.get("items") or [])
+            due_total = due_over + due_soon
+            if due_total > 0:
+                top0 = due_top[0] if due_top else {}
+                issues.append(
+                    _issue(
+                        issue_id="iss_delivery_risk",
+                        category="delivery_risk",
+                        title=f"交期风险：逾期 {due_over} · 三日到期 {due_soon}",
+                        summary=(
+                            f"未完成订单里已逾期 {due_over} 张、三日内到期 {due_soon} 张；"
+                            + (
+                                f"最急 {top0.get('doc_no')} 交期 {top0.get('delivery_date')}（{top0.get('risk_label')}）"
+                                if top0
+                                else "点开看单号与交期"
+                            )
+                            + "。风险提醒，非自动排产"
+                        ),
+                        urgency=min(99.2, 80.0 + min(due_over, 30) * 0.4 + min(due_soon, 20) * 0.2),
+                        boss_hint="点开看单号与交期 · 风险提醒，非自动排产",
+                        evidence={
+                            "kind": "delivery_risk",
+                            "overdue_n": due_over,
+                            "due_soon_n": due_soon,
+                            "top_doc_nos": [x.get("doc_no") for x in due_top[:5]],
+                            "disclaimer": "风险提醒，非自动排产",
+                        },
+                    )
+                )
+                for row in due_top[:4]:
+                    doc_no = str(row.get("doc_no") or "?")
+                    safe = "".join(ch if ch.isalnum() else "_" for ch in doc_no)[:40] or "doc"
+                    issues.append(
+                        _issue(
+                            issue_id=f"iss_due_{safe}",
+                            category="delivery_risk",
+                            title=f"{'已逾期' if row.get('risk') == 'overdue' else '三日到期'}：{doc_no}",
+                            summary=(
+                                f"{row.get('type_label') or ''} {doc_no} · "
+                                f"{row.get('partner_name') or '未填往来'} · "
+                                f"交期 {row.get('delivery_date')} · {row.get('risk_label')} "
+                                f"（风险提醒，非自动排产）"
+                            ),
+                            urgency=float(row.get("urgency") or 70),
+                            boss_hint="点开可见单号与交期 · 非自动排产",
+                            evidence={
+                                "kind": "delivery_risk",
+                                "doc_no": doc_no,
+                                "doc_id": row.get("id"),
+                                "delivery_date": row.get("delivery_date"),
+                                "days_left": row.get("days_left"),
+                                "risk": row.get("risk"),
+                                "risk_label": row.get("risk_label"),
+                                "partner_name": row.get("partner_name"),
+                                "type_label": row.get("type_label"),
+                                "disclaimer": "风险提醒，非自动排产",
+                            },
+                        )
+                    )
+
             if open_orders > 0:
                 issues.append(
                     _issue(
@@ -750,6 +818,29 @@ def get_issue_evidence(
                 coll["filtered_name"] = name
             payload["detail"] = coll
             payload["detail_kind"] = "ar_collection"
+        elif kind in {"delivery_risk", "due_date"} or str(issue.get("category")) == "delivery_risk":
+            doc_no = str(ev.get("doc_no") or "").strip() or None
+            due = store.delivery_risk_report(due_soon_days=3, limit=40 if not doc_no else 5, doc_no=doc_no)
+            if doc_no and not (due.get("items") or []):
+                # 单条证据兜底：用 issue.evidence 拼一行
+                due = dict(due)
+                due["items"] = [
+                    {
+                        "doc_no": doc_no,
+                        "delivery_date": ev.get("delivery_date"),
+                        "days_left": ev.get("days_left"),
+                        "risk": ev.get("risk"),
+                        "risk_label": ev.get("risk_label"),
+                        "partner_name": ev.get("partner_name"),
+                        "type_label": ev.get("type_label"),
+                        "plain": issue.get("summary"),
+                        "urgency": issue.get("urgency"),
+                    }
+                ]
+                due["count"] = 1
+                due["filtered_doc_no"] = doc_no
+            payload["detail"] = due
+            payload["detail_kind"] = "delivery_risk"
         else:
             payload["detail"] = {"note": "本条暂无专用下钻，证据字段见 evidence", "evidence": ev}
             payload["detail_kind"] = "generic"
@@ -878,6 +969,11 @@ def _steps_for_issue(issue: dict[str, Any], plan_id: str) -> list[dict[str, Any]
             ("建缺料跟进任务", "生管/采购", "缺口关闭或采购到货登记进泽众"),
             ("核对订单与库存证据", "仓管负责人", "单号与缺口数量已核对"),
             ("通知相关业务/车间", "运营负责人", "通知已送达"),
+        ],
+        "delivery_risk": [
+            ("建交期跟进任务", "生管/业务", "客户交期已确认或改期登记进泽众"),
+            ("核对单号与交期", "运营负责人", "单号与交货日期已核对"),
+            ("通知相关车间/采购", "运营负责人", "通知已送达（非自动排产）"),
         ],
         "sync_gap": [
             ("补跑同步缺口", "运营负责人", "水位失败实体已补跑"),
@@ -1084,10 +1180,16 @@ def get_loop_status(
     cover_pct = None
     last_sync = None
     gaps: list[dict[str, Any]] = []
+    session_expired = False
+    session_hint = ""
+    alert_error = None
     if isinstance(sync_summary, dict):
         cover_pct = sync_summary.get("cover_pct")
         last_sync = sync_summary.get("latest_sync")
         gaps = list(sync_summary.get("gaps") or [])
+        session_expired = bool(sync_summary.get("session_expired"))
+        session_hint = str(sync_summary.get("session_hint") or "")
+        alert_error = sync_summary.get("alert_error") or sync_summary.get("last_error")
     # 活跃计划
     st = get_essence_store()
     with st._lock:
@@ -1097,6 +1199,9 @@ def get_loop_status(
         if p.get("status") not in {"cancelled", "rejected"}:
             active = p
             break
+    last_error = sync.get("last_error") or alert_error
+    if session_expired and not session_hint:
+        session_hint = "同步登录已过期，复制暂时停了。请在电脑 Cursor 右侧浏览器重新登录后再点立即同步。"
     return {
         "ok": True,
         "find_data": {
@@ -1104,7 +1209,9 @@ def get_loop_status(
             "last_sync": last_sync,
             "sync_running": bool(sync.get("running")),
             "progress_pct": sync.get("progress_pct") or 0,
-            "last_error": sync.get("last_error"),
+            "last_error": last_error,
+            "session_expired": session_expired,
+            "session_hint": session_hint if session_expired else "",
             "gaps": gaps,
             "show_gaps_link": cover_pct is not None and float(cover_pct) < 100.0,
         },

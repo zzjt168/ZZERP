@@ -5078,6 +5078,118 @@ class ErpStore:
             "readonly": True,
         }
 
+    def delivery_risk_report(
+        self,
+        *,
+        due_soon_days: int = 3,
+        limit: int = 50,
+        risk: str | None = None,
+        doc_no: str | None = None,
+    ) -> dict[str, Any]:
+        """交期风险：未完成销售/进货订单里「已逾期」与「三日内到期」。
+
+        只读复制库；文案标明风险提醒、非自动排产。无完整 APS。
+        """
+        soon = max(0, min(int(due_soon_days or 3), 30))
+        limit = max(1, min(int(limit or 50), 500))
+        risk_f = (risk or "").strip().lower()
+        doc_f = (doc_no or "").strip()
+        with self._conn() as con:
+            rows = con.execute(
+                """
+                SELECT d.id, d.doc_no, d.doc_type, d.doc_date,
+                       COALESCE(d.partner_name,'') AS partner_name,
+                       COALESCE(d.salesperson,'') AS salesperson,
+                       COALESCE(d.gjp_state, d.status, '') AS gjp_state,
+                       ROUND(COALESCE(d.total_amt,0), 2) AS total_amt,
+                       ROUND(COALESCE(d.total_qty,0), 4) AS total_qty,
+                       substr(TRIM(d.delivery_date), 1, 10) AS delivery_date,
+                       CAST(julianday(substr(TRIM(d.delivery_date),1,10))
+                            - julianday('now','localtime') AS INT) AS days_left
+                FROM documents d
+                WHERE d.doc_type IN ('so','po')
+                  AND d.status='confirmed'
+                  AND IFNULL(d.gjp_state,'') IN ('部分调用','已过账')
+                  AND IFNULL(TRIM(d.delivery_date),'') != ''
+                  AND length(substr(TRIM(d.delivery_date),1,10)) = 10
+                  AND (? = '' OR d.doc_no = ?)
+                ORDER BY
+                  CASE WHEN CAST(julianday(substr(TRIM(d.delivery_date),1,10))
+                                 - julianday('now','localtime') AS INT) < 0 THEN 0 ELSE 1 END,
+                  CAST(julianday(substr(TRIM(d.delivery_date),1,10))
+                       - julianday('now','localtime') AS INT) ASC,
+                  d.doc_date ASC, d.id ASC
+                LIMIT 800
+                """,
+                (doc_f, doc_f),
+            ).fetchall()
+
+        all_items: list[dict[str, Any]] = []
+        for r in rows:
+            d = dict(r)
+            days_left = int(d.get("days_left") if d.get("days_left") is not None else 9999)
+            if days_left < 0:
+                bucket = "overdue"
+                label = f"已逾期 {abs(days_left)} 天"
+                urgency = min(99.5, 86.0 + min(abs(days_left), 40) * 0.25)
+            elif days_left <= soon:
+                bucket = "due_soon"
+                label = f"{days_left} 日内到期" if days_left > 0 else "今日到期"
+                urgency = min(94.0, 72.0 + max(0, soon - days_left) * 4.0)
+            else:
+                continue
+            dtype = str(d.get("doc_type") or "")
+            type_label = "销售订单" if dtype == "so" else ("进货订单" if dtype == "po" else dtype)
+            plain = (
+                f"{type_label} {d.get('doc_no')} · {d.get('partner_name') or '未填往来'} · "
+                f"交期 {d.get('delivery_date')} · {label}"
+            )
+            all_items.append(
+                {
+                    "id": d.get("id"),
+                    "doc_no": d.get("doc_no") or "",
+                    "doc_type": dtype,
+                    "type_label": type_label,
+                    "doc_date": d.get("doc_date") or "",
+                    "partner_name": d.get("partner_name") or "",
+                    "salesperson": d.get("salesperson") or "",
+                    "gjp_state": d.get("gjp_state") or "",
+                    "total_amt": float(d.get("total_amt") or 0),
+                    "total_qty": float(d.get("total_qty") or 0),
+                    "delivery_date": d.get("delivery_date") or "",
+                    "days_left": days_left,
+                    "risk": bucket,
+                    "risk_label": label,
+                    "urgency": round(urgency, 1),
+                    "plain": plain,
+                }
+            )
+
+        overdue_n = sum(1 for x in all_items if x.get("risk") == "overdue")
+        due_soon_n = sum(1 for x in all_items if x.get("risk") == "due_soon")
+        if risk_f in {"overdue", "due_soon", "soon"}:
+            want = "due_soon" if risk_f in {"due_soon", "soon"} else "overdue"
+            items = [x for x in all_items if x.get("risk") == want]
+        else:
+            items = list(all_items)
+        items.sort(key=lambda x: (-float(x.get("urgency") or 0), int(x.get("days_left") or 0)))
+        capped = items[:limit]
+        return {
+            "ok": True,
+            "report": "delivery_risk",
+            "title": "交期风险（已逾期 / 三日内到期）",
+            "due_soon_days": soon,
+            "items": capped,
+            "count": len(capped),
+            "overdue_n": overdue_n,
+            "due_soon_n": due_soon_n,
+            "total_risk_n": overdue_n + due_soon_n,
+            "note": "风险提醒，非自动排产。只读复制库未完成销售/进货订单的交货日期；不写原 ERP。",
+            "disclaimer": "风险提醒，非自动排产",
+            "writes_source_erp": False,
+            "readonly": True,
+        }
+
     def _product_count(self) -> int:
         try:
             with self._conn() as con:

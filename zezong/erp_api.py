@@ -333,6 +333,16 @@ def handle_erp_get(
         data["user"] = user
         return data
 
+    if path == "/api/erp/delivery-risks":
+        data = _store(cfg).delivery_risk_report(
+            due_soon_days=int(_q1(query, "due_soon_days", "3") or 3),
+            limit=int(_q1(query, "limit", "50") or 50),
+            risk=(_q1(query, "risk", "") or "").strip() or None,
+            doc_no=(_q1(query, "doc_no", "") or "").strip() or None,
+        )
+        data["user"] = user
+        return data
+
     if path == "/api/erp/customer-analysis":
         period = _q1(query, "period", "month") or "month"
         data = _store(cfg).customer_analysis(period=period, limit=int(_q1(query, "limit", "500") or 500))
@@ -960,10 +970,13 @@ def handle_erp_get(
     if path == "/api/erp/essence/status":
         from .essence_loop import get_loop_status, sync_state_snapshot
 
-        # 复用 sync_status 摘要，避免两套覆盖率
+        # 复用 sync_status 摘要，避免两套覆盖率；会话过期用人话挂到找数据卡
         cover_pct = None
         latest_sync = None
         gaps: list[dict[str, Any]] = []
+        session_expired = False
+        session_hint = ""
+        alert_error = None
         try:
             sync_j = handle_erp_get("/api/erp/gjp/sync_status", query, cfg, user)
             if isinstance(sync_j, dict) and sync_j.get("ok"):
@@ -983,6 +996,22 @@ def handle_erp_get(
                                 "last_sync": row.get("last_sync"),
                             }
                         )
+                sess = sync_j.get("session") or {}
+                alert = sync_j.get("sync_alert") or {}
+                session_expired = bool(
+                    sess.get("expired")
+                    or (sess.get("ok") is False and sess.get("has_token") is False)
+                    or (isinstance(alert, dict) and alert.get("session_expired"))
+                )
+                if session_expired:
+                    session_hint = (
+                        "同步登录已过期，复制暂时停了。"
+                        "请在电脑 Cursor 右侧浏览器重新登录后再点「立即同步」。"
+                    )
+                elif isinstance(alert, dict) and alert.get("ok") is False:
+                    alert_error = str(
+                        alert.get("title") or alert.get("message") or alert.get("error") or "复制同步失败"
+                    )[:120]
         except Exception:  # noqa: BLE001
             pass
         out = get_loop_status(
@@ -991,6 +1020,9 @@ def handle_erp_get(
                 "cover_pct": cover_pct,
                 "latest_sync": latest_sync,
                 "gaps": gaps,
+                "session_expired": session_expired,
+                "session_hint": session_hint,
+                "alert_error": alert_error,
             },
             actor=user,
         )
