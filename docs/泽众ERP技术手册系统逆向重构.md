@@ -7,7 +7,7 @@
 > **实现仓库**：`/Users/admin/AI_Workspace/zezong-zhiguan`（GitHub：`zzjt168/ZZERP`）  
 > **资料库（不进 Git）**：`config.json` → `data_hub`（本机：`/Users/admin/ai-hq/泽众人效管理系统/`）  
 > **维护节奏**：**每日维护**（有改动就当天写进本文；无改动也在当日结束前核对文首日期与 §7）  
-> **最近修订**：2026-08-03（工作台新增「同步管家婆数据」按钮，绑定 runAbsorbGjp 同步逻辑；基础设置**闸门接通**：负库存/零金额/低成本/条码品名重复/开单合并/复购异常天数；价格跟踪；委外审计全权；PWA）
+> **最近修订**：2026-12-08（新增 `/api/agent/v1/*` Agent 只读工具面：找方向/应收/齐套/交期/水位；复用 essence 与既有报表，UI 是壳；分册见商店 `docs/agent-api.md`）
 
 本文是**可执行技术手册**：战略路径来自底稿，细节以本仓库真实代码与当日落地为准。  
 「还不能停租」的尺子见 `docs/REPLACE_READY_GATE.md`。  
@@ -1113,7 +1113,8 @@ cp -a "$HUB/_系统/zezong_erp.db" "$HUB/_系统/backups/zezong_erp.$(date +%Y%m
 | `docs/FEATURE_CATALOG.md` | 侧栏叶子清单（catalog 生成） |
 | `docs/MENU_CLOSURE_AUDIT.md` | 菜单闭环分级（假 live 排查） |
 | `docs/ERP_REVERSE_FROM_LEDGER.md` | 经营历程倒推 |
-| `docs/OPEN_API.md` | 开放 API |
+| `docs/OPEN_API.md` | 开放 API（含 `/api/agent/v1/*` Agent 只读工具面索引） |
+| 项目商店 `docs/agent-api.md` | **Agent 工具说明**（路径/参数/示例/红线；UI 是壳） |
 | `docs/ERP_CALC_口径.md` | 实际/可用/成本 / **概况四卡公式** |
 | `docs/OPENING_AND_COST_ACCEPTANCE.md` | 期初与成本验收 |
 | `docs/GJP_REPLACE_STRATEGY.md` · `REPLACE_GJP_STRATEGY.md` | 双轨取代 |
