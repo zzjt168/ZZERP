@@ -8001,6 +8001,7 @@
     let j = null;
     try { j = await api('/api/erp/essence/oplog?limit=30'); } catch (_) { j = null; }
     const items = (j && j.items) || [];
+    const exportText = (j && j.export_text) || '';
     container.innerHTML = '<div class="essence-log"><h4>操作记录</h4>' +
       (items.length
         ? items.map((r) =>
@@ -8009,7 +8010,25 @@
           ' <span style="color:#94a3b8">· 不写原 ERP</span></div>'
         ).join('')
         : '<div class="essence-log-item">暂无操作记录</div>') +
+      (exportText
+        ? '<button type="button" class="essence-mini-btn ghost" id="essenceExportOplog" style="margin-top:8px;width:100%">导出日志给客户看红线</button>'
+        : '') +
       '</div>';
+    const exp = container.querySelector('#essenceExportOplog');
+    if (exp && exportText) {
+      exp.onclick = async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(exportText);
+            toast('已复制操作日志（全程不写原 ERP）', 'ok');
+          } else {
+            toast('请长按选中日志文本复制', 'err');
+          }
+        } catch (_) {
+          toast('复制失败，请手动选中文本', 'err');
+        }
+      };
+    }
   }
 
   async function openEssenceKillPanel() {
@@ -8072,13 +8091,19 @@
       } else if (plan.status === 'cancelled') {
         html += '<p style="margin-top:12px;color:#b45309;font-size:0.85rem">已驳回。可回找方向改勾选。</p>' +
           '<button type="button" class="btn-ghost" id="essenceKillBack2" style="width:100%;margin-top:10px">回找方向</button>';
+      } else if (plan.status === 'resolved' || plan.status === 'landed') {
+        html += '<p style="margin-top:12px;color:#166534;font-size:0.85rem">已结案（仅泽众侧）。</p>' +
+          '<button type="button" class="btn-ghost" id="essenceKillOk" style="width:100%;margin-top:10px">知道了</button>';
       } else {
-        html += '<button type="button" class="btn-ghost" id="essenceKillOk" style="width:100%;margin-top:14px">知道了</button>';
+        html += '<div style="display:flex;gap:8px;margin-top:14px">' +
+          '<button type="button" class="btn-red" id="essenceResolve" style="flex:1">确认结案</button>' +
+          '<button type="button" class="btn-ghost" id="essenceKillOk" style="flex:1">知道了</button></div>';
       }
       body.innerHTML = html;
 
       const ap = body.querySelector('#essenceApprove');
       const rj = body.querySelector('#essenceReject');
+      const rs = body.querySelector('#essenceResolve');
       const ok = body.querySelector('#essenceKillOk');
       const back2 = body.querySelector('#essenceKillBack2');
       if (ap) ap.onclick = async () => {
@@ -8105,6 +8130,19 @@
         } catch (err) {
           toast(err.message || '驳回失败', 'err');
           rj.disabled = false;
+        }
+      };
+      if (rs) rs.onclick = async () => {
+        rs.disabled = true; rs.textContent = '结案中…';
+        try {
+          const r = await api('/api/erp/essence/resolve', { method: 'POST', body: '{}' });
+          if (!r || !r.ok) throw new Error((r && r.error) || '结案失败');
+          toast('已结案（只写泽众）', 'ok');
+          await paint();
+          await refreshEssenceLoop();
+        } catch (err) {
+          toast(err.message || '结案失败', 'err');
+          rs.disabled = false; rs.textContent = '确认结案';
         }
       };
       if (ok) ok.onclick = close;

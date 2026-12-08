@@ -43,20 +43,27 @@ Base（本机）：`http://<服务器>:8765`
 
 > 终局目标：API 做到像 Odoo 一样「外人按文档就能接」——借鉴清单见 `docs/ODOO_BORROW.md`（**等管家婆抄明白后再开**）。
 
-## Agent 只读工具面（助手调用优先 · UI 是壳）
+## Agent 工具面（助手调用优先 · UI 是壳）
 
-鉴权同上（`X-Zezong-Token`）。本轮 **只读**，禁止写原 ERP。完整说明见项目商店 `docs/agent-api.md`；实现 `zezong/agent_api.py`。
+鉴权同上（`X-Zezong-Token`）。经营查询默认只读；消灭问题人审闸门可写**泽众侧**（`writes_source_erp` 恒 `false`）。禁止写原 ERP。完整说明见项目商店 `docs/agent-api.md`；实现 `zezong/agent_api.py`。
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/api/agent/v1` | 工具发现 + 红线 |
 | GET | `/api/agent/v1/issues` | 找方向：紧急问题（齐套/应收/交期等），`id`/`urgency`/`summary`/`evidence_ref` |
+| POST | `/api/agent/v1/issues/disposition` | 找方向：采纳 / 忽略（泽众侧） |
 | GET | `/api/agent/v1/ar/collection` | 应收超期催款（`partner`/`batch`/`days`） |
 | GET | `/api/agent/v1/kitting` | 齐套缺料（`sku`/`doc_no`） |
 | GET | `/api/agent/v1/delivery-risks` | 交期风险（逾期 / 三日到期） |
 | GET | `/api/agent/v1/data-watermark` | 数据水位（覆盖率 / 上次同步 / 失败原因） |
+| GET | `/api/agent/v1/kill/plan` | 消灭问题：批准前只读方案 |
+| GET | `/api/agent/v1/kill/status` | 消灭问题：闸门状态 / 进度 |
+| GET | `/api/agent/v1/kill/oplog` | 消灭问题：操作日志（含 `export_text`） |
+| POST | `/api/agent/v1/kill/approve` | 消灭问题：人批准后才执行（只写泽众） |
+| POST | `/api/agent/v1/kill/reject` | 消灭问题：驳回（无执行副作用） |
+| POST | `/api/agent/v1/kill/resolve` | 消灭问题：人确认结案 |
 
-复用现有 `/api/erp/essence/issues`、`ar-collection-list`、`kitting-shortages`、`delivery-risks`、`gjp/sync_status`，不平行造数。
+复用现有 `/api/erp/essence/*`、`ar-collection-list`、`kitting-shortages`、`delivery-risks`、`gjp/sync_status`，不平行造数。
 
 ## 业务写接口
 

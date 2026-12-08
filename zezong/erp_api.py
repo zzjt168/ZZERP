@@ -2007,6 +2007,17 @@ def handle_erp_post(
         out["user"] = user
         return out
 
+    if path == "/api/erp/essence/resolve":
+        """消灭问题：人确认结案（只写泽众侧进度）。"""
+        from .essence_loop import resolve_plan
+
+        try:
+            out = resolve_plan(actor=user, cfg=cfg)
+        except ValueError as e:
+            return {"ok": False, "error": str(e), "writes_source_erp": False, "user": user}
+        out["user"] = user
+        return out
+
     if path == "/api/erp/essence/sync-mark":
         """卡上同步进度标记（与 absorb 共用；不写原 ERP）。"""
         from .essence_loop import set_sync_running
