@@ -3968,6 +3968,9 @@ body.docs-col-resizing * {
   transform: none;
 }
 .essence-card.is-syncing { border-color: #f59e0b; background: #fffbeb; }
+.essence-card.is-session-bad { border-color: #ef4444; background: #fef2f2; }
+.essence-card.is-session-bad .essence-sub { color: #b91c1c; font-weight: 600; }
+.essence-card.is-sync-err .essence-sub { color: #b45309; font-weight: 600; }
 .essence-step {
   grid-row: 1 / span 4;
   align-self: center;

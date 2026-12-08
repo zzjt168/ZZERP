@@ -7645,15 +7645,26 @@
     let sub = '';
     if (fd.sync_running || _essenceCache.syncRunning) {
       sub = '正在从管家婆复制到泽众… ' + (fd.progress_pct || '') + (fd.progress_pct != null ? '%' : '');
+    } else if (fd.session_expired) {
+      sub = String(fd.session_hint || '同步登录已过期，请在电脑 Cursor 右侧浏览器重新登录后再同步').slice(0, 64);
     } else if (fd.last_error) {
-      sub = '同步失败：' + String(fd.last_error).slice(0, 36);
+      sub = '同步失败：' + String(fd.last_error).slice(0, 40);
     } else if (fd.last_sync) {
-      sub = '上次同步：' + String(fd.last_sync).replace('T', ' ').slice(0, 16);
+      sub = '上次同步：' + String(fd.last_sync).replace('T', ' ').slice(0, 16)
+        + (fd.cover_pct != null && Number(fd.cover_pct) < 100 ? ' · 可看缺失明细' : '');
     } else {
       sub = '可手点立即同步 · 旁路只读';
     }
     setEssenceCard('find-data', cover, sub);
+    document.querySelectorAll('.essence-card[data-essence="find-data"]').forEach((el) => {
+      el.classList.toggle('is-session-bad', !!fd.session_expired);
+      el.classList.toggle('is-sync-err', !!(fd.last_error && !fd.session_expired && !(fd.sync_running || _essenceCache.syncRunning)));
+    });
     renderFindDataActions(fd);
+    // 会话过期也刷移动端条幅（不静默）
+    if (fd.session_expired) {
+      try { refreshSyncHealthBanner(); } catch (_) { /* ignore */ }
+    }
 
     const dir = st.find_dir || {};
     const adopted = Number(dir.adopted_count || 0);
@@ -7823,6 +7834,26 @@
         ).join('');
       }
       mask._arScripts = items.map((it) => it.script || '');
+    } else if (kind === 'delivery_risk') {
+      const d = j.detail || {};
+      const items = d.items || [];
+      html += '<div style="font-size:0.82rem;margin-bottom:8px;color:#b45309"><strong>风险提醒，非自动排产</strong> · 已逾期 '
+        + escEssence(d.overdue_n != null ? d.overdue_n : '—') + ' · 三日到期 '
+        + escEssence(d.due_soon_n != null ? d.due_soon_n : '—') + '</div>';
+      if (!items.length) {
+        html += '<p style="color:#64748b">暂无交期风险单（需复制库有交货日期）</p>';
+      } else {
+        html += items.slice(0, 40).map((it) => {
+          const tone = it.risk === 'overdue' ? '#b91c1c' : '#b45309';
+          return '<div class="essence-issue-row" style="display:block;margin-bottom:8px">' +
+            '<div class="t">' + escEssence(it.type_label || '') + ' <strong>' + escEssence(it.doc_no) + '</strong>' +
+            ' <span style="color:' + tone + '">' + escEssence(it.risk_label || it.risk || '') + '</span></div>' +
+            '<div class="s">交期 ' + escEssence(it.delivery_date) + ' · ' +
+            escEssence(it.partner_name || '未填往来') +
+            (it.days_left != null ? (' · 距今天数 ' + escEssence(it.days_left)) : '') +
+            '</div></div>';
+        }).join('');
+      }
     } else {
       html += '<pre style="white-space:pre-wrap;font-size:0.78rem;background:#f8fafc;padding:8px;border-radius:8px">' +
         escEssence(JSON.stringify(j.evidence || {}, null, 2)) + '</pre>';
@@ -7897,7 +7928,7 @@
           '<div class="essence-issue-main" data-ev-open="1" role="button" tabindex="0" title="点开证据链">' +
           '<div class="t">' + escEssence(n) + '. ' + escEssence(it.title) + '</div>' +
           '<div class="s">紧急度 ' + escEssence(it.urgency) + ' · ' + escEssence(it.summary || it.boss_hint || '') + '</div>' +
-          '<div class="s" style="color:#0369a1">点开看证据 · 单号/缺口/催款话术</div></div>' +
+          '<div class="s" style="color:#0369a1">点开看证据 · 单号/交期/缺口/催款话术</div></div>' +
           '<div class="ops">' +
           '<button type="button" class="ghost" data-act="evidence">证据</button>' +
           '<button type="button" class="adopt" data-act="adopt"' + (d === 'adopt' ? ' disabled' : '') + '>' + (d === 'adopt' ? '已采纳' : '采纳') + '</button>' +
