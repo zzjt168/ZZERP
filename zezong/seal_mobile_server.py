@@ -161,9 +161,32 @@ class SealMobileHandler(BaseHTTPRequestHandler):
     def do_OPTIONS(self) -> None:  # noqa: N802
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Zezong-Token")
         self.end_headers()
+
+    def do_HEAD(self) -> None:  # noqa: N802
+        """Uptime / tunnel probes often use HEAD; default BaseHTTP handler returns 501."""
+        u = urlparse(self.path)
+        path = u.path or "/"
+        if path in {"/", "/index.html", "/web", "/web/", "/ai", "/ai/", "/zh", "/zh/"} or path.startswith(
+            "/api/"
+        ) or path.startswith("/static/"):
+            self.send_response(200)
+            if path.startswith("/api/"):
+                ctype = "application/json; charset=utf-8"
+            elif path.startswith("/static/") and path.endswith(".js"):
+                ctype = "application/javascript; charset=utf-8"
+            elif path.startswith("/static/") and path.endswith(".css"):
+                ctype = "text/css; charset=utf-8"
+            else:
+                ctype = "text/html; charset=utf-8"
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", "0")
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+            self.end_headers()
+            return
+        self.send_error(404, "Not Found")
 
     def do_GET(self) -> None:  # noqa: N802
         u = urlparse(self.path)
@@ -258,6 +281,7 @@ class SealMobileHandler(BaseHTTPRequestHandler):
                     "service": "zezong-mobile",
                     "port": PORT,
                     "at": __import__("datetime").datetime.now().isoformat(timespec="seconds"),
+                    "accepts_head": True,
                 },
             )
             return
