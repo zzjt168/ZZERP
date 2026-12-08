@@ -4088,6 +4088,8 @@ body.docs-col-resizing * {
 }
 .essence-issue-row .ops .adopt { background: #059669; color: #fff; }
 .essence-issue-row .ops .ignore { background: #e2e8f0; color: #334155; }
+.essence-issue-row .ops .ghost { background: #eff6ff; color: #1d4ed8; }
+.essence-issue-row .essence-issue-main { flex: 1; min-width: 0; cursor: pointer; }
 .essence-issue-row.is-adopted { background: #ecfdf5; margin: 0 -8px; padding-left: 8px; padding-right: 8px; border-radius: 8px; }
 .essence-issue-row.is-ignored { opacity: 0.55; }
 .essence-plan-step {

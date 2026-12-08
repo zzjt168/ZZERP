@@ -4825,6 +4825,259 @@ class ErpStore:
             out.append(d)
         return out
 
+    def kitting_shortage_report(self, *, limit: int = 50, sku: str | None = None) -> dict[str, Any]:
+        """齐套缺料（简化）：未完成销售订单剩余用量 vs 可用库存。
+
+        无完整 BOM 时按「订单用量 − 已转销货 − 现存量」算缺口；只读复制库。
+        """
+        limit = max(1, min(int(limit or 50), 500))
+        sku_f = (sku or "").strip()
+        with self._conn() as con:
+            rows = con.execute(
+                """
+                WITH open_so AS (
+                  SELECT d.id, d.doc_no, d.partner_name, d.doc_date, d.gjp_state
+                  FROM documents d
+                  WHERE d.doc_type='so' AND d.status='confirmed'
+                    AND IFNULL(d.gjp_state,'') IN ('部分调用','已过账')
+                ),
+                need AS (
+                  SELECT o.doc_no, o.partner_name, o.doc_date, o.gjp_state,
+                         COALESCE(NULLIF(TRIM(l.sku),''), 'PID:' || l.product_id) AS sku,
+                         COALESCE(NULLIF(TRIM(l.product_name),''), '') AS product_name,
+                         SUM(COALESCE(l.qty,0)) AS order_qty
+                  FROM open_so o
+                  JOIN document_lines l ON l.document_id = o.id
+                  GROUP BY o.doc_no, sku
+                ),
+                shipped AS (
+                  SELECT IFNULL(l.ref_doc_no,'') AS so_no,
+                         COALESCE(NULLIF(TRIM(l.sku),''), 'PID:' || l.product_id) AS sku,
+                         SUM(COALESCE(l.qty,0)) AS ship_qty
+                  FROM documents d
+                  JOIN document_lines l ON l.document_id = d.id
+                  WHERE d.doc_type='outbound' AND d.status='confirmed'
+                    AND IFNULL(l.ref_doc_no,'') != ''
+                  GROUP BY so_no, sku
+                ),
+                remain AS (
+                  SELECT n.doc_no, n.partner_name, n.doc_date, n.gjp_state, n.sku, n.product_name,
+                         n.order_qty,
+                         COALESCE(s.ship_qty, 0) AS shipped_qty,
+                         MAX(0.0, n.order_qty - COALESCE(s.ship_qty, 0)) AS remain_qty
+                  FROM need n
+                  LEFT JOIN shipped s ON s.so_no = n.doc_no AND s.sku = n.sku
+                  WHERE MAX(0.0, n.order_qty - COALESCE(s.ship_qty, 0)) > 0.0001
+                ),
+                agg AS (
+                  SELECT sku,
+                         MAX(product_name) AS product_name,
+                         ROUND(SUM(remain_qty), 4) AS need_qty,
+                         COUNT(DISTINCT doc_no) AS order_n,
+                         GROUP_CONCAT(DISTINCT doc_no) AS doc_nos
+                  FROM remain
+                  GROUP BY sku
+                ),
+                stock AS (
+                  SELECT p.sku AS sku, ROUND(SUM(COALESCE(i.qty,0)), 4) AS on_hand
+                  FROM products p
+                  LEFT JOIN inventory i ON i.product_id = p.id
+                  GROUP BY p.sku
+                )
+                SELECT a.sku, a.product_name, a.need_qty,
+                       COALESCE(st.on_hand, 0) AS on_hand,
+                       ROUND(a.need_qty - COALESCE(st.on_hand, 0), 4) AS short_qty,
+                       a.order_n, a.doc_nos
+                FROM agg a
+                LEFT JOIN stock st ON st.sku = a.sku
+                WHERE a.need_qty - COALESCE(st.on_hand, 0) > 0.0001
+                  AND (? = '' OR a.sku = ?)
+                ORDER BY short_qty DESC, a.sku
+                LIMIT ?
+                """,
+                (sku_f, sku_f, limit),
+            ).fetchall()
+
+            items: list[dict[str, Any]] = []
+            for r in rows:
+                d = dict(r)
+                doc_nos = [x for x in str(d.get("doc_nos") or "").split(",") if x]
+                # 明细：缺口物料涉及的订单行（来源单据）
+                order_rows = con.execute(
+                    """
+                    WITH open_so AS (
+                      SELECT d.id, d.doc_no, d.partner_name, d.doc_date, d.gjp_state
+                      FROM documents d
+                      WHERE d.doc_type='so' AND d.status='confirmed'
+                        AND IFNULL(d.gjp_state,'') IN ('部分调用','已过账')
+                    ),
+                    need AS (
+                      SELECT o.doc_no, o.partner_name, o.doc_date, o.gjp_state,
+                             COALESCE(NULLIF(TRIM(l.sku),''), 'PID:' || l.product_id) AS sku,
+                             SUM(COALESCE(l.qty,0)) AS order_qty
+                      FROM open_so o
+                      JOIN document_lines l ON l.document_id = o.id
+                      WHERE COALESCE(NULLIF(TRIM(l.sku),''), 'PID:' || l.product_id) = ?
+                      GROUP BY o.doc_no
+                    ),
+                    shipped AS (
+                      SELECT IFNULL(l.ref_doc_no,'') AS so_no,
+                             SUM(COALESCE(l.qty,0)) AS ship_qty
+                      FROM documents d
+                      JOIN document_lines l ON l.document_id = d.id
+                      WHERE d.doc_type='outbound' AND d.status='confirmed'
+                        AND IFNULL(l.ref_doc_no,'') != ''
+                        AND COALESCE(NULLIF(TRIM(l.sku),''), 'PID:' || l.product_id) = ?
+                      GROUP BY so_no
+                    )
+                    SELECT n.doc_no, n.partner_name, n.doc_date, n.gjp_state,
+                           ROUND(n.order_qty, 4) AS order_qty,
+                           ROUND(COALESCE(s.ship_qty, 0), 4) AS shipped_qty,
+                           ROUND(MAX(0.0, n.order_qty - COALESCE(s.ship_qty, 0)), 4) AS remain_qty
+                    FROM need n
+                    LEFT JOIN shipped s ON s.so_no = n.doc_no
+                    WHERE MAX(0.0, n.order_qty - COALESCE(s.ship_qty, 0)) > 0.0001
+                    ORDER BY n.doc_date DESC, n.doc_no DESC
+                    LIMIT 40
+                    """,
+                    (str(d["sku"]), str(d["sku"])),
+                ).fetchall()
+                items.append(
+                    {
+                        "sku": d.get("sku") or "",
+                        "product_name": d.get("product_name") or "",
+                        "need_qty": float(d.get("need_qty") or 0),
+                        "on_hand": float(d.get("on_hand") or 0),
+                        "short_qty": float(d.get("short_qty") or 0),
+                        "order_n": int(d.get("order_n") or 0),
+                        "doc_nos": doc_nos,
+                        "orders": [dict(x) for x in order_rows],
+                        "kit_ok": False,
+                        "plain": (
+                            f"{d.get('product_name') or d.get('sku')} 还缺 "
+                            f"{float(d.get('short_qty') or 0):g}，卡住 "
+                            f"{int(d.get('order_n') or 0)} 张销售订单"
+                        ),
+                    }
+                )
+
+            total_short = int(
+                con.execute(
+                    """
+                    WITH open_so AS (
+                      SELECT d.id, d.doc_no FROM documents d
+                      WHERE d.doc_type='so' AND d.status='confirmed'
+                        AND IFNULL(d.gjp_state,'') IN ('部分调用','已过账')
+                    ),
+                    need AS (
+                      SELECT o.doc_no,
+                             COALESCE(NULLIF(TRIM(l.sku),''), 'PID:' || l.product_id) AS sku,
+                             SUM(COALESCE(l.qty,0)) AS order_qty
+                      FROM open_so o
+                      JOIN document_lines l ON l.document_id = o.id
+                      GROUP BY o.doc_no, sku
+                    ),
+                    shipped AS (
+                      SELECT IFNULL(l.ref_doc_no,'') AS so_no,
+                             COALESCE(NULLIF(TRIM(l.sku),''), 'PID:' || l.product_id) AS sku,
+                             SUM(COALESCE(l.qty,0)) AS ship_qty
+                      FROM documents d
+                      JOIN document_lines l ON l.document_id = d.id
+                      WHERE d.doc_type='outbound' AND d.status='confirmed'
+                        AND IFNULL(l.ref_doc_no,'') != ''
+                      GROUP BY so_no, sku
+                    ),
+                    agg AS (
+                      SELECT n.sku,
+                             SUM(MAX(0.0, n.order_qty - COALESCE(s.ship_qty, 0))) AS need_qty
+                      FROM need n
+                      LEFT JOIN shipped s ON s.so_no = n.doc_no AND s.sku = n.sku
+                      GROUP BY n.sku
+                      HAVING SUM(MAX(0.0, n.order_qty - COALESCE(s.ship_qty, 0))) > 0.0001
+                    ),
+                    stock AS (
+                      SELECT p.sku AS sku, SUM(COALESCE(i.qty,0)) AS on_hand
+                      FROM products p
+                      LEFT JOIN inventory i ON i.product_id = p.id
+                      GROUP BY p.sku
+                    )
+                    SELECT COUNT(*) AS c
+                    FROM agg a
+                    LEFT JOIN stock st ON st.sku = a.sku
+                    WHERE a.need_qty - COALESCE(st.on_hand, 0) > 0.0001
+                    """
+                ).fetchone()["c"]
+                or 0
+            )
+
+        return {
+            "ok": True,
+            "report": "kitting_shortage",
+            "title": "齐套缺料（订单用量 vs 库存）",
+            "items": items,
+            "count": len(items),
+            "total_short_skus": total_short,
+            "note": "简化齐套：未完成销售订单剩余用量对比现存量；无 BOM 时不拆半成品。只读复制库，不写原 ERP。",
+            "writes_source_erp": False,
+            "readonly": True,
+        }
+
+    def ar_collection_list(self, *, days: int = 30, limit: int = 100) -> dict[str, Any]:
+        """应收超期催款清单：按客户汇总超期金额与天数，紧急度降序；附催款话术（仅文本）。"""
+        days = max(1, min(int(days or 30), 3650))
+        limit = max(1, min(int(limit or 100), 500))
+        rows = self.partner_aging("customer", overdue_days=days)
+        overdue = [r for r in rows if r.get("overdue") and abs(float(r.get("balance") or 0)) >= 0.01]
+        items: list[dict[str, Any]] = []
+        for r in overdue:
+            bal = round(float(r.get("balance") or 0), 2)
+            age = int(r.get("age_days") or 0)
+            name = str(r.get("name") or "").strip() or "（未命名客户）"
+            phone = str(r.get("phone") or "").strip()
+            contact = str(r.get("contact") or "").strip()
+            # 紧急度：金额权重 + 账龄权重（越大越急）
+            urgency = min(99.5, 40.0 + min(abs(bal) / 50000.0, 40.0) + min(age / 10.0, 19.0))
+            script = (
+                f"【催款提醒·仅复制不发送】\n"
+                f"尊敬的{name}"
+                + (f"（{contact}）" if contact else "")
+                + "：\n"
+                f"贵司在我司尚有应收约 {bal:,.2f} 元，账龄已约 {age} 天（≥{days} 天超期口径）。\n"
+                f"烦请尽快核对并安排回款；如已付请告知流水以便核销。\n"
+                f"本条由泽众智管生成，只落泽众侧，不写入原 ERP。"
+            )
+            items.append(
+                {
+                    "partner_id": r.get("partner_id"),
+                    "name": name,
+                    "contact": contact,
+                    "phone": phone,
+                    "overdue_amt": bal,
+                    "age_days": age,
+                    "bucket": r.get("bucket") or "",
+                    "last_bill_date": r.get("last_bill_date") or "",
+                    "urgency": round(urgency, 1),
+                    "script": script,
+                    "plain": f"{name} 超期 {age} 天，欠约 {bal:,.0f} 元",
+                }
+            )
+        items.sort(key=lambda x: (-float(x.get("urgency") or 0), -float(x.get("overdue_amt") or 0)))
+        capped = items[:limit]
+        total_amt = round(sum(float(x.get("overdue_amt") or 0) for x in items), 2)
+        return {
+            "ok": True,
+            "report": "ar_collection_list",
+            "title": "应收超期催款清单",
+            "days": days,
+            "items": capped,
+            "count": len(capped),
+            "overdue_partners": len(items),
+            "overdue_amt_sum": total_amt,
+            "note": "按紧急度（金额×账龄）降序；一键复制话术只复制文本，不发送、不写原 ERP。",
+            "writes_source_erp": False,
+            "readonly": True,
+        }
+
     def _product_count(self) -> int:
         try:
             with self._conn() as con:

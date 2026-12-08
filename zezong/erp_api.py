@@ -316,6 +316,23 @@ def handle_erp_get(
         data["user"] = user
         return data
 
+    if path == "/api/erp/kitting-shortages":
+        sku = (_q1(query, "sku", "") or "").strip() or None
+        data = _store(cfg).kitting_shortage_report(
+            limit=int(_q1(query, "limit", "50") or 50),
+            sku=sku,
+        )
+        data["user"] = user
+        return data
+
+    if path == "/api/erp/ar-collection-list":
+        data = _store(cfg).ar_collection_list(
+            days=int(_q1(query, "days", "30") or 30),
+            limit=int(_q1(query, "limit", "100") or 100),
+        )
+        data["user"] = user
+        return data
+
     if path == "/api/erp/customer-analysis":
         period = _q1(query, "period", "month") or "month"
         data = _store(cfg).customer_analysis(period=period, limit=int(_q1(query, "limit", "500") or 500))
@@ -985,6 +1002,14 @@ def handle_erp_get(
         from .essence_loop import list_issues_with_disposition
 
         out = list_issues_with_disposition(cfg=cfg, actor=user)
+        out["user"] = user
+        return out
+
+    if path == "/api/erp/essence/issue-evidence":
+        from .essence_loop import get_issue_evidence
+
+        iid = (_q1(query, "issue_id", "") or "").strip()
+        out = get_issue_evidence(issue_id=iid, cfg=cfg, actor=user)
         out["user"] = user
         return out
 

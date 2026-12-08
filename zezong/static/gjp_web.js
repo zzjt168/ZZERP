@@ -4566,6 +4566,55 @@
         const kind = side === 'payable' ? 'supplier' : 'customer';
         const days = Math.max(1, Math.min(3650, Number(window._overdueDays || 30) || 30));
         window._overdueDays = days;
+        const viewColl = side === 'receivable' && (window._overdueView || 'collection') === 'collection';
+        if (viewColl) {
+          const j = await api('/api/erp/ar-collection-list?days=' + days + '&limit=200');
+          if (!beginPaint()) return;
+          if ($('reportPlSubject')) $('reportPlSubject').style.display = 'none';
+          if ($('reportPlHideZero')) $('reportPlHideZero').style.display = 'none';
+          const items = j.items || [];
+          window._arCollScripts = items.map((r) => r.script || '');
+          kpis.style.display = '';
+          const dayBtns = [7, 30, 60, 90, 180].map(d =>
+            `<button type="button" class="btn-ghost sa-mini ${Number(window._overdueDays)===d?'on':''}" data-od-days="${d}">≥${d}天</button>`
+          ).join('');
+          kpis.innerHTML = `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+            <button type="button" class="btn-ghost sa-mini on" id="btnOdRecv">应收款</button>
+            <button type="button" class="btn-ghost sa-mini" id="btnOdPay">应付款</button>
+            <button type="button" class="btn-ghost sa-mini on" id="btnOdColl">催款清单</button>
+            <button type="button" class="btn-ghost sa-mini" id="btnOdBills">逐笔单据</button>
+            <span style="width:1px;height:18px;background:#e2e8f0"></span>
+            ${dayBtns}
+            <div>超期 <strong style="color:#b91c1c">${j.overdue_partners || items.length}</strong> 户 · 合计 <strong style="color:#b91c1c">${money(j.overdue_amt_sum)}</strong></div>
+            <div style="color:#94a3b8;font-size:12px">${j.note || '一键复制话术，不发送、不写原 ERP'}</div>
+          </div>`;
+          if ($('reportTitle')) $('reportTitle').textContent = j.title || '应收超期催款清单';
+          head.innerHTML = '<tr><th>客户</th><th class="num">超期天数</th><th class="num">超期金额</th><th>账龄段</th><th class="num">紧急度</th><th>催款话术</th></tr>';
+          tb.innerHTML = '';
+          items.forEach((r, idx) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${r.name || ''}</td><td class="num">${r.age_days || 0}</td>
+              <td class="num" style="color:#b91c1c"><strong>${money(r.overdue_amt)}</strong></td>
+              <td>${r.bucket || ''}</td><td class="num">${r.urgency || ''}</td>
+              <td><button type="button" class="btn-ghost sa-mini" data-copy-ar="${idx}">复制话术</button></td>`;
+            tb.appendChild(tr);
+          });
+          if (!items.length) tb.innerHTML = '<tr><td colspan="6" class="empty">暂无超期客户</td></tr>';
+          tb.querySelectorAll('[data-copy-ar]').forEach((b) => {
+            b.onclick = () => {
+              const idx = Number(b.getAttribute('data-copy-ar'));
+              copyEssenceText((window._arCollScripts || [])[idx] || '');
+            };
+          });
+          kpis.querySelectorAll('[data-od-days]').forEach((b) => {
+            b.onclick = () => { window._overdueDays = Number(b.getAttribute('data-od-days')); loadReport().catch(()=>{}); };
+          });
+          if ($('btnOdPay')) $('btnOdPay').onclick = () => { window._overdueSide = 'payable'; window._overdueView = 'bills'; loadReport().catch(()=>{}); };
+          if ($('btnOdRecv')) $('btnOdRecv').onclick = () => { window._overdueSide = 'receivable'; window._overdueView = 'collection'; loadReport().catch(()=>{}); };
+          if ($('btnOdColl')) $('btnOdColl').onclick = () => { window._overdueView = 'collection'; loadReport().catch(()=>{}); };
+          if ($('btnOdBills')) $('btnOdBills').onclick = () => { window._overdueView = 'bills'; loadReport().catch(()=>{}); };
+          return;
+        }
         const j = await api('/api/erp/overdue-bills?kind=' + kind + '&days=' + days + '&limit=500');
         if (!beginPaint()) return;
         // 筛选控件：按名称搜索 + 隐藏零值未结算
@@ -4596,6 +4645,7 @@
           kpis.innerHTML = `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
             <button type="button" class="btn-ghost sa-mini ${side==='receivable'?'on':''}" id="btnOdRecv">应收款</button>
             <button type="button" class="btn-ghost sa-mini ${side==='payable'?'on':''}" id="btnOdPay">应付款</button>
+            ${side==='receivable' ? '<button type="button" class="btn-ghost sa-mini" id="btnOdColl">催款清单</button><button type="button" class="btn-ghost sa-mini on" id="btnOdBills">逐笔单据</button>' : ''}
             <span style="width:1px;height:18px;background:#e2e8f0"></span>
             ${dayBtns}
             <button type="button" class="btn-ghost sa-mini" id="btnOdDaysCustom">自定义…</button>
@@ -4625,10 +4675,12 @@
             window._overdueDays = Math.floor(n);
             loadReport().catch(()=>{});
           };
+          if ($('btnOdColl')) $('btnOdColl').onclick = () => { window._overdueView = 'collection'; loadReport().catch(()=>{}); };
+          if ($('btnOdBills')) $('btnOdBills').onclick = () => { window._overdueView = 'bills'; loadReport().catch(()=>{}); };
         };
         paintOverdue();
-        if ($('btnOdRecv')) $('btnOdRecv').onclick = () => { window._overdueSide = 'receivable'; loadReport().catch(()=>{}); };
-        if ($('btnOdPay')) $('btnOdPay').onclick = () => { window._overdueSide = 'payable'; loadReport().catch(()=>{}); };
+        if ($('btnOdRecv')) $('btnOdRecv').onclick = () => { window._overdueSide = 'receivable'; window._overdueView = 'collection'; loadReport().catch(()=>{}); };
+        if ($('btnOdPay')) $('btnOdPay').onclick = () => { window._overdueSide = 'payable'; window._overdueView = 'bills'; loadReport().catch(()=>{}); };
         return;
       }
       if (reportMode === 'r_customer_analysis') {
@@ -7669,6 +7721,122 @@
     if (more) more.onclick = () => { close(); if (typeof showGjpSyncStatus === 'function') showGjpSyncStatus(); };
   }
 
+  async function copyEssenceText(text) {
+    const t = String(text || '');
+    if (!t) { toast('无可复制内容', 'err'); return false; }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(t);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = t;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      toast('已复制催款话术（未发送 · 未写原 ERP）', 'ok');
+      return true;
+    } catch (e) {
+      toast('复制失败，请手动全选', 'err');
+      return false;
+    }
+  }
+
+  async function openEssenceIssueEvidence(issueId) {
+    const iid = String(issueId || '').trim();
+    if (!iid) return;
+    const existing = document.getElementById('essenceEvidenceMask');
+    if (existing) existing.remove();
+    const mask = document.createElement('div');
+    mask.id = 'essenceEvidenceMask';
+    mask.className = 'essence-mask';
+    mask.innerHTML =
+      '<div class="essence-dialog" role="dialog" aria-modal="true" style="max-width:640px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' +
+      '<h3>问题证据链</h3>' +
+      '<button type="button" class="essence-mini-btn ghost" id="essenceEvClose">×</button></div>' +
+      '<div id="essenceEvBody"><p style="color:#64748b;font-size:0.85rem">加载中…</p></div>' +
+      '<p class="essence-redline">只读复制库 · <strong>不写原 ERP</strong></p></div>';
+    document.body.appendChild(mask);
+    const close = () => mask.remove();
+    mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+    mask.querySelector('#essenceEvClose').onclick = close;
+    const body = mask.querySelector('#essenceEvBody');
+    let j = null;
+    try {
+      j = await api('/api/erp/essence/issue-evidence?issue_id=' + encodeURIComponent(iid));
+    } catch (e) {
+      body.innerHTML = '<p style="color:#b91c1c">加载失败：' + escEssence((e && e.message) || '网络异常') + '</p>';
+      return;
+    }
+    if (!j || !j.ok) {
+      body.innerHTML = '<p style="color:#b91c1c">' + escEssence((j && j.error) || '证据不可用') + '</p>';
+      return;
+    }
+    const kind = j.detail_kind || '';
+    let html = '<div class="t" style="font-weight:700;margin-bottom:4px">' + escEssence(j.title || '') + '</div>' +
+      '<div class="s" style="color:#64748b;margin-bottom:10px">' + escEssence(j.summary || '') + '</div>';
+    if (kind === 'kitting_shortage') {
+      const d = j.detail || {};
+      const items = d.items || [];
+      html += '<div style="font-size:0.82rem;margin-bottom:8px">缺料货号 <strong>' +
+        escEssence(d.total_short_skus != null ? d.total_short_skus : items.length) +
+        '</strong> · ' + escEssence(d.note || '订单用量 vs 库存') + '</div>';
+      if (!items.length) {
+        html += '<p style="color:#64748b">暂无缺料明细</p>';
+      } else {
+        html += items.map((it) => {
+          const orders = (it.orders || []).map((o) =>
+            '<div style="font-size:0.78rem;padding:4px 0;border-bottom:1px solid #f1f5f9">' +
+            '<strong>' + escEssence(o.doc_no) + '</strong> · ' + escEssence(o.partner_name || '') +
+            ' · 剩 ' + escEssence(o.remain_qty) + ' / 订 ' + escEssence(o.order_qty) +
+            ' · 已转 ' + escEssence(o.shipped_qty) + '</div>'
+          ).join('') || '<div style="font-size:0.78rem;color:#64748b">单号：' +
+            escEssence((it.doc_nos || []).join('、')) + '</div>';
+          return '<div class="essence-issue-row" style="display:block;margin-bottom:8px">' +
+            '<div class="t">' + escEssence(it.product_name || it.sku) +
+            ' <span style="color:#b91c1c">缺 ' + escEssence(it.short_qty) + '</span></div>' +
+            '<div class="s">订单剩 ' + escEssence(it.need_qty) + ' · 库存 ' + escEssence(it.on_hand) +
+            ' · 卡住 ' + escEssence(it.order_n) + ' 张单</div>' + orders + '</div>';
+        }).join('');
+      }
+    } else if (kind === 'ar_collection') {
+      const d = j.detail || {};
+      const items = d.items || [];
+      html += '<div style="font-size:0.82rem;margin-bottom:8px">超期 <strong style="color:#b91c1c">' +
+        escEssence(d.overdue_partners != null ? d.overdue_partners : items.length) + ' 家</strong> · 合计约 <strong style="color:#b91c1c">' +
+        escEssence(typeof money === 'function' ? money(d.overdue_amt_sum) : d.overdue_amt_sum) +
+        '</strong> · 按紧急度降序</div>';
+      if (!items.length) {
+        html += '<p style="color:#64748b">暂无超期客户</p>';
+      } else {
+        html += items.slice(0, 40).map((it, idx) =>
+          '<div class="essence-issue-row" style="align-items:flex-start;margin-bottom:8px" data-script-idx="' + idx + '">' +
+          '<div style="flex:1;min-width:0"><div class="t">' + escEssence(it.name) + '</div>' +
+          '<div class="s">超期 ' + escEssence(it.age_days) + ' 天 · 欠 ' +
+          escEssence(typeof money === 'function' ? money(it.overdue_amt) : it.overdue_amt) +
+          ' · 紧急度 ' + escEssence(it.urgency) + '</div></div>' +
+          '<button type="button" class="essence-mini-btn" data-copy-script="' + idx + '">复制话术</button></div>'
+        ).join('');
+      }
+      mask._arScripts = items.map((it) => it.script || '');
+    } else {
+      html += '<pre style="white-space:pre-wrap;font-size:0.78rem;background:#f8fafc;padding:8px;border-radius:8px">' +
+        escEssence(JSON.stringify(j.evidence || {}, null, 2)) + '</pre>';
+    }
+    body.innerHTML = html;
+    body.onclick = async (e) => {
+      const b = e.target.closest('[data-copy-script]');
+      if (!b) return;
+      const idx = Number(b.getAttribute('data-copy-script'));
+      const scripts = mask._arScripts || [];
+      await copyEssenceText(scripts[idx] || '');
+    };
+  }
+
   async function openEssenceIssueChoice() {
     const existing = document.getElementById('essenceChoiceMask');
     if (existing) existing.remove();
@@ -7726,9 +7894,12 @@
         const cls = d === 'adopt' ? ' is-adopted' : (d === 'ignore' ? ' is-ignored' : '');
         const n = it.priority != null ? it.priority : (idx + 1);
         return '<div class="essence-issue-row' + cls + '" data-issue-id="' + escEssence(it.issue_id) + '">' +
-          '<div><div class="t">' + escEssence(n) + '. ' + escEssence(it.title) + '</div>' +
-          '<div class="s">紧急度 ' + escEssence(it.urgency) + ' · ' + escEssence(it.summary || it.boss_hint || '') + '</div></div>' +
+          '<div class="essence-issue-main" data-ev-open="1" role="button" tabindex="0" title="点开证据链">' +
+          '<div class="t">' + escEssence(n) + '. ' + escEssence(it.title) + '</div>' +
+          '<div class="s">紧急度 ' + escEssence(it.urgency) + ' · ' + escEssence(it.summary || it.boss_hint || '') + '</div>' +
+          '<div class="s" style="color:#0369a1">点开看证据 · 单号/缺口/催款话术</div></div>' +
           '<div class="ops">' +
+          '<button type="button" class="ghost" data-act="evidence">证据</button>' +
           '<button type="button" class="adopt" data-act="adopt"' + (d === 'adopt' ? ' disabled' : '') + '>' + (d === 'adopt' ? '已采纳' : '采纳') + '</button>' +
           '<button type="button" class="ignore" data-act="ignore"' + (d === 'ignore' ? ' disabled' : '') + '>' + (d === 'ignore' ? '已忽略' : '忽略') + '</button>' +
           '</div></div>';
@@ -7754,12 +7925,21 @@
 
     const list = mask.querySelector('#essenceIssueList');
     list.onclick = async (e) => {
+      const evOpen = e.target.closest('[data-ev-open]');
       const btn = e.target.closest('button[data-act]');
-      if (!btn) return;
-      const row = btn.closest('[data-issue-id]');
+      const row = (btn && btn.closest('[data-issue-id]')) || (evOpen && evOpen.closest('[data-issue-id]'));
       if (!row) return;
       const issueId = row.getAttribute('data-issue-id');
+      if (evOpen && (!btn || btn.getAttribute('data-act') === 'evidence')) {
+        openEssenceIssueEvidence(issueId);
+        return;
+      }
+      if (!btn) return;
       const action = btn.getAttribute('data-act');
+      if (action === 'evidence') {
+        openEssenceIssueEvidence(issueId);
+        return;
+      }
       btn.disabled = true;
       try {
         const r = await api('/api/erp/essence/disposition', {

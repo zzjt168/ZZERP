@@ -18,6 +18,7 @@ __all__ = [
     "DISPOSE_IGNORE",
     "append_oplog",
     "approve_plan",
+    "get_issue_evidence",
     "get_loop_status",
     "get_oplog",
     "get_or_build_plan",
@@ -250,18 +251,139 @@ def _mine_local_issues(cfg: dict[str, Any] | None) -> list[dict[str, Any]]:
                         evidence={"pending_review": pending},
                     )
                 )
-            if overdue_n > 0:
+            # 齐套缺料（订单剩余用量 vs 库存）——痛点 Top1，优先进找方向
+            kit_total = 0
+            kit_top: list[dict[str, Any]] = []
+            try:
+                kit = store.kitting_shortage_report(limit=5)
+                kit_total = int(kit.get("total_short_skus") or kit.get("count") or 0)
+                kit_top = list(kit.get("items") or [])
+            except Exception:  # noqa: BLE001
+                kit_total = 0
+                kit_top = []
+            if kit_total > 0:
+                top0 = kit_top[0] if kit_top else {}
+                issues.append(
+                    _issue(
+                        issue_id="iss_kitting_shortage",
+                        category="kitting_short",
+                        title=f"齐套缺料 {kit_total} 个货号开不了工",
+                        summary=(
+                            f"未完成销售订单对现存量一对一后，有 {kit_total} 个货号缺口；"
+                            + (
+                                f"最急：{top0.get('product_name') or top0.get('sku')} 还缺 "
+                                f"{float(top0.get('short_qty') or 0):g}"
+                                if top0
+                                else "点开看单号与缺口数量"
+                            )
+                        ),
+                        urgency=min(99.5, 82.0 + min(kit_total, 80) * 0.15),
+                        boss_hint="点开证据链：缺哪料、缺多少、卡哪几张单",
+                        evidence={
+                            "kind": "kitting_shortage",
+                            "total_short_skus": kit_total,
+                            "top_sku": top0.get("sku"),
+                            "top_short_qty": top0.get("short_qty"),
+                            "top_doc_nos": list(top0.get("doc_nos") or [])[:5],
+                        },
+                    )
+                )
+                for row in kit_top[:3]:
+                    sku = str(row.get("sku") or "?")
+                    short_q = float(row.get("short_qty") or 0)
+                    docs = list(row.get("doc_nos") or [])
+                    issues.append(
+                        _issue(
+                            issue_id=f"iss_kit_sku_{sku}".replace(" ", "_")[:80],
+                            category="kitting_short",
+                            title=f"缺料：{row.get('product_name') or sku}",
+                            summary=(
+                                f"还缺 {short_q:g}（订单剩 {float(row.get('need_qty') or 0):g}，"
+                                f"库存 {float(row.get('on_hand') or 0):g}），"
+                                f"涉及 {int(row.get('order_n') or len(docs))} 张单"
+                                + (f"：{', '.join(docs[:3])}" if docs else "")
+                            ),
+                            urgency=min(97.0, 78.0 + min(short_q / 5000.0, 15.0)),
+                            boss_hint="点开看来源销售订单与缺口数量",
+                            evidence={
+                                "kind": "kitting_shortage",
+                                "sku": sku,
+                                "product_name": row.get("product_name"),
+                                "short_qty": short_q,
+                                "need_qty": row.get("need_qty"),
+                                "on_hand": row.get("on_hand"),
+                                "doc_nos": docs[:8],
+                                "orders": list(row.get("orders") or [])[:8],
+                            },
+                        )
+                    )
+
+            # 应收超期催款清单（按紧急度）
+            ar_list: dict[str, Any] = {}
+            try:
+                ar_list = store.ar_collection_list(days=30, limit=5)
+            except Exception:  # noqa: BLE001
+                ar_list = {}
+            ar_partners = int(ar_list.get("overdue_partners") or overdue_n or 0)
+            ar_sum = float(ar_list.get("overdue_amt_sum") or 0)
+            ar_top = list(ar_list.get("items") or [])
+            if ar_partners > 0 or overdue_n > 0:
+                n_show = ar_partners or overdue_n
                 issues.append(
                     _issue(
                         issue_id="iss_ar_overdue_partners",
                         category="ar_overdue",
-                        title=f"应收逾期客户 {overdue_n} 家",
-                        summary=f"账龄已超期的往来有 {overdue_n} 家，坏账风险在抬头",
-                        urgency=min(99.0, 74.0 + min(overdue_n, 80) * 0.25),
-                        boss_hint="今天最该先催的一批客户",
-                        evidence={"overdue_partners": overdue_n},
+                        title=f"应收超期 {n_show} 家 · 约 {ar_sum:,.0f} 元" if ar_sum else f"应收逾期客户 {n_show} 家",
+                        summary=(
+                            f"超期合计约 {ar_sum:,.0f} 元、{n_show} 家客户；"
+                            "点开按紧急度看催款清单，可一键复制话术"
+                            if ar_sum
+                            else f"账龄已超期的往来有 {n_show} 家，坏账风险在抬头"
+                        ),
+                        urgency=min(99.0, 74.0 + min(n_show, 80) * 0.25 + min(ar_sum / 2_000_000.0, 8.0)),
+                        boss_hint="今天最该先催的一批客户；话术只复制不发送",
+                        evidence={
+                            "kind": "ar_collection",
+                            "overdue_partners": n_show,
+                            "overdue_amt_sum": ar_sum,
+                            "top": [
+                                {
+                                    "name": x.get("name"),
+                                    "overdue_amt": x.get("overdue_amt"),
+                                    "age_days": x.get("age_days"),
+                                    "urgency": x.get("urgency"),
+                                }
+                                for x in ar_top[:5]
+                            ],
+                        },
                     )
                 )
+                for row in ar_top[:3]:
+                    name = str(row.get("name") or "?")
+                    safe = "".join(ch if ch.isalnum() else "_" for ch in name)[:40] or "cust"
+                    issues.append(
+                        _issue(
+                            issue_id=f"iss_ar_cust_{safe}_{int(row.get('partner_id') or 0)}",
+                            category="ar_overdue",
+                            title=f"催款：{name[:28]}",
+                            summary=(
+                                f"超期 {int(row.get('age_days') or 0)} 天，"
+                                f"欠约 {float(row.get('overdue_amt') or 0):,.0f} 元"
+                            ),
+                            urgency=float(row.get("urgency") or 70),
+                            boss_hint="点开复制催款话术（不发送、不写原 ERP）",
+                            evidence={
+                                "kind": "ar_collection",
+                                "name": name,
+                                "partner_id": row.get("partner_id"),
+                                "overdue_amt": row.get("overdue_amt"),
+                                "age_days": row.get("age_days"),
+                                "script": row.get("script"),
+                                "phone": row.get("phone"),
+                                "contact": row.get("contact"),
+                            },
+                        )
+                    )
             if open_orders > 0:
                 issues.append(
                     _issue(
@@ -562,6 +684,81 @@ def _mine_local_issues(cfg: dict[str, Any] | None) -> list[dict[str, Any]]:
     return ranked
 
 
+def get_issue_evidence(
+    *,
+    issue_id: str,
+    cfg: dict[str, Any] | None = None,
+    actor: str = "",
+) -> dict[str, Any]:
+    """找方向问题证据链：点开看来源单据 / 缺口数量 / 催款清单。只读。"""
+    iid = str(issue_id or "").strip()
+    if not iid:
+        return {"ok": False, "error": "issue_id 必填", "writes_source_erp": False}
+    issues = {str(x["issue_id"]): x for x in _mine_local_issues(cfg)}
+    issue = issues.get(iid)
+    if issue is None:
+        return {
+            "ok": False,
+            "error": "问题不存在或已过期，请刷新找方向清单",
+            "writes_source_erp": False,
+        }
+    ev = dict(issue.get("evidence") or {})
+    kind = str(ev.get("kind") or issue.get("category") or "")
+    payload: dict[str, Any] = {
+        "ok": True,
+        "issue_id": iid,
+        "title": issue.get("title"),
+        "summary": issue.get("summary"),
+        "category": issue.get("category"),
+        "urgency": issue.get("urgency"),
+        "boss_hint": issue.get("boss_hint"),
+        "evidence": ev,
+        "writes_source_erp": False,
+        "readonly": True,
+        "actor": actor or None,
+    }
+    if cfg is None:
+        return payload
+    try:
+        from .erp_store import ErpStore
+
+        store = ErpStore(cfg)
+        if kind in {"kitting_shortage", "kitting_short"} or str(issue.get("category")) == "kitting_short":
+            sku = str(ev.get("sku") or "").strip() or None
+            kit = store.kitting_shortage_report(limit=30 if not sku else 5, sku=sku)
+            payload["detail"] = kit
+            payload["detail_kind"] = "kitting_shortage"
+        elif kind in {"ar_collection", "ar_overdue"} or str(issue.get("category")) == "ar_overdue":
+            coll = store.ar_collection_list(days=30, limit=50)
+            # 单客户点开：过滤到该户
+            name = str(ev.get("name") or "").strip()
+            if name:
+                coll = dict(coll)
+                coll["items"] = [x for x in (coll.get("items") or []) if str(x.get("name")) == name] or [
+                    {
+                        "name": name,
+                        "overdue_amt": ev.get("overdue_amt"),
+                        "age_days": ev.get("age_days"),
+                        "script": ev.get("script"),
+                        "phone": ev.get("phone"),
+                        "contact": ev.get("contact"),
+                        "urgency": issue.get("urgency"),
+                        "plain": issue.get("summary"),
+                    }
+                ]
+                coll["count"] = len(coll["items"])
+                coll["filtered_name"] = name
+            payload["detail"] = coll
+            payload["detail_kind"] = "ar_collection"
+        else:
+            payload["detail"] = {"note": "本条暂无专用下钻，证据字段见 evidence", "evidence": ev}
+            payload["detail_kind"] = "generic"
+    except Exception as e:  # noqa: BLE001
+        payload["detail_error"] = str(e)
+        payload["detail_kind"] = "error"
+    return payload
+
+
 def list_issues_with_disposition(
     *,
     cfg: dict[str, Any] | None = None,
@@ -676,6 +873,11 @@ def _steps_for_issue(issue: dict[str, Any], plan_id: str) -> list[dict[str, Any]
             ("建催收任务", "运营负责人", "回款登记进泽众或结案说明"),
             ("提醒业务员跟进", "运营负责人", "业务员已确认"),
             ("核对应收证据", "运营负责人", "证据已挂到任务"),
+        ],
+        "kitting_short": [
+            ("建缺料跟进任务", "生管/采购", "缺口关闭或采购到货登记进泽众"),
+            ("核对订单与库存证据", "仓管负责人", "单号与缺口数量已核对"),
+            ("通知相关业务/车间", "运营负责人", "通知已送达"),
         ],
         "sync_gap": [
             ("补跑同步缺口", "运营负责人", "水位失败实体已补跑"),
