@@ -321,6 +321,20 @@ class SealMobileHandler(BaseHTTPRequestHandler):
                 },
             )
             return
+        # Agent 稳定只读 API（会话鉴权与 ERP 一致；本轮不写原 ERP）
+        if u.path.startswith("/api/agent"):
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            from .agent_api import handle_agent_get
+
+            q = parse_qs(u.query or "")
+            try:
+                self._json(200, handle_agent_get(u.path, q, _cfg(), user))
+            except Exception as e:  # noqa: BLE001
+                self._json(500, {"ok": False, "error": f"Agent 接口异常：{e}"})
+            return
         # 管家婆 ERP API
         if u.path.startswith("/api/erp"):
             user = self._user()
@@ -538,6 +552,15 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             tok = secrets.token_hex(16)
             self.sessions[tok] = user
             self._json(200, {"ok": True, "token": tok, "user": user})
+            return
+        if u.path.startswith("/api/agent"):
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            from .agent_api import handle_agent_write_rejected
+
+            self._json(405, handle_agent_write_rejected(u.path))
             return
         if u.path.startswith("/api/erp"):
             user = self._user()
