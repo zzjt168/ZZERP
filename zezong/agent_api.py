@@ -1,9 +1,11 @@
-"""泽众智管 · Agent 稳定只读 API 面（/api/agent/v1/*）。
+"""泽众智管 · Agent 稳定 API 面（/api/agent/v1/*）。
 
 原则：
 - 给人点的界面是壳；核心经营逻辑以干净 JSON 供助手工具调用。
 - 复用现有 ErpStore / essence_loop / sync_status，不另起平行业务逻辑。
-- 本轮只读：不写原 ERP、不写管家婆；鉴权与 H5 一致（X-Zezong-Token）。
+- 经营查询默认只读；消灭问题人审闸门可写泽众侧（采纳/批准/驳回/结案），
+  一律 writes_source_erp=false；禁止写原 ERP / 管家婆。
+- 鉴权与 H5 一致（X-Zezong-Token）。
 """
 
 from __future__ import annotations
@@ -22,6 +24,12 @@ AGENT_TOOLS: list[dict[str, str]] = [
         "method": "GET",
         "path": f"{API_PREFIX}/issues",
         "summary": "找方向：紧急问题清单（齐套缺料/应收超期/交期风险等）",
+    },
+    {
+        "tool": "issue_disposition",
+        "method": "POST",
+        "path": f"{API_PREFIX}/issues/disposition",
+        "summary": "找方向：采纳/忽略（泽众侧；未采纳则第 3 步锁定）",
     },
     {
         "tool": "ar_collection",
@@ -47,7 +55,53 @@ AGENT_TOOLS: list[dict[str, str]] = [
         "path": f"{API_PREFIX}/data-watermark",
         "summary": "数据水位：覆盖率、上次同步、失败原因",
     },
+    {
+        "tool": "kill_plan",
+        "method": "GET",
+        "path": f"{API_PREFIX}/kill/plan",
+        "summary": "消灭问题：只读方案（批准前）；含步骤与进度",
+    },
+    {
+        "tool": "kill_status",
+        "method": "GET",
+        "path": f"{API_PREFIX}/kill/status",
+        "summary": "消灭问题：闸门状态与执行进度",
+    },
+    {
+        "tool": "kill_oplog",
+        "method": "GET",
+        "path": f"{API_PREFIX}/kill/oplog",
+        "summary": "消灭问题：操作日志（可 export_text 给客户看红线）",
+    },
+    {
+        "tool": "kill_approve",
+        "method": "POST",
+        "path": f"{API_PREFIX}/kill/approve",
+        "summary": "消灭问题：人批准后才执行（只写泽众任务/进度）",
+    },
+    {
+        "tool": "kill_reject",
+        "method": "POST",
+        "path": f"{API_PREFIX}/kill/reject",
+        "summary": "消灭问题：驳回方案，无执行副作用",
+    },
+    {
+        "tool": "kill_resolve",
+        "method": "POST",
+        "path": f"{API_PREFIX}/kill/resolve",
+        "summary": "消灭问题：人确认结案（仅泽众侧）",
+    },
 ]
+
+# 允许的泽众侧写路径（人审闸门）；其它 POST 仍 405
+AGENT_WRITE_PATHS = frozenset(
+    {
+        f"{API_PREFIX}/issues/disposition",
+        f"{API_PREFIX}/kill/approve",
+        f"{API_PREFIX}/kill/reject",
+        f"{API_PREFIX}/kill/resolve",
+    }
+)
 
 
 def _envelope(
@@ -56,13 +110,14 @@ def _envelope(
     ok: bool = True,
     error: str | None = None,
     extra: dict[str, Any] | None = None,
+    readonly: bool = True,
 ) -> dict[str, Any]:
     out: dict[str, Any] = {
         "ok": bool(ok),
         "api": "agent",
         "version": API_VERSION,
         "tool": tool,
-        "readonly": True,
+        "readonly": bool(readonly),
         "writes_source_erp": False,
     }
     if error:
@@ -89,10 +144,11 @@ def handle_agent_index() -> dict[str, Any]:
     return _envelope(
         tool="index",
         extra={
-            "title": "泽众智管 Agent 只读工具面",
+            "title": "泽众智管 Agent 工具面",
             "auth": "Header X-Zezong-Token（与 /api/login 会话一致）",
             "red_lines": [
-                "只读泽众复制库与自有录入；禁止写原 ERP / 管家婆",
+                "经营查询默认只读泽众复制库；禁止写原 ERP / 管家婆",
+                "消灭问题人审闸门可写泽众侧任务/进度/日志，writes_source_erp 恒 false",
                 "密码与 Token 禁止进 git / 聊天文档",
                 "响应为稳定 JSON 字段，不靠 HTML",
             ],
@@ -514,13 +570,341 @@ def agent_data_watermark(
     )
 
 
+def _normalize_plan(plan: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not isinstance(plan, dict):
+        return None
+    return {
+        "id": str(plan.get("plan_id") or ""),
+        "plan_id": str(plan.get("plan_id") or ""),
+        "status": str(plan.get("status") or ""),
+        "status_label": str(plan.get("status_label") or ""),
+        "progress_pct": int(plan.get("progress_pct") or 0),
+        "issue_ids": list(plan.get("issue_ids") or []),
+        "step_count": int(plan.get("step_count") or len(plan.get("steps") or [])),
+        "steps": list(plan.get("steps") or []),
+        "created_at": plan.get("created_at"),
+        "approved_at": plan.get("approved_at"),
+        "rejected_at": plan.get("rejected_at"),
+        "resolved_at": plan.get("resolved_at"),
+        "note": plan.get("note") or "",
+        "writes_source_erp": False,
+        "readonly_before_approve": str(plan.get("status") or "") == "draft",
+    }
+
+
+def agent_kill_plan(
+    *,
+    cfg: dict[str, Any],
+    user: str,
+    query: dict[str, list[str]] | None = None,  # noqa: ARG001
+) -> dict[str, Any]:
+    from .essence_loop import get_or_build_plan
+
+    try:
+        built = get_or_build_plan(cfg=cfg, actor=user)
+    except Exception as e:  # noqa: BLE001
+        return _plain_err(f"读消灭问题方案失败：{e}", tool="kill_plan")
+
+    if not built.get("ok"):
+        return _envelope(
+            tool="kill_plan",
+            ok=False,
+            error=str(built.get("error") or "方案暂不可用"),
+            extra={
+                "step3_unlocked": bool(built.get("step3_unlocked")),
+                "writes_source_erp": False,
+                "reuses": ["/api/erp/essence/plan"],
+                "user": user,
+            },
+        )
+
+    plan = _normalize_plan(built.get("plan"))
+    return _envelope(
+        tool="kill_plan",
+        extra={
+            "title": "消灭问题 · 方案",
+            "plan": plan,
+            "step3_unlocked": True,
+            "readonly_before_approve": bool(built.get("readonly_before_approve")),
+            "note": "批准前只读；批准后才在泽众侧落任务；禁止写原 ERP",
+            "reuses": ["/api/erp/essence/plan"],
+            "user": user,
+        },
+    )
+
+
+def agent_kill_status(
+    *,
+    cfg: dict[str, Any],
+    user: str,
+    query: dict[str, list[str]] | None = None,  # noqa: ARG001
+) -> dict[str, Any]:
+    from .essence_loop import get_loop_status
+
+    try:
+        loop = get_loop_status(cfg=cfg, actor=user)
+    except Exception as e:  # noqa: BLE001
+        return _plain_err(f"读消灭问题状态失败：{e}", tool="kill_status")
+
+    kill = dict(loop.get("kill") or {})
+    find_dir = dict(loop.get("find_dir") or {})
+    plan = _normalize_plan(kill.get("plan"))
+    unlocked = bool(kill.get("unlocked") or find_dir.get("step3_unlocked"))
+    return _envelope(
+        tool="kill_status",
+        extra={
+            "title": "消灭问题 · 闸门状态",
+            "unlocked": unlocked,
+            "lock_hint": kill.get("lock_hint") or "请先在「找方向」采纳至少一条问题",
+            "adopted_count": find_dir.get("adopted_count"),
+            "pending_count": find_dir.get("pending_count"),
+            "plan": plan,
+            "progress_pct": int((plan or {}).get("progress_pct") or 0),
+            "status": (plan or {}).get("status") or ("locked" if not unlocked else "ready"),
+            "status_label": (plan or {}).get("status_label")
+            or ("未解锁" if not unlocked else "待生成方案"),
+            "note": "未批准无执行副作用；批准后仅泽众任务/进度变化",
+            "reuses": ["/api/erp/essence/status"],
+            "user": user,
+        },
+    )
+
+
+def agent_kill_oplog(
+    *,
+    cfg: dict[str, Any],  # noqa: ARG001
+    user: str,
+    query: dict[str, list[str]] | None = None,
+) -> dict[str, Any]:
+    from .essence_loop import get_oplog
+
+    q = query or {}
+    limit = _int_q(q, "limit", 80, lo=1, hi=200)
+    try:
+        log = get_oplog(limit=limit)
+    except Exception as e:  # noqa: BLE001
+        return _plain_err(f"读操作日志失败：{e}", tool="kill_oplog")
+
+    items = []
+    for r in list(log.get("items") or []):
+        items.append(
+            {
+                "id": str(r.get("id") or ""),
+                "at": r.get("at"),
+                "actor": r.get("actor"),
+                "step": r.get("step"),
+                "action": r.get("action"),
+                "object_id": r.get("object_id") or "",
+                "result": r.get("result") or "",
+                "summary": str(r.get("result") or r.get("action") or ""),
+                "writes_source_erp": False,
+                "evidence_ref": {
+                    "kind": "essence_oplog",
+                    "action": r.get("action"),
+                    "object_id": r.get("object_id"),
+                },
+            }
+        )
+    return _envelope(
+        tool="kill_oplog",
+        extra={
+            "title": "消灭问题 · 操作日志",
+            "items": items,
+            "count": len(items),
+            "export_text": log.get("export_text") or "",
+            "export_note": log.get("export_note")
+            or "可复制给客户看红线：全程 writes_source_erp=false",
+            "note": "全流程操作可导出；不含密码/Token",
+            "reuses": ["/api/erp/essence/oplog"],
+            "user": user,
+        },
+    )
+
+
+def agent_issue_disposition(
+    *,
+    cfg: dict[str, Any],
+    user: str,
+    body: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    from .essence_loop import set_disposition
+
+    b = body if isinstance(body, dict) else {}
+    try:
+        out = set_disposition(
+            issue_id=str(b.get("issue_id") or b.get("id") or ""),
+            action=str(b.get("action") or b.get("disposition") or ""),
+            actor=user,
+            cfg=cfg,
+        )
+    except ValueError as e:
+        return _envelope(
+            tool="issue_disposition",
+            ok=False,
+            readonly=False,
+            error=str(e),
+            extra={"user": user},
+        )
+    except Exception as e:  # noqa: BLE001
+        return _envelope(
+            tool="issue_disposition",
+            ok=False,
+            readonly=False,
+            error=f"记录采纳/忽略失败：{e}",
+            extra={"user": user},
+        )
+
+    return _envelope(
+        tool="issue_disposition",
+        ok=bool(out.get("ok")),
+        readonly=False,
+        extra={
+            "disposition": out.get("disposition"),
+            "adopted_count": out.get("adopted_count"),
+            "step3_unlocked": out.get("step3_unlocked"),
+            "note": out.get("note") or "选择只记泽众侧，不写原 ERP",
+            "reuses": ["/api/erp/essence/disposition"],
+            "user": user,
+        },
+    )
+
+
+def agent_kill_approve(
+    *,
+    cfg: dict[str, Any],
+    user: str,
+    body: dict[str, Any] | None = None,  # noqa: ARG001
+) -> dict[str, Any]:
+    from .essence_loop import approve_plan
+
+    try:
+        out = approve_plan(actor=user, cfg=cfg)
+    except Exception as e:  # noqa: BLE001
+        return _envelope(
+            tool="kill_approve",
+            ok=False,
+            readonly=False,
+            error=f"批准失败：{e}",
+            extra={"user": user},
+        )
+    if not out.get("ok"):
+        return _envelope(
+            tool="kill_approve",
+            ok=False,
+            readonly=False,
+            error=str(out.get("error") or "批准失败"),
+            extra={
+                "plan": _normalize_plan(out.get("plan")),
+                "reuses": ["/api/erp/essence/approve"],
+                "user": user,
+            },
+        )
+    return _envelope(
+        tool="kill_approve",
+        readonly=False,
+        extra={
+            "plan": _normalize_plan(out.get("plan")),
+            "note": out.get("note") or "已在泽众侧落任务/通知；不写原 ERP",
+            "side_effects": "zezong_tasks_only",
+            "reuses": ["/api/erp/essence/approve"],
+            "user": user,
+        },
+    )
+
+
+def agent_kill_reject(
+    *,
+    cfg: dict[str, Any],
+    user: str,
+    body: dict[str, Any] | None = None,  # noqa: ARG001
+) -> dict[str, Any]:
+    from .essence_loop import reject_plan
+
+    try:
+        out = reject_plan(actor=user, cfg=cfg)
+    except Exception as e:  # noqa: BLE001
+        return _envelope(
+            tool="kill_reject",
+            ok=False,
+            readonly=False,
+            error=f"驳回失败：{e}",
+            extra={"user": user},
+        )
+    if not out.get("ok"):
+        return _envelope(
+            tool="kill_reject",
+            ok=False,
+            readonly=False,
+            error=str(out.get("error") or "驳回失败"),
+            extra={
+                "plan": _normalize_plan(out.get("plan")),
+                "reuses": ["/api/erp/essence/reject"],
+                "user": user,
+            },
+        )
+    return _envelope(
+        tool="kill_reject",
+        readonly=False,
+        extra={
+            "plan": _normalize_plan(out.get("plan")),
+            "note": out.get("note") or "已驳回；无执行副作用",
+            "side_effects": "none",
+            "reuses": ["/api/erp/essence/reject"],
+            "user": user,
+        },
+    )
+
+
+def agent_kill_resolve(
+    *,
+    cfg: dict[str, Any],
+    user: str,
+    body: dict[str, Any] | None = None,  # noqa: ARG001
+) -> dict[str, Any]:
+    from .essence_loop import resolve_plan
+
+    try:
+        out = resolve_plan(actor=user, cfg=cfg)
+    except Exception as e:  # noqa: BLE001
+        return _envelope(
+            tool="kill_resolve",
+            ok=False,
+            readonly=False,
+            error=f"结案失败：{e}",
+            extra={"user": user},
+        )
+    if not out.get("ok"):
+        return _envelope(
+            tool="kill_resolve",
+            ok=False,
+            readonly=False,
+            error=str(out.get("error") or "结案失败"),
+            extra={
+                "plan": _normalize_plan(out.get("plan")),
+                "reuses": ["/api/erp/essence/resolve"],
+                "user": user,
+            },
+        )
+    return _envelope(
+        tool="kill_resolve",
+        readonly=False,
+        extra={
+            "plan": _normalize_plan(out.get("plan")),
+            "note": out.get("note") or "已结案；仅泽众侧",
+            "side_effects": "zezong_tasks_only",
+            "reuses": ["/api/erp/essence/resolve"],
+            "user": user,
+        },
+    )
+
+
 def handle_agent_get(
     path: str,
     query: dict[str, list[str]],
     cfg: dict[str, Any],
     user: str,
 ) -> dict[str, Any]:
-    """路由入口：仅 GET；未知路径返回白话错误。"""
+    """路由入口：GET；未知路径返回白话错误。"""
     p = (path or "").rstrip("/") or "/api/agent/v1"
     if p in {"/api/agent", "/api/agent/v1"}:
         return handle_agent_index()
@@ -534,20 +918,49 @@ def handle_agent_get(
         return agent_delivery_risks(cfg=cfg, user=user, query=query)
     if p == f"{API_PREFIX}/data-watermark":
         return agent_data_watermark(cfg=cfg, user=user, query=query)
+    if p == f"{API_PREFIX}/kill/plan":
+        return agent_kill_plan(cfg=cfg, user=user, query=query)
+    if p == f"{API_PREFIX}/kill/status":
+        return agent_kill_status(cfg=cfg, user=user, query=query)
+    if p == f"{API_PREFIX}/kill/oplog":
+        return agent_kill_oplog(cfg=cfg, user=user, query=query)
     return _plain_err(
         f"没有这个 Agent 接口：{path}。请打开 GET /api/agent/v1 看工具列表。",
         tool="unknown",
     )
 
 
+def handle_agent_post(
+    path: str,
+    body: dict[str, Any],
+    cfg: dict[str, Any],
+    user: str,
+) -> dict[str, Any]:
+    """泽众侧人审写入口；未知写路径交给 write_rejected。"""
+    p = (path or "").rstrip("/")
+    if p not in AGENT_WRITE_PATHS:
+        return handle_agent_write_rejected(path)
+    if p == f"{API_PREFIX}/issues/disposition":
+        return agent_issue_disposition(cfg=cfg, user=user, body=body)
+    if p == f"{API_PREFIX}/kill/approve":
+        return agent_kill_approve(cfg=cfg, user=user, body=body)
+    if p == f"{API_PREFIX}/kill/reject":
+        return agent_kill_reject(cfg=cfg, user=user, body=body)
+    if p == f"{API_PREFIX}/kill/resolve":
+        return agent_kill_resolve(cfg=cfg, user=user, body=body)
+    return handle_agent_write_rejected(path)
+
+
 def handle_agent_write_rejected(path: str) -> dict[str, Any]:
-    """本轮 Agent 面只读；写请求一律拒绝（白话）。"""
+    """非人审闸门的写请求拒绝（白话）。"""
     return _envelope(
         tool="write_rejected",
         ok=False,
+        readonly=True,
         error=(
-            f"Agent 接口本轮只读，不能改数：{path}。"
-            "请用泽众侧人审闸门或既有写接口；禁止写原 ERP / 管家婆。"
+            f"Agent 接口不允许这个写入：{path}。"
+            "仅开放找方向采纳/忽略与消灭问题批准/驳回/结案（只写泽众）；"
+            "禁止写原 ERP / 管家婆。"
         ),
-        extra={"path": path},
+        extra={"path": path, "allowed_writes": sorted(AGENT_WRITE_PATHS)},
     )

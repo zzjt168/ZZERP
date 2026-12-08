@@ -72,6 +72,27 @@ def test_reject_cancels_without_execute() -> None:
     assert "adopt" in actions
     assert "reject" in actions
     assert all(r.get("writes_source_erp") is False for r in log["items"])
+    assert "writes_source_erp" in (log.get("export_text") or "")
+    assert "false" in (log.get("export_text") or "")
+
+
+def test_resolve_after_approve_and_blocked_before() -> None:
+    from zezong.essence_loop import resolve_plan
+
+    listing = list_issues_with_disposition()
+    iid = listing["items"][0]["issue_id"]
+    set_disposition(issue_id=iid, action="adopt")
+    bad = resolve_plan()
+    assert bad["ok"] is False
+    assert "批准" in str(bad.get("error") or "")
+
+    ok = approve_plan()
+    assert ok["ok"] is True
+    done = resolve_plan()
+    assert done["ok"] is True
+    assert done["plan"]["status"] == "resolved"
+    assert done["plan"]["progress_pct"] == 100
+    assert done["writes_source_erp"] is False
 
 
 def test_loop_status_flags() -> None:

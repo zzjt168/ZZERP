@@ -558,9 +558,24 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             if not user:
                 self._json(401, {"ok": False, "error": "请先登录"})
                 return
-            from .agent_api import handle_agent_write_rejected
+            from .agent_api import AGENT_WRITE_PATHS, handle_agent_post, handle_agent_write_rejected
 
-            self._json(405, handle_agent_write_rejected(u.path))
+            p = (u.path or "").rstrip("/")
+            if p not in AGENT_WRITE_PATHS:
+                self._json(405, handle_agent_write_rejected(u.path))
+                return
+            try:
+                self._json(
+                    200,
+                    handle_agent_post(
+                        u.path,
+                        body if isinstance(body, dict) else {},
+                        _cfg(),
+                        user,
+                    ),
+                )
+            except Exception as e:  # noqa: BLE001
+                self._json(500, {"ok": False, "error": f"Agent 写入异常：{e}"})
             return
         if u.path.startswith("/api/erp"):
             user = self._user()

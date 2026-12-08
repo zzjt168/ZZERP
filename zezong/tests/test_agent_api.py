@@ -7,14 +7,23 @@ from pathlib import Path
 
 from zezong.agent_api import (
     AGENT_TOOLS,
+    AGENT_WRITE_PATHS,
     API_PREFIX,
     agent_ar_collection,
     agent_data_watermark,
     agent_delivery_risks,
+    agent_issue_disposition,
+    agent_kill_approve,
+    agent_kill_oplog,
+    agent_kill_plan,
+    agent_kill_reject,
+    agent_kill_resolve,
+    agent_kill_status,
     agent_kitting,
     agent_list_issues,
     handle_agent_get,
     handle_agent_index,
+    handle_agent_post,
     handle_agent_write_rejected,
 )
 from zezong.erp_store import ErpStore
@@ -49,8 +58,14 @@ def test_agent_index_lists_tools() -> None:
     assert f"{API_PREFIX}/kitting" in paths
     assert f"{API_PREFIX}/delivery-risks" in paths
     assert f"{API_PREFIX}/data-watermark" in paths
-    assert len(AGENT_TOOLS) == 5
+    assert f"{API_PREFIX}/kill/plan" in paths
+    assert f"{API_PREFIX}/kill/approve" in paths
+    assert f"{API_PREFIX}/kill/reject" in paths
+    assert f"{API_PREFIX}/kill/resolve" in paths
+    assert f"{API_PREFIX}/issues/disposition" in paths
+    assert len(AGENT_TOOLS) >= 10
     assert any("不写原 ERP" in x or "禁止写原 ERP" in x for x in body["red_lines"])
+    assert f"{API_PREFIX}/kill/approve" in AGENT_WRITE_PATHS
 
 
 def test_agent_issues_stable_fields() -> None:
@@ -171,4 +186,70 @@ def test_handle_agent_get_routes_and_unknown() -> None:
     rej = handle_agent_write_rejected("/api/agent/v1/issues")
     assert rej["ok"] is False
     assert rej["writes_source_erp"] is False
-    assert "只读" in rej["error"]
+    assert "不允许" in rej["error"] or "只读" in rej["error"]
+
+
+def test_agent_kill_gate_approve_reject_resolve_and_oplog() -> None:
+    locked = agent_kill_plan(cfg={}, user="tester")
+    assert locked["ok"] is False
+    assert locked["writes_source_erp"] is False
+    assert "采纳" in str(locked.get("error") or "")
+
+    issues = agent_list_issues(cfg={}, user="tester", query={"limit": ["5"]})
+    iid = issues["items"][0]["id"]
+    disp = agent_issue_disposition(
+        cfg={},
+        user="tester",
+        body={"issue_id": iid, "action": "adopt"},
+    )
+    assert disp["ok"] is True
+    assert disp["readonly"] is False
+    assert disp["writes_source_erp"] is False
+    assert disp["step3_unlocked"] is True
+
+    plan = agent_kill_plan(cfg={}, user="tester")
+    _assert_envelope(plan, tool="kill_plan")
+    assert plan["readonly_before_approve"] is True
+    assert plan["plan"]["status"] == "draft"
+    assert plan["plan"]["progress_pct"] == 0
+
+    st = agent_kill_status(cfg={}, user="tester")
+    _assert_envelope(st, tool="kill_status")
+    assert st["unlocked"] is True
+    assert st["plan"]["status"] == "draft"
+
+    rej = agent_kill_reject(cfg={}, user="tester", body={})
+    assert rej["ok"] is True
+    assert rej["readonly"] is False
+    assert rej["writes_source_erp"] is False
+    assert rej["plan"]["status"] == "cancelled"
+    assert rej["side_effects"] == "none"
+
+    # 驳回后再次拉方案应重建 draft
+    plan2 = agent_kill_plan(cfg={}, user="tester")
+    assert plan2["ok"] is True
+    assert plan2["plan"]["status"] == "draft"
+
+    appr = agent_kill_approve(cfg={}, user="tester", body={})
+    assert appr["ok"] is True
+    assert appr["writes_source_erp"] is False
+    assert appr["side_effects"] == "zezong_tasks_only"
+    assert appr["plan"]["progress_pct"] > 0
+    assert appr["plan"]["status"] in {"pending_confirm", "in_progress", "executing", "landed"}
+
+    done = agent_kill_resolve(cfg={}, user="tester", body={})
+    assert done["ok"] is True
+    assert done["plan"]["status"] == "resolved"
+    assert done["plan"]["progress_pct"] == 100
+    assert done["writes_source_erp"] is False
+
+    log = agent_kill_oplog(cfg={}, user="tester", query={"limit": ["50"]})
+    _assert_envelope(log, tool="kill_oplog")
+    assert log["count"] >= 1
+    assert "export_text" in log
+    assert "writes_source_erp" in log["export_text"]
+    assert all(x["writes_source_erp"] is False for x in log["items"])
+
+    bad_post = handle_agent_post("/api/agent/v1/issues", {}, {}, "tester")
+    assert bad_post["ok"] is False
+    assert bad_post["tool"] == "write_rejected"

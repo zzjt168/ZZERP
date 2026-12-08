@@ -25,6 +25,7 @@ __all__ = [
     "list_issues_with_disposition",
     "reject_plan",
     "reset_essence_store",
+    "resolve_plan",
     "set_disposition",
     "set_sync_running",
     "sync_state_snapshot",
@@ -132,11 +133,32 @@ def get_oplog(*, limit: int = 80) -> dict[str, Any]:
     with st._lock:
         rows = list(st.oplog)[-max(1, min(int(limit), 200)) :]
     rows.reverse()
+    # 客户可导出红线证据：时间线纯文本（不含密码/Token）
+    export_lines = [
+        "泽众智管 · 消灭问题操作日志（只写泽众侧 · 禁止写原 ERP）",
+        "at\tactor\tstep\taction\tobject_id\tresult\twrites_source_erp",
+    ]
+    for r in rows:
+        export_lines.append(
+            "\t".join(
+                [
+                    str(r.get("at") or ""),
+                    str(r.get("actor") or ""),
+                    str(r.get("step") or ""),
+                    str(r.get("action") or ""),
+                    str(r.get("object_id") or ""),
+                    str(r.get("result") or "").replace("\t", " "),
+                    "false",
+                ]
+            )
+        )
     return {
         "ok": True,
         "items": rows,
         "count": len(rows),
         "writes_source_erp": False,
+        "export_text": "\n".join(export_lines) + "\n",
+        "export_note": "可复制给客户看红线：全程 writes_source_erp=false",
     }
 
 
@@ -1142,7 +1164,7 @@ def reject_plan(*, actor: str = "", cfg: dict[str, Any] | None = None) -> dict[s
     key = plan["plan_key"]
     with st._lock:
         cur = st.plans.get(key) or plan
-        if cur.get("status") in {"resolved"}:
+        if cur.get("status") in {"resolved", "landed"}:
             return {"ok": False, "error": "已结案，不能驳回", "writes_source_erp": False}
         cur["status"] = "cancelled"
         cur["status_label"] = "已驳回"
@@ -1165,6 +1187,62 @@ def reject_plan(*, actor: str = "", cfg: dict[str, Any] | None = None) -> dict[s
         "plan": out,
         "writes_source_erp": False,
         "note": "已驳回；可回找方向改勾选",
+    }
+
+
+def resolve_plan(*, actor: str = "", cfg: dict[str, Any] | None = None) -> dict[str, Any]:
+    """人确认结案：仅泽众侧进度到 100%；不写原 ERP。"""
+    built = get_or_build_plan(cfg=cfg, actor=actor)
+    if not built.get("ok"):
+        return built
+    plan = built["plan"]
+    status = str(plan.get("status") or "")
+    if status == "draft":
+        return {
+            "ok": False,
+            "error": "请先批准执行，再结案",
+            "writes_source_erp": False,
+            "plan": plan,
+        }
+    if status in {"cancelled", "rejected"}:
+        return {
+            "ok": False,
+            "error": "方案已驳回，不能结案",
+            "writes_source_erp": False,
+            "plan": plan,
+        }
+    if status in {"resolved", "landed"}:
+        return {
+            "ok": True,
+            "plan": plan,
+            "note": "已结案",
+            "writes_source_erp": False,
+        }
+    st = get_essence_store()
+    key = plan["plan_key"]
+    with st._lock:
+        cur = st.plans.get(key) or plan
+        cur["status"] = "resolved"
+        cur["status_label"] = "已结案"
+        cur["progress_pct"] = 100
+        cur["resolved_at"] = _now_iso()
+        for s in cur.get("steps") or []:
+            if s.get("status") != "cancelled":
+                s["status"] = "done"
+        st.plans[key] = cur
+        out = dict(cur)
+    append_oplog(
+        step=3,
+        action="resolve",
+        object_id=out.get("plan_id", ""),
+        result="人确认结案（只写泽众 · 不写原 ERP）",
+        actor=actor,
+    )
+    return {
+        "ok": True,
+        "plan": out,
+        "writes_source_erp": False,
+        "note": "已结案；仅泽众侧任务/进度变化",
     }
 
 

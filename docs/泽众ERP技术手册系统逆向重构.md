@@ -7,7 +7,7 @@
 > **实现仓库**：`/Users/admin/AI_Workspace/zezong-zhiguan`（GitHub：`zzjt168/ZZERP`）  
 > **资料库（不进 Git）**：`config.json` → `data_hub`（本机：`/Users/admin/ai-hq/泽众人效管理系统/`）  
 > **维护节奏**：**每日维护**（有改动就当天写进本文；无改动也在当日结束前核对文首日期与 §7）  
-> **最近修订**：2026-12-08（新增 `/api/agent/v1/*` Agent 只读工具面：找方向/应收/齐套/交期/水位；复用 essence 与既有报表，UI 是壳；分册见商店 `docs/agent-api.md`）
+> **最近修订**：2026-12-09（Agent 面扩展消灭问题人审闸门：`/api/agent/v1/kill/*` 批准/驳回/结案/oplog；采纳 disposition；只写泽众、`writes_source_erp=false`；分册见商店 `docs/agent-api.md`）
 
 本文是**可执行技术手册**：战略路径来自底稿，细节以本仓库真实代码与当日落地为准。  
 「还不能停租」的尺子见 `docs/REPLACE_READY_GATE.md`。  
