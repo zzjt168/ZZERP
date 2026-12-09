@@ -18,6 +18,13 @@
 
 老板非技术人：给结果不给选择题；能推断不追问；汇报用白话。
 
+## 管家婆同步 / API 说明书（硬规则）
+
+- **先读** `docs/guanjiapo-api.md`（接口合同 + 同步流程 + 校验基准 + 已知坑），再动手。
+- 我们是「复制窗口 / App 会话」偷师通道，**不是**官方公开 REST；禁止凭记忆猜 Base URL / 路径。
+- 凭据：本机 `{data_hub}/_系统/gjp_main_account.local.json`（chmod 600，gitignore）；密码不得写进仓库或聊天。
+- 一键同步：`bash scripts/sync-guanjiapo.sh`（包装现有 17:30 增量，勿平行造轮）。
+
 ## 管家婆登录（单会话 · 防挤下线）
 
 - **只在 Cursor 右侧浏览器登录管家婆**（`web.graspishop.com`）。

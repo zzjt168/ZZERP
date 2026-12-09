@@ -23,6 +23,16 @@ data/**/*.db
 *.db-journal
 *.sqlite3
 
+# 管家婆凭据 / 会话 / 水位（纵深：即使改名也勿进库；*.local.json 已覆盖主路径）
+**/gjp_main_account*.json
+**/gjp_web_session*.json
+**/graspishop_credentials.local.json
+**/_系统/last_auto_sync.json
+**/_系统/last_one_click_absorb.json
+**/_系统/sync_alert.json
+**/_系统/gjp_live_pull/
+.guanjiapo/credentials.json
+
 # —— 临时 / 浏览器抓取档案 ——
 tmp/
 logs/
