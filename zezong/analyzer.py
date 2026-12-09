@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .omlx_client import OmlxClient, extract_json_block
+from .local_llm_client import LocalLlmClient, extract_json_block
 
 SYSTEM = """你是公司管理助理，从微信群工作汇报中提取结构化数据。
 只输出 JSON 数组，不要解释。每项字段：
@@ -61,7 +61,7 @@ def heuristic_parse(text: str) -> list[dict[str, Any]]:
 class ReportAnalyzer:
     def __init__(self, cfg: dict[str, Any]) -> None:
         self.cfg = cfg
-        self.client = OmlxClient(cfg)
+        self.client = LocalLlmClient(cfg)
 
     def analyze(self, text: str) -> tuple[list[dict[str, Any]], str]:
         text = text.strip()
@@ -70,7 +70,7 @@ class ReportAnalyzer:
         ok, msg = self.client.healthy()
         if not ok:
             rows = heuristic_parse(text)
-            return rows, f"oMLX 不可用（{msg}），已用本地规则兜底解析 {len(rows)} 人"
+            return rows, f"本地 LLM 不可用（{msg}），已用本地规则兜底解析 {len(rows)} 人"
         try:
             raw = self.client.chat(
                 SYSTEM,

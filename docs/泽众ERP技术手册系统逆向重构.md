@@ -7,7 +7,7 @@
 > **实现仓库**：`/Users/admin/AI_Workspace/zezong-zhiguan`（GitHub：`zzjt168/ZZERP`）  
 > **资料库（不进 Git）**：`config.json` → `data_hub`（本机：`/Users/admin/ai-hq/泽众人效管理系统/`）  
 > **维护节奏**：**每日维护**（有改动就当天写进本文；无改动也在当日结束前核对文首日期与 §7）  
-> **最近修订**：2026-12-09（Agent 面扩展消灭问题人审闸门：`/api/agent/v1/kill/*` 批准/驳回/结案/oplog；采纳 disposition；只写泽众、`writes_source_erp=false`；分册见商店 `docs/agent-api.md`）
+> **最近修订**：2026-12-09（本地 LLM 统一网关：`LocalLlmClient` 默认 `127.0.0.1:18080/v1`，回退 Unsloth `:1234`；合同 `docs/LOCAL_LLM_API.md`；双端上映。同日 Agent 消灭问题闸门见商店 `docs/agent-api.md`。）
 
 本文是**可执行技术手册**：战略路径来自底稿，细节以本仓库真实代码与当日落地为准。  
 「还不能停租」的尺子见 `docs/REPLACE_READY_GATE.md`。  
@@ -676,6 +676,7 @@ RPA 怕改版、秒级慢；协议层毫秒级、可批灌。405 时再用浏览
 ---
 
 ## 7. 近三日对话沉淀（2026-07-24 → 07-29）
+- **2026-12-09 本地 LLM 统一网关**：新增 `zezong/local_llm_client.py`；默认优先 llama-swap `:18080`（避让 ERP `:8080` 反代），回退已常驻 Unsloth Qwen4 `:1234`；默认不自动起 oMLX。接口合同 `docs/LOCAL_LLM_API.md`；96GB 落地清单见项目商店 `docs/m3-96gb-mac-ai-kit-landing.md`。
 - **2026-07-29 基础设置全树（SET-001）**：按管家婆截图落地 `panelOsSettings`——左侧五页（基础设置/商品参数/任我行打印/行业特性/公司信息）+ 档案·进销存·通用三标签；API `/api/erp/settings/os` 可保存；「带入上次价」与 last-price 闸门接通；公司名称驱动侧栏品牌。**闸门接通**：负库存 / 金额为0 / 低于成本出库 / 品名条码重复（允许并提示可强制）/ 开单同行合并 / 开单查询字段 / 复购异常天数进复购报表。
 - **2026-07-29 价格跟踪报表（RPT-006）**：去掉「暂借价格等级」占位；独立页 `panelPriceTrack`，进货/销售双页签、往来方·商品筛选、分页、查看明细、本机隐藏删除、导出；API `/api/erp/price-track`（列表/明细/hide）。口径=已过账进货单/销售单按往来方+商品取最近单价。
 - **2026-07-29 所有权全权 + PWA**：`委外审计` 铁定为 `owner` 全权限（含左侧「员工」/操作员），不再并上只读 `audit` 岗；网页端补齐 manifest + `/sw.js` + Apple meta，手机可「添加到主屏幕」。
@@ -1114,6 +1115,7 @@ cp -a "$HUB/_系统/zezong_erp.db" "$HUB/_系统/backups/zezong_erp.$(date +%Y%m
 | `docs/MENU_CLOSURE_AUDIT.md` | 菜单闭环分级（假 live 排查） |
 | `docs/ERP_REVERSE_FROM_LEDGER.md` | 经营历程倒推 |
 | `docs/OPEN_API.md` | 开放 API（含 `/api/agent/v1/*` Agent 只读工具面索引） |
+| `docs/LOCAL_LLM_API.md` | **本机 LLM 接口合同**（`:18080` 网关 / Unsloth `:1234` 回退；禁公网） |
 | 项目商店 `docs/agent-api.md` | **Agent 工具说明**（路径/参数/示例/红线；UI 是壳） |
 | `docs/ERP_CALC_口径.md` | 实际/可用/成本 / **概况四卡公式** |
 | `docs/OPENING_AND_COST_ACCEPTANCE.md` | 期初与成本验收 |

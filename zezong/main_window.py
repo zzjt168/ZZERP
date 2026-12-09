@@ -32,7 +32,7 @@ from PyQt6.QtWidgets import (
 
 from .analyzer import ReportAnalyzer
 from .db import Database
-from .omlx_client import OmlxClient
+from .local_llm_client import LocalLlmClient as OmlxClient
 from .scoring import score_people
 from .salary_import import load_salary_file
 from .payroll import default_salary_period, merge_scores_with_salary
@@ -467,16 +467,16 @@ class MainWindow(QMainWindow):
                 pass
 
     def refresh_omlx(self) -> None:
-        from .omlx_ensure import ensure_omlx
-        self.status_lbl.setText("oMLX：检测/启动中…")
+        from .omlx_ensure import ensure_local_llm
+        self.status_lbl.setText("本地LLM：检测中…")
         self.status_lbl.setStyleSheet("color:#FEF3C7; font-weight:600; background:transparent;")
         self.status_lbl.repaint()
-        ok, msg = ensure_omlx(self.cfg, timeout_sec=45)
+        ok, msg = ensure_local_llm(self.cfg, timeout_sec=45)
         if ok:
-            self.status_lbl.setText(f"oMLX：{msg}")
+            self.status_lbl.setText(f"本地LLM：{msg}")
             self.status_lbl.setStyleSheet("color:#FFFFFF; font-weight:600; background:transparent;")
         else:
-            self.status_lbl.setText(f"oMLX：{msg}")
+            self.status_lbl.setText(f"本地LLM：{msg}")
             self.status_lbl.setStyleSheet("color:#FDE68A; font-weight:600; background:transparent;")
 
     def fill_demo(self) -> None:

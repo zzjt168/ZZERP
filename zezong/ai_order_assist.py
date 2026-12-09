@@ -10,7 +10,7 @@ import re
 from typing import Any
 
 from .erp_store import DOC_TYPES, ErpStore
-from .omlx_client import OmlxClient, extract_json_block
+from .local_llm_client import LocalLlmClient, extract_json_block
 
 # 意图 → 单据类型
 INTENT_DOC = {
@@ -300,7 +300,7 @@ def rule_parse(text: str, store: ErpStore) -> dict[str, Any]:
 
 def _llm_enhance(text: str, base: dict[str, Any], cfg: dict[str, Any]) -> dict[str, Any]:
     """oMLX 已开机时增强；失败则原样返回。"""
-    client = OmlxClient(cfg)
+    client = LocalLlmClient(cfg)
     ok, msg = client.healthy()
     if not ok:
         base["llm"] = {"used": False, "reason": msg}

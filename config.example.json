@@ -1,10 +1,18 @@
 {
   "app_name": "泽众智管 · 集团指挥台",
   "llm": {
-    "provider": "omlx",
-    "base_url": "http://127.0.0.1:8000/v1",
+    "provider": "local_gateway",
+    "base_url": "http://127.0.0.1:18080/v1",
+    "gateway_url": "http://127.0.0.1:18080/v1",
+    "unsloth_base_url": "http://127.0.0.1:1234/v1",
+    "omlx_base_url": "http://127.0.0.1:8000/v1",
+    "prefer_order": ["gateway", "unsloth"],
+    "fallback_base_urls": ["http://127.0.0.1:1234/v1"],
+    "enable_omlx_fallback": false,
+    "enable_omlx_autostart": false,
     "api_key": "CHANGE_ME",
-    "model": "Qwen3.5-VL-122B-A10B-4bit-MLX-CRACK-X",
+    "api_key_file_glob": "~/.unsloth/studio/auth/.cli_api_key_cli_*",
+    "model": "Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002",
     "timeout_sec": 180,
     "temperature": 0.2,
     "model_dir": "/path/to/omlx/models"
