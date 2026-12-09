@@ -864,11 +864,29 @@
     if (err) { err.textContent = ''; err.classList.remove('show'); }
     const u = $('user').value;
     const password = $('password').value;
-    const j = await api('/api/login', { method: 'POST', body: JSON.stringify({ user: u, password }) });
+    // 登录勿长重试：后端若抢库锁卡住，重试只会把「正在进入…」拖更久
+    const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+    let j;
+    try {
+      j = await api('/api/login', {
+        method: 'POST',
+        body: JSON.stringify({ user: u, password }),
+        retries: 0,
+        signal: ctrl ? ctrl.signal : undefined,
+      });
+    } catch (e) {
+      if (e && (e.name === 'AbortError' || /abort/i.test(String(e.message || '')))) {
+        throw new Error('登录超时，请重试（服务忙时稍等再进）');
+      }
+      throw e;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
     if (!j.ok) {
-      const err = $('loginErr');
-      err.textContent = j.error || '登录失败';
-      err.classList.add('show');
+      const err2 = $('loginErr');
+      err2.textContent = j.error || '登录失败';
+      err2.classList.add('show');
       return;
     }
     token = j.token; user = j.user;

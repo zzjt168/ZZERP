@@ -227,6 +227,10 @@ def erp_db_path(cfg: dict[str, Any] | None = None) -> Path:
     return d / "zezong_erp.db"
 
 
+# 同进程内每个库文件只跑一次 migrate，避免登录/热路径反复抢 LOCK_EX
+_ERP_MIGRATE_DONE: set[str] = set()
+
+
 class ErpStore:
     def __init__(self, cfg: dict[str, Any] | None = None) -> None:
         self.cfg = cfg or {}
@@ -235,6 +239,9 @@ class ErpStore:
 
     def _init(self) -> None:
         # 文件锁串行化 schema migrate，避免并发 ErpStore() 踩 inventory_mw
+        key = str(self.path)
+        if key in _ERP_MIGRATE_DONE:
+            return
         lock_path = Path(str(self.path) + ".migrate.lock")
         lock_path.parent.mkdir(parents=True, exist_ok=True)
         with open(lock_path, "a", encoding="utf-8") as lf:
@@ -244,9 +251,12 @@ class ErpStore:
                 fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
             except Exception:  # noqa: BLE001
                 pass
+            if key in _ERP_MIGRATE_DONE:
+                return
             with self._conn() as con:
                 con.executescript(SCHEMA)
                 self._migrate(con)
+            _ERP_MIGRATE_DONE.add(key)
 
     def _migrate(self, con: sqlite3.Connection) -> None:
         """增量列：对齐管家婆成本/折扣/关联单（旧库可升级）。"""
