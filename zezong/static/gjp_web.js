@@ -7714,7 +7714,26 @@
   }
 
   async function refreshEssenceLoop() {
-    await loadEssenceStatus().catch(() => null);
+    // 接口慢时也不要永远停在「加载中…」
+    const timed = new Promise((resolve) => setTimeout(() => resolve('timeout'), 6000));
+    const raced = await Promise.race([
+      loadEssenceStatus().then(() => 'ok').catch(() => 'err'),
+      timed,
+    ]);
+    if (raced === 'timeout') {
+      const stuck = [...document.querySelectorAll('[data-essence-val]')].some(
+        (el) => /加载中/.test(el.textContent || '')
+      );
+      if (stuck) {
+        setEssenceCard('find-data', '找数据', '水位稍慢，点卡可重试');
+        setEssenceCard('find-dir', '找方向', '点开勾选问题');
+        setEssenceCard('kill-issue', '先勾选问题', '请先在「找方向」里点采纳，再来消灭问题');
+        setKillCardLocked(true);
+        renderFindDataActions({ sync_running: false, show_gaps_link: false });
+      }
+      // 后台继续完成，成功后覆盖占位
+      loadEssenceStatus().then(() => wireEssenceLoopClicks()).catch(() => {});
+    }
     wireEssenceLoopClicks();
   }
 
@@ -10926,20 +10945,15 @@
     loadDocs().catch(() => {});
   }
 
-  async function refreshHome() {
-    msSkeleton(true, $('panelHome'));
-    try {
-    const q = 'period=' + encodeURIComponent(period)
-      + '&recent_period=' + encodeURIComponent(docsPeriod);
-    const j = await api('/api/erp/overview?' + q);
-    if (!j.ok) { return; }
+  function applyHomeOverviewPayload(j) {
+    if (!j || !j.ok) return false;
     setCompanyLabel(j.company || '公司应用');
     const k = j.kpi || {};
     const mask = hideKpiData ? '******' : null;
-    $('kpiRevenue').textContent = mask || money(k.revenue != null ? k.revenue : k.sales_amt);
-    $('kpiCost').textContent = mask || money(k.sales_cost);
-    $('kpiExpense').textContent = mask || money(k.expense != null ? k.expense : k.expense_amt);
-    $('kpiProfit').textContent = mask || money(k.profit != null ? k.profit : k.profit_amt);
+    if ($('kpiRevenue')) $('kpiRevenue').textContent = mask || money(k.revenue != null ? k.revenue : k.sales_amt);
+    if ($('kpiCost')) $('kpiCost').textContent = mask || money(k.sales_cost);
+    if ($('kpiExpense')) $('kpiExpense').textContent = mask || money(k.expense != null ? k.expense : k.expense_amt);
+    if ($('kpiProfit')) $('kpiProfit').textContent = mask || money(k.profit != null ? k.profit : k.profit_amt);
     const mom = k.mom || {};
     const yoy = k.yoy || {};
     document.querySelectorAll('#kpiRow .kpi').forEach((card) => {
@@ -10976,10 +10990,10 @@
       }
     }
     const t = j.todos || {};
-    $('auditPendingVal').textContent = t.pending_review != null ? t.pending_review : (t.draft || 0);
-    $('auditSubmittedVal').textContent = t.my_submitted != null ? t.my_submitted : (t.draft || 0);
-    $('auditRejectedVal').textContent = t.my_rejected != null ? t.my_rejected : 0;
-    $('auditNotifyVal').textContent = t.notify_me != null ? t.notify_me : (t.low_stock || 0);
+    if ($('auditPendingVal')) $('auditPendingVal').textContent = t.pending_review != null ? t.pending_review : (t.draft || 0);
+    if ($('auditSubmittedVal')) $('auditSubmittedVal').textContent = t.my_submitted != null ? t.my_submitted : (t.draft || 0);
+    if ($('auditRejectedVal')) $('auditRejectedVal').textContent = t.my_rejected != null ? t.my_rejected : 0;
+    if ($('auditNotifyVal')) $('auditNotifyVal').textContent = t.notify_me != null ? t.notify_me : (t.low_stock || 0);
     updateTodayFlash(t);
     let msgBase = t.msg_total != null ? Number(t.msg_total) : (
       Number(t.pending_review != null ? t.pending_review : (t.draft || 0))
@@ -10988,7 +11002,10 @@
       + Number(t.overdue_partners || 0)
     );
     updateMsgBadge(msgBase);
-    fmtDocsRows(j.recent || [], $('recentTable').querySelector('tbody'));
+    if ($('recentTable')) {
+      const tb = $('recentTable').querySelector('tbody');
+      if (tb) fmtDocsRows(j.recent || [], tb);
+    }
     refreshSyncHealthBanner().catch(() => {});
     refreshHomeArStrip().then((ar) => {
       if (!ar) return;
@@ -10997,29 +11014,84 @@
         updateMsgBadge(msgBase + overdueN);
       }
     }).catch(() => {});
-    try {
-      const cov = await api('/api/erp/gjp/coverage');
-      if (cov.ok && $('parityHint')) {
-        const want = ['outbound','sales_return','purchase_return','receipt','payment'];
-        const map = Object.fromEntries((cov.rows || []).map((r) => [r.kind, r]));
-        const bits = want.map((k) => {
-          const r = map[k] || {};
-          const name = ({outbound:'销售单',sales_return:'销退',purchase_return:'进退',receipt:'收款',payment:'付款'})[k] || k;
-          return name + (r.cover_pct != null ? r.cover_pct : '?') + '%';
-        });
-        $('parityHint').style.color = k.cost_missing ? '#b91c1c' : '#64748b';
-        $('parityHint').textContent =
-          (k.cost_missing
-            ? '⚠销售成本未同步，利润偏高勿作决算。'
-            : '四卡仅计已过账单据；库存：实际/订单占用/可用（草稿不占）。')
-          + ' 停租进度见能力体检（50=可试用）。'
-          + '（' + bits.join(' · ') + '）';
-      }
-    } catch (_) { /* ignore */ }
     loadLowStockBanner().catch(() => {});
-    renderMobileHomeCockpit(j);
-    refreshEssenceLoop().catch(() => {});
+    // 手机驾驶舱营收必须尽快回填，不能等 coverage / 全量 recent
+    try { renderMobileHomeCockpit(j); } catch (_) { /* ignore */ }
+    return true;
+  }
+
+  function refreshHomeCoverageHint(costMissing) {
+    api('/api/erp/gjp/coverage').then((cov) => {
+      if (!cov || !cov.ok || !$('parityHint')) return;
+      const want = ['outbound', 'sales_return', 'purchase_return', 'receipt', 'payment'];
+      const map = Object.fromEntries((cov.rows || []).map((r) => [r.kind, r]));
+      const bits = want.map((kind) => {
+        const r = map[kind] || {};
+        const name = ({ outbound: '销售单', sales_return: '销退', purchase_return: '进退', receipt: '收款', payment: '付款' })[kind] || kind;
+        return name + (r.cover_pct != null ? r.cover_pct : '?') + '%';
+      });
+      $('parityHint').style.color = costMissing ? '#b91c1c' : '#64748b';
+      $('parityHint').textContent =
+        (costMissing
+          ? '⚠销售成本未同步，利润偏高勿作决算。'
+          : '四卡仅计已过账单据；库存：实际/订单占用/可用（草稿不占）。')
+        + ' 停租进度见能力体检（50=可试用）。'
+        + '（' + bits.join(' · ') + '）';
+    }).catch(() => {});
+  }
+
+  async function refreshHome() {
+    msSkeleton(true, $('panelHome'));
+    // 安全阀：任何慢接口都不许把三条灰骨架永远钉在首页上
+    const skelSafety = setTimeout(() => { try { msSkeleton(false); } catch (_) {} }, 5000);
+    // 闭环与 overview 解耦：overview/coverage 慢时也不能一直「加载中…」
+    const essenceP = refreshEssenceLoop().catch(() => null);
+    try {
+      const q = 'period=' + encodeURIComponent(period)
+        + '&recent_period=' + encodeURIComponent(docsPeriod);
+      // 先 lite 快速回填营收（司令台同款）；全量后台补 recent/trend
+      let j = null;
+      const liteP = api('/api/erp/overview?' + q + '&lite=1').catch(() => null);
+      const fullP = api('/api/erp/overview?' + q).catch(() => null);
+      const timed = new Promise((resolve) => setTimeout(() => resolve(null), 4500));
+      j = await Promise.race([
+        liteP.then((v) => (v && v.ok ? v : null)),
+        timed,
+      ]);
+      if (!j) {
+        // lite 超时则再等一会儿全量；仍超时就收骨架，后台补数
+        j = await Promise.race([
+          fullP.then((v) => (v && v.ok ? v : null)),
+          new Promise((resolve) => setTimeout(() => resolve(null), 2500)),
+        ]);
+      }
+      if (j && j.ok) {
+        applyHomeOverviewPayload(j);
+        refreshHomeCoverageHint(!!(j.kpi && j.kpi.cost_missing));
+      } else {
+        // 失败也别留空白营收：保持「—」，闭环已在并行刷新
+        if ($('msHeroRevenue') && !String($('msHeroRevenue').textContent || '').trim()) {
+          $('msHeroRevenue').textContent = '—';
+        }
+        if ($('msStatTodayVal') && !String($('msStatTodayVal').textContent || '').trim()) {
+          $('msStatTodayVal').textContent = '—';
+        }
+        if ($('msStatProfitVal') && !String($('msStatProfitVal').textContent || '').trim()) {
+          $('msStatProfitVal').textContent = '—';
+        }
+      }
+      // 后台用全量结果升级（recent/trend）；不挡骨架关闭
+      fullP.then((full) => {
+        if (!full || !full.ok) return;
+        try {
+          applyHomeOverviewPayload(full);
+          refreshHomeCoverageHint(!!(full.kpi && full.kpi.cost_missing));
+        } catch (_) { /* ignore */ }
+      }).catch(() => {});
+      // 闭环后台继续；不要等它才收骨架
+      void essenceP;
     } finally {
+      clearTimeout(skelSafety);
       msSkeleton(false);
     }
   }
