@@ -222,6 +222,9 @@ class LocalLlmClient:
         payload = {
             "model": model,
             "temperature": self.temperature,
+            "max_tokens": int(self.cfg_llm.get("max_tokens") or 512),
+            # Qwen4 默认 thinking 会拖垮短超时（线上反向隧道常用 15–20s）
+            "chat_template_kwargs": {"enable_thinking": False},
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},

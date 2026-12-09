@@ -1,7 +1,7 @@
 # 本地 LLM 接口合同（ZZERP）
 
 > 对齐 mac-ai-kit `API.md` 思路：单一入口、只绑本机回环、安装≠验收。  
-> 修订：2026-12-09（Asia/Shanghai）· 本机 M3 Ultra 96GB
+> 修订：2026-12-10（Asia/Shanghai）· 本机 M3 Ultra 96GB；线上 VPS 反向隧道
 
 ## 白话
 
@@ -52,10 +52,26 @@ ERP / 电子继承**只认一个地址**。现在网关端口定为 **`18080`**�
 
 ## 禁止
 
-- **禁止**把 `:18080` / `:1234` 暴露到公网或非 127.0.0.1
+- **禁止**把 `:18080` / `:1234` / `:11234` 暴露到公网或非 127.0.0.1
 - **禁止**与 Comfy Wan / 双暖 oMLX 叠跑大模型
 - **禁止**把 `sk-unsloth-…` 全文写进仓库、手册、截图
 - **禁止**占用 `:8080`（留给 ERP 反代 / 隧道）
+- **禁止**用 Cloudflare 隧道 / 新开公网端口把本机 Qwen 暴露出去（线上走 SSH 反向转发）
+
+## 线上 VPS 经反向隧道访问
+
+线上泽众智管（vps-new / `zzerp`）**不直连 Mac 公网**。由 Mac 主动发起 SSH **反向端口转发**：
+
+| 端 | 地址 | 说明 |
+|----|------|------|
+| VPS（仅本机） | `http://127.0.0.1:11234/v1` | sshd 监听；`GatewayPorts` 必须为 `no` |
+| Mac Unsloth | `http://127.0.0.1:1234/v1` | 反向转发目标 |
+
+- Mac LaunchAgent：`com.zz.qwen-tunnel`（`ssh -N -R 127.0.0.1:11234:127.0.0.1:1234`，专用密钥 `~/.ssh/zz_qwen_tunnel`；连 IP 避开 Clash fake-IP）
+- VPS `config.json` → `llm.base_url=http://127.0.0.1:11234/v1`；`timeout_sec` 建议 **15–20**（隧道断时快速回退规则录单）
+- Bearer key 只放 VPS 本机（如 `/root/.zzerp_llm_api_key` + `config.json`，`chmod 600`），**不进 Git**
+- Mac 关机 / 隧道断开 → 线上 `/api/health` 仍应 200；一句话录单 `llm.used=false` 回退规则，**不得 500**
+- 运维细节与停用/回滚：项目商店 `docs/vps-qwen-tunnel.md`
 
 ## 冒烟（无认证网关未起时，直接打 Unsloth）
 

@@ -7,7 +7,7 @@
 > **实现仓库**：`/Users/admin/AI_Workspace/zezong-zhiguan`（GitHub：`zzjt168/ZZERP`）  
 > **资料库（不进 Git）**：`config.json` → `data_hub`（本机：`/Users/admin/ai-hq/泽众人效管理系统/`）  
 > **维护节奏**：**每日维护**（有改动就当天写进本文；无改动也在当日结束前核对文首日期与 §7）  
-> **最近修订**：2026-12-09（本地 LLM 统一网关：`LocalLlmClient` 默认 `127.0.0.1:18080/v1`，回退 Unsloth `:1234`；合同 `docs/LOCAL_LLM_API.md`；双端上映。同日 Agent 消灭问题闸门见商店 `docs/agent-api.md`。）
+> **最近修订**：2026-12-10（线上 vps-new 经 Mac SSH 反向隧道访问本机 Qwen：`127.0.0.1:11234`→`:1234`；合同 `docs/LOCAL_LLM_API.md`「线上 VPS 经反向隧道访问」；商店 `docs/vps-qwen-tunnel.md`。此前 2026-12-09：本地 LLM 统一网关 `LocalLlmClient` 默认 `:18080`，回退 Unsloth `:1234`。）
 
 本文是**可执行技术手册**：战略路径来自底稿，细节以本仓库真实代码与当日落地为准。  
 「还不能停租」的尺子见 `docs/REPLACE_READY_GATE.md`。  
@@ -676,6 +676,7 @@ RPA 怕改版、秒级慢；协议层毫秒级、可批灌。405 时再用浏览
 ---
 
 ## 7. 近三日对话沉淀（2026-07-24 → 07-29）
+- **2026-12-10 线上 VPS ↔ 本机 Qwen 反向隧道**：Mac `com.zz.qwen-tunnel` 将 vps-new `127.0.0.1:11234` 转到本机 Unsloth `:1234`；不暴露公网、不动 Cloudflare/DNS/nginx。zzerp `llm.base_url` 指向隧道；断线回退规则录单。详见 `docs/LOCAL_LLM_API.md` 与商店 `docs/vps-qwen-tunnel.md`。
 - **2026-12-09 本地 LLM 统一网关**：新增 `zezong/local_llm_client.py`；默认优先 llama-swap `:18080`（避让 ERP `:8080` 反代），回退已常驻 Unsloth Qwen4 `:1234`；默认不自动起 oMLX。接口合同 `docs/LOCAL_LLM_API.md`；96GB 落地清单见项目商店 `docs/m3-96gb-mac-ai-kit-landing.md`。
 - **2026-07-29 基础设置全树（SET-001）**：按管家婆截图落地 `panelOsSettings`——左侧五页（基础设置/商品参数/任我行打印/行业特性/公司信息）+ 档案·进销存·通用三标签；API `/api/erp/settings/os` 可保存；「带入上次价」与 last-price 闸门接通；公司名称驱动侧栏品牌。**闸门接通**：负库存 / 金额为0 / 低于成本出库 / 品名条码重复（允许并提示可强制）/ 开单同行合并 / 开单查询字段 / 复购异常天数进复购报表。
 - **2026-07-29 价格跟踪报表（RPT-006）**：去掉「暂借价格等级」占位；独立页 `panelPriceTrack`，进货/销售双页签、往来方·商品筛选、分页、查看明细、本机隐藏删除、导出；API `/api/erp/price-track`（列表/明细/hide）。口径=已过账进货单/销售单按往来方+商品取最近单价。
