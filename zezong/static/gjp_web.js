@@ -6878,16 +6878,6 @@
   const MS_QUICK_KEY = 'ms.quick.actions.v1';
   let _msWizard = { step: 1, dtype: 'so', partner: '', product: null, qty: 1 };
 
-  function msSkeleton(on, host) {
-    const el = $('msSkeleton');
-    if (!el) return;
-    if (!on || !usePhoneShell()) { el.hidden = true; el.setAttribute('aria-hidden', 'true'); return; }
-    const rect = (host || $('content') || document.body).getBoundingClientRect();
-    el.style.top = Math.max(0, rect.top) + 'px';
-    el.hidden = false;
-    el.setAttribute('aria-hidden', 'false');
-  }
-
   function mobileRoleKey() {
     const labs = ((rbac && rbac.erp_post_labels) || []).join(' ');
     if (/财务|CFO|会计/.test(labs)) return 'finance';
@@ -11041,59 +11031,50 @@
   }
 
   async function refreshHome() {
-    msSkeleton(true, $('panelHome'));
-    // 安全阀：任何慢接口都不许把三条灰骨架永远钉在首页上
-    const skelSafety = setTimeout(() => { try { msSkeleton(false); } catch (_) {} }, 5000);
-    // 闭环与 overview 解耦：overview/coverage 慢时也不能一直「加载中…」
+    // 闭环与 overview 解耦：overview/coverage 慢时也不能一直「加载中…」；不显示灰骨架
     const essenceP = refreshEssenceLoop().catch(() => null);
-    try {
-      const q = 'period=' + encodeURIComponent(period)
-        + '&recent_period=' + encodeURIComponent(docsPeriod);
-      // 先 lite 快速回填营收（司令台同款）；全量后台补 recent/trend
-      let j = null;
-      const liteP = api('/api/erp/overview?' + q + '&lite=1').catch(() => null);
-      const fullP = api('/api/erp/overview?' + q).catch(() => null);
-      const timed = new Promise((resolve) => setTimeout(() => resolve(null), 4500));
+    const q = 'period=' + encodeURIComponent(period)
+      + '&recent_period=' + encodeURIComponent(docsPeriod);
+    // 先 lite 快速回填营收（司令台同款）；全量后台补 recent/trend
+    let j = null;
+    const liteP = api('/api/erp/overview?' + q + '&lite=1').catch(() => null);
+    const fullP = api('/api/erp/overview?' + q).catch(() => null);
+    const timed = new Promise((resolve) => setTimeout(() => resolve(null), 4500));
+    j = await Promise.race([
+      liteP.then((v) => (v && v.ok ? v : null)),
+      timed,
+    ]);
+    if (!j) {
+      // lite 超时则再等一会儿全量；仍超时则占位「—」，后台补数
       j = await Promise.race([
-        liteP.then((v) => (v && v.ok ? v : null)),
-        timed,
+        fullP.then((v) => (v && v.ok ? v : null)),
+        new Promise((resolve) => setTimeout(() => resolve(null), 2500)),
       ]);
-      if (!j) {
-        // lite 超时则再等一会儿全量；仍超时就收骨架，后台补数
-        j = await Promise.race([
-          fullP.then((v) => (v && v.ok ? v : null)),
-          new Promise((resolve) => setTimeout(() => resolve(null), 2500)),
-        ]);
-      }
-      if (j && j.ok) {
-        applyHomeOverviewPayload(j);
-        refreshHomeCoverageHint(!!(j.kpi && j.kpi.cost_missing));
-      } else {
-        // 失败也别留空白营收：保持「—」，闭环已在并行刷新
-        if ($('msHeroRevenue') && !String($('msHeroRevenue').textContent || '').trim()) {
-          $('msHeroRevenue').textContent = '—';
-        }
-        if ($('msStatTodayVal') && !String($('msStatTodayVal').textContent || '').trim()) {
-          $('msStatTodayVal').textContent = '—';
-        }
-        if ($('msStatProfitVal') && !String($('msStatProfitVal').textContent || '').trim()) {
-          $('msStatProfitVal').textContent = '—';
-        }
-      }
-      // 后台用全量结果升级（recent/trend）；不挡骨架关闭
-      fullP.then((full) => {
-        if (!full || !full.ok) return;
-        try {
-          applyHomeOverviewPayload(full);
-          refreshHomeCoverageHint(!!(full.kpi && full.kpi.cost_missing));
-        } catch (_) { /* ignore */ }
-      }).catch(() => {});
-      // 闭环后台继续；不要等它才收骨架
-      void essenceP;
-    } finally {
-      clearTimeout(skelSafety);
-      msSkeleton(false);
     }
+    if (j && j.ok) {
+      applyHomeOverviewPayload(j);
+      refreshHomeCoverageHint(!!(j.kpi && j.kpi.cost_missing));
+    } else {
+      // 失败也别留空白营收：保持「—」，闭环已在并行刷新
+      if ($('msHeroRevenue') && !String($('msHeroRevenue').textContent || '').trim()) {
+        $('msHeroRevenue').textContent = '—';
+      }
+      if ($('msStatTodayVal') && !String($('msStatTodayVal').textContent || '').trim()) {
+        $('msStatTodayVal').textContent = '—';
+      }
+      if ($('msStatProfitVal') && !String($('msStatProfitVal').textContent || '').trim()) {
+        $('msStatProfitVal').textContent = '—';
+      }
+    }
+    // 后台用全量结果升级（recent/trend）
+    fullP.then((full) => {
+      if (!full || !full.ok) return;
+      try {
+        applyHomeOverviewPayload(full);
+        refreshHomeCoverageHint(!!(full.kpi && full.kpi.cost_missing));
+      } catch (_) { /* ignore */ }
+    }).catch(() => {});
+    void essenceP;
   }
 
   async function refreshRecentOnly() {
@@ -13470,8 +13451,6 @@
 
   async function loadDocs() {
     docsSelectedIds.clear();
-    msSkeleton(true, $('panelDocs'));
-    try {
     try { updateDocsFilterSummary(); } catch (_) { /* ignore */ }
     $('docsTitle').textContent = docsLabel;
     const panelDocsEl = $('panelDocs');
@@ -13654,9 +13633,6 @@
     if ($('btnDocsLogistics')) $('btnDocsLogistics').style.display = docsType === 'outbound' ? '' : 'none';
     if ($('btnDocsSalesAnalysis')) $('btnDocsSalesAnalysis').style.display = ['so','outbound','sales_return'].includes(docsType) ? '' : 'none';
     if ($('btnDocsPurchaseAnalysis')) $('btnDocsPurchaseAnalysis').style.display = ['po','inbound','purchase_return'].includes(docsType) ? '' : 'none';
-    } finally {
-      msSkeleton(false);
-    }
   }
 
   let dnProductCache = [];
