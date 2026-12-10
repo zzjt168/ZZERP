@@ -1,0 +1,40 @@
+/* 泽众智管 · 密度设计 token（销售订单列表/开单等复用） */
+:root {
+  /* 色 */
+  --zz-primary: #1890ff;
+  --zz-danger: #ff4d4f;
+  --zz-success-bg: #e8f8ee;
+  --zz-success-text: #00b578;
+  --zz-warn-bg: #fff7e6;
+  --zz-warn-text: #fa8c16;
+  --zz-info-bg: #e6f4ff;
+  --zz-info-text: #1677ff;
+  --zz-muted-bg: #f5f5f5;
+  --zz-muted-text: #8c8c8c;
+  --zz-page-bg: #f0f2f5;
+  --zz-head-bg: #fafafa;
+  --zz-border: #e8e8e8;
+  --zz-text: #333333;
+  --zz-text-secondary: #999999;
+  --zz-row-hover: #f5f5f5;
+  --zz-ops-shadow: -6px 0 8px -6px rgba(0, 0, 0, 0.12);
+
+  /* 字号 */
+  --zz-fs-12: 12px;
+  --zz-fs-13: 13px;
+  --zz-fs-14: 14px;
+  --zz-fs-16: 16px;
+
+  /* 间距 */
+  --zz-space-4: 4px;
+  --zz-space-8: 8px;
+  --zz-space-12: 12px;
+  --zz-space-16: 16px;
+  --zz-space-24: 24px;
+
+  /* 表格 */
+  --row-h: 48px;
+  --head-h: 44px;
+  --cell-pad: 0 12px;
+  --zz-page-pad-x: 16px;
+}

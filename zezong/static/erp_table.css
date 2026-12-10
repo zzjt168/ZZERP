@@ -1,0 +1,192 @@
+/* 泽众智管 · 通用密度表（配合 tokens.css + erp_table.js） */
+
+.erp-table {
+  width: max(100%, 1100px);
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: var(--zz-fs-13);
+  color: var(--zz-text);
+  background: #fff;
+}
+
+.erp-table thead th,
+.erp-table .erp-th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: var(--head-h);
+  padding: var(--cell-pad);
+  background: var(--zz-head-bg);
+  border-bottom: 1px solid var(--zz-border);
+  color: var(--zz-text-secondary);
+  font-weight: 600;
+  font-size: var(--zz-fs-12);
+  white-space: nowrap;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.erp-table tbody td {
+  height: var(--row-h);
+  padding: var(--cell-pad);
+  border-bottom: 1px solid var(--zz-border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.erp-table tbody tr:hover td {
+  background: var(--zz-row-hover);
+}
+
+.erp-table .num,
+.erp-table .erp-td-center {
+  font-variant-numeric: tabular-nums;
+}
+.erp-table .num { text-align: right; }
+.erp-table .erp-td-center { text-align: center; }
+
+.erp-table .cell-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.erp-table .col-fixed-right {
+  position: sticky;
+  right: 0;
+  z-index: 6;
+  background: #fff;
+  box-shadow: var(--zz-ops-shadow);
+}
+
+.erp-table thead th.col-fixed-right {
+  z-index: 8;
+  background: var(--zz-head-bg);
+}
+
+.erp-table tbody tr:hover td.col-fixed-right {
+  background: var(--zz-row-hover);
+}
+
+.erp-table .col-fixed-left {
+  position: sticky;
+  left: 0;
+  z-index: 6;
+  background: #fff;
+}
+
+.erp-table thead th.col-fixed-left {
+  z-index: 8;
+  background: var(--zz-head-bg);
+}
+
+.erp-status-tag {
+  display: inline-block;
+  min-width: 52px;
+  padding: 2px 8px;
+  border-radius: 2px;
+  font-size: var(--zz-fs-12);
+  line-height: 1.5;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.erp-status-success {
+  background: var(--zz-success-bg);
+  color: var(--zz-success-text);
+}
+.erp-status-warn {
+  background: var(--zz-warn-bg);
+  color: var(--zz-warn-text);
+}
+.erp-status-info {
+  background: var(--zz-info-bg);
+  color: var(--zz-info-text);
+}
+.erp-status-muted {
+  background: var(--zz-muted-bg);
+  color: var(--zz-muted-text);
+}
+.erp-status-danger {
+  background: #fff1f0;
+  color: var(--zz-danger);
+}
+
+/* —— 销售订单列表密度壳 —— */
+#panelDocs.docs-type-so.panel-fill-list {
+  padding-left: var(--zz-page-pad-x);
+  padding-right: var(--zz-page-pad-x);
+}
+
+#panelDocs.docs-type-so > .card {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  max-width: none;
+  margin: 0;
+  background: transparent;
+  padding: 0;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#panelDocs.docs-type-so .ms-docs-table-wrap,
+#panelDocs.docs-type-so .table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid var(--zz-border);
+}
+
+#panelDocs.docs-type-so .docs-toolbar-main,
+#panelDocs.docs-type-so .docs-quick-bar,
+#panelDocs.docs-type-so .docs-subbar {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  gap: var(--zz-space-8);
+  margin-bottom: var(--zz-space-8);
+  overflow-x: auto;
+}
+
+#panelDocs.docs-type-so #docsQ {
+  width: 320px;
+  max-width: 320px;
+  min-width: 200px;
+  flex: 0 0 320px;
+}
+
+#panelDocs.docs-type-so .docs-pager {
+  flex: 0 0 auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  background: #fff;
+  border-top: 1px solid var(--zz-border);
+}
+
+#panelDocs.docs-type-so .btn-red {
+  background: var(--zz-danger);
+  border-color: var(--zz-danger);
+}
+
+#panelDocs.docs-type-so table.erp-table a,
+#panelDocs.docs-type-so table.erp-table .link.doc-open {
+  color: var(--zz-primary);
+}
+
+#panelDocs.docs-type-so table.erp-table td.col-fixed-right .doc-ops,
+#panelDocs.docs-type-so table.erp-table td.col-fixed-right .gjp-row-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zz-space-8);
+  white-space: nowrap;
+}

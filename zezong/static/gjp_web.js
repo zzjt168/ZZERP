@@ -9440,7 +9440,7 @@
     if (!listType && isHistoryDocsList()) return 16;
     const map = {
       inbound: 14, outbound: 24, sales_return: 14, purchase_return: 13,
-      receipt: 22, payment: 22, so: 14, po: 12,
+      receipt: 22, payment: 22, so: 13, po: 12,
       pre_receipt: 13, pre_payment: 13, writeoff: 12,
       other_in: 13, other_out: 13, stock_transfer: 13,
       other_expense: 12, other_income: 12,
@@ -9450,9 +9450,92 @@
     return map[listType] || 11;
   }
 
+
+  function soDocsColumns(offset) {
+    const off = Number(offset || 0);
+    const ET = window.ErpTable || {};
+    const esc = ET.escapeHtml || ((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+    const moneyFmt = ET.fmtMoney || money;
+    const tag = ET.statusTag || ((t) => esc(t));
+    return [
+      {
+        key: '_check', title: '', width: 40, align: 'center', html: true,
+        headHtml: '<input type="checkbox" id="docsCheckAll" title="全选"/>',
+        render: (_v, r) => `<input type="checkbox" class="doc-check" data-id="${r.id}"/>`,
+      },
+      {
+        key: '_seq', title: '序号', width: 50, align: 'center',
+        render: (_v, _r, i) => String(i + 1 + off),
+      },
+      {
+        key: 'doc_no', title: '单据编号', width: 160, html: true, sortKey: 'doc_no',
+        render: (_v, r) => docNoLink(r.id, r.doc_no),
+      },
+      { key: 'doc_date', title: '业务日期', width: 110, sortKey: 'doc_date' },
+      {
+        key: 'remark', title: '单据备注', width: 160, ellipsis: true, tdClass: 'docs-remark-cell',
+        titleValue: (r) => r.remark || '',
+      },
+      {
+        key: 'status', title: '状态', width: 90, align: 'center', html: true, sortKey: 'status',
+        render: (_v, r) => tag(statusText(r.status, r)),
+      },
+      {
+        key: 'partner_name', title: '客户名称', width: 240, ellipsis: true,
+        titleValue: (r) => r.partner_name || '',
+      },
+      {
+        key: 'total_amt', title: '订货金额', width: 110, align: 'right', sortKey: 'total_amt',
+        render: (_v, r) => moneyFmt(r.total_amt),
+      },
+      { key: 'warehouse', title: '出库仓库', width: 110 },
+      {
+        key: 'salesperson', title: '业务员', width: 100,
+        render: (_v, r) => r.salesperson || r.created_by || '',
+      },
+      {
+        key: 'total_qty', title: '订货数量', width: 90, align: 'right', sortKey: 'total_qty',
+        render: (_v, r) => Number(r.total_qty || 0).toLocaleString('zh-CN'),
+      },
+      {
+        key: 'paid_amt', title: '收款金额', width: 110, align: 'right',
+        render: (_v, r) => moneyFmt(r.paid_amt != null ? r.paid_amt : (r.deposit_amt || 0)),
+      },
+      {
+        key: '_ops', title: '操作', width: 180, fixed: 'right', html: true, tdClass: 'docs-ops-cell',
+        render: (_v, r) => {
+          if (String(docsStatus || '') === 'draft' && String(r.status || '') === 'draft') {
+            return buildDraftAuditOpsHtml(r);
+          }
+          return buildOrderOpsHtml(r, 'so');
+        },
+      },
+    ];
+  }
+
+  function renderSoDocsTable(rows, opts) {
+    opts = opts || {};
+    const ET = window.ErpTable;
+    const table = $('docsTable');
+    if (!ET || !ET.renderTable || !table) return false;
+    closeFloatingMoreMenus();
+    const list = rows || [];
+    ET.renderTable('docsTable', soDocsColumns(opts.offset || 0), list, {
+      headRowId: 'docsTableHead',
+      emptyText: '暂无单据',
+      rowAttrs: (r) => ({ 'data-doc-id': String(r.id) }),
+    });
+    table.classList.add('gjp', 'erp-table');
+    return true;
+  }
+
   function fmtDocsRows(rows, tbody, opts) {
     opts = opts || {};
     const fullOps = opts.fullOps === true; // 单据列表：勾选 + 生成/更多（首页「我的单据」仍用简版）
+    const listTypeEarly = opts.docType || docsType || '';
+    if (fullOps && listTypeEarly === 'so' && renderSoDocsTable(rows, opts)) {
+      return;
+    }
     closeFloatingMoreMenus();
     tbody.innerHTML = '';
     const listType = opts.docType || docsType || '';
@@ -9605,21 +9688,8 @@
         <td class="num">${money(r.total_amt)}</td>
         <td>${opsHtml}</td>`;
       } else if (listType === 'so') {
-        tr.innerHTML = `
-        ${checkTd}
-        <td>${seq}</td>
-        <td>${docNoLink(r.id, r.doc_no)}</td>
-        <td>${r.doc_date || ''}</td>
-        ${remTd}
-        ${stTd}
-        <td>${r.partner_name || ''}</td>
-        <td class="num">${money(r.total_amt)}</td>
-        <td>${r.warehouse || ''}</td>
-        <td>${r.salesperson || r.created_by || ''}</td>
-        <td class="num">${Number(r.total_qty || 0).toLocaleString('zh-CN')}</td>
-        <td>${r.account || r.pay_account || r.settle_account || ''}</td>
-        <td>${String(r.created_at || '').replace('T', ' ').slice(0, 16)}</td>
-        <td>${opsHtml}</td>`;
+        // 密度表走 ErpTable.renderTable（见 renderSoDocsTable）；此分支不应再拼行
+        tr.innerHTML = `${checkTd}<td>${seq}</td><td colspan="11"></td>`;
       } else if (listType === 'receipt' || listType === 'payment') {
         // 对齐管家婆收款/付款全列：结算单据数·分摊·此前已收/付·收款/付款信息
         const isPay = listType === 'payment';
@@ -13389,7 +13459,8 @@
       } else if (docsType === 'po') {
         footHtml = `<tr class="docs-total-row"><td></td><td colspan="8">合计（当前筛选 ${total} 张）</td><td class="num">${qty.toLocaleString('zh-CN')}</td><td class="num">${money(amt)}</td><td></td></tr>`;
       } else if (docsType === 'so') {
-        footHtml = `<tr class="docs-total-row"><td></td><td colspan="5">合计（当前筛选 ${total} 张）</td><td class="num">${money(amt)}</td><td></td><td></td><td class="num">${qty.toLocaleString('zh-CN')}</td><td colspan="3"></td></tr>`;
+        const paidS = docsServerPaged ? 0 : docsRowsCache.reduce((s, r) => s + Number(r.paid_amt != null ? r.paid_amt : (r.deposit_amt || 0)), 0);
+        footHtml = `<tr class="docs-total-row"><td></td><td colspan="6">合计（当前筛选 ${total} 张）</td><td class="num">${money(amt)}</td><td></td><td></td><td class="num">${qty.toLocaleString('zh-CN')}</td><td class="num">${money(paidS)}</td><td></td></tr>`;
       } else if (!docsType && isHistoryDocsList()) {
         footHtml = `<tr class="docs-total-row"><td></td><td colspan="8">合计（当前筛选 ${total} 张）</td><td class="num">${qty.toLocaleString('zh-CN')}</td><td class="num">${money(amt)}</td><td colspan="5"></td></tr>`;
       } else if (docsType === 'receipt') {
@@ -13445,6 +13516,10 @@
     }
     applyDocsColumnVisibility(readDocsPreference('hidden-cols', []));
     wireDocsRowInteractions();
+    if (docsType === 'so') {
+      try { wireDocsSortHeaders(); } catch (_) { /* ignore */ }
+      try { wireDocsColumnResize(); } catch (_) { /* ignore */ }
+    }
     updateDocsSortHeaders();
     renderMobileDocsCards(pageRows);
   }
@@ -13496,7 +13571,7 @@
       } else if (docsType === 'po') {
         headHtml = '<th style="width:36px"><input type="checkbox" id="docsCheckAll" title="全选"/></th><th>#</th><th>入库仓库</th><th>单据编号</th><th>备注</th><th>业务日期</th><th>状态</th><th>业务员</th><th>供应商</th><th>订货数量</th><th>订货金额(元)</th><th>操作</th>';
       } else if (docsType === 'so') {
-        headHtml = '<th style="width:36px"><input type="checkbox" id="docsCheckAll" title="全选"/></th><th>#</th><th>单据编号</th><th>业务日期</th><th>备注</th><th>状态</th><th>客户</th><th>订货金额(元)</th><th>出库仓库</th><th>业务员</th><th>订货数量</th><th>收款账户</th><th>制单时间</th><th>操作</th>';
+        headHtml = '<th style="width:40px"><input type="checkbox" id="docsCheckAll" title="全选"/></th><th>序号</th><th>单据编号</th><th>业务日期</th><th>单据备注</th><th>状态</th><th>客户名称</th><th>订货金额</th><th>出库仓库</th><th>业务员</th><th>订货数量</th><th>收款金额</th><th>操作</th>';
       } else if (docsType === 'receipt') {
         headHtml = '<th style="width:36px"><input type="checkbox" id="docsCheckAll" title="全选"/></th><th>#</th><th>单据编号</th><th>业务日期</th><th>状态</th><th>客户</th><th class="num">期初应收</th><th class="num">累计应收</th><th>业务员名称</th><th>结算类型</th><th class="num">结算单据数量</th><th class="num">单据数量</th><th class="num">单据金额（元）</th><th class="num">本次分摊</th><th class="num">本单此前已收</th><th class="num">本单此前剩余未收</th><th class="num">优惠（元）</th><th>收款信息</th><th class="num">收款金额（元）</th><th>制单日期</th><th>备注</th><th>操作</th>';
       } else if (docsType === 'payment') {

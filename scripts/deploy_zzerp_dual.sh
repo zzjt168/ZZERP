@@ -26,6 +26,9 @@ STATIC_FILES=(
   zezong/static/gjp_web.html
   zezong/static/gjp_web.css
   zezong/static/gjp_web.js
+  zezong/static/tokens.css
+  zezong/static/erp_table.css
+  zezong/static/erp_table.js
 )
 
 # --- 目标主机：新 VPS ---
