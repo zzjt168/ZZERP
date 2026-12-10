@@ -190,3 +190,196 @@
   gap: var(--zz-space-8);
   white-space: nowrap;
 }
+
+
+/* —— 开单页紧凑布局 —— */
+#panelDocNew.panel-doc-new {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 0 var(--zz-page-pad-x) 0;
+  background: var(--zz-page-bg);
+}
+
+#panelDocNew .dn-topbar {
+  flex: 0 0 auto;
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: var(--zz-space-8);
+  margin: 0;
+  padding: var(--zz-space-8) 0;
+  background: var(--zz-page-bg);
+  border-bottom: 1px solid var(--zz-border);
+  white-space: nowrap;
+}
+#panelDocNew .dn-topbar-spacer { flex: 1; }
+
+#panelDocNew .dn-shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#panelDocNew .dn-form-compact {
+  flex: 0 0 auto;
+  max-height: 200px;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid var(--zz-border);
+  padding: var(--zz-space-8) var(--zz-space-12);
+}
+
+#panelDocNew .dn-compact-grid {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 72px minmax(0, 1fr) 72px minmax(0, 1fr);
+  gap: var(--zz-space-8) var(--zz-space-12);
+  align-items: center;
+}
+#panelDocNew .dn-compact-grid > label {
+  text-align: right;
+  color: var(--zz-text-secondary);
+  font-size: var(--zz-fs-12);
+  white-space: nowrap;
+}
+#panelDocNew .dn-field input,
+#panelDocNew .dn-field select {
+  width: 100%;
+  height: 32px;
+  min-height: 32px;
+  border: 1px solid var(--zz-border);
+  border-radius: 2px;
+  padding: 0 8px;
+  font-size: var(--zz-fs-13);
+  background: #fff;
+  color: var(--zz-text);
+}
+#panelDocNew .dn-inline-hint {
+  margin-top: 2px;
+  font-size: var(--zz-fs-12);
+  color: #0f766e;
+}
+#panelDocNew .dn-more {
+  margin-top: var(--zz-space-8);
+}
+#panelDocNew .dn-more > summary {
+  cursor: pointer;
+  color: var(--zz-primary);
+  font-size: var(--zz-fs-12);
+  user-select: none;
+}
+#panelDocNew .dn-more-grid {
+  margin-top: var(--zz-space-8);
+}
+#panelDocNew .dn-alloc-row {
+  display: flex;
+  gap: var(--zz-space-12);
+  flex-wrap: wrap;
+  margin-top: 4px;
+  font-size: var(--zz-fs-12);
+  color: var(--zz-text);
+}
+#panelDocNew .dn-attach-list {
+  font-size: var(--zz-fs-12);
+  color: var(--zz-text-secondary);
+  margin-top: 4px;
+}
+
+#panelDocNew .dn-lines-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--zz-space-8);
+  background: #fff;
+  border: 1px solid var(--zz-border);
+}
+#panelDocNew .dn-lines-tools {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--zz-space-8);
+  padding: var(--zz-space-8) var(--zz-space-12);
+  border-bottom: 1px solid var(--zz-border);
+}
+#panelDocNew .dn-product-search {
+  width: min(420px, 100%);
+  height: 32px;
+  border: 1px solid var(--zz-border);
+  border-radius: 2px;
+  padding: 0 10px;
+  font-size: var(--zz-fs-13);
+}
+#panelDocNew .dn-lines-wrap {
+  flex: 1;
+  min-height: 160px;
+  overflow: auto;
+}
+#panelDocNew .dn-lines-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: var(--head-h);
+  background: var(--zz-head-bg);
+}
+#panelDocNew .dn-lines-total {
+  flex: 0 0 auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  gap: var(--zz-space-24);
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--zz-space-8) var(--zz-space-12);
+  border-top: 1px solid var(--zz-border);
+  background: #fff;
+  font-size: var(--zz-fs-13);
+  color: var(--zz-text);
+}
+#panelDocNew .dn-lines-total .dn-due { color: #b91c1c; }
+
+#panelDocNew .dn-footer-bar {
+  flex: 0 0 auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 9;
+  display: flex;
+  gap: var(--zz-space-8);
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: var(--zz-space-8);
+  padding: var(--zz-space-8) 0 calc(var(--zz-space-8) + env(safe-area-inset-bottom, 0));
+  background: var(--zz-page-bg);
+  border-top: 1px solid var(--zz-border);
+}
+#panelDocNew .dn-footer-bar .btn-red,
+#panelDocNew .dn-topbar .btn-red {
+  background: var(--zz-danger);
+  border-color: var(--zz-danger);
+}
+
+@media (max-width: 960px) {
+  #panelDocNew .dn-compact-grid {
+    grid-template-columns: 72px minmax(0, 1fr) 72px minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  #panelDocNew .dn-compact-grid {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  #panelDocNew .dn-form-compact {
+    max-height: 240px;
+  }
+}

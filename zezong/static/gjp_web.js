@@ -18765,6 +18765,33 @@
   if ($('btnDnSaveContinue')) $('btnDnSaveContinue').onclick = () => submitNewDoc(false, true).catch((e) => alert(e.message));
   if ($('btnDnSavePrint')) $('btnDnSavePrint').onclick = () => submitNewDoc(false, false, true).catch((e) => alert(e.message));
   if ($('btnDnSaveConfirm')) $('btnDnSaveConfirm').onclick = () => submitNewDoc(true).catch((e) => alert(e.message));
+  if ($('btnDnSaveTop')) $('btnDnSaveTop').onclick = () => submitNewDoc(false).catch((e) => alert(e.message));
+  if ($('btnDnSaveConfirmTop')) $('btnDnSaveConfirmTop').onclick = () => submitNewDoc(true).catch((e) => alert(e.message));
+  if ($('dnProductSearch')) {
+    $('dnProductSearch').addEventListener('keydown', async (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const q = ($('dnProductSearch').value || '').trim();
+      if (!q) return;
+      try {
+        await loadDnProducts(q);
+        const hit = pickDnProduct(q);
+        if (!hit) { toast('未找到商品：' + q, 'err'); return; }
+        dnAddLine({
+          sku: hit.sku || '',
+          name: hit.name || '',
+          qty: 1,
+          price: Number(hit.price || hit.trade_price || 0),
+          warehouse: ($('dnWh') && $('dnWh').value) || '默认仓',
+          stock_qty: hit.stock_qty,
+        });
+        $('dnProductSearch').value = '';
+        $('dnProductSearch').focus();
+      } catch (err) {
+        toast((err && err.message) || '加行失败', 'err');
+      }
+    });
+  }
   if ($('dnDiscount')) {
     $('dnDiscount').addEventListener('input', () => refreshDnLinesTotal());
     $('dnDiscount').addEventListener('change', () => refreshDnLinesTotal());

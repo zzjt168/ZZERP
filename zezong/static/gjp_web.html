@@ -53,9 +53,9 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="/static/tokens.css?v=20261210density1"/>
-<link rel="stylesheet" href="/static/erp_table.css?v=20261210density1"/>
-<link rel="stylesheet" href="/static/gjp_web.css?v=20261210density1"/>
+<link rel="stylesheet" href="/static/tokens.css?v=20261210density2"/>
+<link rel="stylesheet" href="/static/erp_table.css?v=20261210density2"/>
+<link rel="stylesheet" href="/static/gjp_web.css?v=20261210density2"/>
 <link rel="manifest" href="/static/manifest.webmanifest"/>
 <link rel="apple-touch-icon" href="/static/icon-192.png"/>
 <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png"/>
@@ -1299,144 +1299,142 @@
         </div>
       </section>
 
-      <!-- 开单（泽众自建，对齐管家婆主路径） -->
-      <section class="panel" id="panelDocNew" data-key="docNew">
-        <div class="toolbar">
+      <!-- 开单 -->
+      <section class="panel panel-doc-new" id="panelDocNew" data-key="docNew">
+        <div class="toolbar dn-topbar">
           <button type="button" class="btn-ghost" id="btnDocNewBack">‹ 返回</button>
           <strong id="docNewTitle">开单</strong>
+          <span class="dn-topbar-spacer"></span>
+          <button type="button" class="btn-ghost" id="btnDnSaveTop">保存草稿</button>
+          <button type="button" class="btn-red" id="btnDnSaveConfirmTop">保存并过账</button>
         </div>
-        <div class="card dn-card" style="max-width:1100px">
-          <div class="ge-grid dn-ge-grid">
-            <label>单据类型</label>
-            <input id="dnTypeLab" readonly/>
-            <label>业务日期</label>
-            <div>
-              <input id="dnDocDate" type="date" style="width:100%;min-height:36px"/>
-              <div style="font-size:11px;color:#94a3b8;margin-top:4px">对齐管家婆：可改业务日期（默认今天）</div>
-            </div>
-            <label>往来单位</label>
-            <div>
-              <input id="dnPartner" list="dnPartnerList" placeholder="点选或输入往来单位" style="width:100%" autocomplete="off"/>
-              <datalist id="dnPartnerList"></datalist>
-              <div id="dnBalanceHint" style="display:none;margin-top:6px;font-size:12px;color:#0f766e"></div>
-            </div>
-            <label>业务员</label>
-            <div>
-              <input id="dnSalesman" list="dnSalesmanList" placeholder="选客户后自动带出，可改" style="width:100%" autocomplete="off"/>
-              <datalist id="dnSalesmanList"></datalist>
-              <div id="dnContactHint" style="display:none;font-size:12px;color:#475569;margin-top:4px"></div>
-              <div style="font-size:11px;color:#94a3b8;margin-top:4px">对齐管家婆：一客一业务员（取最近成交）· 联系人电话自动带出</div>
-            </div>
-            <label>最迟还款</label>
-            <div>
-              <input id="dnDueDate" type="date" style="width:100%;min-height:36px"/>
-              <div style="font-size:11px;color:#94a3b8;margin-top:4px">对齐管家婆：超期应收按此日算</div>
-            </div>
-            <label>结算账户</label>
-            <div>
-              <input id="dnSettleAccount" list="dnSettleList" placeholder="现金 / 基本户 / 银行…" style="width:100%" autocomplete="off"/>
-              <datalist id="dnSettleList"></datalist>
-              <div style="font-size:11px;color:#94a3b8;margin-top:4px">对齐管家婆开单「收款账户」</div>
-            </div>
-            <label>仓库</label>
-            <div>
-              <select id="dnWh" style="width:100%;min-height:36px"></select>
-              <div style="font-size:11px;color:#94a3b8;margin-top:4px">从列表选择仓库</div>
-            </div>
-            <label>开单主体</label>
-            <div>
-              <select id="dnLegalEntity" style="width:100%;min-height:36px" title="Legal Entity · 集团经营">
-                <option value="le_zezong">泽众</option>
-              </select>
-              <div style="font-size:11px;color:#94a3b8;margin-top:4px">法人主体（非多租户）</div>
-            </div>
-            <label id="dnWhToLab" style="display:none">入仓</label>
-            <div id="dnWhToWrap" style="display:none">
-              <select id="dnWhTo" style="width:100%;min-height:36px"></select>
-            </div>
-            <label>备注</label>
-            <input id="dnNote" placeholder="可选"/>
-            <label>整单优惠</label>
-            <div>
-              <input id="dnDiscount" type="number" step="0.01" min="0" value="0" placeholder="0" style="width:100%;min-height:36px"/>
-              <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:#334155">
-                <label><input type="radio" name="dnDiscountAlloc" value="none" checked/> 不分摊</label>
-                <label><input type="radio" name="dnDiscountAlloc" value="to_product"/> 分摊到商品</label>
+        <div class="dn-card dn-shell">
+          <div class="dn-form-compact" id="dnFormCompact">
+            <div class="dn-compact-grid">
+              <label>往来单位</label>
+              <div class="dn-field">
+                <input id="dnPartner" list="dnPartnerList" placeholder="点选或输入往来单位" autocomplete="off"/>
+                <datalist id="dnPartnerList"></datalist>
+                <div id="dnBalanceHint" class="dn-inline-hint" style="display:none"></div>
               </div>
-              <div style="font-size:11px;color:#94a3b8;margin-top:4px">对齐管家婆：不分摊只减合计；分摊到商品按行金额比例扣明细</div>
+              <label>业务日期</label>
+              <div class="dn-field">
+                <input id="dnDocDate" type="date"/>
+              </div>
+              <label>业务员</label>
+              <div class="dn-field">
+                <input id="dnSalesman" list="dnSalesmanList" placeholder="选客户后自动带出，可改" autocomplete="off"/>
+                <datalist id="dnSalesmanList"></datalist>
+                <div id="dnContactHint" class="dn-inline-hint" style="display:none"></div>
+              </div>
+              <label>结算账户</label>
+              <div class="dn-field">
+                <input id="dnSettleAccount" list="dnSettleList" placeholder="现金 / 基本户 / 银行…" autocomplete="off"/>
+                <datalist id="dnSettleList"></datalist>
+              </div>
+              <label>最迟还款</label>
+              <div class="dn-field">
+                <input id="dnDueDate" type="date"/>
+              </div>
+              <label>备注</label>
+              <div class="dn-field">
+                <input id="dnNote" placeholder="可选"/>
+              </div>
             </div>
-            <label>物流商</label>
-            <div>
-              <input id="dnLogistics" list="dnLogisticsList" placeholder="选物流商或手填" style="width:100%" autocomplete="off"/>
-              <datalist id="dnLogisticsList"></datalist>
-            </div>
-            <label>物流单号</label>
-            <input id="dnWaybill" placeholder="运单号 / 快递单号"/>
-            <label>收货人</label>
-            <input id="dnReceiver" placeholder="选客户可自动带出联系人" autocomplete="off"/>
-            <label>收货电话</label>
-            <input id="dnReceiverPhone" placeholder="手机 / 固话" autocomplete="off"/>
-            <label>收货地址</label>
-            <input id="dnReceiverAddr" placeholder="省市区 + 详细地址" autocomplete="off"/>
-            <label>代收客户</label>
-            <div>
-              <input id="dnCodPartner" list="dnPartnerList" placeholder="物流代收时填代收单位" style="width:100%" autocomplete="off"/>
-              <div style="font-size:11px;color:#94a3b8;margin-top:4px">对齐管家婆：代收货款写到物流区</div>
-            </div>
-            <label>代收金额</label>
-            <input id="dnCodAmt" type="number" step="0.01" min="0" value="0" placeholder="0"/>
-            <label>代收手续费</label>
-            <input id="dnCodFee" type="number" step="0.01" min="0" value="0" placeholder="0"/>
-            <label>本单收款</label>
-            <div>
-              <input id="dnPaidAmt" type="number" step="0.01" min="0" value="0" placeholder="0" style="width:100%;min-height:36px"/>
-              <div style="font-size:11px;color:#94a3b8;margin-top:4px">对齐管家婆开单「本单收款」</div>
-            </div>
-            <label>收款日期</label>
-            <input id="dnPayDate" type="date" style="width:100%;min-height:36px"/>
-            <label>费用</label>
-            <div>
-              <input id="dnFeeTotal" type="number" step="0.01" min="0" value="0" placeholder="0" style="width:100%;min-height:36px"/>
-              <div style="font-size:11px;color:#94a3b8;margin-top:4px">运费/杂费等，计入本单费用</div>
-            </div>
-            <label>四流附件</label>
-            <div class="dn-four-flow">
-              <div class="dn-flow-row"><span>合同流</span><input type="file" id="dnAttachContract" multiple accept=".doc,.docx,.ppt,.pptx,.xls,.xlsx,.pdf,image/*" /></div>
-              <div class="dn-flow-row"><span>资金流</span><input type="file" id="dnAttachPayment" multiple accept=".doc,.docx,.ppt,.pptx,.xls,.xlsx,.pdf,image/*" /></div>
-              <div class="dn-flow-row"><span>发票流</span><input type="file" id="dnAttachInvoice" multiple accept=".doc,.docx,.ppt,.pptx,.xls,.xlsx,.pdf,image/*" /></div>
-              <div id="dnAttachList" style="font-size:12px;color:#64748b;margin-top:6px">未选择四流附件（保存后写入单据）</div>
-            </div>
+            <details class="dn-more" id="dnMoreFields">
+              <summary>更多字段</summary>
+              <div class="dn-compact-grid dn-more-grid">
+                <label>单据类型</label>
+                <div class="dn-field"><input id="dnTypeLab" readonly/></div>
+                <label>仓库</label>
+                <div class="dn-field"><select id="dnWh"></select></div>
+                <label>开单主体</label>
+                <div class="dn-field">
+                  <select id="dnLegalEntity" title="法人主体">
+                    <option value="le_zezong">泽众</option>
+                  </select>
+                </div>
+                <label id="dnWhToLab" style="display:none">入仓</label>
+                <div id="dnWhToWrap" class="dn-field" style="display:none">
+                  <select id="dnWhTo"></select>
+                </div>
+                <label>整单优惠</label>
+                <div class="dn-field">
+                  <input id="dnDiscount" type="number" step="0.01" min="0" value="0" placeholder="0"/>
+                  <div class="dn-alloc-row">
+                    <label><input type="radio" name="dnDiscountAlloc" value="none" checked/> 不分摊</label>
+                    <label><input type="radio" name="dnDiscountAlloc" value="to_product"/> 分摊到商品</label>
+                  </div>
+                </div>
+                <label>物流商</label>
+                <div class="dn-field">
+                  <input id="dnLogistics" list="dnLogisticsList" placeholder="选物流商或手填" autocomplete="off"/>
+                  <datalist id="dnLogisticsList"></datalist>
+                </div>
+                <label>物流单号</label>
+                <div class="dn-field"><input id="dnWaybill" placeholder="运单号 / 快递单号"/></div>
+                <label>收货人</label>
+                <div class="dn-field"><input id="dnReceiver" placeholder="选客户可自动带出联系人" autocomplete="off"/></div>
+                <label>收货电话</label>
+                <div class="dn-field"><input id="dnReceiverPhone" placeholder="手机 / 固话" autocomplete="off"/></div>
+                <label>收货地址</label>
+                <div class="dn-field"><input id="dnReceiverAddr" placeholder="省市区 + 详细地址" autocomplete="off"/></div>
+                <label>代收客户</label>
+                <div class="dn-field">
+                  <input id="dnCodPartner" list="dnPartnerList" placeholder="物流代收时填代收单位" autocomplete="off"/>
+                </div>
+                <label>代收金额</label>
+                <div class="dn-field"><input id="dnCodAmt" type="number" step="0.01" min="0" value="0" placeholder="0"/></div>
+                <label>代收手续费</label>
+                <div class="dn-field"><input id="dnCodFee" type="number" step="0.01" min="0" value="0" placeholder="0"/></div>
+                <label>本单收款</label>
+                <div class="dn-field"><input id="dnPaidAmt" type="number" step="0.01" min="0" value="0" placeholder="0"/></div>
+                <label>收款日期</label>
+                <div class="dn-field"><input id="dnPayDate" type="date"/></div>
+                <label>费用</label>
+                <div class="dn-field"><input id="dnFeeTotal" type="number" step="0.01" min="0" value="0" placeholder="0"/></div>
+                <label>四流附件</label>
+                <div class="dn-four-flow">
+                  <div class="dn-flow-row"><span>合同流</span><input type="file" id="dnAttachContract" multiple accept=".doc,.docx,.ppt,.pptx,.xls,.xlsx,.pdf,image/*" /></div>
+                  <div class="dn-flow-row"><span>资金流</span><input type="file" id="dnAttachPayment" multiple accept=".doc,.docx,.ppt,.pptx,.xls,.xlsx,.pdf,image/*" /></div>
+                  <div class="dn-flow-row"><span>发票流</span><input type="file" id="dnAttachInvoice" multiple accept=".doc,.docx,.ppt,.pptx,.xls,.xlsx,.pdf,image/*" /></div>
+                  <div id="dnAttachList" class="dn-attach-list">未选择四流附件（保存后写入单据）</div>
+                </div>
+              </div>
+            </details>
           </div>
           <datalist id="dnSkuList"></datalist>
           <datalist id="dnNameList"></datalist>
-          <div class="dn-freq-wrap" id="dnFreqWrap" hidden>
-            <span class="dn-freq-lab">常用品</span>
-            <div class="dn-freq-chips" id="dnFreqChips"></div>
+          <div class="dn-lines-pane">
+            <div class="dn-lines-tools">
+              <input type="search" id="dnProductSearch" class="dn-product-search" placeholder="搜索货号/品名后回车加入明细" autocomplete="off"/>
+              <div class="dn-freq-wrap" id="dnFreqWrap" hidden>
+                <span class="dn-freq-lab">常用品</span>
+                <div class="dn-freq-chips" id="dnFreqChips"></div>
+              </div>
+            </div>
+            <div class="dn-lines-wrap table-wrap">
+              <table class="gjp erp-table dn-lines-table" id="dnLines">
+                <thead><tr><th>货号</th><th>品名</th><th>仓库</th><th>单位</th><th class="num">可用库存</th><th>数量</th><th>单价</th><th>折扣</th><th class="num">折后单价</th><th class="num">金额</th><th>赠品</th><th>商品备注</th><th></th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div id="dnLinesTotal" class="dn-lines-total">
+              <span>数量合计 <strong id="dnTotQty">0</strong></span>
+              <span>金额合计 <strong id="dnTotAmt">¥0.00</strong></span>
+              <span>优惠后 <strong id="dnTotNet">¥0.00</strong></span>
+              <span>费用 <strong id="dnTotFee">¥0.00</strong></span>
+              <span>本单收款 <strong id="dnTotPaid">¥0.00</strong></span>
+              <span>应收 <strong id="dnTotDue" class="dn-due">¥0.00</strong></span>
+            </div>
           </div>
-          <h4 style="margin:16px 0 8px">明细</h4>
-          <div class="table-wrap">
-            <table class="gjp" id="dnLines">
-              <thead><tr><th>货号</th><th>品名</th><th>仓库</th><th>单位</th><th class="num">可用库存</th><th>数量</th><th>单价</th><th>折扣</th><th class="num">折后单价</th><th class="num">金额</th><th>赠品</th><th>商品备注</th><th></th></tr></thead>
-              <tbody></tbody>
-            </table>
-          </div>
-          <div id="dnLinesTotal" style="display:flex;gap:24px;flex-wrap:wrap;margin:8px 2px 0;font-size:13px;color:#334155">
-            <span>数量合计 <strong id="dnTotQty">0</strong></span>
-            <span>金额合计 <strong id="dnTotAmt">¥0.00</strong></span>
-            <span>优惠后 <strong id="dnTotNet">¥0.00</strong></span>
-            <span>费用 <strong id="dnTotFee">¥0.00</strong></span>
-            <span>本单收款 <strong id="dnTotPaid">¥0.00</strong></span>
-            <span>应收 <strong id="dnTotDue" style="color:#b91c1c">¥0.00</strong></span>
-            <span style="color:#94a3b8;font-size:12px">折扣=系数(0.95=95折) · 插入/复制行 · 代收/收款/费用</span>
-          </div>
-          <div class="toolbar" style="margin-top:10px">
+          <div class="dn-footer-bar">
             <button type="button" class="btn-ghost" id="btnDnAddLine">＋ 加一行</button>
-            <button type="button" class="btn-red" id="btnDnSave">保存草稿</button>
-            <button type="button" class="btn-ghost" id="btnDnSaveContinue" title="对齐管家婆：存完继续开下一张">保存并继续开单</button>
+            <button type="button" class="btn-ghost" id="btnDnSave">保存草稿</button>
+            <button type="button" class="btn-ghost" id="btnDnSaveContinue" title="存完继续开下一张">保存并继续开单</button>
             <button type="button" class="btn-ghost" id="btnDnSavePrint" title="存草稿并打印本单">保存并打印</button>
             <button type="button" class="btn-red" id="btnDnSaveConfirm">保存并过账</button>
           </div>
-          <p style="color:#64748b;font-size:12px;margin-top:10px">抬头仓是默认仓；每行可另选仓库（按行分仓发货）。草稿可点详情「改单」。订单过账不改库存；销售单/进货单过账才动库存。</p>
         </div>
       </section>
 
@@ -1792,7 +1790,7 @@
   </div>
 </div>
 
-<script src="/static/erp_table.js?v=20261210density1"></script>
-<script src="/static/gjp_web.js?v=20261210density1"></script>
+<script src="/static/erp_table.js?v=20261210density2"></script>
+<script src="/static/gjp_web.js?v=20261210density2"></script>
 </body>
 </html>

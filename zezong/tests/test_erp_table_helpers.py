@@ -56,10 +56,12 @@ def test_so_density_assets_linked():
     assert "tokens.css?v=" in html
     assert "erp_table.css?v=" in html
     assert "erp_table.js?v=" in html
-    assert "20261210density1" in html
+    assert "20261210density2" in html
     js = (ROOT / "zezong" / "static" / "gjp_web.js").read_text(encoding="utf-8")
     assert "function renderSoDocsTable" in js
     assert "收款金额" in js
     css = (ROOT / "zezong" / "static" / "tokens.css").read_text(encoding="utf-8")
     assert "--row-h: 48px" in css
     assert "--head-h: 44px" in css
+    assert 'id="panelDocNew"' in html or "panel-doc-new" in html
+    assert "对齐管家婆：" not in html.split('id="panelDocNew"', 1)[-1].split('id="panelDocDetail"', 1)[0]
