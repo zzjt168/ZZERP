@@ -14,6 +14,12 @@
 - 禁止另起平行「总手册」；专题只做分册并挂 §9。  
 - 会话涉及泽众业务/架构时：**先读该手册**再改代码。
 
+## UI 设计规范（硬规则）
+
+- **改 UI 先读** 根目录 `DESIGN.md`，严格遵守；禁止自行发挥样式。
+- Token 变量名以 `zezong/static/tokens.css` 为准；列表密度优先 `ErpTable.renderTable` / `fmtMoney` / `statusTag`。
+- 静态改完 bump `gjp_web.html` 的 `?v=`；勿把密码/Token 写入仓库。
+
 ## 老板沟通
 
 老板非技术人：给结果不给选择题；能推断不追问；汇报用白话。

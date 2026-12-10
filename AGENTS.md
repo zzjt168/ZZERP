@@ -33,6 +33,7 @@
 
 ## 本项目特有约束
 
+- **改 UI 硬规则**：动手改任何界面（HTML/CSS/JS 列表/开单/壳）前必须先读根目录 `DESIGN.md`，严格遵守布局/密度/token/组件约定，**禁止自行发挥样式**；色与行高等以 `zezong/static/tokens.css` 变量名为准。
 - 本项目含 `mobile/ios-seal`（或同树 ios-seal），即**合同签章扫描 APP**；保持嵌套，不要拆仓库。
 - 不要修改 Info.plist Bundle ID
 - 不要擅自改 Cloudflare 隧道 / DNS / SSL

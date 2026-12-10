@@ -1,83 +1,93 @@
-# 泽众智管 · 多端统一设计（DESIGN）
+# 泽众智管 · UI 设计规范（DESIGN.md）
 
-> 一个品牌、一套色、一套模块目录 —— 苹果 / 安卓 / 鸿蒙手机 + Mac 指挥台。
+> **唯一视觉依据**：改任何 UI（列表 / 开单 / 报表壳 / 静态页）前先读本文，严格遵守。禁止自行发挥样式。  
+> Token 实现 SSOT：`zezong/static/tokens.css`（变量名必须一致，禁止另造一套命名）。
 
-## 产品灵魂（统子）
+## 布局铁律
 
-老板口径：希望「泽众智管」逐渐成为公司每个人的 **统子** ——  
-像穿越剧里帮主角稳住光环的系统：不多嘴炫技，但关键节点都在；  
-提醒该交的汇报、该批的单、该盖的章、该盯的交期与人效。  
+| 项 | 值 |
+|---|---|
+| 列表主区 | **全宽**：禁止内容卡 `max-width`、禁止白卡片包住表格 |
+| 页面左右 padding | `0` 垂直 / 水平 `var(--zz-page-pad-x)` = **16px** |
+| 侧栏宽 | 展开 **200px** / 收起 **64px** |
+| 顶栏高 | **56px** |
+| 列表表格区 | `flex: 1; overflow: auto`；分页条贴底 sticky |
 
-落地原则：
+## 表格密度
 
-1. **先帮人办事，再给人看报表**  
-2. **全员每天用得上**（待办 / 审批 / 汇报）才叫成气候  
-3. **权限分明**：该看的看、不该看的挡，统子也守规矩  
-4. **多端同一张脸、同一套数**，人不因换手机/电脑丢线索  
-5. **进销存双 App**：管家婆继续租用当正本；智管做同款菜单全量备份 + 智能层（手机可装两个 App）—— 见 `docs/DUAL_APP_GUANJIAPO.md`  
+| 项 | Token / 值 |
+|---|---|
+| 行高 | `--row-h: 48px` |
+| 表头高 | `--head-h: 44px` |
+| 单元格 padding | `--cell-pad: 0 12px` |
+| 表头 | sticky `top: 0`，底色 `--zz-head-bg` |
+| 右侧操作列 | sticky `right: 0` + `--zz-ops-shadow` |
+| 首屏 | 桌面可视区 **≥ 8 行** 数据行 |
+| 长文案 | `ellipsis` + `title` 悬停全文 |
+| 数字 | 右对齐；金额用 `fmtMoney`（千分位、2 位小数） |
+| 状态 | 用 `statusTag`，禁止纯文字堆状态 |
 
-## 原则
+## 颜色 / 字号 / 间距（与 tokens.css 对齐）
 
-1. **同一品牌名**：泽众智管（勿再叫「泽众盖章」）
-2. **同一色板**：企业蓝 `#1E3A8A` / `#2563EB`，灰底 `#F3F4F6`，忌红壳、紫渐变
-3. **同一入口**：九宫格工作台（手机首页 = Mac「工作台」）
-4. **同一权限**：`zezong/access.py`（模块可见）+ `zezong/erp_rbac.py`（进销存岗位分权，对齐管家婆）
-5. **同一数据**：工作汇报 / 盖章结果都进资料库，不各写各的
+### 色
 
-## SSOT 文件
+| Token | 值 | 用途 |
+|---|---|---|
+| `--zz-primary` | `#1890ff` | 链接、主操作强调 |
+| `--zz-danger` | `#ff4d4f` | 危险 / 新增主钮红 |
+| `--zz-success-bg` / `--zz-success-text` | `#e8f8ee` / `#00b578` | 已完成等 |
+| `--zz-warn-bg` / `--zz-warn-text` | `#fff7e6` / `#fa8c16` | 已过账等 |
+| `--zz-info-bg` / `--zz-info-text` | `#e6f4ff` / `#1677ff` | 待审核等 |
+| `--zz-muted-bg` / `--zz-muted-text` | `#f5f5f5` / `#8c8c8c` | 草稿等 |
+| `--zz-page-bg` | `#f0f2f5` | 页面底 |
+| `--zz-head-bg` | `#fafafa` | 表头底 |
+| `--zz-border` | `#e8e8e8` | 边框 |
+| `--zz-text` | `#333333` | 正文 |
+| `--zz-text-secondary` | `#999999` | 次文 / 表头字 |
+| `--zz-row-hover` | `#f5f5f5` | 行悬停 |
 
-| 用途 | 路径 |
-|------|------|
-| 色板 / Mac QSS | `zezong/brand.py` |
-| **公司应用网页壳（视觉本源）** | `zezong/static/gjp_web.html` + `gjp_web.css`（对齐管家婆网页；录像意图见 `docs/GJP_VIDEO_INTENT.md`） |
-| 手机旧壳 CSS | `zezong/static/brand.css` · `/m` |
-| 九宫格模块 | `zezong/mobile_modules.py` |
-| 权限 | `zezong/access.py` + `zezong/erp_rbac.py` |
-| 管家婆双 App 策略 | `docs/DUAL_APP_GUANJIAPO.md` |
-| ERP 菜单骨架 | `zezong/erp_menu.py` |
+### 字号
 
-改色：先改 `brand.py`，再同步 `brand.css` 的 `:root`。
+`--zz-fs-12` / `--zz-fs-13` / `--zz-fs-14` / `--zz-fs-16` → 12 / 13 / 14 / 16px。表体默认 13；表头 / Tag 12。
 
-## 各端怎么用
+### 间距
 
-| 端 | 怎么打开 | UI |
-|----|----------|-----|
-| **鸿蒙 / 安卓** | 安装「泽众智管」APK（WebView 壳） | 共用 HTML + brand.css |
-| **苹果 iPhone** | Safari 打开 `http://本机IP:8765` → 分享 → **添加到主屏幕** | 同一套 HTML（PWA） |
-| **Mac** | `python -m zezong.app` | 同一色板 + 九宫格工作台 + 原生表格能力 |
+`--zz-space-4` / `8` / `12` / `16` / `24` → 4 / 8 / 12 / 16 / 24px。禁止魔法数字间距。
 
-手机服务：`bash scripts/start-seal-mobile.sh`
+## 组件约定
 
-## 视觉结构（各端一致）
+| 能力 | 实现 | 规则 |
+|---|---|---|
+| 密度表 | `window.ErpTable.renderTable`（`zezong/static/erp_table.js`） | 新单据列表优先接此 API，勿手拼 `<tr>` 行高样式 |
+| 金额 | `ErpTable.fmtMoney` | 右对齐、千分位 |
+| 状态 Tag | `ErpTable.statusTag` | 绿/橙/灰/蓝语义与 tokens 一致 |
+| 样式壳 | `zezong/static/erp_table.css` | 列表页用 `#panelDocs.docs-type-*` 密度壳 |
+| 按钮 / 输入 | 高度 **32px**，圆角 **≤ 4px**（默认 2px） | 禁止大圆角胶囊钮 |
 
-1. **蓝渐变顶栏**：品牌名 + 当前人/部门  
-2. **浅蓝提示条**：一句说明  
-3. **九宫格**：按部门分块，live / 即将上线  
-4. **白卡片内容区**：表单与列表  
-
-Mac 因表格、图表更重，右侧仍是原生控件；顶栏与工作台格子与手机对齐。
-
-### 进销存壳（Mac = 手机 = 网页，同一套路）
-
-> 老板定调：电脑和手机 UI 套路完全一样，省事、也好记。  
-> **加码**：三端按同一套壳迭代 1000 次；多余时间用来备份/取管家婆数据。
-
-1. **网页 / Mac 大屏**：左侧栏固定在左边，点内容也不藏（屏幕够宽）  
-2. **手机窄屏**：侧栏可藏，点内容收起，左缘小条或 ☰ 再展开  
-3. **右侧永远是主内容区**——手机窄、电脑宽，只是宽窄问题  
-4. **同一套菜单骨架**（`erp_menu.py`）：点一级 → 飞出业务图 → 点子项进内容；「商品 / 库存」直达列表  
-5. **契约 SSOT**：`zezong/shell_contract.py`（parity 1000 轮必验）  
-6. **数据优先**：`python -m zezong.gjp_data_sync --absorb`  
-7. 日后 Mac 可嵌同一 HTML，避免 Qt/HTML 双份打磨
-
-## 演进路线
-
-1. 已完成：统一品牌 / 九宫格 / 汇报 / 盖章 / Mac 工作台  
-2. 下一步：销售、进销存等「即将上线」格子逐个从 Mac 迁到手机  
-3. 远期：可选 Capacitor / 正式 App Store 壳；Mac 也可嵌 Web 模块预览  
+已接密度表：`docsType === 'so'`（销售订单）、`docsType === 'po'`（进货订单）。其它单据列表逐页迁入，一次只改一页。
 
 ## 禁止
 
-- 各端各造一套颜色或模块名  
-- 明文密钥进 HTML / 设计文档  
-- 盖章文件落到桌面（只写资料库 `_系统/印章/已盖章/`）
+- 硬编码色值 / 行高（必须走 `tokens.css` 变量）
+- 列表区 `max-width`、白卡片圆角大阴影包表格
+- 大圆角（>4px）、多层阴影、渐变背景当主视觉
+- 斑马纹默认开启（仅 hover 行底）
+- 为「好看」加宽行高、砍列、把操作列滚出视口
+- 明文密钥 / Token / 密码进本文件或静态资源
+
+## 改 UI 检查清单
+
+1. 已读本文件 + 对照 `tokens.css` 变量名  
+2. 列表：全宽、48/44、sticky 表头+操作列、ellipsis+title  
+3. 复用 `renderTable` / `fmtMoney` / `statusTag`  
+4. 静态改完 bump `gjp_web.html` 里 `?v=`  
+5. 双端上映（本机 :8765 + 线上），勿把密码写进 git  
+
+## 参考（仅密度 / 表格条款）
+
+摘自 [awesome-design-md](https://github.com/VoltAgent/awesome-design-md) 与公开企业后台模式，**只取 ERP 表格密度，不抄营销风**：
+
+- **Ant Design Table**：企业中后台默认字号 14px 量级、信息优先；行悬停高亮、**不做默认斑马纹**；表头与操作列可固定；`size="small"` 用于更高密度列表。  
+- **Stripe Dashboard 数据面**：金额/数字用 **tabular figures**（`font-variant-numeric: tabular-nums` / `tnum`）；仪表盘区比营销页更紧（控件与行距收束）；分隔用细线而非厚卡片。  
+
+本仓库落地时以本文表格密度表与 `tokens.css` 为准；参考仅解释「为何 48px / sticky / 无卡片」。
