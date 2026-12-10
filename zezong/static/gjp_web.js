@@ -9529,11 +9529,88 @@
     return true;
   }
 
+  function poDocsColumns(offset) {
+    const off = Number(offset || 0);
+    const ET = window.ErpTable || {};
+    const esc = ET.escapeHtml || ((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+    const moneyFmt = ET.fmtMoney || money;
+    const tag = ET.statusTag || ((t) => esc(t));
+    return [
+      {
+        key: '_check', title: '', width: 40, align: 'center', html: true,
+        headHtml: '<input type="checkbox" id="docsCheckAll" title="全选"/>',
+        render: (_v, r) => `<input type="checkbox" class="doc-check" data-id="${r.id}"/>`,
+      },
+      {
+        key: '_seq', title: '序号', width: 50, align: 'center',
+        render: (_v, _r, i) => String(i + 1 + off),
+      },
+      { key: 'warehouse', title: '入库仓库', width: 110 },
+      {
+        key: 'doc_no', title: '单据编号', width: 160, html: true, sortKey: 'doc_no',
+        render: (_v, r) => docNoLink(r.id, r.doc_no),
+      },
+      {
+        key: 'remark', title: '单据备注', width: 160, ellipsis: true, tdClass: 'docs-remark-cell',
+        titleValue: (r) => r.remark || '',
+      },
+      { key: 'doc_date', title: '业务日期', width: 110, sortKey: 'doc_date' },
+      {
+        key: 'status', title: '状态', width: 90, align: 'center', html: true, sortKey: 'status',
+        render: (_v, r) => tag(statusText(r.status, r)),
+      },
+      {
+        key: 'salesperson', title: '业务员', width: 100,
+        render: (_v, r) => r.salesperson || r.created_by || '',
+      },
+      {
+        key: 'partner_name', title: '供应商', width: 240, ellipsis: true,
+        titleValue: (r) => r.partner_name || '',
+      },
+      {
+        key: 'total_qty', title: '订货数量', width: 90, align: 'right', sortKey: 'total_qty',
+        render: (_v, r) => Number(r.total_qty || 0).toLocaleString('zh-CN'),
+      },
+      {
+        key: 'total_amt', title: '订货金额', width: 110, align: 'right', sortKey: 'total_amt',
+        render: (_v, r) => moneyFmt(r.total_amt),
+      },
+      {
+        key: '_ops', title: '操作', width: 180, fixed: 'right', html: true, tdClass: 'docs-ops-cell',
+        render: (_v, r) => {
+          if (String(docsStatus || '') === 'draft' && String(r.status || '') === 'draft') {
+            return buildDraftAuditOpsHtml(r);
+          }
+          return buildOrderOpsHtml(r, 'po');
+        },
+      },
+    ];
+  }
+
+  function renderPoDocsTable(rows, opts) {
+    opts = opts || {};
+    const ET = window.ErpTable;
+    const table = $('docsTable');
+    if (!ET || !ET.renderTable || !table) return false;
+    closeFloatingMoreMenus();
+    const list = rows || [];
+    ET.renderTable('docsTable', poDocsColumns(opts.offset || 0), list, {
+      headRowId: 'docsTableHead',
+      emptyText: '暂无单据',
+      rowAttrs: (r) => ({ 'data-doc-id': String(r.id) }),
+    });
+    table.classList.add('gjp', 'erp-table');
+    return true;
+  }
+
   function fmtDocsRows(rows, tbody, opts) {
     opts = opts || {};
     const fullOps = opts.fullOps === true; // 单据列表：勾选 + 生成/更多（首页「我的单据」仍用简版）
     const listTypeEarly = opts.docType || docsType || '';
     if (fullOps && listTypeEarly === 'so' && renderSoDocsTable(rows, opts)) {
+      return;
+    }
+    if (fullOps && listTypeEarly === 'po' && renderPoDocsTable(rows, opts)) {
       return;
     }
     closeFloatingMoreMenus();
@@ -9674,19 +9751,8 @@
         <td>${r.created_by || ''}</td>
         <td>${opsHtml}</td>`;
       } else if (listType === 'po') {
-        tr.innerHTML = `
-        ${checkTd}
-        <td>${seq}</td>
-        <td>${r.warehouse || ''}</td>
-        <td>${docNoLink(r.id, r.doc_no)}</td>
-        ${remTd}
-        <td>${r.doc_date || ''}</td>
-        ${stTd}
-        <td>${r.salesperson || r.created_by || ''}</td>
-        <td>${r.partner_name || ''}</td>
-        <td class="num">${Number(r.total_qty || 0).toLocaleString('zh-CN')}</td>
-        <td class="num">${money(r.total_amt)}</td>
-        <td>${opsHtml}</td>`;
+        // 密度表走 ErpTable.renderTable（见 renderPoDocsTable）；此分支不应再拼行
+        tr.innerHTML = `${checkTd}<td>${seq}</td><td colspan="10"></td>`;
       } else if (listType === 'so') {
         // 密度表走 ErpTable.renderTable（见 renderSoDocsTable）；此分支不应再拼行
         tr.innerHTML = `${checkTd}<td>${seq}</td><td colspan="11"></td>`;
@@ -13457,6 +13523,7 @@
       } else if (docsType === 'purchase_return') {
         footHtml = `<tr class="docs-total-row"><td></td><td colspan="6">合计（当前筛选 ${total} 张）</td><td class="num">${qty.toLocaleString('zh-CN')}</td><td class="num">${money(amt)}</td><td colspan="4"></td></tr>`;
       } else if (docsType === 'po') {
+        // 列：勾选|序号|仓库|单号|备注|日期|状态|业务员|供应商|数量|金额|操作
         footHtml = `<tr class="docs-total-row"><td></td><td colspan="8">合计（当前筛选 ${total} 张）</td><td class="num">${qty.toLocaleString('zh-CN')}</td><td class="num">${money(amt)}</td><td></td></tr>`;
       } else if (docsType === 'so') {
         const paidS = docsServerPaged ? 0 : docsRowsCache.reduce((s, r) => s + Number(r.paid_amt != null ? r.paid_amt : (r.deposit_amt || 0)), 0);
@@ -13516,7 +13583,7 @@
     }
     applyDocsColumnVisibility(readDocsPreference('hidden-cols', []));
     wireDocsRowInteractions();
-    if (docsType === 'so') {
+    if (docsType === 'so' || docsType === 'po') {
       try { wireDocsSortHeaders(); } catch (_) { /* ignore */ }
       try { wireDocsColumnResize(); } catch (_) { /* ignore */ }
     }
@@ -13569,7 +13636,8 @@
       } else if (docsType === 'purchase_return') {
         headHtml = '<th style="width:36px"><input type="checkbox" id="docsCheckAll" title="全选"/></th><th>#</th><th>业务日期</th><th>备注</th><th>单据编号</th><th>单据状态</th><th>供应商</th><th>退货数量</th><th>退货金额(元)</th><th>出库仓库</th><th>来源单号</th><th>制单人</th><th>操作</th>';
       } else if (docsType === 'po') {
-        headHtml = '<th style="width:36px"><input type="checkbox" id="docsCheckAll" title="全选"/></th><th>#</th><th>入库仓库</th><th>单据编号</th><th>备注</th><th>业务日期</th><th>状态</th><th>业务员</th><th>供应商</th><th>订货数量</th><th>订货金额(元)</th><th>操作</th>';
+        // 密度表由 renderPoDocsTable 重写 thead；此处作首屏占位列名
+        headHtml = '<th style="width:40px"><input type="checkbox" id="docsCheckAll" title="全选"/></th><th>序号</th><th>入库仓库</th><th>单据编号</th><th>单据备注</th><th>业务日期</th><th>状态</th><th>业务员</th><th>供应商</th><th>订货数量</th><th>订货金额</th><th>操作</th>';
       } else if (docsType === 'so') {
         headHtml = '<th style="width:40px"><input type="checkbox" id="docsCheckAll" title="全选"/></th><th>序号</th><th>单据编号</th><th>业务日期</th><th>单据备注</th><th>状态</th><th>客户名称</th><th>订货金额</th><th>出库仓库</th><th>业务员</th><th>订货数量</th><th>收款金额</th><th>操作</th>';
       } else if (docsType === 'receipt') {

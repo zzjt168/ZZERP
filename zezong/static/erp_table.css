@@ -117,13 +117,15 @@
   color: var(--zz-danger);
 }
 
-/* —— 销售订单列表密度壳 —— */
-#panelDocs.docs-type-so.panel-fill-list {
+/* —— 销售订单 / 进货订单列表密度壳 —— */
+#panelDocs.docs-type-so.panel-fill-list,
+#panelDocs.docs-type-po.panel-fill-list {
   padding-left: var(--zz-page-pad-x);
   padding-right: var(--zz-page-pad-x);
 }
 
-#panelDocs.docs-type-so > .card {
+#panelDocs.docs-type-so > .card,
+#panelDocs.docs-type-po > .card {
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -139,7 +141,9 @@
 }
 
 #panelDocs.docs-type-so .ms-docs-table-wrap,
-#panelDocs.docs-type-so .table-wrap {
+#panelDocs.docs-type-so .table-wrap,
+#panelDocs.docs-type-po .ms-docs-table-wrap,
+#panelDocs.docs-type-po .table-wrap {
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -149,7 +153,10 @@
 
 #panelDocs.docs-type-so .docs-toolbar-main,
 #panelDocs.docs-type-so .docs-quick-bar,
-#panelDocs.docs-type-so .docs-subbar {
+#panelDocs.docs-type-so .docs-subbar,
+#panelDocs.docs-type-po .docs-toolbar-main,
+#panelDocs.docs-type-po .docs-quick-bar,
+#panelDocs.docs-type-po .docs-subbar {
   flex-wrap: nowrap;
   white-space: nowrap;
   gap: var(--zz-space-8);
@@ -157,14 +164,16 @@
   overflow-x: auto;
 }
 
-#panelDocs.docs-type-so #docsQ {
+#panelDocs.docs-type-so #docsQ,
+#panelDocs.docs-type-po #docsQ {
   width: 320px;
   max-width: 320px;
   min-width: 200px;
   flex: 0 0 320px;
 }
 
-#panelDocs.docs-type-so .docs-pager {
+#panelDocs.docs-type-so .docs-pager,
+#panelDocs.docs-type-po .docs-pager {
   flex: 0 0 auto;
   position: sticky;
   bottom: 0;
@@ -173,18 +182,23 @@
   border-top: 1px solid var(--zz-border);
 }
 
-#panelDocs.docs-type-so .btn-red {
+#panelDocs.docs-type-so .btn-red,
+#panelDocs.docs-type-po .btn-red {
   background: var(--zz-danger);
   border-color: var(--zz-danger);
 }
 
 #panelDocs.docs-type-so table.erp-table a,
-#panelDocs.docs-type-so table.erp-table .link.doc-open {
+#panelDocs.docs-type-so table.erp-table .link.doc-open,
+#panelDocs.docs-type-po table.erp-table a,
+#panelDocs.docs-type-po table.erp-table .link.doc-open {
   color: var(--zz-primary);
 }
 
 #panelDocs.docs-type-so table.erp-table td.col-fixed-right .doc-ops,
-#panelDocs.docs-type-so table.erp-table td.col-fixed-right .gjp-row-acts {
+#panelDocs.docs-type-so table.erp-table td.col-fixed-right .gjp-row-acts,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-right .doc-ops,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-right .gjp-row-acts {
   display: inline-flex;
   align-items: center;
   gap: var(--zz-space-8);
