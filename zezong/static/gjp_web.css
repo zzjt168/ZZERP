@@ -541,10 +541,17 @@ textarea.os-text { height: auto; padding: 8px 10px; }
   width: 100%; border: none; background: transparent; color: #d1d5db;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 2px;
-  padding: 9px 4px; cursor: pointer; text-align: center; font-size: 0.72rem;
+  min-height: var(--zz-nav-item-h, 56px);
+  padding: 8px 4px; cursor: pointer; text-align: center; font-size: 0.72rem;
   border-left: 3px solid transparent;
-  transition: background .12s ease, color .12s ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background var(--zz-tap-feedback-ms, 100ms) ease, color var(--zz-tap-feedback-ms, 100ms) ease;
   line-height: 1.15;
+}
+.nav-item:active {
+  background: var(--gjp-nav-hover);
+  color: #fff;
 }
 /* 管家婆：悬浮 / 选中 = 亮蓝底，无红条 */
 .nav-item:hover,
@@ -1175,8 +1182,16 @@ textarea.os-text { height: auto; padding: 8px 10px; }
 .docs-columns-list { display:grid; grid-template-columns:repeat(3, 1fr); gap:9px 12px; }
 .docs-columns-list label { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .docs-columns-actions { display:flex; align-items:center; gap:8px; margin-top:14px; padding-top:10px; border-top:1px solid #eef1f5; }
-#docsTable tbody tr.docs-row-active > td { background:#fff8e8 !important; }
-#docsTable tbody tr[data-doc-id] { cursor:default; }
+#docsTable tbody tr.docs-row-active > td { background: var(--zz-row-active, #fff8e8) !important; }
+#docsTable tbody tr[data-doc-id] {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+#docsTable tbody tr[data-doc-id]:active > td {
+  background: var(--zz-tap-active-bg, #f0f0f0) !important;
+  transition: background var(--zz-tap-feedback-ms, 100ms) ease;
+}
 table.gjp {
   width: 100%; border-collapse: collapse; font-size: 0.84rem; background: #fff;
 }

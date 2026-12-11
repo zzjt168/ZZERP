@@ -2,6 +2,24 @@
 
 html {
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 单据密度表：整行可点进详情的按下反馈（≤100ms 视觉） */
+.erp-table tbody tr[data-doc-id] {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.erp-table tbody tr[data-doc-id]:active > td {
+  background: var(--zz-tap-active-bg);
+  transition: background var(--zz-tap-feedback-ms) ease;
+}
+.erp-table tbody tr.docs-row-active > td {
+  background: var(--zz-row-active);
+}
+.erp-table tbody tr.docs-row-active:active > td {
+  background: var(--zz-tap-active-bg);
 }
 
 .erp-table {
@@ -188,7 +206,7 @@ html {
   height: 0;
 }
 
-/* 操作列触感：≥44×44、按下反馈；连点不缩放靠 html touch-action */
+/* 操作列触感：≥48×48、按下反馈；连点不缩放靠 html touch-action */
 #panelDocs.docs-type-so table.erp-table td.col-fixed-right .doc-ops .link,
 #panelDocs.docs-type-so table.erp-table td.col-fixed-right .doc-ops .doc-more-btn,
 #panelDocs.docs-type-so table.erp-table td.col-fixed-right .gjp-row-acts .link,
@@ -204,7 +222,7 @@ html {
   box-sizing: border-box;
   border-radius: 2px;
   -webkit-tap-highlight-color: transparent;
-  transition: background 0.12s ease, transform 0.12s ease;
+  transition: background var(--zz-tap-feedback-ms) ease, transform var(--zz-tap-feedback-ms) ease;
 }
 
 #panelDocs.docs-type-so table.erp-table td.col-fixed-right .doc-ops .link:active,
@@ -213,7 +231,7 @@ html {
 #panelDocs.docs-type-po table.erp-table td.col-fixed-right .doc-ops .link:active,
 #panelDocs.docs-type-po table.erp-table td.col-fixed-right .doc-ops .doc-more-btn:active,
 #panelDocs.docs-type-po table.erp-table td.col-fixed-right .gjp-row-acts .link:active {
-  background: var(--zz-muted-bg);
+  background: var(--zz-tap-active-bg, var(--zz-muted-bg));
   transform: scale(0.97);
 }
 

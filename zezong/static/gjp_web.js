@@ -70,6 +70,8 @@
   let docsServerPaged = true;
   let docsLastCheckedIndex = -1;
   let docsActiveRowIndex = -1;
+  let docsScrollGuardUntil = 0;
+  let docsScrollGuardBound = false;
   let docsSelectedIds = new Set();
   let openTabs = [{ key: 'home', title: '我的工作台' }];
   let activeTab = 'home';
@@ -9610,9 +9612,11 @@
     const fullOps = opts.fullOps === true; // 单据列表：勾选 + 生成/更多（首页「我的单据」仍用简版）
     const listTypeEarly = opts.docType || docsType || '';
     if (fullOps && listTypeEarly === 'so' && renderSoDocsTable(rows, opts)) {
+      bindDocsListRowActions(tbody, 'so', true);
       return;
     }
     if (fullOps && listTypeEarly === 'po' && renderPoDocsTable(rows, opts)) {
+      bindDocsListRowActions(tbody, 'po', true);
       return;
     }
     closeFloatingMoreMenus();
@@ -9989,25 +9993,42 @@
       }
       tbody.appendChild(tr);
     });
+    bindDocsListRowActions(tbody, listType, fullOps);
+  }
+
+  /** 单据列表行内操作：全部 stopPropagation，避免整行热区误开详情 */
+  function bindDocsListRowActions(tbody, listType, fullOps) {
+    if (!tbody) return;
     tbody.querySelectorAll('.doc-open').forEach((b) => {
-      b.onclick = () => openDocDetail(Number(b.dataset.id));
+      b.onclick = (e) => {
+        e.stopPropagation();
+        openDocDetail(Number(b.dataset.id));
+      };
     });
     tbody.querySelectorAll('.doc-pass').forEach((b) => {
-      b.onclick = () => mobileApproveDoc(Number(b.dataset.id), b).catch((e) => toast(e.message || '通过失败', 'err'));
+      b.onclick = (e) => {
+        e.stopPropagation();
+        mobileApproveDoc(Number(b.dataset.id), b).catch((err) => toast(err.message || '通过失败', 'err'));
+      };
     });
     tbody.querySelectorAll('.doc-reject').forEach((b) => {
-      b.onclick = () => mobileRejectDoc(Number(b.dataset.id), b).catch((e) => toast(e.message || '驳回失败', 'err'));
+      b.onclick = (e) => {
+        e.stopPropagation();
+        mobileRejectDoc(Number(b.dataset.id), b).catch((err) => toast(err.message || '驳回失败', 'err'));
+      };
     });
     bindDocNoLinks(tbody);
     if (!fullOps) return;
     tbody.querySelectorAll('.doc-return').forEach((b) => {
-      b.onclick = async () => {
+      b.onclick = async (e) => {
+        e.stopPropagation();
         const id = Number(b.dataset.id);
         openDocDetail(id);
       };
     });
     tbody.querySelectorAll('.doc-post').forEach((b) => {
-      b.onclick = async () => {
+      b.onclick = async (e) => {
+        e.stopPropagation();
         const id = Number(b.dataset.id);
         try {
           const isOrder = listType === 'so' || listType === 'po';
@@ -10028,15 +10049,16 @@
           toast('已过账 ' + ((j.doc && j.doc.doc_no) || ''));
           loadDocs();
           refreshHome();
-        } catch (e) {
-          toast((e && e.message) || '过账失败', 'err');
+        } catch (err) {
+          toast((err && err.message) || '过账失败', 'err');
           b.disabled = false;
           b.textContent = '过账';
         }
       };
     });
     tbody.querySelectorAll('.doc-edit').forEach((b) => {
-      b.onclick = async () => {
+      b.onclick = async (e) => {
+        e.stopPropagation();
         try {
           const d = await fetchDocOrToast(Number(b.dataset.id));
           if (!d) return;
@@ -10045,13 +10067,14 @@
             return;
           }
           await openDocEdit(d);
-        } catch (e) {
-          toast((e && e.message) || '打不开编辑', 'err');
+        } catch (err) {
+          toast((err && err.message) || '打不开编辑', 'err');
         }
       };
     });
     tbody.querySelectorAll('.doc-gen').forEach((b) => {
-      b.onclick = async () => {
+      b.onclick = async (e) => {
+        e.stopPropagation();
         try {
           const id = Number(b.dataset.id);
           const j = await api('/api/erp/docs/' + id);
@@ -10061,22 +10084,34 @@
           await convertOrderById(id, Object.keys(qtys).length ? qtys : undefined);
           loadDocs();
           refreshHome();
-        } catch (e) {
-          toast(e.message || '转单失败', 'err');
+        } catch (err) {
+          toast(err.message || '转单失败', 'err');
         }
       };
     });
     tbody.querySelectorAll('.doc-print').forEach((b) => {
-      b.onclick = () => openDocDetail(Number(b.dataset.id)).then(() => setTimeout(() => window.print(), 400));
+      b.onclick = (e) => {
+        e.stopPropagation();
+        openDocDetail(Number(b.dataset.id)).then(() => setTimeout(() => window.print(), 400));
+      };
     });
     tbody.querySelectorAll('.doc-receipt').forEach((b) => {
-      b.onclick = () => openReceiptFromSalesBill(Number(b.dataset.id)).catch((e) => toast(e.message || '收款联动失败', 'err'));
+      b.onclick = (e) => {
+        e.stopPropagation();
+        openReceiptFromSalesBill(Number(b.dataset.id)).catch((err) => toast(err.message || '收款联动失败', 'err'));
+      };
     });
     tbody.querySelectorAll('.doc-payment').forEach((b) => {
-      b.onclick = () => openPaymentFromPurchaseBill(Number(b.dataset.id)).catch((e) => toast(e.message || '付款联动失败', 'err'));
+      b.onclick = (e) => {
+        e.stopPropagation();
+        openPaymentFromPurchaseBill(Number(b.dataset.id)).catch((err) => toast(err.message || '付款联动失败', 'err'));
+      };
     });
     tbody.querySelectorAll('.doc-share').forEach((b) => {
-      b.onclick = () => shareDocById(Number(b.dataset.id)).catch((e) => toast(e.message || '分享失败', 'err'));
+      b.onclick = (e) => {
+        e.stopPropagation();
+        shareDocById(Number(b.dataset.id)).catch((err) => toast(err.message || '分享失败', 'err'));
+      };
     });
     tbody.querySelectorAll('.doc-more-btn').forEach((b) => {
       b.onclick = (e) => {
@@ -13258,22 +13293,47 @@
     rows[docsActiveRowIndex].scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
+  function docsScrollGuardMs() {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue('--zz-scroll-guard-ms').trim();
+    const n = parseInt(raw, 10);
+    return Number.isFinite(n) && n > 0 ? n : 120;
+  }
+
+  function bindDocsScrollGuard() {
+    if (docsScrollGuardBound) return;
+    const host = document.querySelector('#panelDocs .table-wrap, #panelDocs .ms-docs-table-wrap, #panelDocs .erp-table-scroll');
+    if (!host) return;
+    docsScrollGuardBound = true;
+    host.addEventListener('scroll', () => {
+      docsScrollGuardUntil = Date.now() + docsScrollGuardMs();
+    }, { passive: true });
+  }
+
   function wireDocsRowInteractions() {
+    bindDocsScrollGuard();
     const rows = [...document.querySelectorAll('#docsTable tbody tr[data-doc-id]')];
     docsLastCheckedIndex = -1;
     docsActiveRowIndex = rows.length ? 0 : -1;
     rows.forEach((row, index) => {
       row.ondblclick = (e) => {
-        if (e.target.closest('button,a,input,select')) return;
+        if (e.target.closest('button,a,input,select,label,.doc-ops,.gjp-row-acts,.doc-more-menu')) return;
         openDocDetail(Number(row.dataset.docId));
       };
       row.onclick = (e) => {
-        if (!e.target.closest('button,a,input,select')) activateDocsRow(index);
+        // 操作钮 / 复选 / 链接自行处理；整行热区进详情
+        if (e.target.closest('button,a,input,select,label,.doc-ops,.gjp-row-acts,.doc-more-menu')) {
+          activateDocsRow(index);
+          return;
+        }
+        if (Date.now() < docsScrollGuardUntil) return;
+        activateDocsRow(index);
+        openDocDetail(Number(row.dataset.docId));
       };
       const box = row.querySelector('.doc-check');
       if (box) {
         box.checked = docsSelectedIds.has(String(box.dataset.id));
         box.onclick = (e) => {
+        e.stopPropagation();
         if (e.shiftKey && docsLastCheckedIndex >= 0) {
           const from = Math.min(docsLastCheckedIndex, index);
           const to = Math.max(docsLastCheckedIndex, index);
