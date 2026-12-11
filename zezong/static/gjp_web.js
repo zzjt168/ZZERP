@@ -8428,6 +8428,39 @@
       }
       m._moreHost = null;
     });
+    try {
+      if (window.ErpTable && typeof window.ErpTable.closeActionSheet === 'function') {
+        window.ErpTable.closeActionSheet();
+      }
+    } catch (_) { /* ignore */ }
+  }
+
+  /** so/po：把「更多」菜单项抽到 ErpTable 底部 ActionSheet */
+  function openDocsMoreActionSheet(btn) {
+    const ET = window.ErpTable;
+    if (!ET || typeof ET.showActionSheet !== 'function') {
+      toggleFloatingMoreMenu(btn, '.doc-more-menu');
+      return;
+    }
+    const wrap = btn.closest('.doc-more-wrap') || btn.parentElement;
+    const menu = wrap && wrap.querySelector('.doc-more-menu');
+    if (!menu) return;
+    const buttons = [...menu.querySelectorAll('button')];
+    if (!buttons.length) return;
+    closeFloatingMoreMenus();
+    ET.showActionSheet({
+      items: buttons.map((b) => ({
+        label: (b.textContent || '').trim(),
+        danger: /\u5220\u9664|强制删除|红冲/.test((b.textContent || '').trim()),
+        disabled: !!b.disabled,
+        act: b.dataset.act || '',
+        id: b.dataset.id || '',
+      })),
+      onSelect: (_item, index) => {
+        const target = buttons[index];
+        if (target && !target.disabled) target.click();
+      },
+    });
   }
 
   function toggleFloatingMoreMenu(btn, menuSel) {
@@ -10116,7 +10149,13 @@
     tbody.querySelectorAll('.doc-more-btn').forEach((b) => {
       b.onclick = (e) => {
         e.stopPropagation();
-        toggleFloatingMoreMenu(b, '.doc-more-menu');
+        // 销售订单 / 进货订单：底部 ActionSheet；其它单据仍用浮动菜单
+        if ((listType === 'so' || listType === 'po' || docsType === 'so' || docsType === 'po')
+          && window.ErpTable && typeof window.ErpTable.showActionSheet === 'function') {
+          openDocsMoreActionSheet(b);
+        } else {
+          toggleFloatingMoreMenu(b, '.doc-more-menu');
+        }
       };
     });
     tbody.querySelectorAll('.doc-more-menu button').forEach((b) => {
@@ -19112,7 +19151,8 @@
         setDocsAdvOpen(false);
         return;
       }
-      if (document.querySelector('.doc-more-menu:not([hidden]), .goods-more-menu:not([hidden])')) {
+      if ((window.ErpTable && typeof window.ErpTable.isActionSheetOpen === 'function' && window.ErpTable.isActionSheetOpen())
+        || document.querySelector('.doc-more-menu:not([hidden]), .goods-more-menu:not([hidden])')) {
         e.preventDefault();
         closeFloatingMoreMenus();
         return;

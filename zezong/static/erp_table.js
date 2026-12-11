@@ -241,10 +241,117 @@
     return table;
   }
 
+  /** 底部 ActionSheet 单例根节点 */
+  var _actionSheetRoot = null;
+  var _actionSheetClosing = false;
+
+  function closeActionSheet() {
+    if (!_actionSheetRoot || _actionSheetClosing) return;
+    var root = _actionSheetRoot;
+    _actionSheetClosing = true;
+    root.classList.remove('is-open');
+    var done = function () {
+      if (root.parentNode) root.parentNode.removeChild(root);
+      if (_actionSheetRoot === root) _actionSheetRoot = null;
+      _actionSheetClosing = false;
+    };
+    var sheet = root.querySelector('.erp-actionsheet');
+    var finished = false;
+    var finishOnce = function () {
+      if (finished) return;
+      finished = true;
+      done();
+    };
+    if (sheet) {
+      sheet.addEventListener('transitionend', finishOnce, { once: true });
+    }
+    setTimeout(finishOnce, 280);
+  }
+
+  /**
+   * 底部滑出 ActionSheet（无第三方库）。
+   * @param {{items:Array<{label:string,danger?:boolean,disabled?:boolean,value?:*}>,onSelect?:Function,cancelText?:string,title?:string}} opts
+   */
+  function showActionSheet(opts) {
+    opts = opts || {};
+    if (_actionSheetRoot) {
+      if (_actionSheetRoot.parentNode) _actionSheetRoot.parentNode.removeChild(_actionSheetRoot);
+      _actionSheetRoot = null;
+      _actionSheetClosing = false;
+    }
+    var items = Array.isArray(opts.items) ? opts.items : [];
+    var root = document.createElement('div');
+    root.className = 'erp-actionsheet-root';
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-modal', 'true');
+    if (opts.title) root.setAttribute('aria-label', String(opts.title));
+
+    var mask = document.createElement('button');
+    mask.type = 'button';
+    mask.className = 'erp-actionsheet-mask';
+    mask.setAttribute('aria-label', '关闭');
+    mask.addEventListener('click', function () { closeActionSheet(); });
+
+    var sheet = document.createElement('div');
+    sheet.className = 'erp-actionsheet';
+
+    if (opts.title) {
+      var titleEl = document.createElement('div');
+      titleEl.className = 'erp-actionsheet-title';
+      titleEl.textContent = String(opts.title);
+      sheet.appendChild(titleEl);
+    }
+
+    var list = document.createElement('div');
+    list.className = 'erp-actionsheet-list';
+    items.forEach(function (item, i) {
+      item = item || {};
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'erp-actionsheet-item'
+        + (item.danger ? ' is-danger' : '')
+        + (item.disabled ? ' is-disabled' : '');
+      btn.textContent = item.label != null ? String(item.label) : '';
+      if (item.disabled) btn.disabled = true;
+      btn.addEventListener('click', function () {
+        closeActionSheet();
+        if (typeof opts.onSelect === 'function') opts.onSelect(item, i);
+      });
+      list.appendChild(btn);
+    });
+    sheet.appendChild(list);
+
+    var cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'erp-actionsheet-cancel';
+    cancel.textContent = opts.cancelText || '取消';
+    cancel.addEventListener('click', function () { closeActionSheet(); });
+    sheet.appendChild(cancel);
+
+    root.appendChild(mask);
+    root.appendChild(sheet);
+    document.body.appendChild(root);
+    _actionSheetRoot = root;
+    // 下一帧再加 is-open，触发自底向上滑入
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        if (_actionSheetRoot === root) root.classList.add('is-open');
+      });
+    });
+    return root;
+  }
+
+  function isActionSheetOpen() {
+    return !!(!_actionSheetClosing && _actionSheetRoot && _actionSheetRoot.classList.contains('is-open'));
+  }
+
   global.ErpTable = {
     escapeHtml: escapeHtml,
     fmtMoney: fmtMoney,
     statusTag: statusTag,
     renderTable: renderTable,
+    showActionSheet: showActionSheet,
+    closeActionSheet: closeActionSheet,
+    isActionSheetOpen: isActionSheetOpen,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

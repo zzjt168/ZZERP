@@ -305,6 +305,111 @@ html {
   white-space: nowrap;
 }
 
+/* —— 底部 ActionSheet（单据「更多」等；无第三方库） —— */
+.erp-actionsheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: 7000;
+  pointer-events: none;
+}
+.erp-actionsheet-root.is-open {
+  pointer-events: auto;
+}
+.erp-actionsheet-mask {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 200ms ease;
+}
+.erp-actionsheet-root.is-open .erp-actionsheet-mask {
+  opacity: 1;
+}
+.erp-actionsheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--zz-space-8);
+  padding: 0 var(--zz-space-8) calc(var(--zz-space-8) + env(safe-area-inset-bottom, 0));
+  transform: translateY(100%);
+  transition: transform 220ms ease;
+  box-sizing: border-box;
+}
+.erp-actionsheet-root.is-open .erp-actionsheet {
+  transform: translateY(0);
+}
+.erp-actionsheet-title {
+  margin: 0 var(--zz-space-8);
+  padding: var(--zz-space-12) var(--zz-space-16);
+  background: #fff;
+  border-radius: 4px 4px 0 0;
+  color: var(--zz-text-secondary);
+  font-size: var(--zz-fs-12);
+  text-align: center;
+}
+.erp-actionsheet-list {
+  margin: 0;
+  background: #fff;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid var(--zz-border);
+}
+.erp-actionsheet-title + .erp-actionsheet-list {
+  border-radius: 0 0 4px 4px;
+  margin-top: -1px;
+}
+.erp-actionsheet-item,
+.erp-actionsheet-cancel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: var(--zz-tap-min);
+  margin: 0;
+  padding: 0 var(--zz-space-16);
+  border: 0;
+  border-bottom: 1px solid var(--zz-border);
+  background: #fff;
+  color: var(--zz-text);
+  font-size: var(--zz-fs-16);
+  cursor: pointer;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  transition: background var(--zz-tap-feedback-ms) ease;
+}
+.erp-actionsheet-item:last-child {
+  border-bottom: 0;
+}
+.erp-actionsheet-item:active,
+.erp-actionsheet-cancel:active {
+  background: var(--zz-tap-active-bg, var(--zz-muted-bg));
+}
+.erp-actionsheet-item.is-danger {
+  color: var(--zz-danger);
+}
+.erp-actionsheet-item.is-disabled,
+.erp-actionsheet-item:disabled {
+  color: var(--zz-muted-text);
+  cursor: default;
+}
+.erp-actionsheet-item.is-disabled:active,
+.erp-actionsheet-item:disabled:active {
+  background: #fff;
+}
+.erp-actionsheet-cancel {
+  border: 1px solid var(--zz-border);
+  border-radius: 4px;
+  font-weight: 600;
+}
+
 
 /* —— 开单页紧凑布局 —— */
 #panelDocNew.panel-doc-new {
