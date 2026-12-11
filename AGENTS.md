@@ -33,16 +33,19 @@
 
 ## 本项目特有约束
 
+- **改 UI 硬规则**：动手改任何界面（HTML/CSS/JS 列表/开单/壳）前必须先读根目录 `DESIGN.md`，严格遵守布局/密度/token/组件约定，**禁止自行发挥样式**；色与行高等以 `zezong/static/tokens.css` 变量名为准。
 - 本项目含 `mobile/ios-seal`（或同树 ios-seal），即**合同签章扫描 APP**；保持嵌套，不要拆仓库。
 - 不要修改 Info.plist Bundle ID
 - 不要擅自改 Cloudflare 隧道 / DNS / SSL
 - 双端上映：`bash scripts/deploy_zzerp_dual.sh`（默认 **vps-new** / `NEW_VPS_HOST`，推静态+zezong 代码，并默认推库三文件到 `/srv/zzerp/data/_系统/`）。旧机 Host `vps` 不是生产目标。勿把密码/Token 写入仓库。
 - 运维巡检：`bash scripts/ops_health_check.sh`（公网 HTTP / VPS 服务 / 同步水位 / 隧道子域；白话报告；不改 CF DNS）。
+- **管家婆同步硬规则**：凡涉及管家婆登录/拉数/增量/推库/水位，必须先读 `docs/guanjiapo-api.md`，按文档流程与本机凭据操作；**禁止凭记忆猜接口**。一键：`bash scripts/sync-guanjiapo.sh`。密码/Token 只在本机 `*.local.json`（chmod 600），禁止写入仓库/聊天/PR。
 
 ## 已知坑
 
 - 多副本并存时，以 `~/zezhong/README.md` 标明的权威路径为准，勿改错树
 - 配置文件覆盖前必须备份
+- 管家婆是「复制窗口/App 会话」不是官方公开 REST；SSH 全量推库易超时→增量/分块；token 过期需主账号重登；单会话勿多开挤下线——详见 `docs/guanjiapo-api.md` §6
 
 ## 参见母本模块2/4/5
 

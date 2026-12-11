@@ -864,11 +864,29 @@
     if (err) { err.textContent = ''; err.classList.remove('show'); }
     const u = $('user').value;
     const password = $('password').value;
-    const j = await api('/api/login', { method: 'POST', body: JSON.stringify({ user: u, password }) });
+    // 登录勿长重试：后端若抢库锁卡住，重试只会把「正在进入…」拖更久
+    const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+    let j;
+    try {
+      j = await api('/api/login', {
+        method: 'POST',
+        body: JSON.stringify({ user: u, password }),
+        retries: 0,
+        signal: ctrl ? ctrl.signal : undefined,
+      });
+    } catch (e) {
+      if (e && (e.name === 'AbortError' || /abort/i.test(String(e.message || '')))) {
+        throw new Error('登录超时，请重试（服务忙时稍等再进）');
+      }
+      throw e;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
     if (!j.ok) {
-      const err = $('loginErr');
-      err.textContent = j.error || '登录失败';
-      err.classList.add('show');
+      const err2 = $('loginErr');
+      err2.textContent = j.error || '登录失败';
+      err2.classList.add('show');
       return;
     }
     token = j.token; user = j.user;
@@ -6860,16 +6878,6 @@
   const MS_QUICK_KEY = 'ms.quick.actions.v1';
   let _msWizard = { step: 1, dtype: 'so', partner: '', product: null, qty: 1 };
 
-  function msSkeleton(on, host) {
-    const el = $('msSkeleton');
-    if (!el) return;
-    if (!on || !usePhoneShell()) { el.hidden = true; el.setAttribute('aria-hidden', 'true'); return; }
-    const rect = (host || $('content') || document.body).getBoundingClientRect();
-    el.style.top = Math.max(0, rect.top) + 'px';
-    el.hidden = false;
-    el.setAttribute('aria-hidden', 'false');
-  }
-
   function mobileRoleKey() {
     const labs = ((rbac && rbac.erp_post_labels) || []).join(' ');
     if (/财务|CFO|会计/.test(labs)) return 'finance';
@@ -7696,7 +7704,26 @@
   }
 
   async function refreshEssenceLoop() {
-    await loadEssenceStatus().catch(() => null);
+    // 接口慢时也不要永远停在「加载中…」
+    const timed = new Promise((resolve) => setTimeout(() => resolve('timeout'), 6000));
+    const raced = await Promise.race([
+      loadEssenceStatus().then(() => 'ok').catch(() => 'err'),
+      timed,
+    ]);
+    if (raced === 'timeout') {
+      const stuck = [...document.querySelectorAll('[data-essence-val]')].some(
+        (el) => /加载中/.test(el.textContent || '')
+      );
+      if (stuck) {
+        setEssenceCard('find-data', '找数据', '水位稍慢，点卡可重试');
+        setEssenceCard('find-dir', '找方向', '点开勾选问题');
+        setEssenceCard('kill-issue', '先勾选问题', '请先在「找方向」里点采纳，再来消灭问题');
+        setKillCardLocked(true);
+        renderFindDataActions({ sync_running: false, show_gaps_link: false });
+      }
+      // 后台继续完成，成功后覆盖占位
+      loadEssenceStatus().then(() => wireEssenceLoopClicks()).catch(() => {});
+    }
     wireEssenceLoopClicks();
   }
 
@@ -9413,7 +9440,7 @@
     if (!listType && isHistoryDocsList()) return 16;
     const map = {
       inbound: 14, outbound: 24, sales_return: 14, purchase_return: 13,
-      receipt: 22, payment: 22, so: 14, po: 12,
+      receipt: 22, payment: 22, so: 13, po: 12,
       pre_receipt: 13, pre_payment: 13, writeoff: 12,
       other_in: 13, other_out: 13, stock_transfer: 13,
       other_expense: 12, other_income: 12,
@@ -9423,9 +9450,171 @@
     return map[listType] || 11;
   }
 
+
+  function soDocsColumns(offset) {
+    const off = Number(offset || 0);
+    const ET = window.ErpTable || {};
+    const esc = ET.escapeHtml || ((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+    const moneyFmt = ET.fmtMoney || money;
+    const tag = ET.statusTag || ((t) => esc(t));
+    // 左冻最多 2 列：复选 + 单据编号；右冻操作列；中间业务列在 .table-wrap 内惯性横滑
+    return [
+      {
+        key: '_check', title: '', width: 40, align: 'center', fixed: 'left', html: true,
+        headHtml: '<input type="checkbox" id="docsCheckAll" title="全选"/>',
+        render: (_v, r) => `<input type="checkbox" class="doc-check" data-id="${r.id}"/>`,
+      },
+      {
+        key: 'doc_no', title: '单据编号', width: 160, fixed: 'left', html: true, sortKey: 'doc_no',
+        render: (_v, r) => docNoLink(r.id, r.doc_no),
+      },
+      {
+        key: '_seq', title: '序号', width: 50, align: 'center',
+        render: (_v, _r, i) => String(i + 1 + off),
+      },
+      { key: 'doc_date', title: '业务日期', width: 110, sortKey: 'doc_date' },
+      {
+        key: 'remark', title: '单据备注', width: 160, ellipsis: true, tdClass: 'docs-remark-cell',
+        titleValue: (r) => r.remark || '',
+      },
+      {
+        key: 'status', title: '状态', width: 90, align: 'center', html: true, sortKey: 'status',
+        render: (_v, r) => tag(statusText(r.status, r)),
+      },
+      {
+        key: 'partner_name', title: '客户名称', width: 240, ellipsis: true,
+        titleValue: (r) => r.partner_name || '',
+      },
+      {
+        key: 'total_amt', title: '订货金额', width: 110, align: 'right', sortKey: 'total_amt',
+        render: (_v, r) => moneyFmt(r.total_amt),
+      },
+      { key: 'warehouse', title: '出库仓库', width: 110 },
+      {
+        key: 'salesperson', title: '业务员', width: 100,
+        render: (_v, r) => r.salesperson || r.created_by || '',
+      },
+      {
+        key: 'total_qty', title: '订货数量', width: 90, align: 'right', sortKey: 'total_qty',
+        render: (_v, r) => Number(r.total_qty || 0).toLocaleString('zh-CN'),
+      },
+      {
+        key: 'paid_amt', title: '收款金额', width: 110, align: 'right',
+        render: (_v, r) => moneyFmt(r.paid_amt != null ? r.paid_amt : (r.deposit_amt || 0)),
+      },
+      {
+        key: '_ops', title: '操作', width: 180, fixed: 'right', html: true, tdClass: 'docs-ops-cell',
+        render: (_v, r) => {
+          if (String(docsStatus || '') === 'draft' && String(r.status || '') === 'draft') {
+            return buildDraftAuditOpsHtml(r);
+          }
+          return buildOrderOpsHtml(r, 'so');
+        },
+      },
+    ];
+  }
+
+  function renderSoDocsTable(rows, opts) {
+    opts = opts || {};
+    const ET = window.ErpTable;
+    const table = $('docsTable');
+    if (!ET || !ET.renderTable || !table) return false;
+    closeFloatingMoreMenus();
+    const list = rows || [];
+    ET.renderTable('docsTable', soDocsColumns(opts.offset || 0), list, {
+      headRowId: 'docsTableHead',
+      emptyText: '暂无单据',
+      rowAttrs: (r) => ({ 'data-doc-id': String(r.id) }),
+    });
+    table.classList.add('gjp', 'erp-table');
+    return true;
+  }
+
+  function poDocsColumns(offset) {
+    const off = Number(offset || 0);
+    const ET = window.ErpTable || {};
+    const esc = ET.escapeHtml || ((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+    const moneyFmt = ET.fmtMoney || money;
+    const tag = ET.statusTag || ((t) => esc(t));
+    // 左冻最多 2 列：复选 + 单据编号（与销售订单同一套 ErpTable sticky）
+    return [
+      {
+        key: '_check', title: '', width: 40, align: 'center', fixed: 'left', html: true,
+        headHtml: '<input type="checkbox" id="docsCheckAll" title="全选"/>',
+        render: (_v, r) => `<input type="checkbox" class="doc-check" data-id="${r.id}"/>`,
+      },
+      {
+        key: 'doc_no', title: '单据编号', width: 160, fixed: 'left', html: true, sortKey: 'doc_no',
+        render: (_v, r) => docNoLink(r.id, r.doc_no),
+      },
+      {
+        key: '_seq', title: '序号', width: 50, align: 'center',
+        render: (_v, _r, i) => String(i + 1 + off),
+      },
+      { key: 'warehouse', title: '入库仓库', width: 110 },
+      {
+        key: 'remark', title: '单据备注', width: 160, ellipsis: true, tdClass: 'docs-remark-cell',
+        titleValue: (r) => r.remark || '',
+      },
+      { key: 'doc_date', title: '业务日期', width: 110, sortKey: 'doc_date' },
+      {
+        key: 'status', title: '状态', width: 90, align: 'center', html: true, sortKey: 'status',
+        render: (_v, r) => tag(statusText(r.status, r)),
+      },
+      {
+        key: 'salesperson', title: '业务员', width: 100,
+        render: (_v, r) => r.salesperson || r.created_by || '',
+      },
+      {
+        key: 'partner_name', title: '供应商', width: 240, ellipsis: true,
+        titleValue: (r) => r.partner_name || '',
+      },
+      {
+        key: 'total_qty', title: '订货数量', width: 90, align: 'right', sortKey: 'total_qty',
+        render: (_v, r) => Number(r.total_qty || 0).toLocaleString('zh-CN'),
+      },
+      {
+        key: 'total_amt', title: '订货金额', width: 110, align: 'right', sortKey: 'total_amt',
+        render: (_v, r) => moneyFmt(r.total_amt),
+      },
+      {
+        key: '_ops', title: '操作', width: 180, fixed: 'right', html: true, tdClass: 'docs-ops-cell',
+        render: (_v, r) => {
+          if (String(docsStatus || '') === 'draft' && String(r.status || '') === 'draft') {
+            return buildDraftAuditOpsHtml(r);
+          }
+          return buildOrderOpsHtml(r, 'po');
+        },
+      },
+    ];
+  }
+
+  function renderPoDocsTable(rows, opts) {
+    opts = opts || {};
+    const ET = window.ErpTable;
+    const table = $('docsTable');
+    if (!ET || !ET.renderTable || !table) return false;
+    closeFloatingMoreMenus();
+    const list = rows || [];
+    ET.renderTable('docsTable', poDocsColumns(opts.offset || 0), list, {
+      headRowId: 'docsTableHead',
+      emptyText: '暂无单据',
+      rowAttrs: (r) => ({ 'data-doc-id': String(r.id) }),
+    });
+    table.classList.add('gjp', 'erp-table');
+    return true;
+  }
+
   function fmtDocsRows(rows, tbody, opts) {
     opts = opts || {};
     const fullOps = opts.fullOps === true; // 单据列表：勾选 + 生成/更多（首页「我的单据」仍用简版）
+    const listTypeEarly = opts.docType || docsType || '';
+    if (fullOps && listTypeEarly === 'so' && renderSoDocsTable(rows, opts)) {
+      return;
+    }
+    if (fullOps && listTypeEarly === 'po' && renderPoDocsTable(rows, opts)) {
+      return;
+    }
     closeFloatingMoreMenus();
     tbody.innerHTML = '';
     const listType = opts.docType || docsType || '';
@@ -9564,35 +9753,11 @@
         <td>${r.created_by || ''}</td>
         <td>${opsHtml}</td>`;
       } else if (listType === 'po') {
-        tr.innerHTML = `
-        ${checkTd}
-        <td>${seq}</td>
-        <td>${r.warehouse || ''}</td>
-        <td>${docNoLink(r.id, r.doc_no)}</td>
-        ${remTd}
-        <td>${r.doc_date || ''}</td>
-        ${stTd}
-        <td>${r.salesperson || r.created_by || ''}</td>
-        <td>${r.partner_name || ''}</td>
-        <td class="num">${Number(r.total_qty || 0).toLocaleString('zh-CN')}</td>
-        <td class="num">${money(r.total_amt)}</td>
-        <td>${opsHtml}</td>`;
+        // 密度表走 ErpTable.renderTable（见 renderPoDocsTable）；此分支不应再拼行
+        tr.innerHTML = `${checkTd}<td>${seq}</td><td colspan="10"></td>`;
       } else if (listType === 'so') {
-        tr.innerHTML = `
-        ${checkTd}
-        <td>${seq}</td>
-        <td>${docNoLink(r.id, r.doc_no)}</td>
-        <td>${r.doc_date || ''}</td>
-        ${remTd}
-        ${stTd}
-        <td>${r.partner_name || ''}</td>
-        <td class="num">${money(r.total_amt)}</td>
-        <td>${r.warehouse || ''}</td>
-        <td>${r.salesperson || r.created_by || ''}</td>
-        <td class="num">${Number(r.total_qty || 0).toLocaleString('zh-CN')}</td>
-        <td>${r.account || r.pay_account || r.settle_account || ''}</td>
-        <td>${String(r.created_at || '').replace('T', ' ').slice(0, 16)}</td>
-        <td>${opsHtml}</td>`;
+        // 密度表走 ErpTable.renderTable（见 renderSoDocsTable）；此分支不应再拼行
+        tr.innerHTML = `${checkTd}<td>${seq}</td><td colspan="11"></td>`;
       } else if (listType === 'receipt' || listType === 'payment') {
         // 对齐管家婆收款/付款全列：结算单据数·分摊·此前已收/付·收款/付款信息
         const isPay = listType === 'payment';
@@ -10908,20 +11073,15 @@
     loadDocs().catch(() => {});
   }
 
-  async function refreshHome() {
-    msSkeleton(true, $('panelHome'));
-    try {
-    const q = 'period=' + encodeURIComponent(period)
-      + '&recent_period=' + encodeURIComponent(docsPeriod);
-    const j = await api('/api/erp/overview?' + q);
-    if (!j.ok) { return; }
+  function applyHomeOverviewPayload(j) {
+    if (!j || !j.ok) return false;
     setCompanyLabel(j.company || '公司应用');
     const k = j.kpi || {};
     const mask = hideKpiData ? '******' : null;
-    $('kpiRevenue').textContent = mask || money(k.revenue != null ? k.revenue : k.sales_amt);
-    $('kpiCost').textContent = mask || money(k.sales_cost);
-    $('kpiExpense').textContent = mask || money(k.expense != null ? k.expense : k.expense_amt);
-    $('kpiProfit').textContent = mask || money(k.profit != null ? k.profit : k.profit_amt);
+    if ($('kpiRevenue')) $('kpiRevenue').textContent = mask || money(k.revenue != null ? k.revenue : k.sales_amt);
+    if ($('kpiCost')) $('kpiCost').textContent = mask || money(k.sales_cost);
+    if ($('kpiExpense')) $('kpiExpense').textContent = mask || money(k.expense != null ? k.expense : k.expense_amt);
+    if ($('kpiProfit')) $('kpiProfit').textContent = mask || money(k.profit != null ? k.profit : k.profit_amt);
     const mom = k.mom || {};
     const yoy = k.yoy || {};
     document.querySelectorAll('#kpiRow .kpi').forEach((card) => {
@@ -10958,10 +11118,10 @@
       }
     }
     const t = j.todos || {};
-    $('auditPendingVal').textContent = t.pending_review != null ? t.pending_review : (t.draft || 0);
-    $('auditSubmittedVal').textContent = t.my_submitted != null ? t.my_submitted : (t.draft || 0);
-    $('auditRejectedVal').textContent = t.my_rejected != null ? t.my_rejected : 0;
-    $('auditNotifyVal').textContent = t.notify_me != null ? t.notify_me : (t.low_stock || 0);
+    if ($('auditPendingVal')) $('auditPendingVal').textContent = t.pending_review != null ? t.pending_review : (t.draft || 0);
+    if ($('auditSubmittedVal')) $('auditSubmittedVal').textContent = t.my_submitted != null ? t.my_submitted : (t.draft || 0);
+    if ($('auditRejectedVal')) $('auditRejectedVal').textContent = t.my_rejected != null ? t.my_rejected : 0;
+    if ($('auditNotifyVal')) $('auditNotifyVal').textContent = t.notify_me != null ? t.notify_me : (t.low_stock || 0);
     updateTodayFlash(t);
     let msgBase = t.msg_total != null ? Number(t.msg_total) : (
       Number(t.pending_review != null ? t.pending_review : (t.draft || 0))
@@ -10970,7 +11130,10 @@
       + Number(t.overdue_partners || 0)
     );
     updateMsgBadge(msgBase);
-    fmtDocsRows(j.recent || [], $('recentTable').querySelector('tbody'));
+    if ($('recentTable')) {
+      const tb = $('recentTable').querySelector('tbody');
+      if (tb) fmtDocsRows(j.recent || [], tb);
+    }
     refreshSyncHealthBanner().catch(() => {});
     refreshHomeArStrip().then((ar) => {
       if (!ar) return;
@@ -10979,31 +11142,77 @@
         updateMsgBadge(msgBase + overdueN);
       }
     }).catch(() => {});
-    try {
-      const cov = await api('/api/erp/gjp/coverage');
-      if (cov.ok && $('parityHint')) {
-        const want = ['outbound','sales_return','purchase_return','receipt','payment'];
-        const map = Object.fromEntries((cov.rows || []).map((r) => [r.kind, r]));
-        const bits = want.map((k) => {
-          const r = map[k] || {};
-          const name = ({outbound:'销售单',sales_return:'销退',purchase_return:'进退',receipt:'收款',payment:'付款'})[k] || k;
-          return name + (r.cover_pct != null ? r.cover_pct : '?') + '%';
-        });
-        $('parityHint').style.color = k.cost_missing ? '#b91c1c' : '#64748b';
-        $('parityHint').textContent =
-          (k.cost_missing
-            ? '⚠销售成本未同步，利润偏高勿作决算。'
-            : '四卡仅计已过账单据；库存：实际/订单占用/可用（草稿不占）。')
-          + ' 停租进度见能力体检（50=可试用）。'
-          + '（' + bits.join(' · ') + '）';
-      }
-    } catch (_) { /* ignore */ }
     loadLowStockBanner().catch(() => {});
-    renderMobileHomeCockpit(j);
-    refreshEssenceLoop().catch(() => {});
-    } finally {
-      msSkeleton(false);
+    // 手机驾驶舱营收必须尽快回填，不能等 coverage / 全量 recent
+    try { renderMobileHomeCockpit(j); } catch (_) { /* ignore */ }
+    return true;
+  }
+
+  function refreshHomeCoverageHint(costMissing) {
+    api('/api/erp/gjp/coverage').then((cov) => {
+      if (!cov || !cov.ok || !$('parityHint')) return;
+      const want = ['outbound', 'sales_return', 'purchase_return', 'receipt', 'payment'];
+      const map = Object.fromEntries((cov.rows || []).map((r) => [r.kind, r]));
+      const bits = want.map((kind) => {
+        const r = map[kind] || {};
+        const name = ({ outbound: '销售单', sales_return: '销退', purchase_return: '进退', receipt: '收款', payment: '付款' })[kind] || kind;
+        return name + (r.cover_pct != null ? r.cover_pct : '?') + '%';
+      });
+      $('parityHint').style.color = costMissing ? '#b91c1c' : '#64748b';
+      $('parityHint').textContent =
+        (costMissing
+          ? '⚠销售成本未同步，利润偏高勿作决算。'
+          : '四卡仅计已过账单据；库存：实际/订单占用/可用（草稿不占）。')
+        + ' 停租进度见能力体检（50=可试用）。'
+        + '（' + bits.join(' · ') + '）';
+    }).catch(() => {});
+  }
+
+  async function refreshHome() {
+    // 闭环与 overview 解耦：overview/coverage 慢时也不能一直「加载中…」；不显示灰骨架
+    const essenceP = refreshEssenceLoop().catch(() => null);
+    const q = 'period=' + encodeURIComponent(period)
+      + '&recent_period=' + encodeURIComponent(docsPeriod);
+    // 先 lite 快速回填营收（司令台同款）；全量后台补 recent/trend
+    let j = null;
+    const liteP = api('/api/erp/overview?' + q + '&lite=1').catch(() => null);
+    const fullP = api('/api/erp/overview?' + q).catch(() => null);
+    const timed = new Promise((resolve) => setTimeout(() => resolve(null), 4500));
+    j = await Promise.race([
+      liteP.then((v) => (v && v.ok ? v : null)),
+      timed,
+    ]);
+    if (!j) {
+      // lite 超时则再等一会儿全量；仍超时则占位「—」，后台补数
+      j = await Promise.race([
+        fullP.then((v) => (v && v.ok ? v : null)),
+        new Promise((resolve) => setTimeout(() => resolve(null), 2500)),
+      ]);
     }
+    if (j && j.ok) {
+      applyHomeOverviewPayload(j);
+      refreshHomeCoverageHint(!!(j.kpi && j.kpi.cost_missing));
+    } else {
+      // 失败也别留空白营收：保持「—」，闭环已在并行刷新
+      if ($('msHeroRevenue') && !String($('msHeroRevenue').textContent || '').trim()) {
+        $('msHeroRevenue').textContent = '—';
+      }
+      if ($('msStatTodayVal') && !String($('msStatTodayVal').textContent || '').trim()) {
+        $('msStatTodayVal').textContent = '—';
+      }
+      if ($('msStatProfitVal') && !String($('msStatProfitVal').textContent || '').trim()) {
+        $('msStatProfitVal').textContent = '—';
+      }
+    }
+    // 后台用全量结果升级（recent/trend）
+    fullP.then((full) => {
+      if (!full || !full.ok) return;
+      try {
+        applyHomeOverviewPayload(full);
+        refreshHomeCoverageHint(!!(full.kpi && full.kpi.cost_missing));
+      } catch (_) { /* ignore */ }
+    }).catch(() => {});
+    void essenceP;
   }
 
   async function refreshRecentOnly() {
@@ -13316,9 +13525,11 @@
       } else if (docsType === 'purchase_return') {
         footHtml = `<tr class="docs-total-row"><td></td><td colspan="6">合计（当前筛选 ${total} 张）</td><td class="num">${qty.toLocaleString('zh-CN')}</td><td class="num">${money(amt)}</td><td colspan="4"></td></tr>`;
       } else if (docsType === 'po') {
+        // 列：勾选|序号|仓库|单号|备注|日期|状态|业务员|供应商|数量|金额|操作
         footHtml = `<tr class="docs-total-row"><td></td><td colspan="8">合计（当前筛选 ${total} 张）</td><td class="num">${qty.toLocaleString('zh-CN')}</td><td class="num">${money(amt)}</td><td></td></tr>`;
       } else if (docsType === 'so') {
-        footHtml = `<tr class="docs-total-row"><td></td><td colspan="5">合计（当前筛选 ${total} 张）</td><td class="num">${money(amt)}</td><td></td><td></td><td class="num">${qty.toLocaleString('zh-CN')}</td><td colspan="3"></td></tr>`;
+        const paidS = docsServerPaged ? 0 : docsRowsCache.reduce((s, r) => s + Number(r.paid_amt != null ? r.paid_amt : (r.deposit_amt || 0)), 0);
+        footHtml = `<tr class="docs-total-row"><td></td><td colspan="6">合计（当前筛选 ${total} 张）</td><td class="num">${money(amt)}</td><td></td><td></td><td class="num">${qty.toLocaleString('zh-CN')}</td><td class="num">${money(paidS)}</td><td></td></tr>`;
       } else if (!docsType && isHistoryDocsList()) {
         footHtml = `<tr class="docs-total-row"><td></td><td colspan="8">合计（当前筛选 ${total} 张）</td><td class="num">${qty.toLocaleString('zh-CN')}</td><td class="num">${money(amt)}</td><td colspan="5"></td></tr>`;
       } else if (docsType === 'receipt') {
@@ -13374,14 +13585,16 @@
     }
     applyDocsColumnVisibility(readDocsPreference('hidden-cols', []));
     wireDocsRowInteractions();
+    if (docsType === 'so' || docsType === 'po') {
+      try { wireDocsSortHeaders(); } catch (_) { /* ignore */ }
+      try { wireDocsColumnResize(); } catch (_) { /* ignore */ }
+    }
     updateDocsSortHeaders();
     renderMobileDocsCards(pageRows);
   }
 
   async function loadDocs() {
     docsSelectedIds.clear();
-    msSkeleton(true, $('panelDocs'));
-    try {
     try { updateDocsFilterSummary(); } catch (_) { /* ignore */ }
     $('docsTitle').textContent = docsLabel;
     const panelDocsEl = $('panelDocs');
@@ -13425,9 +13638,10 @@
       } else if (docsType === 'purchase_return') {
         headHtml = '<th style="width:36px"><input type="checkbox" id="docsCheckAll" title="全选"/></th><th>#</th><th>业务日期</th><th>备注</th><th>单据编号</th><th>单据状态</th><th>供应商</th><th>退货数量</th><th>退货金额(元)</th><th>出库仓库</th><th>来源单号</th><th>制单人</th><th>操作</th>';
       } else if (docsType === 'po') {
-        headHtml = '<th style="width:36px"><input type="checkbox" id="docsCheckAll" title="全选"/></th><th>#</th><th>入库仓库</th><th>单据编号</th><th>备注</th><th>业务日期</th><th>状态</th><th>业务员</th><th>供应商</th><th>订货数量</th><th>订货金额(元)</th><th>操作</th>';
+        // 密度表由 renderPoDocsTable 重写 thead；此处作首屏占位列名
+        headHtml = '<th style="width:40px"><input type="checkbox" id="docsCheckAll" title="全选"/></th><th>序号</th><th>入库仓库</th><th>单据编号</th><th>单据备注</th><th>业务日期</th><th>状态</th><th>业务员</th><th>供应商</th><th>订货数量</th><th>订货金额</th><th>操作</th>';
       } else if (docsType === 'so') {
-        headHtml = '<th style="width:36px"><input type="checkbox" id="docsCheckAll" title="全选"/></th><th>#</th><th>单据编号</th><th>业务日期</th><th>备注</th><th>状态</th><th>客户</th><th>订货金额(元)</th><th>出库仓库</th><th>业务员</th><th>订货数量</th><th>收款账户</th><th>制单时间</th><th>操作</th>';
+        headHtml = '<th style="width:40px"><input type="checkbox" id="docsCheckAll" title="全选"/></th><th>序号</th><th>单据编号</th><th>业务日期</th><th>单据备注</th><th>状态</th><th>客户名称</th><th>订货金额</th><th>出库仓库</th><th>业务员</th><th>订货数量</th><th>收款金额</th><th>操作</th>';
       } else if (docsType === 'receipt') {
         headHtml = '<th style="width:36px"><input type="checkbox" id="docsCheckAll" title="全选"/></th><th>#</th><th>单据编号</th><th>业务日期</th><th>状态</th><th>客户</th><th class="num">期初应收</th><th class="num">累计应收</th><th>业务员名称</th><th>结算类型</th><th class="num">结算单据数量</th><th class="num">单据数量</th><th class="num">单据金额（元）</th><th class="num">本次分摊</th><th class="num">本单此前已收</th><th class="num">本单此前剩余未收</th><th class="num">优惠（元）</th><th>收款信息</th><th class="num">收款金额（元）</th><th>制单日期</th><th>备注</th><th>操作</th>';
       } else if (docsType === 'payment') {
@@ -13564,9 +13778,6 @@
     if ($('btnDocsLogistics')) $('btnDocsLogistics').style.display = docsType === 'outbound' ? '' : 'none';
     if ($('btnDocsSalesAnalysis')) $('btnDocsSalesAnalysis').style.display = ['so','outbound','sales_return'].includes(docsType) ? '' : 'none';
     if ($('btnDocsPurchaseAnalysis')) $('btnDocsPurchaseAnalysis').style.display = ['po','inbound','purchase_return'].includes(docsType) ? '' : 'none';
-    } finally {
-      msSkeleton(false);
-    }
   }
 
   let dnProductCache = [];
@@ -18624,6 +18835,33 @@
   if ($('btnDnSaveContinue')) $('btnDnSaveContinue').onclick = () => submitNewDoc(false, true).catch((e) => alert(e.message));
   if ($('btnDnSavePrint')) $('btnDnSavePrint').onclick = () => submitNewDoc(false, false, true).catch((e) => alert(e.message));
   if ($('btnDnSaveConfirm')) $('btnDnSaveConfirm').onclick = () => submitNewDoc(true).catch((e) => alert(e.message));
+  if ($('btnDnSaveTop')) $('btnDnSaveTop').onclick = () => submitNewDoc(false).catch((e) => alert(e.message));
+  if ($('btnDnSaveConfirmTop')) $('btnDnSaveConfirmTop').onclick = () => submitNewDoc(true).catch((e) => alert(e.message));
+  if ($('dnProductSearch')) {
+    $('dnProductSearch').addEventListener('keydown', async (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const q = ($('dnProductSearch').value || '').trim();
+      if (!q) return;
+      try {
+        await loadDnProducts(q);
+        const hit = pickDnProduct(q);
+        if (!hit) { toast('未找到商品：' + q, 'err'); return; }
+        dnAddLine({
+          sku: hit.sku || '',
+          name: hit.name || '',
+          qty: 1,
+          price: Number(hit.price || hit.trade_price || 0),
+          warehouse: ($('dnWh') && $('dnWh').value) || '默认仓',
+          stock_qty: hit.stock_qty,
+        });
+        $('dnProductSearch').value = '';
+        $('dnProductSearch').focus();
+      } catch (err) {
+        toast((err && err.message) || '加行失败', 'err');
+      }
+    });
+  }
   if ($('dnDiscount')) {
     $('dnDiscount').addEventListener('input', () => refreshDnLinesTotal());
     $('dnDiscount').addEventListener('change', () => refreshDnLinesTotal());

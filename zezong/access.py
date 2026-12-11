@@ -24,25 +24,6 @@ LOGIN_ALIASES: dict[str, str] = {
 }
 
 
-def resolve_login_user(raw: str) -> str:
-    """账号或真名 → 会话真名（优先操作员名册）。"""
-    u = str(raw or "").strip()
-    if not u:
-        return ""
-    try:
-        from .config import load_config
-        from .operators_store import OperatorsStore
-
-        op = OperatorsStore(cfg=load_config()).resolve_login(u)
-        if op and op.get("name"):
-            return str(op["name"])
-    except Exception:  # noqa: BLE001
-        pass
-    if u in APPOINTMENTS:
-        return u
-    return LOGIN_ALIASES.get(u) or LOGIN_ALIASES.get(u.lower()) or u
-
-
 import time as _time
 
 _login_choices_cache: list[dict[str, str]] | None = None
@@ -79,6 +60,52 @@ def login_choices(force_refresh: bool = False) -> list[dict[str, str]]:
     _login_choices_cache = out
     _login_choices_cache_ts = now
     return out
+
+
+def _match_login_choice(raw: str, choices: list[dict[str, str]]) -> str | None:
+    """从登录下拉项解析会话真名；命中则免开 ErpStore。"""
+    u = str(raw or "").strip()
+    if not u:
+        return None
+    low = u.lower()
+    for c in choices or []:
+        name = str(c.get("name") or "").strip()
+        if not name:
+            continue
+        account = str(c.get("account") or "").strip()
+        value = str(c.get("value") or "").strip()
+        label = str(c.get("label") or "").strip()
+        if u in {name, account, value, label}:
+            return name
+        if account.lower() == low or value.lower() == low:
+            return name
+    return None
+
+
+def resolve_login_user(raw: str) -> str:
+    """账号或真名 → 会话真名（优先操作员名册缓存，避免登录时反复抢 migrate 锁）。"""
+    u = str(raw or "").strip()
+    if not u:
+        return ""
+    # Fast path：与 /api/users 共用 5 分钟 login_choices 缓存
+    try:
+        hit = _match_login_choice(u, login_choices())
+        if hit:
+            return hit
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from .config import load_config
+        from .operators_store import OperatorsStore
+
+        op = OperatorsStore(cfg=load_config()).resolve_login(u)
+        if op and op.get("name"):
+            return str(op["name"])
+    except Exception:  # noqa: BLE001
+        pass
+    if u in APPOINTMENTS:
+        return u
+    return LOGIN_ALIASES.get(u) or LOGIN_ALIASES.get(u.lower()) or u
 
 
 # —— 组织 SSOT ——
@@ -305,7 +332,21 @@ def set_session(cfg: dict[str, Any], person_name: str) -> dict[str, Any]:
 
 
 def known_users() -> list[str]:
-    """可登录姓名：优先操作员名册（含 AI·IT），回退任职表。"""
+    """可登录姓名：优先 login_choices 缓存（含 AI·IT），回退任职表。
+
+    登录热路径必须走缓存：每次 new OperatorsStore/ErpStore 都会抢 migrate 锁，
+    库忙时 /api/login 会卡几十秒，前端一直「正在进入…」。
+    """
+    try:
+        names = [
+            str(c.get("name") or "").strip()
+            for c in login_choices()
+            if str(c.get("name") or "").strip()
+        ]
+        if names:
+            return sorted(set(names))
+    except Exception:  # noqa: BLE001
+        pass
     try:
         from .config import load_config
         from .operators_store import OperatorsStore

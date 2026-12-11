@@ -7,7 +7,7 @@
 > **实现仓库**：`/Users/admin/AI_Workspace/zezong-zhiguan`（GitHub：`zzjt168/ZZERP`）  
 > **资料库（不进 Git）**：`config.json` → `data_hub`（本机：`/Users/admin/ai-hq/泽众人效管理系统/`）  
 > **维护节奏**：**每日维护**（有改动就当天写进本文；无改动也在当日结束前核对文首日期与 §7）  
-> **最近修订**：2026-12-10（线上 vps-new 经 Mac SSH 反向隧道访问本机 Qwen：`127.0.0.1:11234`→`:1234`；合同 `docs/LOCAL_LLM_API.md`「线上 VPS 经反向隧道访问」；商店 `docs/vps-qwen-tunnel.md`。此前 2026-12-09：本地 LLM 统一网关 `LocalLlmClient` 默认 `:18080`，回退 Unsloth `:1234`。）
+> **最近修订**：2026-12-12（合并 main：保留 sticky/ErpTable 与探活 HEAD。此前 2026-12-10：线上 vps-new 经 Mac SSH 反向隧道访问本机 Qwen：`127.0.0.1:11234`→`:1234`；合同 `docs/LOCAL_LLM_API.md`「线上 VPS 经反向隧道访问」；商店 `docs/vps-qwen-tunnel.md`。2026-12-09：本地 LLM 统一网关 `LocalLlmClient` 默认 `:18080`，回退 Unsloth `:1234`；探活 HEAD：`do_HEAD` 修复 `/`·`/api/*` 不再 501；`/api/health` 增 `accepts_head`；电子继承 vps-new `:8877` KeepAlive + ICU export return + HEAD。分册见商店 `docs/zzerp-einherit-strengthen.md`）
 
 本文是**可执行技术手册**：战略路径来自底稿，细节以本仓库真实代码与当日落地为准。  
 「还不能停租」的尺子见 `docs/REPLACE_READY_GATE.md`。  
@@ -1391,4 +1391,13 @@ cp docs/泽众ERP技术手册系统逆向重构.md "/Users/admin/ai-hq/泽众人
 ```
 
 VPS 175.24.47.69:22 持续超时，SSH/SCP 不可达，待排查。
+
+### 2026-12-09 · 探活 HEAD + 电子继承保活（泳道 A）
+
+| 项 | 说明 |
+|----|------|
+| **痛点** | 监控/CDN 对泽众、电子继承发 `HEAD` → Python `BaseHTTPRequestHandler` 默认 **501**，误报站点挂了；电子继承曾 `inactive` 致公网不可用 |
+| **泽众** | `seal_mobile_server.do_HEAD`；health 带 `accepts_head`；本机 + **vps-new** 已重启验证 GET/HEAD=200 |
+| **电子继承** | ICU 导出补 `return`；`do_HEAD`；systemd `Restart=always` + enable；**未改 DNS** |
+| **生产 Host** | 公网 erp / einherit 以 **`vps-new`** 为准（旧 Host `vps` 仅备份机） |
 

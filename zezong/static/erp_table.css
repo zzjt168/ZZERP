@@ -1,0 +1,481 @@
+/* 泽众智管 · 通用密度表（配合 tokens.css + erp_table.js） */
+
+html {
+  touch-action: manipulation;
+}
+
+.erp-table {
+  width: max(100%, 1100px);
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: var(--zz-fs-13);
+  color: var(--zz-text);
+  background: #fff;
+}
+
+.erp-table thead th,
+.erp-table .erp-th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: var(--head-h);
+  padding: var(--cell-pad);
+  background: var(--zz-head-bg);
+  border-bottom: 1px solid var(--zz-border);
+  color: var(--zz-text-secondary);
+  font-weight: 600;
+  font-size: var(--zz-fs-12);
+  white-space: nowrap;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.erp-table tbody td {
+  height: var(--row-h);
+  min-height: var(--row-h);
+  padding: var(--cell-pad);
+  border-bottom: 1px solid var(--zz-border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.erp-table tbody tr:hover td {
+  background: var(--zz-row-hover);
+}
+
+.erp-table .num,
+.erp-table .erp-td-center {
+  font-variant-numeric: tabular-nums;
+}
+.erp-table .num { text-align: right; }
+.erp-table .erp-td-center { text-align: center; }
+
+.erp-table .cell-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 右冻结：操作列；可横滑时保留左侧渐隐阴影 */
+.erp-table .col-fixed-right {
+  position: sticky;
+  right: 0;
+  z-index: 6;
+  background: #fff;
+  box-shadow: none;
+}
+
+.erp-table-scroll.is-scrollable-x:not(.is-at-scroll-end) .erp-table .col-fixed-right,
+.erp-table-scroll.is-scrollable-x:not(.is-at-scroll-end) .erp-table thead th.col-fixed-right {
+  box-shadow: var(--zz-ops-shadow);
+}
+
+.erp-table thead th.col-fixed-right {
+  z-index: 9;
+  background: var(--zz-head-bg);
+}
+
+.erp-table tbody tr:hover td.col-fixed-right {
+  background: var(--zz-row-hover);
+}
+
+/* 左冻结：复选 + 单据号（left 由 JS 写入）；最右左冻列带右侧阴影 */
+.erp-table .col-fixed-left {
+  position: sticky;
+  left: 0;
+  z-index: 6;
+  background: #fff;
+}
+
+.erp-table .col-fixed-left-edge {
+  box-shadow: var(--zz-left-sticky-shadow);
+}
+
+.erp-table thead th.col-fixed-left {
+  z-index: 9;
+  background: var(--zz-head-bg);
+}
+
+.erp-table tbody tr:hover td.col-fixed-left {
+  background: var(--zz-row-hover);
+}
+
+.erp-status-tag {
+  display: inline-block;
+  min-width: 52px;
+  padding: 2px 8px;
+  border-radius: 2px;
+  font-size: var(--zz-fs-12);
+  line-height: 1.5;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.erp-status-success {
+  background: var(--zz-success-bg);
+  color: var(--zz-success-text);
+}
+.erp-status-warn {
+  background: var(--zz-warn-bg);
+  color: var(--zz-warn-text);
+}
+.erp-status-info {
+  background: var(--zz-info-bg);
+  color: var(--zz-info-text);
+}
+.erp-status-muted {
+  background: var(--zz-muted-bg);
+  color: var(--zz-muted-text);
+}
+.erp-status-danger {
+  background: #fff1f0;
+  color: var(--zz-danger);
+}
+
+/* —— 销售订单 / 进货订单列表密度壳 —— */
+#panelDocs.docs-type-so.panel-fill-list,
+#panelDocs.docs-type-po.panel-fill-list {
+  padding-left: var(--zz-page-pad-x);
+  padding-right: var(--zz-page-pad-x);
+  /* 与 ErpTable 左冻复选宽对齐，避免旧 #docsTable nth-child sticky 偏移漂移 */
+  --docs-left-select-width: 40px;
+}
+
+#panelDocs.docs-type-so > .card,
+#panelDocs.docs-type-po > .card {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  max-width: none;
+  margin: 0;
+  background: transparent;
+  padding: 0;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#panelDocs.docs-type-so .ms-docs-table-wrap,
+#panelDocs.docs-type-so .table-wrap,
+#panelDocs.docs-type-po .ms-docs-table-wrap,
+#panelDocs.docs-type-po .table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+  background: #fff;
+  border: 1px solid var(--zz-border);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+#panelDocs.docs-type-so .ms-docs-table-wrap::-webkit-scrollbar,
+#panelDocs.docs-type-so .table-wrap::-webkit-scrollbar,
+#panelDocs.docs-type-po .ms-docs-table-wrap::-webkit-scrollbar,
+#panelDocs.docs-type-po .table-wrap::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* 操作列触感：≥44×44、按下反馈；连点不缩放靠 html touch-action */
+#panelDocs.docs-type-so table.erp-table td.col-fixed-right .doc-ops .link,
+#panelDocs.docs-type-so table.erp-table td.col-fixed-right .doc-ops .doc-more-btn,
+#panelDocs.docs-type-so table.erp-table td.col-fixed-right .gjp-row-acts .link,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-right .doc-ops .link,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-right .doc-ops .doc-more-btn,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-right .gjp-row-acts .link {
+  min-width: var(--zz-tap-min);
+  min-height: var(--zz-tap-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--zz-space-8);
+  box-sizing: border-box;
+  border-radius: 2px;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.12s ease, transform 0.12s ease;
+}
+
+#panelDocs.docs-type-so table.erp-table td.col-fixed-right .doc-ops .link:active,
+#panelDocs.docs-type-so table.erp-table td.col-fixed-right .doc-ops .doc-more-btn:active,
+#panelDocs.docs-type-so table.erp-table td.col-fixed-right .gjp-row-acts .link:active,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-right .doc-ops .link:active,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-right .doc-ops .doc-more-btn:active,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-right .gjp-row-acts .link:active {
+  background: var(--zz-muted-bg);
+  transform: scale(0.97);
+}
+
+#panelDocs.docs-type-so table.erp-table td.col-fixed-left .doc-check,
+#panelDocs.docs-type-so table.erp-table th.col-fixed-left #docsCheckAll,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-left .doc-check,
+#panelDocs.docs-type-po table.erp-table th.col-fixed-left #docsCheckAll {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+}
+
+#panelDocs.docs-type-so table.erp-table td.col-fixed-left,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-left {
+  /* 扩大复选命中区：整格可点感 */
+  touch-action: manipulation;
+}
+
+#panelDocs.docs-type-so .docs-toolbar-main,
+#panelDocs.docs-type-so .docs-quick-bar,
+#panelDocs.docs-type-so .docs-subbar,
+#panelDocs.docs-type-po .docs-toolbar-main,
+#panelDocs.docs-type-po .docs-quick-bar,
+#panelDocs.docs-type-po .docs-subbar {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  gap: var(--zz-space-8);
+  margin-bottom: var(--zz-space-8);
+  overflow-x: auto;
+}
+
+#panelDocs.docs-type-so #docsQ,
+#panelDocs.docs-type-po #docsQ {
+  width: 320px;
+  max-width: 320px;
+  min-width: 200px;
+  flex: 0 0 320px;
+}
+
+#panelDocs.docs-type-so .docs-pager,
+#panelDocs.docs-type-po .docs-pager {
+  flex: 0 0 auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  background: #fff;
+  border-top: 1px solid var(--zz-border);
+}
+
+#panelDocs.docs-type-so .btn-red,
+#panelDocs.docs-type-po .btn-red {
+  background: var(--zz-danger);
+  border-color: var(--zz-danger);
+}
+
+#panelDocs.docs-type-so table.erp-table a,
+#panelDocs.docs-type-so table.erp-table .link.doc-open,
+#panelDocs.docs-type-po table.erp-table a,
+#panelDocs.docs-type-po table.erp-table .link.doc-open {
+  color: var(--zz-primary);
+}
+
+#panelDocs.docs-type-so table.erp-table td.col-fixed-right .doc-ops,
+#panelDocs.docs-type-so table.erp-table td.col-fixed-right .gjp-row-acts,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-right .doc-ops,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-right .gjp-row-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zz-space-8);
+  white-space: nowrap;
+}
+
+
+/* —— 开单页紧凑布局 —— */
+#panelDocNew.panel-doc-new {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 0 var(--zz-page-pad-x) 0;
+  background: var(--zz-page-bg);
+}
+
+#panelDocNew .dn-topbar {
+  flex: 0 0 auto;
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: var(--zz-space-8);
+  margin: 0;
+  padding: var(--zz-space-8) 0;
+  background: var(--zz-page-bg);
+  border-bottom: 1px solid var(--zz-border);
+  white-space: nowrap;
+}
+#panelDocNew .dn-topbar-spacer { flex: 1; }
+
+#panelDocNew .dn-shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#panelDocNew .dn-form-compact {
+  flex: 0 0 auto;
+  max-height: 200px;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid var(--zz-border);
+  padding: var(--zz-space-8) var(--zz-space-12);
+}
+
+#panelDocNew .dn-compact-grid {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 72px minmax(0, 1fr) 72px minmax(0, 1fr);
+  gap: var(--zz-space-8) var(--zz-space-12);
+  align-items: center;
+}
+#panelDocNew .dn-compact-grid > label {
+  text-align: right;
+  color: var(--zz-text-secondary);
+  font-size: var(--zz-fs-12);
+  white-space: nowrap;
+}
+#panelDocNew .dn-field input,
+#panelDocNew .dn-field select {
+  width: 100%;
+  height: 32px;
+  min-height: 32px;
+  border: 1px solid var(--zz-border);
+  border-radius: 2px;
+  padding: 0 8px;
+  font-size: var(--zz-fs-13);
+  background: #fff;
+  color: var(--zz-text);
+}
+#panelDocNew .dn-inline-hint {
+  margin-top: 2px;
+  font-size: var(--zz-fs-12);
+  color: #0f766e;
+}
+#panelDocNew .dn-more {
+  margin-top: var(--zz-space-8);
+}
+#panelDocNew .dn-more > summary {
+  cursor: pointer;
+  color: var(--zz-primary);
+  font-size: var(--zz-fs-12);
+  user-select: none;
+}
+#panelDocNew .dn-more-grid {
+  margin-top: var(--zz-space-8);
+}
+#panelDocNew .dn-alloc-row {
+  display: flex;
+  gap: var(--zz-space-12);
+  flex-wrap: wrap;
+  margin-top: 4px;
+  font-size: var(--zz-fs-12);
+  color: var(--zz-text);
+}
+#panelDocNew .dn-attach-list {
+  font-size: var(--zz-fs-12);
+  color: var(--zz-text-secondary);
+  margin-top: 4px;
+}
+
+#panelDocNew .dn-lines-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--zz-space-8);
+  background: #fff;
+  border: 1px solid var(--zz-border);
+}
+#panelDocNew .dn-lines-tools {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--zz-space-8);
+  padding: var(--zz-space-8) var(--zz-space-12);
+  border-bottom: 1px solid var(--zz-border);
+}
+#panelDocNew .dn-product-search {
+  width: min(420px, 100%);
+  height: 32px;
+  border: 1px solid var(--zz-border);
+  border-radius: 2px;
+  padding: 0 10px;
+  font-size: var(--zz-fs-13);
+}
+#panelDocNew .dn-lines-wrap {
+  flex: 1;
+  min-height: 160px;
+  overflow: auto;
+}
+#panelDocNew .dn-lines-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: var(--head-h);
+  background: var(--zz-head-bg);
+}
+#panelDocNew .dn-lines-total {
+  flex: 0 0 auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  gap: var(--zz-space-24);
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--zz-space-8) var(--zz-space-12);
+  border-top: 1px solid var(--zz-border);
+  background: #fff;
+  font-size: var(--zz-fs-13);
+  color: var(--zz-text);
+}
+#panelDocNew .dn-lines-total .dn-due { color: #b91c1c; }
+
+#panelDocNew .dn-footer-bar {
+  flex: 0 0 auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 9;
+  display: flex;
+  gap: var(--zz-space-8);
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: var(--zz-space-8);
+  padding: var(--zz-space-8) 0 calc(var(--zz-space-8) + env(safe-area-inset-bottom, 0));
+  background: var(--zz-page-bg);
+  border-top: 1px solid var(--zz-border);
+}
+#panelDocNew .dn-footer-bar .btn-red,
+#panelDocNew .dn-topbar .btn-red {
+  background: var(--zz-danger);
+  border-color: var(--zz-danger);
+}
+
+@media (max-width: 960px) {
+  #panelDocNew .dn-compact-grid {
+    grid-template-columns: 72px minmax(0, 1fr) 72px minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  #panelDocNew .dn-compact-grid {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  #panelDocNew .dn-form-compact {
+    max-height: 240px;
+  }
+}

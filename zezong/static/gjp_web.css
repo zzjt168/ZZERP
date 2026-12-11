@@ -1910,7 +1910,7 @@ body.docs-col-resizing * {
 .docs-sort-btn[data-dir="asc"] .down,
 .docs-sort-btn[data-dir="desc"] .up { color: #dbe1e8; }
 #docsTable td {
-  height: 42px;
+  height: var(--row-h);
   white-space: nowrap;
 }
 #docsTable tbody tr:hover { background: #f7faff; }
@@ -3223,10 +3223,6 @@ body.docs-col-resizing * {
   background: transparent;
   pointer-events: none;
 }
-/* 顶栏隐藏时骨架/蒙版占位一并收起 */
-.phone-shell.ms-topbar-hide ~ #msSkeleton {
-  display: none !important;
-}
 .phone-shell.ms-topbar-hide .ms-sheet-backdrop:not(.on) {
   display: none !important;
 }
@@ -4292,19 +4288,6 @@ body.docs-col-resizing * {
   flex: 1; min-height: 40px; border: 0; border-radius: 8px;
   background: #f1f5f9; color: #334155; font-size: 0.82rem; font-weight: 600; cursor: pointer;
 }
-.ms-skeleton-layer {
-  position: fixed; left: 0; right: 0; z-index: 70; pointer-events: none;
-  padding: 12px; display: none; flex-direction: column; gap: 10px;
-}
-.ms-skeleton-layer:not([hidden]) { display: flex; }
-.ms-skeleton-layer[hidden] { display: none !important; }
-.ms-skel-block {
-  height: 72px; border-radius: 14px;
-  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
-  background-size: 200% 100%; animation: ms-shimmer 1.2s infinite;
-}
-.ms-skel-block.short { height: 48px; width: 70%; }
-@keyframes ms-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 .ms-wizard { position: fixed; inset: 0; z-index: 120; }
 .ms-wizard-backdrop { position: absolute; inset: 0; background: rgba(15,23,42,0.5); }
 .ms-wizard-panel {
@@ -4437,11 +4420,6 @@ body.flyout-sheet-open { overflow: hidden; }
 .phone-shell.ms-game-land.ms-side-open .edge-handle {
   display: none !important;
 }
-.phone-shell.phone-landscape ~ #msSkeleton,
-.phone-shell.ms-game-land ~ #msSkeleton {
-  left: var(--ms-rail-w);
-}
-
 /* —— 单据中心全屏分组 —— */
 .ms-doc-center {
   display: flex;
