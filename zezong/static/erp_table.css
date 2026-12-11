@@ -160,8 +160,8 @@ html {
 #panelDocs.docs-type-po.panel-fill-list {
   padding-left: var(--zz-page-pad-x);
   padding-right: var(--zz-page-pad-x);
-  /* 与 ErpTable 左冻复选宽对齐，避免旧 #docsTable nth-child sticky 偏移漂移 */
-  --docs-left-select-width: 40px;
+  /* 与 ErpTable 左冻复选+齿轮宽对齐，避免旧 #docsTable nth-child sticky 偏移漂移 */
+  --docs-left-select-width: 56px;
 }
 
 #panelDocs.docs-type-so > .card,
@@ -303,6 +303,41 @@ html {
   align-items: center;
   gap: var(--zz-space-8);
   white-space: nowrap;
+}
+
+/* —— 表头左侧齿轮（列配置入口；与复选同格） —— */
+.erp-table .erp-th-check-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--head-h);
+}
+.erp-table .erp-col-gear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--zz-text-secondary);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background var(--zz-tap-feedback-ms) ease, color var(--zz-tap-feedback-ms) ease;
+}
+.erp-table .erp-col-gear:hover {
+  color: var(--zz-primary);
+}
+.erp-table .erp-col-gear:active {
+  background: var(--zz-tap-active-bg, var(--zz-muted-bg));
 }
 
 /* —— 表头排序（↑↓ 三态；业务侧绑 localStorage） —— */

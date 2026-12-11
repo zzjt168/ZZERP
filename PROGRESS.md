@@ -16,11 +16,11 @@
 - [x] 苹果 HIG 触感整合（不引库）：`--zz-tap-min:48`、侧栏 ≥56、整行进详情、`:active` 100ms、滚动防误点、`inputmode`、sticky1 确认；`?v=20261212hig48`
 - [x] 「更多」底部 ActionSheet（so/po）：`ErpTable.showActionSheet`；选项 ≥48；遮罩/取消关闭；`?v=20261212as1`
 - [x] 表头点击排序（so/po）：升/降/取消 + ↑↓ + `localStorage`；`ErpTable` 列 `sortKey`；`?v=20261212sort1`
+- [x] 表头左侧齿轮列配置（so/po）：勾选显隐 + `localStorage`；冻结列（选择/单据编号/操作）不可隐藏；`?v=20261212cols1`
 
 ## 下一轮（本轮刻意不做）
 
-- [ ] 齿轮列配置（表头左侧齿轮显隐；拖拽排序另议）
-- [ ] 竖屏卡片流 / 多租户
+- [ ] 列拖拽排序 / 竖屏卡片流 / 多租户
 - [ ] 禁止引入 Hammer.js / touch-scroll / tappable / ag-grid / Bootstrap（触感走原生 sticky + overflow）
 
 ## 本周待办（主要单据列表 → ErpTable）
@@ -88,3 +88,4 @@ Day3 只诊断不改代码。范围：`gjp_web.js` / `gjp_web.css` / `erp_table.
 | 2026-12-12 | `feat(ui): apple HIG touch for ERP` | 48pt 热区、整行详情、滚动防误点、侧栏 56；不引手势库；`?v=20261212hig48` |
 | 2026-12-12 | `feat(ui): ActionSheet for docs more` | so/po「更多」底部滑出；抽 `ErpTable.showActionSheet`；`?v=20261212as1` |
 | 2026-12-12 | `feat(ui): header sort asc/desc/off` | so/po 表头 ↑↓ 三态排序 + localStorage；`?v=20261212sort1` |
+| 2026-12-12 | `feat(ui): header gear column config` | so/po 表头⚙列显隐 + 冻结列保护；`?v=20261212cols1` |

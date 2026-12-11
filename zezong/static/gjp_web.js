@@ -9495,8 +9495,8 @@
     // 左冻最多 2 列：复选 + 单据编号；右冻操作列；中间业务列在 .table-wrap 内惯性横滑
     return [
       {
-        key: '_check', title: '', width: 40, align: 'center', fixed: 'left', html: true,
-        headHtml: '<input type="checkbox" id="docsCheckAll" title="全选"/>',
+        key: '_check', title: '', colLabel: '选择', width: 56, align: 'center', fixed: 'left', html: true,
+        headHtml: '<span class="erp-th-check-wrap"><button type="button" class="erp-col-gear" id="docsColGear" title="列配置" aria-label="列配置">⚙</button><input type="checkbox" id="docsCheckAll" title="全选"/></span>',
         render: (_v, r) => `<input type="checkbox" class="doc-check" data-id="${r.id}"/>`,
       },
       {
@@ -9576,8 +9576,8 @@
     // 左冻最多 2 列：复选 + 单据编号（与销售订单同一套 ErpTable sticky）
     return [
       {
-        key: '_check', title: '', width: 40, align: 'center', fixed: 'left', html: true,
-        headHtml: '<input type="checkbox" id="docsCheckAll" title="全选"/>',
+        key: '_check', title: '', colLabel: '选择', width: 56, align: 'center', fixed: 'left', html: true,
+        headHtml: '<span class="erp-th-check-wrap"><button type="button" class="erp-col-gear" id="docsColGear" title="列配置" aria-label="列配置">⚙</button><input type="checkbox" id="docsCheckAll" title="全选"/></span>',
         render: (_v, r) => `<input type="checkbox" class="doc-check" data-id="${r.id}"/>`,
       },
       {
@@ -13278,16 +13278,25 @@
     try { localStorage.setItem(docsPreferenceStorageKey(kind), JSON.stringify(value)); } catch (_) { /* ignore */ }
   }
 
+  /** 冻结列不可隐藏：复选、单据号、操作 */
+  function docsProtectedColumnLabels() {
+    return new Set(['选择', '#', '操作', '单据编号', '单号']);
+  }
+
   function docsColumnLabels() {
     const head = $('docsTableHead');
-    return head ? [...head.children].map((th, i) =>
-      th.dataset.colLabel || (i === 0 ? '选择' : (th.textContent || '').trim())
-    ) : [];
+    return head ? [...head.children].map((th, i) => {
+      if (th.dataset.colLabel) return th.dataset.colLabel;
+      const sortLab = th.querySelector('.docs-sort-btn')?.dataset?.label;
+      if (sortLab) return sortLab;
+      if (i === 0 || th.querySelector('#docsCheckAll, .doc-check, .erp-col-gear')) return '选择';
+      return (th.textContent || '').replace(/[↑↓⚙]/g, '').trim();
+    }) : [];
   }
 
   function applyDocsColumnVisibility(hiddenLabels) {
     const hidden = new Set(Array.isArray(hiddenLabels) ? hiddenLabels : []);
-    const protectedLabels = new Set(['选择', '#', '操作']);
+    const protectedLabels = docsProtectedColumnLabels();
     const labels = docsColumnLabels();
     const table = $('docsTable');
     if (!table) return;
@@ -13306,11 +13315,21 @@
     const list = $('docsColumnsList');
     if (!panel || !list) return;
     const hidden = new Set(readDocsPreference('hidden-cols', []));
-    const protectedLabels = new Set(['选择', '#', '操作']);
+    const protectedLabels = docsProtectedColumnLabels();
     list.innerHTML = docsColumnLabels().map((label) =>
-      `<label><input type="checkbox" value="${label.replace(/"/g, '&quot;')}" ${hidden.has(label) ? '' : 'checked'} ${protectedLabels.has(label) ? 'disabled' : ''}/> ${label}</label>`
+      `<label><input type="checkbox" value="${label.replace(/"/g, '&quot;')}" ${hidden.has(label) ? '' : 'checked'} ${protectedLabels.has(label) ? 'disabled' : ''}/> ${label}${protectedLabels.has(label) ? '（固定）' : ''}</label>`
     ).join('');
     panel.hidden = false;
+  }
+
+  function wireDocsColGear() {
+    const gear = $('docsColGear');
+    if (!gear) return;
+    gear.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openDocsColumnsPanel();
+    };
   }
 
   function syncDocsSelectionUi() {
@@ -13706,6 +13725,7 @@
     if (docsType === 'so' || docsType === 'po') {
       try { wireDocsSortHeaders(); } catch (_) { /* ignore */ }
       try { wireDocsColumnResize(); } catch (_) { /* ignore */ }
+      try { wireDocsColGear(); } catch (_) { /* ignore */ }
     }
     updateDocsSortHeaders();
     renderMobileDocsCards(pageRows);

@@ -198,6 +198,8 @@
       var style = fixedCellStyle(col);
       var title = col.title == null ? '' : String(col.title);
       var sortAttr = col.sortKey ? (' data-sort="' + escapeHtml(col.sortKey) + '"') : '';
+      var colLabel = col.colLabel != null ? String(col.colLabel) : title;
+      var labelAttr = colLabel ? (' data-col-label="' + escapeHtml(colLabel) + '"') : '';
       var inner;
       if (col.headHtml != null) {
         inner = col.headHtml;
@@ -217,7 +219,7 @@
       } else {
         inner = escapeHtml(title);
       }
-      return '<th class="' + cls.join(' ') + '"' + (style ? ' style="' + style + '"' : '') + sortAttr + '>' +
+      return '<th class="' + cls.join(' ') + '"' + (style ? ' style="' + style + '"' : '') + sortAttr + labelAttr + '>' +
         inner +
         '</th>';
     }).join('');
