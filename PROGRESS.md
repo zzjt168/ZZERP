@@ -10,6 +10,7 @@
 - [x] 进货订单列表 ErpTable（`docsType === 'po'` → `renderPoDocsTable`）
 - [x] `zezong/static/tokens.css`（含表格 `--row-h: 48px` / `--head-h: 44px`）
 - [x] 行高 token：`--row-h`（非 `--zz-row-h`；与 DESIGN 表格密度表一致）
+- [x] 取消右冻结修错位：`?v=20261212unsticky1`；左钉复选+单号，操作列随表横滑；so/po
 - [x] 静态缓存 bump：曾用 `?v=20261211designmd1`；Day4 `?v=20261211day4rowh`；冻结列 `?v=20261211sticky1`
 - [x] Day4 最小修复：`#docsTable td` 行高 `42px` → `var(--row-h)`（`gjp_web.css`）
 - [x] 表格左右冻结 + 触感（so/po）：左复选+单据号、右操作、中间惯性横滑（`erp_table.*`）
