@@ -1,0 +1,76 @@
+# 泽众智管 · UI 改造进度台账
+
+> 依据：`DESIGN.md`（唯一视觉依据）+ `zezong/static/tokens.css`（Token SSOT）。  
+> 本周目标：把其余主要单据列表接到 `window.ErpTable.renderTable`。
+
+## 已完成
+
+- [x] `DESIGN.md`（main `7e5007a`）
+- [x] 销售订单列表 ErpTable（`docsType === 'so'` → `renderSoDocsTable`）
+- [x] 进货订单列表 ErpTable（`docsType === 'po'` → `renderPoDocsTable`）
+- [x] `zezong/static/tokens.css`（含表格 `--row-h: 48px` / `--head-h: 44px`）
+- [x] 行高 token：`--row-h`（非 `--zz-row-h`；与 DESIGN 表格密度表一致）
+- [x] 静态缓存 bump：曾用 `?v=20261211designmd1`；Day4 起 `?v=20261211day4rowh`（`gjp_web.html` 内 tokens / erp_table / gjp_web）
+- [x] Day4 最小修复：`#docsTable td` 行高 `42px` → `var(--row-h)`（`gjp_web.css`）
+
+## 本周待办（主要单据列表 → ErpTable）
+
+- [ ] 销售单 `outbound`
+- [ ] 进货单 `inbound`
+- [ ] 销售退货 `sales_return`
+- [ ] 进货退货 `purchase_return`
+- [ ] 收款单 `receipt` / 付款单 `payment`
+- [ ] 其它主要单据（预收付、核销、其它收付、调拨、费用/收入、凭证等）按 DESIGN「一次只改一页」逐页迁入
+
+## 问题清单
+
+Day3 只诊断不改代码。范围：`gjp_web.js` / `gjp_web.css` / `erp_table.css` 单据列表相关。对照 `DESIGN.md`。
+
+### 行高不一致（对照 `--row-h: 48px` / `--head-h: 44px`）
+
+| 优先级 | 文件 | 行号 | 现象 |
+|---|---|---|---|
+| **高** | `zezong/static/gjp_web.css` | 1912–1914 | `#docsTable td { height: 42px }` 硬编码 42px；ID 特异性高于 `.erp-table tbody td` 的 `var(--row-h)`，**已接 ErpTable 的 so/po 也被压成 42px** |
+| 中 | `zezong/static/gjp_web.css` | 1762–1766 | `#docsTable .docs-total-row td { height: 38px }` 合计行未走 token |
+| 中 | `zezong/static/gjp_web.css` | 1183–1184 | `table.gjp th, td { padding: 9px 10px }` 与 `--cell-pad: 0 12px` 不一致；未接 ErpTable 的单据表仍走此规则 |
+| 低 | `zezong/static/gjp_web.css` | 1745 | `.docs-pager { min-height: 42px }` 分页条高度非 32/44 token 体系（次要） |
+
+### 未用 `renderTable` 的单据表（仍手拼 `<tr>`，见 `fmtDocsRows`）
+
+| 优先级 | 文件 | 行号 | 单据类型 |
+|---|---|---|---|
+| **高** | `zezong/static/gjp_web.js` | 9689–9719 | `outbound` 销售单（列最多、主业务面） |
+| **高** | `zezong/static/gjp_web.js` | 9673–9688 | `inbound` 进货单 |
+| 中 | `zezong/static/gjp_web.js` | 9720–9752 | `sales_return` / `purchase_return` |
+| 中 | `zezong/static/gjp_web.js` | 9759–9824 | `receipt` / `payment` |
+| 低 | `zezong/static/gjp_web.js` | 9825–≈9945 | `pre_receipt` / `pre_payment` / `writeoff` / `other_in`/`other_out` / `stock_transfer` / `other_expense`/`other_income` / `transfer` / `acct_adjust`/`voucher` / `stock_adjust`/`stock_check` |
+| 低 | `zezong/static/gjp_web.js` | 9643–9667 | 工作台「我的单据」简版列（`!fullOps`，非单据列表主路径） |
+| — | `zezong/static/gjp_web.js` | 9516–9604 | `so` / `po` 已接 `ErpTable.renderTable`（对照项，非问题） |
+
+### 硬编码颜色（单据列表壳 / 状态；应走 tokens）
+
+| 优先级 | 文件 | 行号 | 现象 |
+|---|---|---|---|
+| **高** | `zezong/static/gjp_web.css` | 1916 | `#docsTable tbody tr:hover { background: #f7faff }` ≠ `--zz-row-hover: #f5f5f5` |
+| **高** | `zezong/static/gjp_web.css` | 1817–1820 | sticky 列 hover 底 `#f7faff`，同上 |
+| 中 | `zezong/static/gjp_web.css` | 1178 | 选中行 `#fff8e8 !important`（无对应 token） |
+| 中 | `zezong/static/gjp_web.css` | 1767–1769 | 合计行底 `#fff8e8` / 边 `#f5d58b` / 字 `#8a5a00` |
+| 中 | `zezong/static/gjp_web.css` | 1815 / 1793–1808 | 表头 sticky `#f9fafb`、单元格底 `#fff`、阴影线 `#e5e7eb`（应用 `--zz-head-bg` / `--zz-border`） |
+| 中 | `zezong/static/gjp_web.css` | 1451–1455 | `.status-ok`/`#059669`、`.status-posted`/`#d97706`、`.status-draft`/`#94a3b8` 等未用 `--zz-*-text`；且非 `statusTag` |
+| 中 | `zezong/static/gjp_web.css` | 1917–1920 | `#docsTable .status-confirmed/.posted/.done { color: #f59e0b }` 与 DESIGN 状态语义色不一致 |
+| 低 | `zezong/static/gjp_web.css` | 1187 | `table.gjp tr:hover td { background: #fef2f2 }` 偏红 hover，违背「仅 `--zz-row-hover`」 |
+| 低 | `zezong/static/gjp_web.css` | 1904 | `.docs-sort-btn:hover { color: #1677ff }`（接近 `--zz-info-text`，仍硬编码） |
+| 低 | `zezong/static/erp_table.css` | 10 / 38 / 63 等 | `.erp-table` 内 `#fff` 单元格底（可后续收成 token；当前不影响密度） |
+
+### Day4 候选（最高优 × 改动最小）
+
+1. **首选**：`gjp_web.css` L1912–1914 `#docsTable td` 行高 `42px` → `var(--row-h)`（一处、一文件；解除对 so/po 密度覆盖）
+2. 次选：同文件 hover `#f7faff` → `var(--zz-row-hover)`（L1916 + L1817–1820，仍小但多行）
+
+## 变更记录
+
+| 日期 (Asia/Shanghai) | 提交说明 | 说明 |
+|---|---|---|
+| 2026-12-11 | `docs: 建立进度台账` | 新建本文件 |
+| 2026-12-11 | `docs: 记录单据模块问题清单` | 填入「问题清单」 |
+| 2026-12-11 | `fix(ui): docsTable 行高走 --row-h` | Day4：解除 42px 覆盖；`?v=20261211day4rowh` |

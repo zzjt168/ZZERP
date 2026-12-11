@@ -1910,7 +1910,7 @@ body.docs-col-resizing * {
 .docs-sort-btn[data-dir="asc"] .down,
 .docs-sort-btn[data-dir="desc"] .up { color: #dbe1e8; }
 #docsTable td {
-  height: 42px;
+  height: var(--row-h);
   white-space: nowrap;
 }
 #docsTable tbody tr:hover { background: #f7faff; }
