@@ -10,8 +10,15 @@
 - [x] 进货订单列表 ErpTable（`docsType === 'po'` → `renderPoDocsTable`）
 - [x] `zezong/static/tokens.css`（含表格 `--row-h: 48px` / `--head-h: 44px`）
 - [x] 行高 token：`--row-h`（非 `--zz-row-h`；与 DESIGN 表格密度表一致）
-- [x] 静态缓存 bump：曾用 `?v=20261211designmd1`；Day4 起 `?v=20261211day4rowh`（`gjp_web.html` 内 tokens / erp_table / gjp_web）
+- [x] 静态缓存 bump：曾用 `?v=20261211designmd1`；Day4 `?v=20261211day4rowh`；冻结列 `?v=20261211sticky1`
 - [x] Day4 最小修复：`#docsTable td` 行高 `42px` → `var(--row-h)`（`gjp_web.css`）
+- [x] 表格左右冻结 + 触感（so/po）：左复选+单据号、右操作、中间惯性横滑（`erp_table.*`）
+
+## 下一轮（本轮刻意不做）
+
+- [ ] 「更多」改为底部 ActionSheet（本轮仍用现有浮动菜单）
+- [ ] 列排序 / 齿轮列配置（自定义显隐、拖拽排序）
+- [ ] 竖屏卡片流 / 多租户
 
 ## 本周待办（主要单据列表 → ErpTable）
 
@@ -74,3 +81,4 @@ Day3 只诊断不改代码。范围：`gjp_web.js` / `gjp_web.css` / `erp_table.
 | 2026-12-11 | `docs: 建立进度台账` | 新建本文件 |
 | 2026-12-11 | `docs: 记录单据模块问题清单` | 填入「问题清单」 |
 | 2026-12-11 | `fix(ui): docsTable 行高走 --row-h` | Day4：解除 42px 覆盖；`?v=20261211day4rowh` |
+| 2026-12-11 | `feat(ui): sticky left/right cols + touch` | so/po 左冻复选+单号、右冻操作、横滑惯性；`?v=20261211sticky1` |

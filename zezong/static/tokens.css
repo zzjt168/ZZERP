@@ -18,6 +18,8 @@
   --zz-text-secondary: #999999;
   --zz-row-hover: #f5f5f5;
   --zz-ops-shadow: -6px 0 8px -6px rgba(0, 0, 0, 0.12);
+  --zz-left-sticky-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.12);
+  --zz-tap-min: 44px;
 
   /* 字号 */
   --zz-fs-12: 12px;

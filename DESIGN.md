@@ -21,7 +21,10 @@
 | 表头高 | `--head-h: 44px` |
 | 单元格 padding | `--cell-pad: 0 12px` |
 | 表头 | sticky `top: 0`，底色 `--zz-head-bg` |
-| 右侧操作列 | sticky `right: 0` + `--zz-ops-shadow` |
+| 左侧冻结 | 最多 **2** 列：复选框 + 单据编号；`position: sticky` + 白底；最右左冻列 `--zz-left-sticky-shadow` |
+| 右侧操作列 | sticky `right: 0` + 白底；中间仍可横滑时用 `--zz-ops-shadow` 渐隐提示 |
+| 横滑容器 | `.table-wrap` / `.ms-docs-table-wrap`：`overflow-x: auto`、`-webkit-overflow-scrolling: touch`、隐藏滚动条；**禁止**整表把冻结列一起滚走 |
+| 触感 | 可点 ≥ `--zz-tap-min`（44px）；`html { touch-action: manipulation }`；按钮 `:active` 背景 + `scale(0.97)`；行高 ≥ `--row-h` |
 | 首屏 | 桌面可视区 **≥ 8 行** 数据行 |
 | 长文案 | `ellipsis` + `title` 悬停全文 |
 | 数字 | 右对齐；金额用 `fmtMoney`（千分位、2 位小数） |
@@ -78,7 +81,7 @@
 ## 改 UI 检查清单
 
 1. 已读本文件 + 对照 `tokens.css` 变量名  
-2. 列表：全宽、48/44、sticky 表头+操作列、ellipsis+title  
+2. 列表：全宽、48/44、sticky 表头+左（复选/单号）+右操作列、横滑惯性、ellipsis+title  
 3. 复用 `renderTable` / `fmtMoney` / `statusTag`  
 4. 静态改完 bump `gjp_web.html` 里 `?v=`  
 5. 双端上映（本机 :8765 + 线上），勿把密码写进 git  

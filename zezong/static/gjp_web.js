@@ -9457,19 +9457,20 @@
     const esc = ET.escapeHtml || ((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
     const moneyFmt = ET.fmtMoney || money;
     const tag = ET.statusTag || ((t) => esc(t));
+    // 左冻最多 2 列：复选 + 单据编号；右冻操作列；中间业务列在 .table-wrap 内惯性横滑
     return [
       {
-        key: '_check', title: '', width: 40, align: 'center', html: true,
+        key: '_check', title: '', width: 40, align: 'center', fixed: 'left', html: true,
         headHtml: '<input type="checkbox" id="docsCheckAll" title="全选"/>',
         render: (_v, r) => `<input type="checkbox" class="doc-check" data-id="${r.id}"/>`,
       },
       {
-        key: '_seq', title: '序号', width: 50, align: 'center',
-        render: (_v, _r, i) => String(i + 1 + off),
+        key: 'doc_no', title: '单据编号', width: 160, fixed: 'left', html: true, sortKey: 'doc_no',
+        render: (_v, r) => docNoLink(r.id, r.doc_no),
       },
       {
-        key: 'doc_no', title: '单据编号', width: 160, html: true, sortKey: 'doc_no',
-        render: (_v, r) => docNoLink(r.id, r.doc_no),
+        key: '_seq', title: '序号', width: 50, align: 'center',
+        render: (_v, _r, i) => String(i + 1 + off),
       },
       { key: 'doc_date', title: '业务日期', width: 110, sortKey: 'doc_date' },
       {
@@ -9535,21 +9536,22 @@
     const esc = ET.escapeHtml || ((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
     const moneyFmt = ET.fmtMoney || money;
     const tag = ET.statusTag || ((t) => esc(t));
+    // 左冻最多 2 列：复选 + 单据编号（与销售订单同一套 ErpTable sticky）
     return [
       {
-        key: '_check', title: '', width: 40, align: 'center', html: true,
+        key: '_check', title: '', width: 40, align: 'center', fixed: 'left', html: true,
         headHtml: '<input type="checkbox" id="docsCheckAll" title="全选"/>',
         render: (_v, r) => `<input type="checkbox" class="doc-check" data-id="${r.id}"/>`,
+      },
+      {
+        key: 'doc_no', title: '单据编号', width: 160, fixed: 'left', html: true, sortKey: 'doc_no',
+        render: (_v, r) => docNoLink(r.id, r.doc_no),
       },
       {
         key: '_seq', title: '序号', width: 50, align: 'center',
         render: (_v, _r, i) => String(i + 1 + off),
       },
       { key: 'warehouse', title: '入库仓库', width: 110 },
-      {
-        key: 'doc_no', title: '单据编号', width: 160, html: true, sortKey: 'doc_no',
-        render: (_v, r) => docNoLink(r.id, r.doc_no),
-      },
       {
         key: 'remark', title: '单据备注', width: 160, ellipsis: true, tdClass: 'docs-remark-cell',
         titleValue: (r) => r.remark || '',
