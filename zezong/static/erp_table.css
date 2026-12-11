@@ -79,28 +79,7 @@ html {
   white-space: nowrap;
 }
 
-/* 右冻结：操作列；可横滑时保留左侧渐隐阴影 */
-.erp-table .col-fixed-right {
-  position: sticky;
-  right: 0;
-  z-index: 6;
-  background: #fff;
-  box-shadow: none;
-}
-
-.erp-table-scroll.is-scrollable-x:not(.is-at-scroll-end) .erp-table .col-fixed-right,
-.erp-table-scroll.is-scrollable-x:not(.is-at-scroll-end) .erp-table thead th.col-fixed-right {
-  box-shadow: var(--zz-ops-shadow);
-}
-
-.erp-table thead th.col-fixed-right {
-  z-index: 9;
-  background: var(--zz-head-bg);
-}
-
-.erp-table tbody tr:hover td.col-fixed-right {
-  background: var(--zz-row-hover);
-}
+/* 操作列不右冻结：随表横滑（保留 docs-ops-cell 触感样式，无 sticky/阴影叠层） */
 
 /* 左冻结：复选 + 单据号（left 由 JS 写入）；最右左冻列带右侧阴影 */
 .erp-table .col-fixed-left {
@@ -207,12 +186,12 @@ html {
 }
 
 /* 操作列触感：≥48×48、按下反馈；连点不缩放靠 html touch-action */
-#panelDocs.docs-type-so table.erp-table td.col-fixed-right .doc-ops .link,
-#panelDocs.docs-type-so table.erp-table td.col-fixed-right .doc-ops .doc-more-btn,
-#panelDocs.docs-type-so table.erp-table td.col-fixed-right .gjp-row-acts .link,
-#panelDocs.docs-type-po table.erp-table td.col-fixed-right .doc-ops .link,
-#panelDocs.docs-type-po table.erp-table td.col-fixed-right .doc-ops .doc-more-btn,
-#panelDocs.docs-type-po table.erp-table td.col-fixed-right .gjp-row-acts .link {
+#panelDocs.docs-type-so table.erp-table td.docs-ops-cell .doc-ops .link,
+#panelDocs.docs-type-so table.erp-table td.docs-ops-cell .doc-ops .doc-more-btn,
+#panelDocs.docs-type-so table.erp-table td.docs-ops-cell .gjp-row-acts .link,
+#panelDocs.docs-type-po table.erp-table td.docs-ops-cell .doc-ops .link,
+#panelDocs.docs-type-po table.erp-table td.docs-ops-cell .doc-ops .doc-more-btn,
+#panelDocs.docs-type-po table.erp-table td.docs-ops-cell .gjp-row-acts .link {
   min-width: var(--zz-tap-min);
   min-height: var(--zz-tap-min);
   display: inline-flex;
@@ -225,12 +204,12 @@ html {
   transition: background var(--zz-tap-feedback-ms) ease, transform var(--zz-tap-feedback-ms) ease;
 }
 
-#panelDocs.docs-type-so table.erp-table td.col-fixed-right .doc-ops .link:active,
-#panelDocs.docs-type-so table.erp-table td.col-fixed-right .doc-ops .doc-more-btn:active,
-#panelDocs.docs-type-so table.erp-table td.col-fixed-right .gjp-row-acts .link:active,
-#panelDocs.docs-type-po table.erp-table td.col-fixed-right .doc-ops .link:active,
-#panelDocs.docs-type-po table.erp-table td.col-fixed-right .doc-ops .doc-more-btn:active,
-#panelDocs.docs-type-po table.erp-table td.col-fixed-right .gjp-row-acts .link:active {
+#panelDocs.docs-type-so table.erp-table td.docs-ops-cell .doc-ops .link:active,
+#panelDocs.docs-type-so table.erp-table td.docs-ops-cell .doc-ops .doc-more-btn:active,
+#panelDocs.docs-type-so table.erp-table td.docs-ops-cell .gjp-row-acts .link:active,
+#panelDocs.docs-type-po table.erp-table td.docs-ops-cell .doc-ops .link:active,
+#panelDocs.docs-type-po table.erp-table td.docs-ops-cell .doc-ops .doc-more-btn:active,
+#panelDocs.docs-type-po table.erp-table td.docs-ops-cell .gjp-row-acts .link:active {
   background: var(--zz-tap-active-bg, var(--zz-muted-bg));
   transform: scale(0.97);
 }
@@ -295,10 +274,10 @@ html {
   color: var(--zz-primary);
 }
 
-#panelDocs.docs-type-so table.erp-table td.col-fixed-right .doc-ops,
-#panelDocs.docs-type-so table.erp-table td.col-fixed-right .gjp-row-acts,
-#panelDocs.docs-type-po table.erp-table td.col-fixed-right .doc-ops,
-#panelDocs.docs-type-po table.erp-table td.col-fixed-right .gjp-row-acts {
+#panelDocs.docs-type-so table.erp-table td.docs-ops-cell .doc-ops,
+#panelDocs.docs-type-so table.erp-table td.docs-ops-cell .gjp-row-acts,
+#panelDocs.docs-type-po table.erp-table td.docs-ops-cell .doc-ops,
+#panelDocs.docs-type-po table.erp-table td.docs-ops-cell .gjp-row-acts {
   display: inline-flex;
   align-items: center;
   gap: var(--zz-space-8);

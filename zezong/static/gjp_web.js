@@ -9492,7 +9492,7 @@
     const esc = ET.escapeHtml || ((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
     const moneyFmt = ET.fmtMoney || money;
     const tag = ET.statusTag || ((t) => esc(t));
-    // 左冻最多 2 列：复选 + 单据编号；右冻操作列；中间业务列在 .table-wrap 内惯性横滑
+    // 左冻最多 2 列：复选 + 单据编号；操作列不右冻，随表横滑
     return [
       {
         key: '_check', title: '', colLabel: '选择', width: 56, align: 'center', fixed: 'left', html: true,
@@ -9540,7 +9540,7 @@
         render: (_v, r) => moneyFmt(r.paid_amt != null ? r.paid_amt : (r.deposit_amt || 0)),
       },
       {
-        key: '_ops', title: '操作', width: 180, fixed: 'right', html: true, tdClass: 'docs-ops-cell',
+        key: '_ops', title: '操作', width: 180, html: true, tdClass: 'docs-ops-cell',
         render: (_v, r) => {
           if (String(docsStatus || '') === 'draft' && String(r.status || '') === 'draft') {
             return buildDraftAuditOpsHtml(r);
@@ -9573,7 +9573,7 @@
     const esc = ET.escapeHtml || ((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
     const moneyFmt = ET.fmtMoney || money;
     const tag = ET.statusTag || ((t) => esc(t));
-    // 左冻最多 2 列：复选 + 单据编号（与销售订单同一套 ErpTable sticky）
+    // 左冻最多 2 列：复选 + 单据编号；操作列不右冻（与销售订单同一套）
     return [
       {
         key: '_check', title: '', colLabel: '选择', width: 56, align: 'center', fixed: 'left', html: true,
@@ -9617,7 +9617,7 @@
         render: (_v, r) => moneyFmt(r.total_amt),
       },
       {
-        key: '_ops', title: '操作', width: 180, fixed: 'right', html: true, tdClass: 'docs-ops-cell',
+        key: '_ops', title: '操作', width: 180, html: true, tdClass: 'docs-ops-cell',
         render: (_v, r) => {
           if (String(docsStatus || '') === 'draft' && String(r.status || '') === 'draft') {
             return buildDraftAuditOpsHtml(r);

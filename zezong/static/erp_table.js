@@ -86,7 +86,7 @@
 
   /**
    * 左冻结最多 2 列：累计 left 偏移；最右一列打 edge 阴影类。
-   * 右冻结列打 col-fixed-right（单列 right:0）。
+   * 右列不冻结（fixed:'right' 忽略），随表横滑，避免右钉与中间列错位。
    */
   function annotateFixedOffsets(columns) {
     var leftAcc = 0;
@@ -103,9 +103,8 @@
         leftAcc += colWidthPx(col);
         leftCount += 1;
         lastLeftIdx = idx;
-      } else if (col.fixed === 'right') {
-        next._fixedSide = 'right';
       }
+      // fixed:'right' 刻意不处理：操作列跟表一起横滑
       return next;
     });
     if (lastLeftIdx >= 0) cols[lastLeftIdx]._stickyEdge = true;
@@ -130,7 +129,6 @@
       cls.push('col-fixed-left');
       if (col._stickyEdge) cls.push('col-fixed-left-edge');
     }
-    if (col._fixedSide === 'right') cls.push('col-fixed-right');
     return cls;
   }
 
@@ -138,25 +136,7 @@
     var host = table.closest('.table-wrap, .ms-docs-table-wrap, .erp-table-scroll');
     if (!host) return;
     host.classList.add('erp-table-scroll');
-    if (host.dataset.erpStickyBound === '1') return;
-    host.dataset.erpStickyBound = '1';
-    var sync = function () {
-      var max = Math.max(0, host.scrollWidth - host.clientWidth);
-      var sl = host.scrollLeft || 0;
-      var canScroll = max > 2;
-      var atEnd = !canScroll || sl >= max - 2;
-      host.classList.toggle('is-scrollable-x', canScroll);
-      host.classList.toggle('is-at-scroll-end', atEnd);
-    };
-    host.addEventListener('scroll', sync, { passive: true });
-    if (typeof ResizeObserver !== 'undefined') {
-      try {
-        var ro = new ResizeObserver(sync);
-        ro.observe(host);
-        if (table) ro.observe(table);
-      } catch (_e) { /* ignore */ }
-    }
-    setTimeout(sync, 0);
+    // 右列不再 sticky，无需 is-scrollable-x / is-at-scroll-end 渐隐类
   }
 
   function renderTable(containerId, columns, data, opts) {

@@ -22,9 +22,9 @@
 | 单元格 padding | `--cell-pad: 0 12px` |
 | 表头 | sticky `top: 0`，底色 `--zz-head-bg` |
 | 左侧冻结 | 最多 **2** 列：复选框 + 单据编号；`position: sticky` + 白底；最右左冻列 `--zz-left-sticky-shadow` |
-| 右侧操作列 | sticky `right: 0` + 白底；中间仍可横滑时用 `--zz-ops-shadow` 渐隐提示 |
-| 横滑容器 | `.table-wrap` / `.ms-docs-table-wrap`：`overflow-x: auto`、`-webkit-overflow-scrolling: touch`、隐藏滚动条；**禁止**整表把冻结列一起滚走 |
-| 触感 | 见下节「触感 / HIG」；行高 ≥ `--row-h`；高频操作钉右冻结列 |
+| 右侧操作列 | **不冻结**：跟表一起横滑（一列一列显示）；禁止 `sticky right` / `--zz-ops-shadow` 叠层以免表头与单元格错位 |
+| 横滑容器 | `.table-wrap` / `.ms-docs-table-wrap`：`overflow-x: auto`、`-webkit-overflow-scrolling: touch`、隐藏滚动条；左冻列钉住，操作列随中间列一起滚 |
+| 触感 | 见下节「触感 / HIG」；行高 ≥ `--row-h`；操作列触控热区仍 ≥ `--zz-tap-min`，但不右钉 |
 | 首屏 | 桌面可视区 **≥ 8 行** 数据行 |
 | 长文案 | `ellipsis` + `title` 悬停全文 |
 | 数字 | 右对齐；金额用 `fmtMoney`（千分位、2 位小数） |
@@ -84,7 +84,7 @@
 | 按下反馈 | 可点控件 `:active` 在 `--zz-tap-feedback-ms`（100ms）内变底色；操作钮可 `scale(0.97)` |
 | 连点不缩放 | `html { touch-action: manipulation }` |
 | 惯性滚动 | 列表横滑容器原生 `overflow` + `-webkit-overflow-scrolling: touch`；**禁止**引入 Hammer.js / touch-scroll / tappable / ag-grid / Bootstrap |
-| 冻结列 | 左最多 2（复选+单号）+ 右操作列 sticky；高频操作钉右列 |
+| 冻结列 | 仅左最多 2（复选+单号）；操作列不右钉 |
 | 整行进详情 | 单据列表行整行可点开详情；操作钮 / 复选 / 链接 `stopPropagation` |
 | 滚动防误点 | 表格宿主滚动后 `--zz-scroll-guard-ms` 内忽略行点击 |
 | 键盘适配 | 搜索框 `type="search"`；数量/金额等用 `inputmode`（`numeric` / `decimal`） |
@@ -95,14 +95,14 @@
 - 列表区 `max-width`、白卡片圆角大阴影包表格
 - 大圆角（>4px）、多层阴影、渐变背景当主视觉
 - 斑马纹默认开启（仅 hover 行底）
-- 为「好看」加宽行高、砍列、把操作列滚出视口
+- 为「好看」加宽行高、砍列；禁止再给操作列加 sticky right（右钉易错位）
 - 为触感引入第三方手势/表格组件库（原生 sticky + overflow 已是路线）
 - 明文密钥 / Token / 密码进本文件或静态资源
 
 ## 改 UI 检查清单
 
 1. 已读本文件 + 对照 `tokens.css` 变量名  
-2. 列表：全宽、48/44、sticky 表头+左（复选/单号）+右操作列、横滑惯性、ellipsis+title  
+2. 列表：全宽、48/44、sticky 表头+左（复选/单号）、操作列随表横滑、横滑惯性、ellipsis+title  
 3. 触感：热区 ≥48、`:active` 反馈、无灰闪、`touch-action`、滚动防误点、整行可进详情  
 4. 复用 `renderTable` / `fmtMoney` / `statusTag`  
 5. 静态改完 bump `gjp_web.html` 里 `?v=`  
@@ -121,6 +121,6 @@
 
 全局规则见根目录 [`DIGITAL_BRAIN_RULES.md`](DIGITAL_BRAIN_RULES.md)（人格镜像 + apple-design-skill）。
 
-- **不推翻本文已定决策**：全宽列表、48/44 密度、左冻最多 2 列、右操作列 sticky、`ErpTable.renderTable` / `fmtMoney` / `statusTag`、圆角 ≤4px、无默认斑马纹。
+- **不推翻本文已定决策**：全宽列表、48/44 密度、左冻最多 2 列、操作列不右钉、`ErpTable.renderTable` / `fmtMoney` / `statusTag`、圆角 ≤4px、无默认斑马纹。
 - **HIG 叠加校验**（新 UI / 后续专门 PR）：正文 ≥14px、辅助 ≥12px、WCAG AA、8px 间距网格、亮/暗变量、软阴影。
 - 与现有 token（如表体 13px、仅亮色）有差距时，单开对齐 PR，勿在业务改动里顺手改表样式。

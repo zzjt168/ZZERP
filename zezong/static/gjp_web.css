@@ -1799,7 +1799,7 @@ table.gjp .gjp-row-acts .link-red:last-child { margin-right: 0; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* 管家婆式三段表：左侧勾选/序号、右侧操作冻结，中间列由底部横向滚动条控制。 */
+/* 左钉最多 2 列（复选+单据编号）；操作列不右钉，跟表一列一列横滑，避免右冻错位。 */
 #docsTable thead th:first-child,
 #docsTable tbody td:first-child:not([colspan]) {
   position: sticky;
@@ -1815,23 +1815,13 @@ table.gjp .gjp-row-acts .link-red:last-child { margin-right: 0; }
   background: #fff;
   box-shadow: 1px 0 0 #e5e7eb;
 }
-#docsTable thead th:last-child,
-#docsTable tbody td:last-child:not([colspan]) {
-  position: sticky;
-  right: 0;
-  z-index: 7;
-  background: #fff;
-  box-shadow: -1px 0 0 #e5e7eb;
-}
 #docsTable thead th:first-child,
-#docsTable thead th:nth-child(2),
-#docsTable thead th:last-child {
+#docsTable thead th:nth-child(2) {
   z-index: 9;
   background: #f9fafb;
 }
 #docsTable tbody tr:hover td:first-child,
-#docsTable tbody tr:hover td:nth-child(2),
-#docsTable tbody tr:hover td:last-child {
+#docsTable tbody tr:hover td:nth-child(2) {
   background: #f7faff;
 }
 #panelDocs .table-wrap {
