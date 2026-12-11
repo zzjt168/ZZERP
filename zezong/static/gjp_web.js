@@ -9500,41 +9500,43 @@
         render: (_v, r) => `<input type="checkbox" class="doc-check" data-id="${r.id}"/>`,
       },
       {
-        key: 'doc_no', title: '单据编号', width: 160, fixed: 'left', html: true, sortKey: 'doc_no',
+        key: 'doc_no', title: '单据编号', width: 160, fixed: 'left', html: true, sortKey: 'doc_no', sortType: 'text',
         render: (_v, r) => docNoLink(r.id, r.doc_no),
       },
       {
         key: '_seq', title: '序号', width: 50, align: 'center',
         render: (_v, _r, i) => String(i + 1 + off),
       },
-      { key: 'doc_date', title: '业务日期', width: 110, sortKey: 'doc_date' },
+      { key: 'doc_date', title: '业务日期', width: 110, sortKey: 'doc_date', sortType: 'date' },
       {
         key: 'remark', title: '单据备注', width: 160, ellipsis: true, tdClass: 'docs-remark-cell',
+        sortKey: 'remark', sortType: 'text',
         titleValue: (r) => r.remark || '',
       },
       {
-        key: 'status', title: '状态', width: 90, align: 'center', html: true, sortKey: 'status',
+        key: 'status', title: '状态', width: 90, align: 'center', html: true, sortKey: '_status', sortType: 'text',
         render: (_v, r) => tag(statusText(r.status, r)),
       },
       {
         key: 'partner_name', title: '客户名称', width: 240, ellipsis: true,
+        sortKey: 'partner_name', sortType: 'text',
         titleValue: (r) => r.partner_name || '',
       },
       {
-        key: 'total_amt', title: '订货金额', width: 110, align: 'right', sortKey: 'total_amt',
+        key: 'total_amt', title: '订货金额', width: 110, align: 'right', sortKey: 'total_amt', sortType: 'number',
         render: (_v, r) => moneyFmt(r.total_amt),
       },
-      { key: 'warehouse', title: '出库仓库', width: 110 },
+      { key: 'warehouse', title: '出库仓库', width: 110, sortKey: 'warehouse', sortType: 'text' },
       {
-        key: 'salesperson', title: '业务员', width: 100,
+        key: 'salesperson', title: '业务员', width: 100, sortKey: '_salesperson', sortType: 'text',
         render: (_v, r) => r.salesperson || r.created_by || '',
       },
       {
-        key: 'total_qty', title: '订货数量', width: 90, align: 'right', sortKey: 'total_qty',
+        key: 'total_qty', title: '订货数量', width: 90, align: 'right', sortKey: 'total_qty', sortType: 'number',
         render: (_v, r) => Number(r.total_qty || 0).toLocaleString('zh-CN'),
       },
       {
-        key: 'paid_amt', title: '收款金额', width: 110, align: 'right',
+        key: 'paid_amt', title: '收款金额', width: 110, align: 'right', sortKey: 'paid_amt', sortType: 'number',
         render: (_v, r) => moneyFmt(r.paid_amt != null ? r.paid_amt : (r.deposit_amt || 0)),
       },
       {
@@ -9579,37 +9581,39 @@
         render: (_v, r) => `<input type="checkbox" class="doc-check" data-id="${r.id}"/>`,
       },
       {
-        key: 'doc_no', title: '单据编号', width: 160, fixed: 'left', html: true, sortKey: 'doc_no',
+        key: 'doc_no', title: '单据编号', width: 160, fixed: 'left', html: true, sortKey: 'doc_no', sortType: 'text',
         render: (_v, r) => docNoLink(r.id, r.doc_no),
       },
       {
         key: '_seq', title: '序号', width: 50, align: 'center',
         render: (_v, _r, i) => String(i + 1 + off),
       },
-      { key: 'warehouse', title: '入库仓库', width: 110 },
+      { key: 'warehouse', title: '入库仓库', width: 110, sortKey: 'warehouse', sortType: 'text' },
       {
         key: 'remark', title: '单据备注', width: 160, ellipsis: true, tdClass: 'docs-remark-cell',
+        sortKey: 'remark', sortType: 'text',
         titleValue: (r) => r.remark || '',
       },
-      { key: 'doc_date', title: '业务日期', width: 110, sortKey: 'doc_date' },
+      { key: 'doc_date', title: '业务日期', width: 110, sortKey: 'doc_date', sortType: 'date' },
       {
-        key: 'status', title: '状态', width: 90, align: 'center', html: true, sortKey: 'status',
+        key: 'status', title: '状态', width: 90, align: 'center', html: true, sortKey: '_status', sortType: 'text',
         render: (_v, r) => tag(statusText(r.status, r)),
       },
       {
-        key: 'salesperson', title: '业务员', width: 100,
+        key: 'salesperson', title: '业务员', width: 100, sortKey: '_salesperson', sortType: 'text',
         render: (_v, r) => r.salesperson || r.created_by || '',
       },
       {
         key: 'partner_name', title: '供应商', width: 240, ellipsis: true,
+        sortKey: 'partner_name', sortType: 'text',
         titleValue: (r) => r.partner_name || '',
       },
       {
-        key: 'total_qty', title: '订货数量', width: 90, align: 'right', sortKey: 'total_qty',
+        key: 'total_qty', title: '订货数量', width: 90, align: 'right', sortKey: 'total_qty', sortType: 'number',
         render: (_v, r) => Number(r.total_qty || 0).toLocaleString('zh-CN'),
       },
       {
-        key: 'total_amt', title: '订货金额', width: 110, align: 'right', sortKey: 'total_amt',
+        key: 'total_amt', title: '订货金额', width: 110, align: 'right', sortKey: 'total_amt', sortType: 'number',
         render: (_v, r) => moneyFmt(r.total_amt),
       },
       {
@@ -13202,12 +13206,14 @@
     }
   }
 
-  const DOC_SORT_FIELDS = {
+    const DOC_SORT_FIELDS = {
     '单据编号': ['doc_no', 'text'], '单号': ['doc_no', 'text'],
     '入库仓库': ['warehouse', 'text'], '出库仓库': ['warehouse', 'text'], '仓库': ['warehouse', 'text'],
     '出货仓库': ['warehouse', 'text'],
-    '备注': ['remark', 'text'], '业务日期': ['doc_date', 'date'], '日期': ['doc_date', 'date'],
+    '备注': ['remark', 'text'], '单据备注': ['remark', 'text'],
+    '业务日期': ['doc_date', 'date'], '日期': ['doc_date', 'date'],
     '状态': ['_status', 'text'], '单据状态': ['_status', 'text'], '业务员': ['_salesperson', 'text'], '业务员名称': ['_salesperson', 'text'],
+    '客户名称': ['partner_name', 'text'], '订货金额': ['total_amt', 'number'], '收款金额': ['paid_amt', 'number'],
     '期初应收': ['opening_ar', 'number'], '累计应收': ['partner_balance', 'number'], '期初应付': ['opening_ap', 'number'], '累计应付': ['partner_balance', 'number'],
     '结算类型': ['settle_type', 'text'], '收款金额（元）': ['total_amt', 'number'], '付款金额（元）': ['total_amt', 'number'], '优惠（元）': ['discount_amt', 'number'],
     '结算单据数量': ['total_qty', 'number'], '单据数量': ['total_qty', 'number'], '单据金额（元）': ['total_amt', 'number'], '本次分摊': ['total_amt', 'number'],
@@ -13497,22 +13503,28 @@
   }
 
   function docsSortValue(row, key) {
-    if (key === '_status') return statusText(row.status, row);
-    if (key === '_salesperson') return row.salesperson || row.created_by || '';
+    if (key === '_status' || key === 'status') return statusText(row.status, row);
+    if (key === '_salesperson' || key === 'salesperson') return row.salesperson || row.created_by || '';
     if (key === '_type') return (row.type_label || row.doc_type || '').split('（')[0];
+    if (key === 'paid_amt') return row.paid_amt != null ? row.paid_amt : (row.deposit_amt || 0);
     return row[key] == null ? '' : row[key];
   }
+
+  const DOC_SORT_KEYS_EXTRA = [
+    'doc_no', 'doc_date', 'remark', 'warehouse', 'partner_name',
+    'total_qty', 'total_amt', 'paid_amt', '_status', 'status',
+    '_salesperson', 'salesperson',
+  ];
 
   function readDocsSortPreference() {
     const none = { key: '', type: '', dir: '' };
     try {
       const saved = JSON.parse(localStorage.getItem(docsPreferenceStorageKey('sort')) || 'null');
       if (!saved || !saved.key || !['asc', 'desc'].includes(saved.dir)) return none;
-      const allowed = Object.values(DOC_SORT_FIELDS).some((spec) => spec[0] === saved.key);
+      const allowed = Object.values(DOC_SORT_FIELDS).some((spec) => spec[0] === saved.key)
+        || DOC_SORT_KEYS_EXTRA.includes(saved.key);
       if (!allowed) return none;
-      const button = document.querySelector('#docsTableHead .docs-sort-btn[data-key="' + saved.key + '"]');
-      if (!button) return none;
-      return { key: saved.key, type: button.dataset.type || saved.type || 'text', dir: saved.dir };
+      return { key: saved.key, type: saved.type || 'text', dir: saved.dir };
     } catch (_) {
       return none;
     }
@@ -13566,27 +13578,34 @@
     const head = $('docsTableHead');
     if (!head) return;
     head.querySelectorAll('th').forEach((th) => {
-      const label = (th.textContent || '').trim();
-      const spec = DOC_SORT_FIELDS[label];
-      if (!spec) return;
-      const [key, type] = spec;
-      th.innerHTML = `<button type="button" class="docs-sort-btn" data-key="${key}" data-type="${type}" data-label="${label}">
-        <span>${label}</span><span class="docs-sort-arrows" aria-hidden="true"><i class="up">↑</i><i class="down">↓</i></span>
-      </button>`;
-      const b = th.querySelector('.docs-sort-btn');
-      b.onclick = () => {
+      let b = th.querySelector('.docs-sort-btn');
+      if (!b) {
+        // 非 ErpTable：按列名映射；已有按钮的（so/po ErpTable）跳过重写，避免「单据编号↑↓」丢匹配
+        const label = th.dataset.colLabel || (th.textContent || '').trim();
+        const spec = DOC_SORT_FIELDS[label];
+        if (!spec) return;
+        const [key, type] = spec;
+        th.dataset.colLabel = label;
+        th.innerHTML = `<button type="button" class="docs-sort-btn" data-key="${key}" data-type="${type}" data-label="${label}">
+          <span>${label}</span><span class="docs-sort-arrows" aria-hidden="true"><i class="up">↑</i><i class="down">↓</i></span>
+        </button>`;
+        b = th.querySelector('.docs-sort-btn');
+      }
+      if (!b) return;
+      if (!th.dataset.colLabel) th.dataset.colLabel = b.dataset.label || '';
+      const key = b.dataset.key;
+      const type = b.dataset.type || 'text';
+      b.onclick = (e) => {
+        e.stopPropagation();
         if (docsSort.key !== key) docsSort = { key, type, dir: 'asc' };
         else if (docsSort.dir === 'asc') docsSort = { key, type, dir: 'desc' };
         else if (docsSort.dir === 'desc') docsSort = { key: '', type: '', dir: '' };
         else docsSort = { key, type, dir: 'asc' };
         saveDocsSortPreference();
         docsPage = 1;
-        if (docsServerPaged) {
-          loadDocs().catch((e) => toast(e.message || '排序失败', 'err'));
-        } else {
-          applyDocsSort();
-          renderDocsPage();
-        }
+        // 客户端三态排序（升/降/取消）；服务端 sort 参数暂不依赖
+        applyDocsSort();
+        renderDocsPage();
         updateDocsSortHeaders();
       };
     });
@@ -13850,13 +13869,13 @@
         }
       }
     } catch (_) { /* ignore */ }
+    // 无论是否服务端分页：按 localStorage 排序态做客户端排序（升/降/取消）
+    applyDocsSort();
     if (docsServerPaged) {
-      docsRowsCache = docsRowsOriginal.slice();
-      docsServerTotal = Number(j.total != null ? j.total : rows.length);
+      docsServerTotal = Number(j.total != null ? j.total : docsRowsCache.length);
       docsServerSumQty = Number(j.sum_qty || 0);
       docsServerSumAmt = Number(j.sum_amt || 0);
     } else {
-      applyDocsSort();
       docsServerTotal = docsRowsCache.length;
       docsServerSumQty = docsRowsCache.reduce((s, r) => s + Number(r.total_qty || 0), 0);
       docsServerSumAmt = docsRowsCache.reduce((s, r) => s + Number(r.total_amt || 0), 0);

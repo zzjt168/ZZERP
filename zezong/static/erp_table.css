@@ -305,6 +305,65 @@ html {
   white-space: nowrap;
 }
 
+/* —— 表头排序（↑↓ 三态；业务侧绑 localStorage） —— */
+.erp-table thead th.erp-th-sortable {
+  padding-right: var(--zz-space-8);
+}
+.erp-table .erp-sort-btn,
+.erp-table .docs-sort-btn {
+  width: 100%;
+  min-height: var(--head-h);
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--zz-space-4);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.erp-table .erp-sort-arrows,
+.erp-table .docs-sort-arrows {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 0;
+  color: var(--zz-muted-text);
+  font-size: var(--zz-fs-12);
+  line-height: 1;
+  opacity: 0.55;
+}
+.erp-table .erp-sort-arrows i,
+.erp-table .docs-sort-arrows i {
+  font-style: normal;
+  margin-left: -2px;
+}
+.erp-table .erp-sort-btn:hover,
+.erp-table .docs-sort-btn:hover {
+  color: var(--zz-primary);
+}
+.erp-table .erp-sort-btn[data-dir="asc"] .up,
+.erp-table .erp-sort-btn[data-dir="desc"] .down,
+.erp-table .docs-sort-btn[data-dir="asc"] .up,
+.erp-table .docs-sort-btn[data-dir="desc"] .down {
+  color: var(--zz-primary);
+  font-weight: 800;
+  opacity: 1;
+}
+.erp-table .erp-sort-btn[data-dir="asc"] .down,
+.erp-table .erp-sort-btn[data-dir="desc"] .up,
+.erp-table .docs-sort-btn[data-dir="asc"] .down,
+.erp-table .docs-sort-btn[data-dir="desc"] .up {
+  opacity: 0.25;
+}
+.erp-table .erp-sort-btn.on .erp-sort-arrows,
+.erp-table .docs-sort-btn.on .docs-sort-arrows {
+  opacity: 1;
+}
+
 /* —— 底部 ActionSheet（单据「更多」等；无第三方库） —— */
 .erp-actionsheet-root {
   position: fixed;

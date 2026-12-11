@@ -194,11 +194,31 @@
       var cls = fixedCellClass(col, true);
       var ac = alignClass(col.align);
       if (ac) cls.push(ac);
+      if (col.sortKey && col.headHtml == null) cls.push('erp-th-sortable');
       var style = fixedCellStyle(col);
       var title = col.title == null ? '' : String(col.title);
       var sortAttr = col.sortKey ? (' data-sort="' + escapeHtml(col.sortKey) + '"') : '';
+      var inner;
+      if (col.headHtml != null) {
+        inner = col.headHtml;
+      } else if (col.sortKey) {
+        var sortType = col.sortType || '';
+        if (!sortType) {
+          if (col.align === 'right' || col.align === 'num') sortType = 'number';
+          else if (/日期|时间|date|time/i.test(title) || /_?date|_at$/i.test(String(col.sortKey))) sortType = 'date';
+          else sortType = 'text';
+        }
+        inner = '<button type="button" class="docs-sort-btn erp-sort-btn" data-key="' +
+          escapeHtml(col.sortKey) + '" data-type="' + escapeHtml(sortType) +
+          '" data-label="' + escapeHtml(title) + '">' +
+          '<span class="erp-sort-label">' + escapeHtml(title) + '</span>' +
+          '<span class="docs-sort-arrows erp-sort-arrows" aria-hidden="true"><i class="up">↑</i><i class="down">↓</i></span>' +
+          '</button>';
+      } else {
+        inner = escapeHtml(title);
+      }
       return '<th class="' + cls.join(' ') + '"' + (style ? ' style="' + style + '"' : '') + sortAttr + '>' +
-        (col.headHtml != null ? col.headHtml : escapeHtml(title)) +
+        inner +
         '</th>';
     }).join('');
     thead.innerHTML = '<tr' + (headId ? ' id="' + escapeHtml(headId) + '"' : '') + '>' + headHtml + '</tr>';

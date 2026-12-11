@@ -65,6 +65,7 @@
 | 金额 | `ErpTable.fmtMoney` | 右对齐、千分位 |
 | 状态 Tag | `ErpTable.statusTag` | 绿/橙/灰/蓝语义与 tokens 一致 |
 | 更多菜单 | `ErpTable.showActionSheet` / `closeActionSheet` | 底部滑出；选项 ≥ `--zz-tap-min`；点遮罩/取消关闭；so/po 列表「更多」已接 |
+| 表头排序 | 列 `sortKey` / `sortType` → `renderTable` 出 ↑↓ 钮 | 点击三态升/降/取消；业务侧 `localStorage`（`docsPreferenceStorageKey('sort')`）；so/po 已接 |
 | 样式壳 | `zezong/static/erp_table.css` | 列表页用 `#panelDocs.docs-type-*` 密度壳 |
 | 按钮 / 输入 | 工具栏控件高度 **32px**，圆角 **≤ 4px**（默认 2px）；侧栏/表格行触控热区走 `--zz-tap-min` | 禁止大圆角胶囊钮 |
 
