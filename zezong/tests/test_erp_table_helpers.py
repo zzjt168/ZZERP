@@ -56,7 +56,8 @@ def test_so_density_assets_linked():
     assert "tokens.css?v=" in html
     assert "erp_table.css?v=" in html
     assert "erp_table.js?v=" in html
-    assert "20261210density2" in html
+    assert "gjp_web.js?v=" in html
+    assert "?v=202612" in html  # cache-bust token present (date prefix)
     js = (ROOT / "zezong" / "static" / "gjp_web.js").read_text(encoding="utf-8")
     assert "function renderSoDocsTable" in js
     assert "收款金额" in js

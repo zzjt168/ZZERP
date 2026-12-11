@@ -1807,7 +1807,8 @@
           addBtn.onclick = (ev) => {
             ev.stopPropagation();
             closeFlyout();
-            if (it.is_doc) {
+            // 菜单项带 doc_type / is_doc 即单据：+新增应直接开单，勿只打开列表
+            if (it.is_doc || it.doc_type) {
               const dtype = it.doc_type || it.id;
               const tagMap = {
                 price_adjust: '[调价]', asm_doc: '[拆装]', cost_adjust: '[成本调整]', batch_check: '[分量盘点]',
@@ -1817,6 +1818,7 @@
               docsTag = tagMap[it.id] || '';
               docsBizLabel = it.title || dtype;
               docsLabel = listTabTitle(it.title || dtype);
+              _enterGen += 1;
               openNewDoc(dtype).catch((e) => alert(e.message || '开单失败'));
               return;
             }
@@ -6628,6 +6630,7 @@
     if (bar) bar.hidden = !on;
     if (on) {
       openSide(false);
+      // force=登录进壳；resize 亦可能走到这里。silent home 在业务页签会保留开单/列表面板。
       if (force || mobileShellTab === 'home') switchMobileTab('home', true);
     } else {
       app.classList.remove('mobile-detail', 'search-open');
@@ -7481,13 +7484,22 @@
     // home
     if (biz) { biz.hidden = true; biz.classList.remove('on'); }
     if (me) { me.hidden = true; me.classList.remove('on'); }
-    if (!silent && activeTab !== 'home') showTab('home');
-    else {
+    // silent=true：仅同步底栏「首页」态。勿强切内容面板回 home——
+    // 手机软键盘/viewport resize 会触发 syncPhoneShell→此处，否则开单明细闪退回首页。
+    const keepBizPanel = !!(activeTab && activeTab !== 'home' && activeTab !== 'favorites');
+    if (!silent) {
+      if (activeTab !== 'home') showTab('home');
+      else {
+        document.querySelectorAll('.panel').forEach((p) => {
+          p.classList.toggle('on', p.dataset.key === 'home');
+        });
+      }
+    } else if (!keepBizPanel) {
       document.querySelectorAll('.panel').forEach((p) => {
         p.classList.toggle('on', p.dataset.key === 'home');
       });
     }
-    setMobileTitle(appBrand());
+    if (!silent || !keepBizPanel) setMobileTitle(appBrand());
     syncMobileChrome(activeTab || 'home');
   }
 
@@ -14443,6 +14455,8 @@
   async function openNewDoc(dtype) {
     dtype = dtype || docsType;
     if (!dtype) { alert('请先从菜单进入具体单据（如销售订单）'); return; }
+    // 抬高登录世代，避免 enterApp 收尾 showTab('home') 冲掉开单页
+    _enterGen += 1;
     if (!canWriteDocType(dtype)) {
       const need = DOC_WRITE_PERM[dtype] || '';
       const hint = {
