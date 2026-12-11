@@ -13,12 +13,14 @@
 - [x] 静态缓存 bump：曾用 `?v=20261211designmd1`；Day4 `?v=20261211day4rowh`；冻结列 `?v=20261211sticky1`
 - [x] Day4 最小修复：`#docsTable td` 行高 `42px` → `var(--row-h)`（`gjp_web.css`）
 - [x] 表格左右冻结 + 触感（so/po）：左复选+单据号、右操作、中间惯性横滑（`erp_table.*`）
+- [x] 苹果 HIG 触感整合（不引库）：`--zz-tap-min:48`、侧栏 ≥56、整行进详情、`:active` 100ms、滚动防误点、`inputmode`、sticky1 确认；`?v=20261212hig48`
 
 ## 下一轮（本轮刻意不做）
 
-- [ ] 「更多」改为底部 ActionSheet（本轮仍用现有浮动菜单）
+- [ ] 「更多」改为底部 ActionSheet（本轮仍用现有浮动菜单；非小改）
 - [ ] 列排序 / 齿轮列配置（自定义显隐、拖拽排序）
 - [ ] 竖屏卡片流 / 多租户
+- [ ] 禁止引入 Hammer.js / touch-scroll / tappable / ag-grid / Bootstrap（触感走原生 sticky + overflow）
 
 ## 本周待办（主要单据列表 → ErpTable）
 
@@ -82,3 +84,4 @@ Day3 只诊断不改代码。范围：`gjp_web.js` / `gjp_web.css` / `erp_table.
 | 2026-12-11 | `docs: 记录单据模块问题清单` | 填入「问题清单」 |
 | 2026-12-11 | `fix(ui): docsTable 行高走 --row-h` | Day4：解除 42px 覆盖；`?v=20261211day4rowh` |
 | 2026-12-11 | `feat(ui): sticky left/right cols + touch` | so/po 左冻复选+单号、右冻操作、横滑惯性；`?v=20261211sticky1` |
+| 2026-12-12 | `feat(ui): apple HIG touch for ERP` | 48pt 热区、整行详情、滚动防误点、侧栏 56；不引手势库；`?v=20261212hig48` |

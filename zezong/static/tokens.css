@@ -19,7 +19,13 @@
   --zz-row-hover: #f5f5f5;
   --zz-ops-shadow: -6px 0 8px -6px rgba(0, 0, 0, 0.12);
   --zz-left-sticky-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.12);
-  --zz-tap-min: 44px;
+  /* 触感 / HIG：热区 48（抬过苹果 44）；侧栏 56；反馈与滚动防误点 */
+  --zz-tap-min: 48px;
+  --zz-nav-item-h: 56px;
+  --zz-tap-feedback-ms: 100ms;
+  --zz-scroll-guard-ms: 120ms;
+  --zz-row-active: #fff8e8;
+  --zz-tap-active-bg: #f0f0f0;
 
   /* 字号 */
   --zz-fs-12: 12px;

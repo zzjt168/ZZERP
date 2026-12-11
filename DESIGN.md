@@ -24,7 +24,7 @@
 | 左侧冻结 | 最多 **2** 列：复选框 + 单据编号；`position: sticky` + 白底；最右左冻列 `--zz-left-sticky-shadow` |
 | 右侧操作列 | sticky `right: 0` + 白底；中间仍可横滑时用 `--zz-ops-shadow` 渐隐提示 |
 | 横滑容器 | `.table-wrap` / `.ms-docs-table-wrap`：`overflow-x: auto`、`-webkit-overflow-scrolling: touch`、隐藏滚动条；**禁止**整表把冻结列一起滚走 |
-| 触感 | 可点 ≥ `--zz-tap-min`（44px）；`html { touch-action: manipulation }`；按钮 `:active` 背景 + `scale(0.97)`；行高 ≥ `--row-h` |
+| 触感 | 见下节「触感 / HIG」；行高 ≥ `--row-h`；高频操作钉右冻结列 |
 | 首屏 | 桌面可视区 **≥ 8 行** 数据行 |
 | 长文案 | `ellipsis` + `title` 悬停全文 |
 | 数字 | 右对齐；金额用 `fmtMoney`（千分位、2 位小数） |
@@ -65,9 +65,26 @@
 | 金额 | `ErpTable.fmtMoney` | 右对齐、千分位 |
 | 状态 Tag | `ErpTable.statusTag` | 绿/橙/灰/蓝语义与 tokens 一致 |
 | 样式壳 | `zezong/static/erp_table.css` | 列表页用 `#panelDocs.docs-type-*` 密度壳 |
-| 按钮 / 输入 | 高度 **32px**，圆角 **≤ 4px**（默认 2px） | 禁止大圆角胶囊钮 |
+| 按钮 / 输入 | 工具栏控件高度 **32px**，圆角 **≤ 4px**（默认 2px）；侧栏/表格行触控热区走 `--zz-tap-min` | 禁止大圆角胶囊钮 |
 
 已接密度表：`docsType === 'so'`（销售订单）、`docsType === 'po'`（进货订单）。其它单据列表逐页迁入，一次只改一页。
+
+## 触感 / HIG（只补可点性与反馈，不抄营销风）
+
+来源：数字大脑 `zzjt168/zreodanao` 的苹果设计归档 + 郑总定案。**只取触感/可点性硬条款**；ERP 视觉仍以管家婆密度 + 本文其余章节 + `tokens.css` 为准。禁止把壳改成苹果营销页（大圆角、大阴影、渐变 hero、`max-width` 卡片回潮）。
+
+| 硬条款 | Token / 落地 |
+|---|---|
+| 可点热区 | ≥ `--zz-tap-min`（**48×48**；苹果 HIG 44 再抬一档） |
+| 侧栏菜单项 | 高度 ≥ `--zz-nav-item-h`（48～60，默认 56） |
+| 无廉价灰闪 | 全局 `-webkit-tap-highlight-color: transparent` |
+| 按下反馈 | 可点控件 `:active` 在 `--zz-tap-feedback-ms`（100ms）内变底色；操作钮可 `scale(0.97)` |
+| 连点不缩放 | `html { touch-action: manipulation }` |
+| 惯性滚动 | 列表横滑容器原生 `overflow` + `-webkit-overflow-scrolling: touch`；**禁止**引入 Hammer.js / touch-scroll / tappable / ag-grid / Bootstrap |
+| 冻结列 | 左最多 2（复选+单号）+ 右操作列 sticky；高频操作钉右列 |
+| 整行进详情 | 单据列表行整行可点开详情；操作钮 / 复选 / 链接 `stopPropagation` |
+| 滚动防误点 | 表格宿主滚动后 `--zz-scroll-guard-ms` 内忽略行点击 |
+| 键盘适配 | 搜索框 `type="search"`；数量/金额等用 `inputmode`（`numeric` / `decimal`） |
 
 ## 禁止
 
@@ -76,15 +93,17 @@
 - 大圆角（>4px）、多层阴影、渐变背景当主视觉
 - 斑马纹默认开启（仅 hover 行底）
 - 为「好看」加宽行高、砍列、把操作列滚出视口
+- 为触感引入第三方手势/表格组件库（原生 sticky + overflow 已是路线）
 - 明文密钥 / Token / 密码进本文件或静态资源
 
 ## 改 UI 检查清单
 
 1. 已读本文件 + 对照 `tokens.css` 变量名  
 2. 列表：全宽、48/44、sticky 表头+左（复选/单号）+右操作列、横滑惯性、ellipsis+title  
-3. 复用 `renderTable` / `fmtMoney` / `statusTag`  
-4. 静态改完 bump `gjp_web.html` 里 `?v=`  
-5. 双端上映（本机 :8765 + 线上），勿把密码写进 git  
+3. 触感：热区 ≥48、`:active` 反馈、无灰闪、`touch-action`、滚动防误点、整行可进详情  
+4. 复用 `renderTable` / `fmtMoney` / `statusTag`  
+5. 静态改完 bump `gjp_web.html` 里 `?v=`  
+6. 双端上映（本机 :8765 + 线上），勿把密码写进 git  
 
 ## 参考（仅密度 / 表格条款）
 
