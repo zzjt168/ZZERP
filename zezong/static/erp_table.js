@@ -77,11 +77,93 @@
    * @param {Array<object>} data
    * @param {object} [opts]
    */
+  function colWidthPx(col) {
+    if (col == null || col.width == null || col.width === '') return 0;
+    if (typeof col.width === 'number') return col.width;
+    var n = parseInt(String(col.width), 10);
+    return isFinite(n) ? n : 0;
+  }
+
+  /**
+   * 左冻结最多 2 列：累计 left 偏移；最右一列打 edge 阴影类。
+   * 右冻结列打 col-fixed-right（单列 right:0）。
+   */
+  function annotateFixedOffsets(columns) {
+    var leftAcc = 0;
+    var leftCount = 0;
+    var lastLeftIdx = -1;
+    var cols = (columns || []).map(function (col, idx) {
+      var next = Object.assign({}, col);
+      next._fixedSide = null;
+      next._stickyLeft = null;
+      next._stickyEdge = false;
+      if (col.fixed === 'left' && leftCount < 2) {
+        next._fixedSide = 'left';
+        next._stickyLeft = leftAcc;
+        leftAcc += colWidthPx(col);
+        leftCount += 1;
+        lastLeftIdx = idx;
+      } else if (col.fixed === 'right') {
+        next._fixedSide = 'right';
+      }
+      return next;
+    });
+    if (lastLeftIdx >= 0) cols[lastLeftIdx]._stickyEdge = true;
+    return cols;
+  }
+
+  function fixedCellStyle(col) {
+    var parts = [];
+    if (col.width != null && col.width !== '') {
+      var w = typeof col.width === 'number' ? (col.width + 'px') : String(col.width);
+      parts.push('width:' + w, 'min-width:' + w, 'max-width:' + w);
+    }
+    if (col._fixedSide === 'left' && col._stickyLeft != null) {
+      parts.push('left:' + col._stickyLeft + 'px');
+    }
+    return parts.length ? parts.join(';') : '';
+  }
+
+  function fixedCellClass(col, isHead) {
+    var cls = isHead ? ['erp-th'] : [];
+    if (col._fixedSide === 'left') {
+      cls.push('col-fixed-left');
+      if (col._stickyEdge) cls.push('col-fixed-left-edge');
+    }
+    if (col._fixedSide === 'right') cls.push('col-fixed-right');
+    return cls;
+  }
+
+  function bindScrollHost(table) {
+    var host = table.closest('.table-wrap, .ms-docs-table-wrap, .erp-table-scroll');
+    if (!host) return;
+    host.classList.add('erp-table-scroll');
+    if (host.dataset.erpStickyBound === '1') return;
+    host.dataset.erpStickyBound = '1';
+    var sync = function () {
+      var max = Math.max(0, host.scrollWidth - host.clientWidth);
+      var sl = host.scrollLeft || 0;
+      var canScroll = max > 2;
+      var atEnd = !canScroll || sl >= max - 2;
+      host.classList.toggle('is-scrollable-x', canScroll);
+      host.classList.toggle('is-at-scroll-end', atEnd);
+    };
+    host.addEventListener('scroll', sync, { passive: true });
+    if (typeof ResizeObserver !== 'undefined') {
+      try {
+        var ro = new ResizeObserver(sync);
+        ro.observe(host);
+        if (table) ro.observe(table);
+      } catch (_e) { /* ignore */ }
+    }
+    setTimeout(sync, 0);
+  }
+
   function renderTable(containerId, columns, data, opts) {
     opts = opts || {};
     var el = typeof containerId === 'string' ? document.getElementById(containerId) : containerId;
     if (!el) return null;
-    var cols = Array.isArray(columns) ? columns : [];
+    var cols = annotateFixedOffsets(Array.isArray(columns) ? columns : []);
     var rows = Array.isArray(data) ? data : [];
 
     var table = el;
@@ -109,16 +191,10 @@
 
     var headId = opts.headRowId || '';
     var headHtml = cols.map(function (col) {
-      var cls = ['erp-th'];
-      if (col.fixed === 'right') cls.push('col-fixed-right');
-      if (col.fixed === 'left') cls.push('col-fixed-left');
+      var cls = fixedCellClass(col, true);
       var ac = alignClass(col.align);
       if (ac) cls.push(ac);
-      var style = '';
-      if (col.width != null && col.width !== '') {
-        var w = typeof col.width === 'number' ? (col.width + 'px') : String(col.width);
-        style = 'width:' + w + ';min-width:' + w + ';max-width:' + w;
-      }
+      var style = fixedCellStyle(col);
       var title = col.title == null ? '' : String(col.title);
       var sortAttr = col.sortKey ? (' data-sort="' + escapeHtml(col.sortKey) + '"') : '';
       return '<th class="' + cls.join(' ') + '"' + (style ? ' style="' + style + '"' : '') + sortAttr + '>' +
@@ -130,6 +206,7 @@
     if (!rows.length) {
       var empty = opts.emptyHtml || ('<div class="empty">' + escapeHtml(opts.emptyText || '暂无数据') + '</div>');
       tbody.innerHTML = '<tr><td colspan="' + cols.length + '">' + empty + '</td></tr>';
+      bindScrollHost(table);
       return table;
     }
 
@@ -142,18 +219,12 @@
         });
       }
       var tds = cols.map(function (col) {
-        var cls = [];
-        if (col.fixed === 'right') cls.push('col-fixed-right');
-        if (col.fixed === 'left') cls.push('col-fixed-left');
+        var cls = fixedCellClass(col, false);
         var ac = alignClass(col.align);
         if (ac) cls.push(ac);
         if (col.ellipsis) cls.push('cell-ellipsis');
         if (col.tdClass) cls.push(String(col.tdClass));
-        var style = '';
-        if (col.width != null && col.width !== '') {
-          var w2 = typeof col.width === 'number' ? (col.width + 'px') : String(col.width);
-          style = 'width:' + w2 + ';min-width:' + w2 + ';max-width:' + w2;
-        }
+        var style = fixedCellStyle(col);
         var titleAttr = '';
         if (col.ellipsis) {
           var tip = typeof col.titleValue === 'function' ? col.titleValue(row) : (row[col.key] != null ? row[col.key] : '');
@@ -166,6 +237,7 @@
       return '<tr' + rowAttrs + '>' + tds + '</tr>';
     }).join('');
     tbody.innerHTML = body;
+    bindScrollHost(table);
     return table;
   }
 

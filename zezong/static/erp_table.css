@@ -1,5 +1,9 @@
 /* 泽众智管 · 通用密度表（配合 tokens.css + erp_table.js） */
 
+html {
+  touch-action: manipulation;
+}
+
 .erp-table {
   width: max(100%, 1100px);
   border-collapse: separate;
@@ -29,6 +33,7 @@
 
 .erp-table tbody td {
   height: var(--row-h);
+  min-height: var(--row-h);
   padding: var(--cell-pad);
   border-bottom: 1px solid var(--zz-border);
   white-space: nowrap;
@@ -56,16 +61,22 @@
   white-space: nowrap;
 }
 
+/* 右冻结：操作列；可横滑时保留左侧渐隐阴影 */
 .erp-table .col-fixed-right {
   position: sticky;
   right: 0;
   z-index: 6;
   background: #fff;
+  box-shadow: none;
+}
+
+.erp-table-scroll.is-scrollable-x:not(.is-at-scroll-end) .erp-table .col-fixed-right,
+.erp-table-scroll.is-scrollable-x:not(.is-at-scroll-end) .erp-table thead th.col-fixed-right {
   box-shadow: var(--zz-ops-shadow);
 }
 
 .erp-table thead th.col-fixed-right {
-  z-index: 8;
+  z-index: 9;
   background: var(--zz-head-bg);
 }
 
@@ -73,6 +84,7 @@
   background: var(--zz-row-hover);
 }
 
+/* 左冻结：复选 + 单据号（left 由 JS 写入）；最右左冻列带右侧阴影 */
 .erp-table .col-fixed-left {
   position: sticky;
   left: 0;
@@ -80,9 +92,17 @@
   background: #fff;
 }
 
+.erp-table .col-fixed-left-edge {
+  box-shadow: var(--zz-left-sticky-shadow);
+}
+
 .erp-table thead th.col-fixed-left {
-  z-index: 8;
+  z-index: 9;
   background: var(--zz-head-bg);
+}
+
+.erp-table tbody tr:hover td.col-fixed-left {
+  background: var(--zz-row-hover);
 }
 
 .erp-status-tag {
@@ -122,6 +142,8 @@
 #panelDocs.docs-type-po.panel-fill-list {
   padding-left: var(--zz-page-pad-x);
   padding-right: var(--zz-page-pad-x);
+  /* 与 ErpTable 左冻复选宽对齐，避免旧 #docsTable nth-child sticky 偏移漂移 */
+  --docs-left-select-width: 40px;
 }
 
 #panelDocs.docs-type-so > .card,
@@ -147,8 +169,68 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
   background: #fff;
   border: 1px solid var(--zz-border);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+#panelDocs.docs-type-so .ms-docs-table-wrap::-webkit-scrollbar,
+#panelDocs.docs-type-so .table-wrap::-webkit-scrollbar,
+#panelDocs.docs-type-po .ms-docs-table-wrap::-webkit-scrollbar,
+#panelDocs.docs-type-po .table-wrap::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* 操作列触感：≥44×44、按下反馈；连点不缩放靠 html touch-action */
+#panelDocs.docs-type-so table.erp-table td.col-fixed-right .doc-ops .link,
+#panelDocs.docs-type-so table.erp-table td.col-fixed-right .doc-ops .doc-more-btn,
+#panelDocs.docs-type-so table.erp-table td.col-fixed-right .gjp-row-acts .link,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-right .doc-ops .link,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-right .doc-ops .doc-more-btn,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-right .gjp-row-acts .link {
+  min-width: var(--zz-tap-min);
+  min-height: var(--zz-tap-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--zz-space-8);
+  box-sizing: border-box;
+  border-radius: 2px;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.12s ease, transform 0.12s ease;
+}
+
+#panelDocs.docs-type-so table.erp-table td.col-fixed-right .doc-ops .link:active,
+#panelDocs.docs-type-so table.erp-table td.col-fixed-right .doc-ops .doc-more-btn:active,
+#panelDocs.docs-type-so table.erp-table td.col-fixed-right .gjp-row-acts .link:active,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-right .doc-ops .link:active,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-right .doc-ops .doc-more-btn:active,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-right .gjp-row-acts .link:active {
+  background: var(--zz-muted-bg);
+  transform: scale(0.97);
+}
+
+#panelDocs.docs-type-so table.erp-table td.col-fixed-left .doc-check,
+#panelDocs.docs-type-so table.erp-table th.col-fixed-left #docsCheckAll,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-left .doc-check,
+#panelDocs.docs-type-po table.erp-table th.col-fixed-left #docsCheckAll {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+}
+
+#panelDocs.docs-type-so table.erp-table td.col-fixed-left,
+#panelDocs.docs-type-po table.erp-table td.col-fixed-left {
+  /* 扩大复选命中区：整格可点感 */
+  touch-action: manipulation;
 }
 
 #panelDocs.docs-type-so .docs-toolbar-main,
