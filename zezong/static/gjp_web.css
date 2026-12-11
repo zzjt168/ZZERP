@@ -1734,9 +1734,15 @@ table.gjp .gjp-row-acts .link-red:last-child { margin-right: 0; }
   padding: 5px 10px;
 }
 /* 销售单列表：操作列保持横排，贴近管家婆行高密度 */
-#panelDocs table.gjp td.docs-ops-cell {
+#panelDocs table.gjp th.docs-ops-cell,
+#panelDocs table.gjp td.docs-ops-cell,
+#panelDocs.docs-type-so table.erp-table thead th:last-child,
+#panelDocs.docs-type-so table.erp-table tbody td.docs-ops-cell,
+#panelDocs.docs-type-po table.erp-table thead th:last-child,
+#panelDocs.docs-type-po table.erp-table tbody td.docs-ops-cell {
   white-space: nowrap;
-  padding: 6px 10px;
+  padding: var(--cell-pad, 0 12px);
+  box-sizing: border-box;
 }
 #panelDocs table.gjp td.docs-ops-cell .gjp-row-acts {
   display: inline-flex;
