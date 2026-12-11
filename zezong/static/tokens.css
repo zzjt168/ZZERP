@@ -1,8 +1,12 @@
 /* 泽众智管 · 密度设计 token（销售订单列表/开单等复用） */
+/* 亮色默认；暗色见 prefers-color-scheme / [data-theme="dark"] */
 :root {
-  /* 色 */
+  color-scheme: light dark;
+
+  /* 色 · 亮色 */
   --zz-primary: #1890ff;
   --zz-danger: #ff4d4f;
+  --zz-danger-bg: #fff1f0;
   --zz-success-bg: #e8f8ee;
   --zz-success-text: #00b578;
   --zz-warn-bg: #fff7e6;
@@ -12,16 +16,18 @@
   --zz-muted-bg: #f5f5f5;
   --zz-muted-text: #8c8c8c;
   --zz-page-bg: #f0f2f5;
+  --zz-surface: #ffffff;
   --zz-head-bg: #fafafa;
   --zz-border: #e8e8e8;
   --zz-text: #333333;
-  --zz-text-secondary: #999999;
+  /* WCAG AA ≥4.5:1 on #fff / #fafafa（#999 仅约 2.85:1） */
+  --zz-text-secondary: #6b6b6b;
   --zz-row-hover: #f5f5f5;
   --zz-ops-shadow: -6px 0 8px -6px rgba(0, 0, 0, 0.12);
   --zz-left-sticky-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.12);
   --zz-tap-min: 44px;
 
-  /* 字号 */
+  /* 字号 · 正文默认走 --zz-fs-14（HIG ≥14px）；--zz-fs-13 保留兼容 */
   --zz-fs-12: 12px;
   --zz-fs-13: 13px;
   --zz-fs-14: 14px;
@@ -39,4 +45,54 @@
   --head-h: 44px;
   --cell-pad: 0 12px;
   --zz-page-pad-x: 16px;
+}
+
+/* 暗色：系统偏好 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --zz-primary: #0a84ff;
+    --zz-danger: #ff453a;
+    --zz-danger-bg: #3a1a1a;
+    --zz-success-bg: #123528;
+    --zz-success-text: #30d158;
+    --zz-warn-bg: #3a2a12;
+    --zz-warn-text: #ff9f0a;
+    --zz-info-bg: #0f2a4a;
+    --zz-info-text: #64d2ff;
+    --zz-muted-bg: #2c2c2e;
+    --zz-muted-text: #98989d;
+    --zz-page-bg: #000000;
+    --zz-surface: #1c1c1e;
+    --zz-head-bg: #2c2c2e;
+    --zz-border: #38383a;
+    --zz-text: #f5f5f7;
+    --zz-text-secondary: #98989d;
+    --zz-row-hover: #2c2c2e;
+    --zz-ops-shadow: -6px 0 8px -6px rgba(0, 0, 0, 0.45);
+    --zz-left-sticky-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* 暗色：显式 data-theme（覆盖系统浅色偏好） */
+:root[data-theme="dark"] {
+  --zz-primary: #0a84ff;
+  --zz-danger: #ff453a;
+  --zz-danger-bg: #3a1a1a;
+  --zz-success-bg: #123528;
+  --zz-success-text: #30d158;
+  --zz-warn-bg: #3a2a12;
+  --zz-warn-text: #ff9f0a;
+  --zz-info-bg: #0f2a4a;
+  --zz-info-text: #64d2ff;
+  --zz-muted-bg: #2c2c2e;
+  --zz-muted-text: #98989d;
+  --zz-page-bg: #000000;
+  --zz-surface: #1c1c1e;
+  --zz-head-bg: #2c2c2e;
+  --zz-border: #38383a;
+  --zz-text: #f5f5f7;
+  --zz-text-secondary: #98989d;
+  --zz-row-hover: #2c2c2e;
+  --zz-ops-shadow: -6px 0 8px -6px rgba(0, 0, 0, 0.45);
+  --zz-left-sticky-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.45);
 }

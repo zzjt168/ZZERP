@@ -9,9 +9,9 @@ html {
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
-  font-size: var(--zz-fs-13);
+  font-size: var(--zz-fs-14);
   color: var(--zz-text);
-  background: #fff;
+  background: var(--zz-surface);
 }
 
 .erp-table thead th,
@@ -40,7 +40,7 @@ html {
   overflow: hidden;
   text-overflow: ellipsis;
   vertical-align: middle;
-  background: #fff;
+  background: var(--zz-surface);
   box-sizing: border-box;
 }
 
@@ -66,7 +66,7 @@ html {
   position: sticky;
   right: 0;
   z-index: 6;
-  background: #fff;
+  background: var(--zz-surface);
   box-shadow: none;
 }
 
@@ -89,7 +89,7 @@ html {
   position: sticky;
   left: 0;
   z-index: 6;
-  background: #fff;
+  background: var(--zz-surface);
 }
 
 .erp-table .col-fixed-left-edge {
@@ -133,7 +133,7 @@ html {
   color: var(--zz-muted-text);
 }
 .erp-status-danger {
-  background: #fff1f0;
+  background: var(--zz-danger-bg);
   color: var(--zz-danger);
 }
 
@@ -173,7 +173,7 @@ html {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
   touch-action: pan-x pan-y;
-  background: #fff;
+  background: var(--zz-surface);
   border: 1px solid var(--zz-border);
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -260,7 +260,7 @@ html {
   position: sticky;
   bottom: 0;
   z-index: 4;
-  background: #fff;
+  background: var(--zz-surface);
   border-top: 1px solid var(--zz-border);
 }
 
@@ -332,7 +332,7 @@ html {
   flex: 0 0 auto;
   max-height: 200px;
   overflow: auto;
-  background: #fff;
+  background: var(--zz-surface);
   border: 1px solid var(--zz-border);
   padding: var(--zz-space-8) var(--zz-space-12);
 }
@@ -357,8 +357,8 @@ html {
   border: 1px solid var(--zz-border);
   border-radius: 2px;
   padding: 0 8px;
-  font-size: var(--zz-fs-13);
-  background: #fff;
+  font-size: var(--zz-fs-14);
+  background: var(--zz-surface);
   color: var(--zz-text);
 }
 #panelDocNew .dn-inline-hint {
@@ -398,7 +398,7 @@ html {
   display: flex;
   flex-direction: column;
   margin-top: var(--zz-space-8);
-  background: #fff;
+  background: var(--zz-surface);
   border: 1px solid var(--zz-border);
 }
 #panelDocNew .dn-lines-tools {
@@ -415,7 +415,7 @@ html {
   border: 1px solid var(--zz-border);
   border-radius: 2px;
   padding: 0 10px;
-  font-size: var(--zz-fs-13);
+  font-size: var(--zz-fs-14);
 }
 #panelDocNew .dn-lines-wrap {
   flex: 1;
@@ -440,11 +440,11 @@ html {
   align-items: center;
   padding: var(--zz-space-8) var(--zz-space-12);
   border-top: 1px solid var(--zz-border);
-  background: #fff;
-  font-size: var(--zz-fs-13);
+  background: var(--zz-surface);
+  font-size: var(--zz-fs-14);
   color: var(--zz-text);
 }
-#panelDocNew .dn-lines-total .dn-due { color: #b91c1c; }
+#panelDocNew .dn-lines-total .dn-due { color: var(--zz-danger); }
 
 #panelDocNew .dn-footer-bar {
   flex: 0 0 auto;

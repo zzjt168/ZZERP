@@ -21,8 +21,8 @@
 | 表头高 | `--head-h: 44px` |
 | 单元格 padding | `--cell-pad: 0 12px` |
 | 表头 | sticky `top: 0`，底色 `--zz-head-bg` |
-| 左侧冻结 | 最多 **2** 列：复选框 + 单据编号；`position: sticky` + 白底；最右左冻列 `--zz-left-sticky-shadow` |
-| 右侧操作列 | sticky `right: 0` + 白底；中间仍可横滑时用 `--zz-ops-shadow` 渐隐提示 |
+| 左侧冻结 | 最多 **2** 列：复选框 + 单据编号；`position: sticky` + `var(--zz-surface)`；最右左冻列 `--zz-left-sticky-shadow` |
+| 右侧操作列 | sticky `right: 0` + `var(--zz-surface)`；中间仍可横滑时用 `--zz-ops-shadow` 渐隐提示 |
 | 横滑容器 | `.table-wrap` / `.ms-docs-table-wrap`：`overflow-x: auto`、`-webkit-overflow-scrolling: touch`、隐藏滚动条；**禁止**整表把冻结列一起滚走 |
 | 触感 | 可点 ≥ `--zz-tap-min`（44px）；`html { touch-action: manipulation }`；按钮 `:active` 背景 + `scale(0.97)`；行高 ≥ `--row-h` |
 | 首屏 | 桌面可视区 **≥ 8 行** 数据行 |
@@ -43,15 +43,18 @@
 | `--zz-info-bg` / `--zz-info-text` | `#e6f4ff` / `#1677ff` | 待审核等 |
 | `--zz-muted-bg` / `--zz-muted-text` | `#f5f5f5` / `#8c8c8c` | 草稿等 |
 | `--zz-page-bg` | `#f0f2f5` | 页面底 |
+| `--zz-surface` | `#ffffff` | 表体 / 冻结列底（禁硬编码 `#fff`） |
 | `--zz-head-bg` | `#fafafa` | 表头底 |
 | `--zz-border` | `#e8e8e8` | 边框 |
 | `--zz-text` | `#333333` | 正文 |
-| `--zz-text-secondary` | `#999999` | 次文 / 表头字 |
+| `--zz-text-secondary` | `#6b6b6b` | 次文 / 表头字（WCAG AA；勿回退 `#999`） |
 | `--zz-row-hover` | `#f5f5f5` | 行悬停 |
+
+暗色：`tokens.css` 经 `prefers-color-scheme: dark` 与 `:root[data-theme="dark"]` 覆写上述表面/文字 token；亮色强制可用 `data-theme="light"`。
 
 ### 字号
 
-`--zz-fs-12` / `--zz-fs-13` / `--zz-fs-14` / `--zz-fs-16` → 12 / 13 / 14 / 16px。表体默认 13；表头 / Tag 12。
+`--zz-fs-12` / `--zz-fs-13` / `--zz-fs-14` / `--zz-fs-16` → 12 / 13 / 14 / 16px。表体默认 **14**（HIG 正文下限）；表头 / Tag 12；`--zz-fs-13` 仅兼容旧引用。
 
 ### 间距
 
@@ -100,5 +103,5 @@
 全局规则见根目录 [`DIGITAL_BRAIN_RULES.md`](DIGITAL_BRAIN_RULES.md)（人格镜像 + apple-design-skill）。
 
 - **不推翻本文已定决策**：全宽列表、48/44 密度、左冻最多 2 列、右操作列 sticky、`ErpTable.renderTable` / `fmtMoney` / `statusTag`、圆角 ≤4px、无默认斑马纹。
-- **HIG 叠加校验**（新 UI / 后续专门 PR）：正文 ≥14px、辅助 ≥12px、WCAG AA、8px 间距网格、亮/暗变量、软阴影。
-- 与现有 token（如表体 13px、仅亮色）有差距时，单开对齐 PR，勿在业务改动里顺手改表样式。
+- **HIG 叠加校验**：正文 ≥14px、辅助 ≥12px、WCAG AA、8px 间距网格、亮/暗变量、软阴影。
+- ErpTable 已对齐项：表体 `--zz-fs-14`、次文 `#6b6b6b`、亮/暗 token、冻结列 `--zz-surface`（勿再硬编码 `#fff`）。未改：`ErpTable` JS API、48/44 密度、冻结列行为。
