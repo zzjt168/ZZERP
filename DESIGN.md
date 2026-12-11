@@ -94,3 +94,11 @@
 - **Stripe Dashboard 数据面**：金额/数字用 **tabular figures**（`font-variant-numeric: tabular-nums` / `tnum`）；仪表盘区比营销页更紧（控件与行距收束）；分隔用细线而非厚卡片。  
 
 本仓库落地时以本文表格密度表与 `tokens.css` 为准；参考仅解释「为何 48px / sticky / 无卡片」。
+
+## 数字大脑 / Apple HIG 对齐
+
+全局规则见根目录 [`DIGITAL_BRAIN_RULES.md`](DIGITAL_BRAIN_RULES.md)（人格镜像 + apple-design-skill）。
+
+- **不推翻本文已定决策**：全宽列表、48/44 密度、左冻最多 2 列、右操作列 sticky、`ErpTable.renderTable` / `fmtMoney` / `statusTag`、圆角 ≤4px、无默认斑马纹。
+- **HIG 叠加校验**（新 UI / 后续专门 PR）：正文 ≥14px、辅助 ≥12px、WCAG AA、8px 间距网格、亮/暗变量、软阴影。
+- 与现有 token（如表体 13px、仅亮色）有差距时，单开对齐 PR，勿在业务改动里顺手改表样式。
