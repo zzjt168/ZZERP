@@ -1,5 +1,7 @@
 # 泽众智管 · ZZERP
 
+本项目所有产出严格遵循个人数字大脑全局规则（见 DIGITAL_BRAIN_RULES.md）。
+
 **GitHub SSOT：** [zzjt168/ZZERP](https://github.com/zzjt168/ZZERP)
 
 > **愿景**：Measurable AI Native ERP / AI Native Business OS。  
