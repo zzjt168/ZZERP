@@ -16,6 +16,12 @@ const DIRECTION = [
 const f = (prop, label, o = {}) => ({ prop, label, type: 'text', list: true, form: true, ...o });
 
 const base = (o) => ({
+  readonly: false,
+  hint: '',
+  listParams: undefined,
+  saveExtra: {},
+  deleteExtra: {},
+  idFrom: 'id',
   writePerm: 'erp.archives.write',
   listApi: `/api/erp/archives/${o.key}`,
   saveApi: `/api/erp/archives/${o.key}`,
@@ -138,21 +144,149 @@ export const ARCHIVE_KINDS = {
   }),
 };
 
+// 商品侧档案：商品单位 / 价格类型走通用扩展接口 /api/erp/addon（可增删改）；
+// 商品规格 / 商品性质档案是后端从商品档案汇总出来的（只读）；品牌管理 / 价格等级是商品档案的汇总报表（只读，/api/erp/biz-report）。
+const addon = (o) =>
+  base({
+    group: '商品',
+    listApi: '/api/erp/addon',
+    listParams: { kind: o.key },
+    saveApi: '/api/erp/addon',
+    saveExtra: { kind: o.key },
+    deleteApi: '/api/erp/addon',
+    deleteExtra: { kind: o.key, action: 'delete' },
+    ...o,
+  });
+const report = (o) =>
+  base({
+    group: '商品',
+    readonly: true,
+    listApi: '/api/erp/biz-report',
+    listParams: { kind: o.key, limit: 500 },
+    ...o,
+  });
+
+Object.assign(ARCHIVE_KINDS, {
+  goods_unit: addon({
+    key: 'goods_unit',
+    menuId: 'goods_unit',
+    title: '商品单位',
+    listPath: '/goods/unit',
+    routeName: 'GoodsUnit',
+    addText: '新增单位',
+    nameLabel: '单位',
+    hint: '还没维护过时，这里先列出商品档案里用到的单位；新增 / 修改保存后以这里的记录为准。',
+    fields: [
+      f('name', '单位', { required: true, width: 160, card: 'title' }),
+      f('rate', '换算率', { width: 120, card: 'sub' }),
+      f('note', '备注', { type: 'textarea', width: 240, span: 2 }),
+    ],
+  }),
+  price_type: addon({
+    key: 'price_type',
+    menuId: 'price_type',
+    title: '价格类型',
+    listPath: '/goods/price-type',
+    routeName: 'PriceType',
+    addText: '新增价格类型',
+    nameLabel: '类型名',
+    fields: [
+      f('name', '类型名', { required: true, width: 180, card: 'title' }),
+      f('code', '编码', { width: 140, card: 'sub' }),
+      f('note', '备注', { type: 'textarea', width: 240, span: 2 }),
+    ],
+  }),
+  goods_spec: addon({
+    key: 'goods_spec',
+    menuId: 'goods_spec',
+    title: '商品规格',
+    listPath: '/goods/spec',
+    routeName: 'GoodsSpec',
+    readonly: true,
+    hint: '汇总自商品档案里填过的规格 / 型号 / 品牌，只读；要改请到「商品信息」里改商品。',
+    fields: [
+      f('name', '规格名', { width: 140, card: 'title' }),
+      f('values', '可选值', { type: 'textarea', width: 420, span: 2, card: 'sub' }),
+      f('note', '备注', { width: 200 }),
+    ],
+  }),
+  goods_nature: addon({
+    key: 'goods_nature',
+    menuId: 'goods_nature',
+    title: '商品性质档案',
+    listPath: '/goods/nature',
+    routeName: 'GoodsNature',
+    readonly: true,
+    hint: '汇总自商品档案里的商品类型，只读；要改请到「商品信息」里改商品。',
+    fields: [
+      f('name', '性质', { width: 160, card: 'title' }),
+      f('code', '编码', { width: 120 }),
+      f('note', '备注', { width: 260, card: 'sub' }),
+    ],
+  }),
+  brand: report({
+    key: 'brand',
+    menuId: 'brand',
+    title: '品牌管理',
+    listPath: '/goods/brand',
+    routeName: 'GoodsBrand',
+    // 后端 /api/erp/biz-report?kind=brand 的分支是死代码（返回「未知报表」），所以由前端按商品列表汇总
+    source: 'products-brand',
+    hint: '按商品档案里的「品牌」统计商品数（没填品牌的按供应商归并，都没有的算「未填品牌」），只读；改品牌请到「商品信息」。',
+    fields: [
+      f('name', '品牌 / 供应商', { from: 'brand', width: 260, card: 'title' }),
+      f('cnt', '商品数', { type: 'int', width: 120, align: 'right', card: 'sub' }),
+    ],
+  }),
+  price_level: report({
+    key: 'price_level',
+    menuId: 'price_level',
+    title: '价格等级',
+    listPath: '/goods/price-level',
+    routeName: 'PriceLevel',
+    idFrom: 'sku',
+    hint: '在售商品的 成本 / 售价 / 批发价 对照，最多显示 500 个，只读；改价请到「商品信息」。成本列受「成本查看」权限控制。',
+    fields: [
+      f('sku', '货号', { width: 160, card: 'sub' }),
+      f('name', '品名', { required: true, width: 260, card: 'title' }),
+      f('cost', '成本', { type: 'money', width: 120, align: 'right', cost: true }),
+      f('price', '售价', { type: 'money', width: 120, align: 'right', card: 'sub' }),
+      f('trade_price', '批发价', { type: 'money', width: 120, align: 'right' }),
+    ],
+  }),
+});
+
 export const archiveKind = (k) => ARCHIVE_KINDS[k] || ARCHIVE_KINDS.warehouse;
 
+/** 商品列表（normalizeProduct 后）→ 品牌汇总行 { brand, cnt }：品牌空时用供应商，都空算「未填品牌」；按商品数降序、同数按名称 */
+export function groupBrands(products) {
+  const map = new Map();
+  for (const p of products || []) {
+    const name = str(p && p.brand).trim() || str(p && p.supplier).trim() || '未填品牌';
+    map.set(name, (map.get(name) || 0) + 1);
+  }
+  return [...map.entries()].map(([brand, cnt]) => ({ brand, cnt })).sort((a, b) => b.cnt - a.cnt || a.brand.localeCompare(b.brand, 'zh-CN'));
+}
+
+/** 没有「成本查看」权限时去掉成本类字段（列、表单、导出都用它） */
+export const visibleFields = (kind, canViewCost = true) => archiveKind(kind).fields.filter((x) => canViewCost || !x.cost);
+
 /** 后端行 → 前端行：每个 field 取同名字段（money 转数字，其余转字符串），带上 id / depth / 是否停用 */
-export function normalizeArchiveRow(raw, kind) {
+export function normalizeArchiveRow(raw, kind, index) {
   const K = archiveKind(kind);
   const r = asObj(raw);
-  const out = { id: r.id == null ? '' : str(r.id), depth: Math.max(0, Math.floor(num(r.depth))), disabled: str(r.status) === '停用' };
+  // 汇总报表的行没有 id（品牌按名称、价格等级按货号），用 idFrom / 序号兜底做行键
+  const rid = str(r[K.idFrom || 'id']);
+  const out = { id: rid || (index == null ? '' : `row${index}`), depth: Math.max(0, Math.floor(num(r.depth))), disabled: str(r.status) === '停用' };
   for (const fld of K.fields) {
-    out[fld.prop] = fld.type === 'money' ? num(r[fld.prop]) : str(r[fld.prop]);
+    const v = r[fld.from || fld.prop];
+    out[fld.prop] = fld.type === 'money' || fld.type === 'int' ? num(v) : str(v);
   }
   if (!out.status && K.fields.some((x) => x.prop === 'status')) out.status = '启用';
   return out;
 }
 
-export const normalizeArchiveRows = (rows, kind) => objList(rows).map((r) => normalizeArchiveRow(r, kind));
+export const normalizeArchiveRows = (rows, kind) => objList(rows).map((r, i) => normalizeArchiveRow(r, kind, i));
 
 export const STATUS_FILTER_OPTIONS = [
   { value: '启用', label: '启用' },
@@ -162,7 +296,7 @@ export const STATUS_FILTER_OPTIONS = [
 /** 关键字（编号 / 名称 / 助记码 / 联系人 / 电话 / 地址…全部文本列）+ 状态 */
 export function filterArchives(rows, kind, { q = '', status = '' } = {}) {
   const K = archiveKind(kind);
-  const textProps = K.fields.filter((x) => x.type !== 'money').map((x) => x.prop);
+  const textProps = K.fields.filter((x) => x.type !== 'money' && x.type !== 'int').map((x) => x.prop);
   return (rows || []).filter((r) => matchKeyword(r, q, textProps) && (!status || r.status === status));
 }
 
@@ -176,7 +310,7 @@ export function summarizeArchives(rows, kind) {
 export function blankArchive(kind) {
   const K = archiveKind(kind);
   const out = { id: '' };
-  for (const fld of K.fields) out[fld.prop] = fld.type === 'money' ? 0 : fld.prop === 'status' ? '启用' : fld.prop === 'direction' ? (kind === 'expense' ? '借方' : '贷方') : '';
+  for (const fld of K.fields) out[fld.prop] = fld.type === 'money' || fld.type === 'int' ? 0 : fld.prop === 'status' ? '启用' : fld.prop === 'direction' ? (kind === 'expense' ? '借方' : '贷方') : '';
   return out;
 }
 

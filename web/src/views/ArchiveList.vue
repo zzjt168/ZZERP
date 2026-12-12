@@ -7,7 +7,7 @@ import LoadMore from '@/components/list/LoadMore.vue';
 import { buildGroupTags } from '@/components/list/filterBar';
 import StatusTag from '@/components/StatusTag.vue';
 import { deleteArchive, fetchArchives } from '@/api/archives';
-import { STATUS_FILTER_OPTIONS, archiveKind, filterArchives, summarizeArchives } from '@/api/adapters/archive';
+import { STATUS_FILTER_OPTIONS, archiveKind, filterArchives, summarizeArchives, visibleFields } from '@/api/adapters/archive';
 import { useClientPage } from '@/composables/useClientPage';
 import { useIsWide } from '@/composables/useIsWide';
 import { useHotkeys } from '@/composables/useHotkeys';
@@ -30,6 +30,8 @@ const wide = useIsWide();
 const canManage = ref(true);
 const canWrite = computed(() => auth.can(K.writePerm) && canManage.value);
 const hasStatus = K.fields.some((f) => f.prop === 'status');
+// 成本类字段（价格等级的「成本」）没有「成本查看」权限就不显示、不导出
+const fields = visibleFields(K.key, auth.canViewCost);
 
 const keyword = ref('');
 const all = ref([]);
@@ -60,7 +62,7 @@ const columns = computed(() => {
     { prop: 'seq', label: '序号', width: 70, align: 'center', index: true },
   ];
 
-  K.fields.forEach(field => {
+  fields.forEach((field) => {
     if (field.list === false) return;
     const col = {
       prop: field.prop,
@@ -147,7 +149,7 @@ const onDelete = async (row) => {
   }
 };
 
-const csvFields = K.fields.filter((f) => f.list !== false);
+const csvFields = fields.filter((f) => f.list !== false);
 const CSV_HEAD = csvFields.map((f) => f.label);
 const csvRow = (r) => csvFields.map((f) => r[f.prop] ?? '');
 
@@ -188,6 +190,7 @@ const { rows, page, pageSize } = list;
       v-model:filters="bar"
       :placeholder="`搜索 编号 / 名称 / 助记码 / 联系人 / 电话`"
       :groups="barGroups"
+      :show-add="!K.readonly"
       :add-text="K.addText"
       :add-disabled="!canWrite"
       :add-tip="canWrite ? '' : '无档案维护权限'"
@@ -199,6 +202,8 @@ const { rows, page, pageSize } = list;
       @add="openNew"
       @export="onExport"
     />
+
+    <p v-if="K.hint" class="ar-hint">{{ K.hint }}</p>
 
     <div class="so-table">
       <el-alert v-if="loadError" :title="loadError" type="error" show-icon :closable="false" />
@@ -268,4 +273,8 @@ const { rows, page, pageSize } = list;
 .so-total { font-size: var(--zz-fs-13); color: var(--zz-text-secondary); }
 .so-total .warn { color: var(--zz-warn-text); font-style: normal; }
 .so-table :deep(.el-table__body td.el-table__cell) { font-variant-numeric: tabular-nums; }
+.ar-hint { margin: 0; padding: var(--zz-space-4) var(--zz-page-pad-x); font-size: var(--zz-fs-12); color: var(--zz-text-secondary); background: var(--zz-page-bg); }
+@media (max-width: 1023.98px) {
+  .ar-hint { display: none; }
+}
 </style>

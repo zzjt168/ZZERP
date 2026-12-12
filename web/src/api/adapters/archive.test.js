@@ -7,11 +7,13 @@ import {
   blankArchive,
   filterArchives,
   findSameArchiveName,
+  groupBrands,
   normalizeArchiveRow,
   normalizeArchiveRows,
   summarizeArchives,
   toArchivePayload,
   validateArchive,
+  visibleFields,
 } from './archive.js';
 
 // 夹具字段取自 ArchiveStore / salespeople 的真实输出
@@ -25,11 +27,15 @@ const wh = normalizeArchiveRows(
   'warehouse',
 );
 
-test('ARCHIVE_KINDS：六种档案，路径 / 路由名 / 菜单 id 不重复，每个都有必填的名称字段', () => {
+test('ARCHIVE_KINDS：十二种档案，路径 / 路由名 / 菜单 id 不重复；可编辑的都有必填名称，只读的不能有写入口', () => {
   const kinds = Object.values(ARCHIVE_KINDS);
-  assert.equal(kinds.length, 6);
-  for (const k of ['listPath', 'routeName', 'menuId', 'tableKey']) assert.equal(new Set(kinds.map((x) => x[k])).size, 6, k);
-  for (const K of kinds) assert.ok(K.fields.find((f) => f.prop === 'name' && f.required), `${K.key} 缺必填名称`);
+  assert.equal(kinds.length, 12);
+  for (const k of ['listPath', 'routeName', 'menuId', 'tableKey']) assert.equal(new Set(kinds.map((x) => x[k])).size, 12, k);
+  for (const K of kinds) {
+    assert.ok(K.fields.find((f) => f.prop === 'name'), `${K.key} 缺名称字段`);
+    if (!K.readonly) assert.ok(K.fields.find((f) => f.prop === 'name' && f.required), `${K.key} 缺必填名称`);
+  }
+  assert.deepEqual(kinds.filter((k) => k.readonly).map((k) => k.key).sort(), ['brand', 'goods_nature', 'goods_spec', 'price_level']);
   assert.equal(ARCHIVE_KINDS.salesperson.listApi, '/api/erp/salespeople');
   assert.equal(ARCHIVE_KINDS.salesperson.writePerm, 'erp.operators');
   assert.equal(ARCHIVE_KINDS.warehouse.deleteApi, '/api/erp/archives/warehouse/delete');
@@ -93,4 +99,45 @@ test('toArchivePayload：只发表单项，去首尾空格；只读列（当前�
   assert.equal(toArchivePayload({ id: 'wh001', name: 'x' }, 'warehouse').id, 'wh001');
   assert.equal(archiveSnapshot({ name: 'a' }, 'warehouse'), archiveSnapshot({ name: 'a' }, 'warehouse'));
   assert.notEqual(archiveSnapshot({ name: 'a' }, 'warehouse'), archiveSnapshot({ name: 'b' }, 'warehouse'));
+});
+
+test('商品侧档案：商品单位 / 价格类型走 /api/erp/addon（带 kind），品牌 / 价格等级走 biz-report 且只读', () => {
+  const u = archiveKind('goods_unit');
+  assert.equal(u.listApi, '/api/erp/addon');
+  assert.deepEqual(u.listParams, { kind: 'goods_unit' });
+  assert.deepEqual(u.saveExtra, { kind: 'goods_unit' });
+  assert.deepEqual(u.deleteExtra, { kind: 'goods_unit', action: 'delete' });
+  assert.equal(u.menuId, 'goods_unit');
+  assert.equal(archiveKind('price_type').readonly, false);
+  const b = archiveKind('brand');
+  assert.equal(b.listApi, '/api/erp/biz-report');
+  assert.deepEqual(b.listParams, { kind: 'brand', limit: 500 });
+  assert.equal(b.readonly, true);
+  assert.equal(archiveKind('warehouse').readonly, false);
+  assert.equal(archiveKind('warehouse').listParams, undefined);
+});
+
+test('汇总报表行没有 id：品牌用序号、价格等级用货号做行键；from 取别名字段；int / money 转数字', () => {
+  const brands = normalizeArchiveRows([{ brand: '未填品牌', cnt: 12 }, { brand: '品牌甲', cnt: '3' }], 'brand');
+  assert.deepEqual(brands.map((r) => [r.id, r.name, r.cnt]), [['row0', '未填品牌', 12], ['row1', '品牌甲', 3]]);
+  const pl = normalizeArchiveRows([{ sku: 'T-1', name: '端子', cost: 0.3, price: '0.5', trade_price: 0.4 }], 'price_level');
+  assert.deepEqual(pl[0], { id: 'T-1', depth: 0, disabled: false, sku: 'T-1', name: '端子', cost: 0.3, price: 0.5, trade_price: 0.4 });
+  assert.deepEqual(summarizeArchives(pl, 'price_level'), { count: 1 });
+  assert.deepEqual(filterArchives(brands, 'brand', { q: '品牌甲' }).map((r) => r.id), ['row1']);
+  assert.equal(filterArchives(brands, 'brand', { q: '12' }).length, 0, 'int 列不参与关键字匹配');
+});
+
+test('visibleFields：没有成本查看权限时去掉价格等级的「成本」列', () => {
+  assert.deepEqual(visibleFields('price_level', true).map((f) => f.prop), ['sku', 'name', 'cost', 'price', 'trade_price']);
+  assert.deepEqual(visibleFields('price_level', false).map((f) => f.prop), ['sku', 'name', 'price', 'trade_price']);
+  assert.equal(visibleFields('warehouse', false).length, archiveKind('warehouse').fields.length);
+});
+
+test('groupBrands：品牌空用供应商，都空算「未填品牌」，按商品数降序', () => {
+  const rows = groupBrands([
+    { brand: '甲牌' }, { brand: '甲牌' }, { brand: ' ', supplier: '东莞厂' }, { brand: '', supplier: '' }, { brand: '乙牌' }, { brand: '乙牌' }, { brand: '乙牌' }, null,
+  ]);
+  assert.deepEqual(rows, [{ brand: '乙牌', cnt: 3 }, { brand: '甲牌', cnt: 2 }, { brand: '东莞厂', cnt: 1 }, { brand: '未填品牌', cnt: 2 }].sort((a, b) => b.cnt - a.cnt || a.brand.localeCompare(b.brand, 'zh-CN')));
+  assert.deepEqual(groupBrands([]), []);
+  assert.equal(archiveKind('brand').source, 'products-brand');
 });

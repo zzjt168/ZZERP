@@ -2,6 +2,7 @@
 // 库存业务单据的只读列表（移仓 / 盘点 / 库存调整 / 其他入库 / 其他出库；kind 决定）：日期 / 状态标签 + 仓库多选 + 搜索，
 // 窄屏同销售订单收成一行筛选条 + 高级查询抽屉。点行看明细；新建 / 修改走侧栏「+」的旧版内嵌面板。
 import { computed, onActivated, reactive, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import AppList from '@/components/list/AppList.vue';
 import ListFilterBar from '@/components/list/ListFilterBar.vue';
 import LoadMore from '@/components/list/LoadMore.vue';
@@ -10,7 +11,7 @@ import { DATE_OPTIONS, buildGroupTags, presetRange, sanitizeSelection } from '@/
 import { buildPickerTags } from '@/components/list/pickSheet';
 import { fetchReadDocs } from '@/api/docRead';
 import { readKind, summarizeRead } from '@/api/adapters/docRead';
-import { LIST_LIMIT, PHASE_TONE } from '@/api/adapters/saleOrder';
+import { DOC_KINDS, LIST_LIMIT, PHASE_TONE } from '@/api/adapters/saleOrder';
 import { useClientPage } from '@/composables/useClientPage';
 import { useIsWide } from '@/composables/useIsWide';
 import { useHotkeys } from '@/composables/useHotkeys';
@@ -25,6 +26,10 @@ const props = defineProps({ kind: { type: String, default: 'stock_transfer' } })
 const K = readKind(props.kind);
 const MEMORY_KEY = K.tableKey;
 const auth = useAuthStore();
+const router = useRouter();
+// 有 editKind 的（移仓单）：新增 / 点行进 Vue 开单页，不再用只读弹窗
+const E = K.editKind ? DOC_KINDS[K.editKind] : null;
+const canAdd = computed(() => !!E && auth.can(E.writePerm));
 const wide = useIsWide();
 
 const filters = reactive({ range: [], status: '', q: '' });
@@ -130,7 +135,8 @@ const onScan = (code) => {
 };
 
 const detailRef = ref(null);
-const openRow = (row) => detailRef.value.open(row.id);
+const openRow = (row) => (E ? router.push(`${E.listPath}/${row.id}`) : detailRef.value.open(row.id));
+const openNew = () => router.push(E.newPath);
 const statusTone = (row) => PHASE_TONE[row.phase];
 
 const CSV_HEAD = ['单据编号', '业务日期', '状态', K.whLabel, ...(K.hasTo ? ['调入仓库'] : []), K.qtyLabel, K.amtLabel, '经手人', '单据备注'];
@@ -149,7 +155,7 @@ onActivated(() => {
   syncFilters();
   load();
 });
-useHotkeys({ F5: () => load() });
+useHotkeys({ F1: () => (canAdd.value ? openNew() : false), F5: () => load() });
 </script>
 
 <template>
@@ -162,7 +168,11 @@ useHotkeys({ F5: () => load() });
       :pickers="pickers"
       :placeholder="`搜索 单号 / 仓库 / 备注 / 商品`"
       :groups="barGroups"
-      :show-add="false"
+      :show-add="!!E"
+      :add-text="E ? E.addText : '新增'"
+      :add-disabled="!canAdd"
+      :add-tip="canAdd ? '' : (E ? E.deny : '')"
+      @add="openNew"
       :tags="tags"
       @search="onSearch"
       @clear-tag="clearTag"
@@ -197,7 +207,7 @@ useHotkeys({ F5: () => load() });
           <el-button class="zz-op" plain type="primary" @click="onExportPicked(sel)">导出所选</el-button>
         </template>
         <template #col-ops="{ row }">
-          <el-button class="zz-op" plain type="primary" @click.stop="openRow(row)">详情</el-button>
+          <el-button class="zz-op" plain type="primary" @click.stop="openRow(row)">{{ E && row.phase === 'draft' && canAdd ? '编辑' : '详情' }}</el-button>
         </template>
       </AppList>
     </div>

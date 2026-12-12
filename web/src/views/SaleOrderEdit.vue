@@ -57,7 +57,7 @@ const auth = useAuthStore();
 const tabPath = route.path;
 const orderId = Number(route.params.id || 0);
 const LIST_PATH = K.listPath;
-const COLS = ['product', 'qty', 'price', 'note'];
+const COLS = K.noPrice ? ['product', 'qty', 'note'] : ['product', 'qty', 'price', 'note'];
 
 const wide = useIsWide();
 const root = ref(null);
@@ -66,7 +66,7 @@ const baseline = ref('');
 const loading = ref(false);
 const loadError = ref('');
 const busy = ref(false);
-const errors = reactive({ partner: '', lines: {}, general: '' });
+const errors = reactive({ partner: '', warehouseTo: '', lines: {}, general: '' });
 
 const canWrite = computed(() => auth.can(K.writePerm));
 const canConvert = computed(() => !!K.convertTo && auth.can(DOC_KINDS[K.convertTo].writePerm));
@@ -107,7 +107,7 @@ function onPartnerQuery(q) {
 }
 
 async function loadDropdowns() {
-  const [p, w, s] = await Promise.allSettled([searchPartners('', K.partnerKind), fetchWarehouses(), fetchSalespeople()]);
+  const [p, w, s] = await Promise.allSettled([K.noPartner ? Promise.resolve([]) : searchPartners('', K.partnerKind), fetchWarehouses(), fetchSalespeople()]);
   if (p.status === 'fulfilled') partnerOpts.value = p.value;
   else notifyError(p.reason);
   if (w.status === 'fulfilled') whOpts.value = w.value;
@@ -241,7 +241,7 @@ function removeLine(ri) {
 
 const lineTitle = (row) => row.name || '未选择商品';
 const lineSub = (row) =>
-  row.sku ? `${row.sku} · ${row.qty || 0}${row.unit || ''} × ${fmtMoney(row.price)}` : '点开选择商品 / 扫码';
+  row.sku ? (K.noPrice ? `${row.sku} · ${row.qty || 0}${row.unit || ''}` : `${row.sku} · ${row.qty || 0}${row.unit || ''} × ${fmtMoney(row.price)}`) : '点开选择商品 / 扫码';
 
 function goNext(ri, col) {
   const ci = COLS.indexOf(col);
@@ -316,8 +316,9 @@ function afterSaved(doc) {
 /* ───────── 校验 / 保存 / 审核 / 弃审 / 删除 ───────── */
 
 function check() {
-  const v = validateOrder(form, K.partnerLabel);
+  const v = validateOrder(form, K.partnerLabel, { noPartner: K.noPartner, toWarehouse: K.toWarehouse });
   errors.partner = v.errors.partner;
+  errors.warehouseTo = v.errors.warehouseTo;
   errors.lines = v.errors.lines;
   errors.general = v.errors.general;
   if (v.ok) return true;
@@ -334,6 +335,7 @@ watch(
   () => snapshot(form),
   () => {
     errors.partner = '';
+    errors.warehouseTo = '';
     errors.lines = {};
     errors.general = '';
   },
@@ -406,7 +408,7 @@ async function onStorno() {
 }
 
 async function onDelete() {
-  if (!(await confirmAction({ title: `删除${K.noun}`, message: `确定删除${K.noun}「${form.docNo}」？删除后不可恢复。`, danger: true }))) return;
+  if (!(await confirmAction({ title: `删除${K.noun}`, message: `确定删除${K.noun}「${form.docNo}」？删除后不可恢复${form.phase === 'posted' && K.deletePosted ? '；已过账的会先反冲库存再删除' : ''}。`, danger: true }))) return;
   busy.value = true;
   try {
     await deleteOrder(form.id);
@@ -504,7 +506,7 @@ onBeforeUnmount(() => {
             <el-option v-for="s in spChoices" :key="s.name" :label="s.name" :value="s.name" />
           </el-select>
         </el-form-item>
-        <el-form-item label="仓库">
+        <el-form-item :label="K.toWarehouse ? K.whLabel : '仓库'">
           <el-select
             v-model="form.warehouse"
             filterable
@@ -514,7 +516,12 @@ onBeforeUnmount(() => {
             <el-option v-for="w in whChoices" :key="w.name" :label="w.name" :value="w.name" />
           </el-select>
         </el-form-item>
-        <el-form-item :label="K.partnerLabel" required :error="errors.partner" class="span2" data-field="partner">
+        <el-form-item v-if="K.toWarehouse" :label="K.toWhLabel" required :error="errors.warehouseTo">
+          <el-select v-model="form.warehouseTo" filterable :disabled="readonly" placeholder="选择调入仓库" style="width: 100%">
+            <el-option v-for="w in withCurrent(whOpts, form.warehouseTo)" :key="w.name" :label="w.name" :value="w.name" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="!K.noPartner" :label="K.partnerLabel" required :error="errors.partner" class="span2" data-field="partner">
           <el-select
             v-model="form.partner"
             filterable
@@ -587,7 +594,7 @@ onBeforeUnmount(() => {
                     <span class="opt-sku">{{ p.sku }}</span>
                     <span class="opt-name">{{ p.name }}</span>
                     <span v-if="p.stock != null" class="opt-sub">库存 {{ p.stock }}</span>
-                    <span class="opt-price">{{ fmtMoney(p[K.priceKey]) }}</span>
+                    <span v-if="!K.noPrice" class="opt-price">{{ fmtMoney(p[K.priceKey]) }}</span>
                   </el-option>
                 </el-select>
                 <div v-if="errors.lines[$index]" class="row-msg">{{ errors.lines[$index] }}</div>
@@ -612,7 +619,7 @@ onBeforeUnmount(() => {
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="单价" width="130" align="right">
+          <el-table-column v-if="!K.noPrice" label="单价" width="130" align="right">
             <template #default="{ row, $index }">
               <div class="cell-wrap" :data-cell="`${$index}|price`">
                 <el-input-number
@@ -629,7 +636,7 @@ onBeforeUnmount(() => {
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="金额" width="140" align="right">
+          <el-table-column v-if="!K.noPrice" label="金额" width="140" align="right">
             <template #default="{ row }"><span class="amt">{{ fmtMoney(lineAmount(row)) }}</span></template>
           </el-table-column>
           <el-table-column label="备注" min-width="200">
@@ -662,7 +669,7 @@ onBeforeUnmount(() => {
               <div class="lc-sub">{{ lineSub(row) }}</div>
               <div v-if="errors.lines[ri]" class="row-msg">{{ errors.lines[ri] }}</div>
             </div>
-            <span class="lc-amt">{{ fmtMoney(lineAmount(row)) }}</span>
+            <span v-if="!K.noPrice" class="lc-amt">{{ fmtMoney(lineAmount(row)) }}</span>
             <el-icon class="lc-arrow"><component :is="row._exp ? ArrowUp : ArrowDown" /></el-icon>
           </div>
           <div v-if="row._exp" class="lc-body">
@@ -689,7 +696,7 @@ onBeforeUnmount(() => {
                     <span class="opt-sku">{{ p.sku }}</span>
                     <span class="opt-name">{{ p.name }}</span>
                     <span v-if="p.stock != null" class="opt-sub">库存 {{ p.stock }}</span>
-                    <span class="opt-price">{{ fmtMoney(p[K.priceKey]) }}</span>
+                    <span v-if="!K.noPrice" class="opt-price">{{ fmtMoney(p[K.priceKey]) }}</span>
                   </el-option>
                 </el-select>
               </div>
@@ -711,7 +718,7 @@ onBeforeUnmount(() => {
                   />
                 </div>
               </div>
-              <div class="lc-f">
+              <div v-if="!K.noPrice" class="lc-f">
                 <label>单价</label>
                 <div class="cell-wrap" :data-cell="`${ri}|price`">
                   <el-input-number
@@ -744,14 +751,14 @@ onBeforeUnmount(() => {
       <div class="sum">
         <span>有效明细 <b>{{ totals.count }}</b> 行</span>
         <span>合计数量 <b>{{ totals.totalQty.toLocaleString('zh-CN', { maximumFractionDigits: 4 }) }}</b></span>
-        <span>合计金额 <b class="money">{{ fmtMoney(totals.totalAmt) }}</b></span>
+        <span v-if="!K.noPrice">合计金额 <b class="money">{{ fmtMoney(totals.totalAmt) }}</b></span>
       </div>
       <span class="spacer" />
       <template v-if="readonly">
         <el-button v-if="form.id && K.convertTo && form.canConvert" type="primary" plain :disabled="!canConvert || busy" @click="convertRef.open(form.id)">{{ K.convertText }}</el-button>
         <el-button v-if="form.id && form.phase === 'posted' && form.canUnaudit" :disabled="!canWrite || busy" @click="onRecall">弃审</el-button>
-        <el-button v-if="form.id && form.phase === 'posted' && !K.order" type="danger" plain :disabled="!canWrite || busy" @click="onStorno">红冲</el-button>
-        <el-button v-if="form.id && form.canForceDelete && K.order" type="danger" plain :disabled="!canWrite || busy" @click="onDelete">删除</el-button>
+        <el-button v-if="form.id && form.phase === 'posted' && !K.order && !K.deletePosted" type="danger" plain :disabled="!canWrite || busy" @click="onStorno">红冲</el-button>
+        <el-button v-if="form.id && ((form.canForceDelete && K.order) || (K.deletePosted && form.phase === 'posted'))" type="danger" plain :disabled="!canWrite || busy" @click="onDelete">删除</el-button>
         <el-button @click="onCancel">关闭 (Esc)</el-button>
       </template>
       <template v-else>

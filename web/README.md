@@ -169,3 +169,11 @@ src/
 - **订单转单**：销售订单 → 销售单、进货订单 → 进货单（`ConvertDialog`，订单列表行内按钮与详情页底栏）。后端 `POST /api/erp/docs/convert`（`convert_qtys`）会**直接生成并过账正式单（动库存 / 往来）**，确认框写明；订单转后状态「部分调用 / 已完成」。接口缺口：详情里没有逐行「已转出数量」，所以本次数量默认 = 订货数量（后端按剩余截断）；要显示逐行剩余需后端补字段。
 - 部分页面骨架由本机 Qwen3-Coder 起草后人工评审修正（ArchiveList / ArchiveFormDialog / CategoryList / CategoryDialog；修掉了漏 import、重复列、`v-for` + `v-if` 同元素、`disabled=""` 被当成 true 等）。
 - 验证：`node scripts/e2e-batch3.mjs <前端> <后端>`（档案增删改与落库、同名拦截、分类树与级联删除、转单部分 / 剩余、窄屏一行筛选条）。
+
+## 迁移第四批：财务单据 / 商品侧档案 / 移仓单新建
+
+- **其他费用单 `/finance/other-expense`、其他收入单 `/finance/other-income`、账户转款单 `/finance/transfer`**：与收款 / 付款共用 `ReceiptList` / `ReceiptFormDialog`，`CASH_KINDS` 里 5 种资金单据一份配置（`partnerMode`：`select` 选往来档案并提示应收 / 应付；`text` 对方自由填、选填；`none` 无往来）。费用 / 收入带「付款 / 收款账户」（选自结算账户档案，可手填），转款是「转出 / 转入账户」（必填、不能相同）。收款单 / 付款单也加了「收款 / 付款账户」。已过账同样走红冲。
+  - **后端接口缺口**：建单接口（`POST /api/erp/docs` 的资金类分支）不收结算账户 / 转出转入账户，所以新单保存 = 先建单再紧跟一次 `/docs/update` 补写 `settle_account` / `warehouse` / `warehouse_to`（同旧版做法）；补写失败会明确提示「已保存为草稿，请打开重新保存」。
+- **商品侧档案** `/goods/{unit,price-type,spec,nature,brand,price-level}`：沿用 `ArchiveList` 的配置驱动（`adapters/archive.js`）。商品单位 / 价格类型走通用扩展接口 `/api/erp/addon`（可增删改，同名拦截）；商品规格 / 商品性质档案是后端从商品档案汇总出来的（只读）；价格等级是 `biz-report?kind=price_level`（只读，最多 500 个在售商品，成本列受 `cost_view` 控制）；**品牌管理**：后端 `biz-report?kind=brand` 的分支是死代码（恒返回「未知报表」），所以由前端按商品列表汇总（品牌空用供应商，都空算「未填品牌」），只读。
+- **移仓单新建** `/stock/transfer/new`：复用 `SaleOrderEdit`，`DOC_KINDS.stock_transfer`（`editOnly` / `noPartner` / `noPrice` / `toWarehouse` / `deletePosted`）：没有往来方和单价，多「调入仓库」（≠调出仓库），权限 `erp.stock_moves.write`。库存业务只读列表里移仓单的「新增 / 点行」改进这个开单页；已过账不能红冲 / 弃审，只能「删除」（后端会先反冲库存再删）。盘点单 / 库存调整 / 其他入库 / 其他出库 的「+」仍进旧版内嵌。
+- 验证：`node scripts/e2e-batch4.mjs <前端> <后端>`（e2e 脚本骨架由本机 Qwen3-Coder 起草，人工修正选择器 / 数据污染 / 重复运行问题）。

@@ -3,7 +3,8 @@ import { computed, reactive, ref } from 'vue';
 import { useHotkeys } from '@/composables/useHotkeys';
 import { notifyError, notifySuccess } from '@/utils/notify';
 import { saveArchive } from '@/api/archives';
-import { blankArchive, archiveKind, validateArchive } from '@/api/adapters/archive';
+import { blankArchive, archiveKind, validateArchive, visibleFields } from '@/api/adapters/archive';
+import { useAuthStore } from '@/stores/auth';
 
 const props = defineProps({
   kind: { type: String, default: 'warehouse' },
@@ -18,6 +19,9 @@ const K = archiveKind(props.kind);
 const form = reactive(blankArchive(K.key));
 const errors = reactive({});
 const readonly = computed(() => !props.canWrite);
+const auth = useAuthStore();
+// 只读汇总（品牌 / 价格等级…）的弹窗里 form:false 的字段也要能看；可编辑档案里 form:false 的（如当前余额）不出现
+const formFields = computed(() => visibleFields(K.key, auth.canViewCost).filter((f) => f.form !== false || readonly.value));
 
 function open(row) {
   const blank = blankArchive(K.key);
@@ -62,7 +66,7 @@ defineExpose({ open });
     <el-form label-width="84px" @submit.prevent>
       <div class="pf-grid">
         <el-form-item
-          v-for="field in K.fields.filter(f => f.form !== false)"
+          v-for="field in formFields"
           :key="field.prop"
           :label="field.label"
           :required="field.required"
@@ -98,6 +102,14 @@ defineExpose({ open });
               :value="opt.value"
             />
           </el-select>
+          <el-input-number
+            v-else-if="field.type === 'int'"
+            v-model="form[field.prop]"
+            :controls="false"
+            :precision="0"
+            style="width: 100%"
+            :disabled="readonly"
+          />
           <el-input-number
             v-else-if="field.type === 'money'"
             v-model="form[field.prop]"

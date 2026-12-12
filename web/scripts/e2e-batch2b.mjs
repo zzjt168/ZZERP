@@ -122,8 +122,15 @@ const docs = async (type, partner = '') => ((await call(`/api/erp/docs?type=${ty
     await goto(page, path);
     const n = await rowsOf(page).count();
     check(n >= 1, `${title} 列表有数据：${n} 行`);
-    check((await page.locator('.lfb-add').count()) === 0, `${title} 只读：列表页没有「新增」钮`);
+    // 移仓单已有 Vue 开单页（第四批）：有「新增移仓单」，点行进开单页（详见 e2e-batch4）；其余仍只读
+    check((await page.locator('.lfb-add').count()) === (path === '/stock/transfer' ? 1 : 0), `${title} ${path === '/stock/transfer' ? '有「新增移仓单」' : '只读：列表页没有「新增」钮'}`);
     if (hasTo) check((await page.locator('.zz-applist .el-table__header').innerText()).includes('调入仓库'), `${title} 有「调入仓库」列`);
+    if (path === '/stock/transfer') {
+      await rowsOf(page).first().click();
+      await page.waitForURL(/\/stock\/transfer\/\d+$/);
+      check(true, '移仓单点行进开单页（不再是只读弹窗）');
+      continue;
+    }
     await rowsOf(page).first().click();
     await page.locator('.el-dialog:visible').waitFor();
     await page.waitForTimeout(500);
@@ -136,14 +143,14 @@ const docs = async (type, partner = '') => ((await call(`/api/erp/docs?type=${ty
   }
 
   // 侧栏「+」仍进旧版内嵌新建
-  const sideItem = page.locator('.zz-side .el-menu-item:visible').filter({ hasText: /^\s*移仓单\s*$/ });
+  const sideItem = page.locator('.zz-side .el-menu-item:visible').filter({ hasText: /^\s*盘点单\s*$/ });
   if (!(await sideItem.count())) await page.locator('.zz-side .el-sub-menu__title', { hasText: '库存' }).first().click();
-  const item = page.locator('.zz-side .el-menu-item:visible').filter({ hasText: /^\s*移仓单\s*$/ }).first();
+  const item = page.locator('.zz-side .el-menu-item:visible').filter({ hasText: /^\s*盘点单\s*$/ }).first();
   await item.hover();
   await item.locator('.zz-menu-plus').click();
-  await page.waitForURL('**/stock/transfer/new');
-  await page.locator('iframe[data-legacy="stock_transfer"]').first().waitFor({ state: 'attached' });
-  check(true, '侧栏「移仓单 +」→ /stock/transfer/new，内嵌旧版新建面板');
+  await page.waitForURL('**/stock/check/new');
+  await page.locator('iframe[data-legacy="stock_check"]').first().waitFor({ state: 'attached' });
+  check(true, '侧栏「盘点单 +」→ /stock/check/new，内嵌旧版新建面板（移仓单的 + 已进 Vue 开单页）');
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${out}/b2b-transfer-new-legacy-wide.png` });
   check(logs.length === 0, `桌面 console 无 error ${logs.slice(0, 3).join(' | ')}`);
@@ -153,7 +160,7 @@ const docs = async (type, partner = '') => ((await call(`/api/erp/docs?type=${ty
 // ================= 窄屏 =================
 {
   const { ctx, page, logs } = await open({ width: 390, height: 844 }, { touch: true });
-  for (const [path, name, add] of [['/payments', 'payments', true], ['/stock/transfer', 'transfer', false], ['/stock/check', 'check', false], ['/stock/other-in', 'other-in', false]]) {
+  for (const [path, name, add] of [['/payments', 'payments', true], ['/stock/transfer', 'transfer', true], ['/stock/check', 'check', false], ['/stock/other-in', 'other-in', false]]) {
     await goto(page, path);
     const barH = await page.locator('.lfb').evaluate((el) => el.getBoundingClientRect().height);
     check((await page.locator('.zz-applist').getAttribute('data-mode')) === 'table', `${name} 窄屏默认表格`);
