@@ -1,54 +1,236 @@
-import { WRITE_PERM as SALE_WRITE } from '@/api/adapters/saleOrder';
-import { House, Collection, ShoppingCart, Sell, Box, DataAnalysis, Setting } from '@element-plus/icons-vue';
+import { WRITE_PERM as SALE_WRITE } from '../api/adapters/saleOrder.js';
+import {
+  House, Star, Monitor, Goods, User, ShoppingCart, Sell, Box, Wallet, DataAnalysis, Files, UserFilled,
+  Setting, Service, Medal, Shop, SetUp, Message, InfoFilled, MagicStick,
+} from '@element-plus/icons-vue';
 
 /**
- * 菜单与路由的单一来源。
+ * 菜单与路由的单一来源。骨架严格对齐旧版 `zezong/erp_menu.py` 的 FULL_MENU（管家婆 iShop 同款：
+ * 常用 / 概况 / 商品 / 客户 / 进货 / 销售 / 库存 / 财务 / 报表 / 档案 / 员工 / 设置 / 服务 / 会员 / 网店 / 组装 / 短信 / 信息 / AI智管），
+ * 每组分「列」（业务 / 报表 / 数据处理…），列标题在桌面手风琴里是小标题，窄屏右侧弹层里同样分段。
+ *
+ * 入口两类：
+ *  - view：新版已重写的 Vue 页（商品、销售订单、界面设置），直达；
+ *  - 其余：新版壳内嵌旧版对应面板（iframe 同源 `/?embed=1#open=<旧版菜单项 id>`，见 views/LegacyHost.vue），登录态共用 zezong_token。
+ * 每个菜单项的 `id` 就是旧版 /api/erp/menu 里的项 id；`legacy` 是内嵌时发给旧版 openItem 的 id。
+ *
  * title：菜单文案；crumb：面包屑分组名；name：路由名，同时作为 keep-alive 组件名。
- * quick：高频模块的一级直达创建（侧栏右侧「+」）：to 为目标路由，perms 为任一即可，text 为提示文案。
+ * quick：「+ 新增」直达：to 为目标路由，perms 为任一即可，text 为提示文案；legacyNew 的项以旧版后端菜单的 can_new（按岗位裁剪）为准。
  */
-export const menuConfig = [
-  { title: '首页', path: '/', name: 'Home', icon: House, affix: true },
-  {
-    title: '资料',
-    crumb: '资料管理',
-    icon: Collection,
-    children: [
-      { title: '商品', path: '/goods', name: 'Goods', quick: { to: { path: '/goods', query: { add: '1' } }, perms: ['erp.products.write', 'erp.archives.write'], text: '新增商品' } },
-      { title: '客户', path: '/customers', name: 'Customers' },
-      { title: '供应商', path: '/suppliers', name: 'Suppliers' },
-    ],
-  },
-  {
-    title: '采购',
-    crumb: '采购管理',
-    icon: ShoppingCart,
-    children: [{ title: '进货订单', path: '/purchase/orders', name: 'PurchaseOrders' }],
-  },
-  {
-    title: '销售',
-    crumb: '销售管理',
-    icon: Sell,
-    children: [{ title: '销售订单', path: '/sales/orders', name: 'SalesOrders', quick: { to: '/sales/orders/new', perms: [SALE_WRITE], text: '新增销售订单' } }],
-  },
-  {
-    title: '库存',
-    crumb: '库存管理',
-    icon: Box,
-    children: [{ title: '库存查询', path: '/stock', name: 'Stock' }],
-  },
-  {
-    title: '报表',
-    crumb: '报表中心',
-    icon: DataAnalysis,
-    children: [{ title: '销售分析', path: '/reports/sales', name: 'ReportSales' }],
-  },
-  {
-    title: '设置',
-    crumb: '系统设置',
-    icon: Setting,
-    children: [{ title: '基础设置', path: '/settings', name: 'Settings' }],
-  },
+
+/** 已有新版路径 / 路由名的项（其余内嵌项统一 `/l/<id>`） */
+const FIXED = {
+  goods_list: { path: '/goods', name: 'Goods', view: true },
+  so: { path: '/sales/orders', name: 'SalesOrders', view: true },
+  customer_list: { path: '/customers', name: 'Customers' },
+  supplier_list: { path: '/suppliers', name: 'Suppliers' },
+  po: { path: '/purchase/orders', name: 'PurchaseOrders' },
+  stock_query: { path: '/stock', name: 'Stock' },
+  sales_analysis: { path: '/reports/sales', name: 'ReportSales' },
+};
+
+/** 旧版里同一面板的别名：合并成一个标签，避免同一页开两份 iframe */
+const ALIAS = {
+  r_stock: 'stock_query',
+  r_dist: 'stock_dist',
+  r_turn: 'turnover',
+  r_stock_hist: 'stock_history',
+  r_po_exec: 'po_exec',
+  r_so_exec: 'so_exec',
+  r_overdue: 'overdue_arap',
+};
+
+const QUICK = {
+  goods_list: { to: { path: '/goods', query: { add: '1' } }, perms: ['erp.products.write', 'erp.archives.write'], text: '新增商品' },
+  so: { to: '/sales/orders/new', perms: [SALE_WRITE], text: '新增销售订单' },
+};
+
+/**
+ * @param {string} id 旧版菜单项 id
+ * @param {string} title 菜单文案
+ * @param {boolean} [isNew] 旧版该项带「+ 新增」
+ */
+function it(id, title, isNew = false) {
+  const legacy = ALIAS[id] || id;
+  const fixed = FIXED[legacy] || {};
+  const path = fixed.path || `/l/${legacy}`;
+  const item = { id, title, legacy, view: !!fixed.view, path, name: fixed.name || `L_${legacy}` };
+  if (QUICK[id]) item.quick = QUICK[id];
+  else if (isNew) item.quick = { to: `${path}/new`, legacyNew: true, text: `新增${title}` };
+  return item;
+}
+
+const col = (title, items) => ({ title, items });
+
+function group(id, title, icon, columns, extra = {}) {
+  return {
+    id,
+    title,
+    crumb: extra.crumb || title,
+    icon,
+    columns,
+    children: columns.flatMap((c) => c.items.map((i) => ({ ...i, colTitle: c.title }))),
+    ...extra,
+  };
+}
+
+const purchaseReports = [
+  it('supplier_recon', '供应商对账'), it('r_purchase_trend', '进货走势'), it('purchase_analysis', '进货分析'),
+  it('product_purchase_analysis', '商品进货分析'), it('r_purchase_rank', '进货排行报表'), it('r_supplier_rank', '供应商排行报表'),
+  it('r_purchase_return_rank', '进货退货排行'), it('r_purchase_detail', '进货明细表'), it('r_po_exec', '进货订单执行表'),
+  it('r_open_orders', '未完成订单表'), it('r_inbound_stats', '进货单统计'), it('r_po_track', '进货订单跟踪表'),
 ];
+
+export const menuConfig = [
+  { id: 'home', title: '首页', path: '/', name: 'Home', icon: House, affix: true },
+  group('favorites', '常用', Star, [
+    col('常用功能', [
+      it('history', '经营历程'), it('r_price_track', '价格跟踪报表'), it('stock_query', '库存查询'),
+      it('r_overdue', '超期应收应付查询'), it('r_gross_rank', '毛利排行报表'), it('r_open_orders', '未完成订单表'),
+      it('r_so_track', '销售订单跟踪表'), it('r_tier', '客户分层管理'), it('r_op_daily', '操作员日报'),
+      it('goods_list', '商品信息', true), it('r_psi', '进销存综合分析'), it('r_profit_analysis', '利润分析'),
+      it('stock_history', '历史库存查询'), it('po_exec', '进货订单执行表'),
+    ]),
+  ], { crumb: '常用功能' }),
+  { id: 'overview', title: '概况', path: '/l/overview', name: 'L_overview', legacy: 'overview', icon: Monitor },
+  group('goods', '商品', Goods, [
+    col('', [it('goods_list', '商品信息', true), it('goods_combo', '套餐商品', true)]),
+    col('商品管理', [
+      it('goods_category', '商品分类'), it('brand', '品牌管理'), it('price_level', '价格等级'), it('price_adjust', '调价单', true),
+      it('goods_unit', '商品单位'), it('goods_spec', '商品规格'), it('price_type', '价格类型'), it('goods_nature', '商品性质档案'),
+    ]),
+    col('条码管理', [it('barcode_mgr', '条码管理', true), it('barcode_map', '条码对照表'), it('barcode_plan', '条码方案')]),
+    col('', [it('goods_agree', '商品协议价格管理', true)]),
+  ], { crumb: '商品' }),
+  group('customer', '客户', User, [
+    col('客户', [it('customer_list', '客户', true), it('customer_category', '客户分类')]),
+    col('供应商', [it('supplier_list', '供应商', true), it('supplier_category', '供应商分类')]),
+  ], { crumb: '客户供应商' }),
+  group('purchase', '进货', ShoppingCart, [
+    col('进货业务', [it('po', '进货订单', true), it('inbound', '进货单', true), it('purchase_return', '进货退货单', true), it('payment', '付款单', true)]),
+    col('进货报表', [it('supplier_recon', '供应商对账'), it('purchase_analysis', '进货分析'), it('po_exec', '进货订单执行表')]),
+  ], { crumb: '进货管理' }),
+  group('sales', '销售', Sell, [
+    col('销售业务', [
+      it('so', '销售订单', true), it('outbound', '销售单', true), it('sales_return', '销售退货单', true), it('receipt', '收款单', true),
+      it('return_rate', '退换货率设置'), it('contract_seal_new', '合同盖章new'),
+    ]),
+    col('销售报表', [it('customer_recon', '客户对账'), it('sales_analysis', '销售分析'), it('so_exec', '销售订单执行表')]),
+  ], { crumb: '销售管理' }),
+  group('inventory', '库存', Box, [
+    col('库存业务', [
+      it('stock_transfer', '移仓单', true), it('stock_check', '盘点单', true), it('stock_adjust', '库存调整单', true),
+      it('cost_adjust', '成本调整单', true), it('other_in', '其他入库单', true), it('other_out', '其他出库单', true),
+      it('batch_check', '分量盘点单', true),
+    ]),
+    col('库存报表', [
+      it('stock_query', '库存查询'), it('stock_warning', '库存预警'), it('stock_warn_stats', '库存预警统计'),
+      it('negative_stock', '负库存查询'), it('zero_stock', '零库存查询'), it('stock_history', '历史库存查询'),
+      it('stock_dist', '库存分布表'), it('warehouse_summary', '仓库库存汇总'), it('rfid', 'RFID报表'),
+      it('turnover', '库存周转率报表'), it('stock_aging', '库存库龄分析'), it('stock_abc', '库存ABC分析'),
+      it('slow_moving', '滞销/未销售分析'),
+    ]),
+    col('数据处理', [it('cost_recalc', '成本重算'), it('cost_report', '成本重算报告'), it('closing', '结存')]),
+  ], { crumb: '库存管理' }),
+  group('finance', '财务', Wallet, [
+    col('财务业务', [
+      it('receipt', '收款单', true), it('payment', '付款单', true), it('other_expense', '其他费用单', true),
+      it('other_income', '其他收入单', true), it('voucher', '会计凭证', true), it('transfer', '账户转款单', true),
+      it('acct_adjust', '账户调整单', true),
+    ]),
+    col('单据报表', [it('doc_stats', '单据综合统计'), it('drafts', '业务草稿'), it('history', '经营历程')]),
+  ], { crumb: '财务管理' }),
+  group('reports', '报表', DataAnalysis, [
+    col('进货', purchaseReports),
+    col('销售', [
+      it('customer_recon', '客户对账'), it('r_sales_daily', '销售日报'), it('sales_analysis', '销售分析'),
+      it('product_sales_analysis', '商品销售分析'), it('customer_sales_analysis', '客户销售分析'), it('r_sales_rank', '销售排行报表'),
+      it('r_customer_rank', '客户排行报表'), it('r_gross_rank', '毛利排行报表'), it('r_return_rank', '销售退货排行'),
+      it('r_purchase_return_rank', '进货退货排行'), it('r_sales_detail', '销售明细表'), it('r_outbound_stats', '销售单统计'),
+      it('r_so_exec', '销售订单执行表'), it('r_open_orders', '未完成订单表'), it('r_sales_perf', '业务员业绩分析'),
+      it('r_sale_profit', '销售利润分析'), it('r_sale_multi', '销售综合统计'), it('r_repurchase', '复购率统计'),
+      it('r_dist_analysis', '铺货分析'), it('r_so_track', '销售订单跟踪表'),
+    ]),
+    col('库存', [
+      it('r_stock', '库存查询'), it('stock_warning', '库存预警'), it('stock_warn_stats', '库存预警统计'),
+      it('negative_stock', '负库存查询'), it('zero_stock', '零库存查询'), it('r_stock_hist', '历史库存查询'),
+      it('r_transfer', '移仓单统计'), it('r_other_in_stats', '其他入库单统计'), it('r_other_out_stats', '其他出库单统计'),
+      it('r_dist', '库存分布表'), it('r_turn', '库存周转率报表'), it('stock_aging', '库存库龄分析'),
+      it('stock_abc', '库存ABC分析'), it('slow_moving', '滞销/未销售分析'), it('rfid', 'RFID报表'),
+      it('cost_report', '成本重算报告'),
+    ]),
+    col('财务', [
+      it('r_balance', '资产负债表'), it('r_pl', '利润表'), it('r_cf', '现金流量表'), it('r_partner_stats', '往来统计'),
+      it('r_profit_analysis', '利润分析'), it('r_sale_profit', '销售利润分析'), it('r_acct_io_old', '账户收支分析(旧)'),
+      it('r_overdue', '超期应收应付查询'), it('r_receipt_stats', '收款统计'), it('r_payment_stats', '付款统计'),
+      it('r_expense', '费用报表'), it('r_income', '收入报表'), it('r_paytong', '支付通对账单'),
+    ]),
+    col('业务报表', [
+      it('drafts', '业务草稿'), it('history', '经营历程'), it('doc_stats', '单据综合统计'), it('r_psi', '进销存综合分析'),
+      it('r_op_daily', '操作员日报'), it('r_price_track', '价格跟踪报表'), it('r_tier', '客户分层管理'),
+      it('r_share_hist', '分享历史'), it('r_gift', '赠品报表'), it('r_customer_analysis', '客户分析报表'),
+      it('asm_stats', '拆装单统计'),
+    ]),
+  ], { crumb: '报表中心' }),
+  group('archive', '档案', Files, [
+    col('科目档案', [it('a_settle', '结算账户'), it('a_expense', '费用科目'), it('a_income', '收入科目'), it('a_acct', '会计科目')]),
+    col('其他档案', [it('a_wh', '仓库档案'), it('a_logistics', '物流商档案'), it('a_addr', '地址管理')]),
+  ], { crumb: '档案' }),
+  group('staff', '员工', UserFilled, [col('员工管理', [it('operator', '操作员'), it('salesperson', '业务员')])], { crumb: '员工管理' }),
+  group('settings', '设置', Setting, [
+    col('系统设置', [
+      it('s_basic', '基础设置'), it('s_doc', '单据设置'), it('s_device', '设备管理', true), it('s_migrate', '跨账套迁移及打印模板', true),
+      { id: 'ui_settings', title: '界面设置（字号）', legacy: '', view: true, path: '/settings', name: 'Settings' },
+    ]),
+    col('其他管理', [it('s_init', '系统初始化'), it('s_backup', '数据备份/还原')]),
+    col('个性化设置', [it('s_fields', '自定义字段', true)]),
+  ], { crumb: '系统设置' }),
+  group('service', '服务', Service, [col('服务', [it('svc_buy', '购买/续期/加用户'), it('svc_mall', '官方商城'), it('svc_guide', '新手入门')])], { crumb: '服务' }),
+  group('member', '会员', Medal, [col('会员', [it('member_levels', '会员', true)])], { crumb: '会员信息' }),
+  group('webshop', '网店', Shop, [
+    col('网店业务', [it('ws_order', '网店订单', true), it('ws_after', '网店售后单', true), it('ws_out', '网店出库单', true), it('ws_in', '网店入库单', true)]),
+    col('基础设置', [it('ws_list', '网店列表', true), it('ws_map', '商品下载与对应', true)]),
+  ], { crumb: '网店' }),
+  group('assembly', '组装', SetUp, [
+    col('组装业务', [it('asm_doc', '拆装单', true)]),
+    col('组装报表', [it('asm_stats', '拆装单统计')]),
+  ], { crumb: '组装' }),
+  group('sms', '短信', Message, [
+    col('短信业务', [
+      it('sms_mass', '群发短信', true), it('sms_push', '短信推送', true), it('sms_sign', '签名管理', true),
+      it('sms_tpl', '正文模板管理', true), it('sms_pkg', '短信套餐'), it('sms_set', '短信设置'),
+    ]),
+    col('短信报表', [it('sms_vol', '短信发送量统计'), it('sms_detail', '短信发送明细')]),
+  ], { crumb: '短信' }),
+  group('info', '信息', InfoFilled, [col('单据同步', [it('gjp_sync_passthru', '单据同步穿透')])], { crumb: '信息' }),
+  group('ai_smart', 'AI智管', MagicStick, [
+    col('日常办公', [it('smart_todo', '我的待办'), it('smart_report', '工作汇报')]),
+    col('经营指挥', [
+      it('smart_onboard', '新手入门'), it('smart_advisor', '经营参谋'), it('smart_ai_order', 'AI助手录单'),
+      it('smart_sales', '销售作战'), it('smart_payroll', '人效薪酬'),
+    ]),
+    col('决策组织', [it('smart_ai_center', 'AI组织中枢'), it('smart_cash', '资金风控'), it('smart_command', '司令台'), it('smart_org', '组织人才')]),
+    col('快捷入口', [it('smart_msg', '消息'), it('smart_fund_turn', '资金周转'), it('smart_help', '帮助'), it('absorb_gjp', '吸收管家婆')]),
+  ], { crumb: 'AI智管' }),
+];
+
+/** 旧版内嵌路径的 key 约定：同一组内同 id 可能出现在不同列（如「报表」里 r_open_orders 两次），用 组/列序号/id 区分 */
+export function itemKey(g, ci, i) {
+  return `${g.id}/${ci}/${i.id}`;
+}
+
+/** 菜单里所有去重后的「路径 → 项」（路由表用）；`/new` 变体由 newPathOf 派生 */
+export function routeItems() {
+  const seen = new Map();
+  for (const m of menuConfig) {
+    if (m.children) {
+      for (const c of m.children) if (!seen.has(c.path)) seen.set(c.path, { ...c, crumb: m.crumb });
+    } else if (!seen.has(m.path)) {
+      seen.set(m.path, { ...m, view: !!m.view });
+    }
+  }
+  return [...seen.values()];
+}
 
 export function flatMenuItems() {
   const out = [];
@@ -61,10 +243,50 @@ export function flatMenuItems() {
 
 /** 按路由名取菜单项上的一级直达创建配置（首页卡片与侧栏「+」共用同一份目标 / 权限） */
 export function quickOf(name) {
-  return flatMenuItems().find((i) => i.name === name && i.quick)?.quick || null;
+  return flatMenuItems().find((i) => i.name === name && i.quick && !i.quick.legacyNew)?.quick || null;
 }
 
 /** perms 为任一即可；未配 perms 视为放行 */
 export function quickAllowed(quick, can) {
   return !!quick && (!quick.perms || quick.perms.some((p) => can(p)));
+}
+
+/**
+ * 按旧版后端 /api/erp/menu 的按岗位裁剪结果收敛新版菜单：
+ * 组或项不在后端返回里 → 隐藏（与旧版同权限）；旧版项的 +新增 以后端 can_new 为准。
+ * navs 取不到（接口失败 / 老后端）时原样返回，不让菜单变空。
+ */
+export function filterMenuByBackend(groups, navs) {
+  if (!Array.isArray(navs) || !navs.length) return groups;
+  const byNav = new Map(navs.map((n) => [n.id, n]));
+  const allOk = new Map();
+  for (const n of navs) for (const c of n.columns || []) for (const i of c.items || []) if (!i.hidden && !allOk.has(i.id)) allOk.set(i.id, i);
+  const out = [];
+  for (const g of groups) {
+    if (!g.columns) {
+      out.push(g);
+      continue;
+    }
+    const nav = byNav.get(g.id);
+    if (!nav && g.id !== 'favorites') continue;
+    const ok = new Map();
+    for (const c of (nav && nav.columns) || []) for (const i of c.items || []) if (!i.hidden) ok.set(i.id, i);
+    // 「常用」在旧版后端没有自己的列，里面的项是别组的快捷方式：只要用户在任一组能看到就保留
+    const visible = (i) => (g.id === 'favorites' ? allOk.has(i.id) : ok.has(i.id));
+    const columns = g.columns
+      .map((c) => ({
+        ...c,
+        items: c.items
+          .filter((i) => (i.view && !i.legacy) || visible(i))
+          .map((i) => {
+            if (!i.quick || !i.quick.legacyNew) return i;
+            const be = ok.get(i.id) || (g.id === 'favorites' ? allOk.get(i.id) : null);
+            return be && be.can_new ? i : { ...i, quick: undefined };
+          }),
+      }))
+      .filter((c) => c.items.length);
+    if (!columns.length) continue;
+    out.push({ ...g, columns, children: columns.flatMap((c) => c.items.map((i) => ({ ...i, colTitle: c.title }))) });
+  }
+  return out;
 }

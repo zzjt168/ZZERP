@@ -1,10 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router';
-import { menuConfig } from '@/config/menu';
-import { makePlaceholder } from '@/views/placeholder';
+import { menuConfig, routeItems } from '@/config/menu';
+import LegacyStub from '@/views/legacyStub';
 import { useAuthStore } from '@/stores/auth';
 import { useTabsStore } from '@/stores/tabs';
+import { useMenuStore } from '@/stores/menu';
 
-// 已实现的真实页面；其余菜单项仍用占位页
+// 已重写的 Vue 页（菜单项 view:true）；其余菜单项都是「新版壳内嵌旧版面板」，见 views/legacyStub.js + layouts/components/LegacyHost.vue
 const realViews = {
   Goods: () => import('@/views/ProductList.vue'),
   SalesOrders: () => import('@/views/SaleOrderList.vue'),
@@ -34,22 +35,28 @@ const saleOrderEditRoutes = [
 
 function childRoutes() {
   const out = [];
-  for (const m of menuConfig) {
-    if (m.path === '/') {
-      out.push({
-        path: '',
-        name: m.name,
-        component: () => import('@/views/HomeView.vue'),
-        meta: { title: m.title, cacheName: m.name, affix: true, crumbs: [] },
-      });
+  const home = menuConfig.find((m) => m.path === '/');
+  out.push({
+    path: '',
+    name: home.name,
+    component: () => import('@/views/HomeView.vue'),
+    meta: { title: home.title, cacheName: home.name, affix: true, crumbs: [] },
+  });
+  for (const c of routeItems()) {
+    if (c.path === '/') continue;
+    const path = c.path.slice(1);
+    const crumbs = [c.crumb, c.title].filter(Boolean);
+    if (c.view && realViews[c.name]) {
+      out.push({ path, name: c.name, component: realViews[c.name], meta: { title: c.title, cacheName: c.name, crumbs } });
       continue;
     }
-    for (const c of m.children || []) {
+    out.push({ path, name: c.name, component: LegacyStub, meta: { title: c.title, legacy: { id: c.legacy }, crumbs } });
+    if (c.quick && c.quick.legacyNew) {
       out.push({
-        path: c.path.slice(1),
-        name: c.name,
-        component: realViews[c.name] || makePlaceholder(c.name, c.title),
-        meta: { title: c.title, cacheName: c.name, crumbs: [m.crumb, c.title] },
+        path: `${path}/new`,
+        name: `${c.name}New`,
+        component: LegacyStub,
+        meta: { title: `新增${c.title}`, legacy: { id: c.legacy, isNew: true }, activeMenu: c.path, crumbs: [...crumbs, '新增'] },
       });
     }
   }
@@ -75,8 +82,10 @@ router.beforeEach(async (to) => {
   }
   if (!auth.loggedIn || !(await auth.verify())) {
     useTabsStore().reset();
+    useMenuStore().reset();
     return { name: 'Login', query: to.fullPath !== '/' ? { redirect: to.fullPath } : {} };
   }
+  useMenuStore().load();
   return true;
 });
 

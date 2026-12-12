@@ -110,3 +110,12 @@ src/
 - 字体大小三档：`utils/fontScale.js` + `stores/settings.js` 写 `:root` 的 `--font-scale` / `--font-base`；设置页（`/settings`）与顶栏「Aa」可切；规则见 DESIGN.md。
 - `SaleOrderEdit` 窄屏：明细折叠卡片、底部合计与按钮固定栏；宽屏不变。
 - `npm run e2e` 覆盖：窄屏表格 / 左冻结 / 侧栏弹层 / 按钮热区（e2e-narrow）、窄屏筛选条/防抖/扫码、字号三档、开单窄屏；截图在 `E2E_OUT`（默认 `e2e/out`）。
+
+## 侧栏 = 管家婆全量菜单 + 内嵌旧版面板
+
+- 骨架对齐旧版 `zezong/erp_menu.py` 的 `FULL_MENU`（常用 / 概况 / 商品 / 客户 / 进货 / 销售 / 库存 / 财务 / 报表 / 档案 / 员工 / 设置 / 服务 / 会员 / 网店 / 组装 / 短信 / 信息 / AI智管），分「列」（业务 / 报表 / 数据处理…）；桌面手风琴里列标题是小标题，窄屏右侧弹层同样分段。完整对照表：[`docs/sidebar-legacy-map.md`](docs/sidebar-legacy-map.md)（`node scripts/gen-sidebar-map.mjs` 重新生成）。
+- 菜单项 `id` 就是旧版菜单项 id。已重写的 Vue 页（商品信息 `/goods`、销售订单 `/sales/orders`、界面设置 `/settings`）直达；其余全部**新版壳内嵌旧版对应面板**：`/l/<id>` → `layouts/components/LegacyHost.vue` 里的 iframe，地址 `/?embed=1#open=<id>`（同源，`zezong_token` 共用，免登录）。每个旧版标签一个常驻 iframe（切标签不重载，右键「刷新」才重载，关标签卸载）。
+- 「+ 新增」：Vue 页走原来的直达；内嵌项开 `…/new` 标签（`#open=<id>&new=1`，旧版直接进开单 / 新建）。是否显示以旧版后端 `/api/erp/menu` 按岗位裁剪的 `can_new` 为准。
+- 权限同旧版：`stores/menu.js` 取 `/api/erp/menu`，旧版没给的组 / 项（如无操作员权限的「员工」）新版不显示；取不到时退回完整静态菜单。
+- 旧版端 embed 约定（`zezong/static/gjp_web.js` 的 `embedReq` / `openEmbedReq` / `openItemNew`、`gjp_web.css` 的 `html.zz-embed`）：只留内容区，隐藏顶栏 / 侧栏 / 标签 / 手机底栏；窄屏也走桌面布局；不请求全屏。旧版菜单增减后跑 `python3 web/scripts/dump-legacy-menu.py` 更新快照，`npm test` 会校验新版没有漏项。
+- 联调：`VITE_BASE=/web/ npm run build` 后由后端 `/web/` 托管，与旧版 `/` 同源；`node scripts/e2e-sidebar.mjs <站点根>` 跑侧栏 e2e 并把每个旧版项在内嵌页里打开一遍（`SWEEP=0` 跳过全量巡检）。

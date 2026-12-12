@@ -5132,3 +5132,14 @@ body.flyout-sheet-open { overflow: hidden; }
 }
 .btn-switch-new-me { margin: 12px 0 0; }
 .phone-shell .topbar .btn-switch-new { padding: 6px 10px; margin-right: 0; min-height: 34px; }
+
+/* 新版壳内嵌（/?embed=1#open=<id>）：只留内容区，顶栏/侧栏/标签/飞出/手机底栏全隐藏，导航由新版侧栏负责 */
+html.zz-embed .topbar,
+html.zz-embed .side,
+html.zz-embed .edge-handle,
+html.zz-embed .tabs,
+html.zz-embed .flyout,
+html.zz-embed #mobileTabbar,
+html.zz-embed .mobile-back-btn,
+html.zz-embed .mobile-shell-panel { display: none !important; }
+html.zz-embed:not(.zz-embed-ready) .content { visibility: hidden; }

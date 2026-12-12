@@ -37,5 +37,5 @@ def test_flyout_add_uses_doc_type():
 
 def test_static_cache_bust_docnew():
     html = HTML.read_text(encoding="utf-8")
-    assert "gjp_web.js?v=20261212switch1" in html
-    assert "gjp_web.css?v=20261212switch1" in html
+    assert "gjp_web.js?v=20261212embed1" in html
+    assert "gjp_web.css?v=20261212embed1" in html

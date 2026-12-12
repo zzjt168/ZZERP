@@ -1,6 +1,8 @@
 (function () {
   const TOKEN_KEY = 'zezong_token';
   const USER_KEY = 'zezong_user';
+  // 新版壳内嵌（iframe）：/?embed=1#open=<id>，见 openEmbedReq
+  const IS_EMBED = /[?&]embed=1(?:&|$)/.test(location.search);
   let token = localStorage.getItem(TOKEN_KEY) || '';
   let user = localStorage.getItem(USER_KEY) || '';
   let menu = [];
@@ -1013,14 +1015,18 @@
     // AI·ChatGPT（CAO）默认进组织中枢，不是 ERP 工作台
     const landAi = isChatgptAgent() || /[?&#]land=ai(?:&|$)/.test(location.href) || location.pathname.indexOf('/ai') === 0;
     const stillHome = !activeTab || activeTab === 'home' || activeTab === 'favorites';
-    if (landAi && stillHome) {
+    const embedOpen = embedReq();
+    if (embedOpen) {
+      openEmbedReq(embedOpen);
+    } else if (landAi && stillHome) {
       ensureTab('aiCenter', 'AI组织中枢');
       showTab('aiCenter');
       try { await loadAiCenter('factory'); } catch (_) { /* ignore */ }
     } else if (stillHome) {
       showTab('home');
     }
-    await refreshHome();
+    if (IS_EMBED && !embedOpen) embedReady();
+    if (!embedOpen) await refreshHome();
     if (gen !== _enterGen) return;
     // 登录后再预填快速开单往来（避免未登录 401）
     try { await loadQsPartners(); } catch (_) { /* ignore */ }
@@ -1842,6 +1848,71 @@
     });
   }
 
+  /** 菜单项「+ 新增」：单据直接开单、商品/客户/供应商开新建；其余只打开该功能 */
+  function openItemNew(it) {
+    // 菜单项带 doc_type / is_doc 即单据：+新增应直接开单，勿只打开列表
+    if (it.is_doc || it.doc_type) {
+      const dtype = it.doc_type || it.id;
+      const tagMap = {
+        price_adjust: '[调价]', asm_doc: '[拆装]', cost_adjust: '[成本调整]', batch_check: '[分量盘点]',
+      };
+      docsType = dtype;
+      docsStatus = '';
+      docsTag = tagMap[it.id] || '';
+      docsBizLabel = it.title || dtype;
+      docsLabel = listTabTitle(it.title || dtype);
+      _enterGen += 1;
+      openNewDoc(dtype).catch((e) => alert(e.message || '开单失败'));
+      return;
+    }
+    if (it.id === 'goods_list') {
+      openGoodsEdit(0).catch((e) => alert(e.message || '新增商品失败'));
+      return;
+    }
+    if (it.id === 'customer_list' || it.id === 'supplier_list') {
+      const pk = it.id === 'supplier_list' ? 'supplier' : 'customer';
+      openPartnersTab(pk, it.title || pk);
+      loadPartners().then(() => {
+        if ($('btnNewPartner')) $('btnNewPartner').click();
+      }).catch((e) => alert(e.message || '新建失败'));
+      return;
+    }
+    openItem(it);
+  }
+
+  /** 新版壳内嵌：/?embed=1#open=<菜单项id>[&new=1]；隐藏顶栏/侧栏/标签，只留内容区（样式见 gjp_web.css html.zz-embed） */
+  function embedReq() {
+    if (!IS_EMBED) return null;
+    const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+    const id = h.get('open');
+    return id ? { id, isNew: h.get('new') === '1' } : null;
+  }
+  function findMenuItem(id) {
+    for (const n of menu || []) {
+      for (const c of n.columns || []) {
+        const hit = (c.items || []).find((x) => x && x.id === id);
+        if (hit) return hit;
+      }
+    }
+    return null;
+  }
+  function embedReady() { document.documentElement.classList.add('zz-embed-ready'); }
+  function openEmbedReq(req) {
+    // 目标面板接管前先藏着内容区，免得 iframe 里闪一下旧版工作台；兜底 6 秒后无论如何放出来
+    setTimeout(embedReady, 6000);
+    try {
+      if (req.id === 'overview' || req.id === 'favorites') {
+        onNav({ id: req.id });
+      } else {
+        const it = findMenuItem(req.id) || { id: req.id, title: req.id, status: 'live' };
+        if (req.isNew) openItemNew(it);
+        else openItem(it);
+      }
+    } finally {
+      setTimeout(embedReady, 60);
+    }
+  }
+
   function openFlyout(nav, opts) {
     // 管家婆精髓：业务流程图 = 左「单据名」+ 右红「+ 新增」；报表/数据处理无新增
     opts = opts || {};
@@ -1893,34 +1964,7 @@
           addBtn.onclick = (ev) => {
             ev.stopPropagation();
             closeFlyout();
-            // 菜单项带 doc_type / is_doc 即单据：+新增应直接开单，勿只打开列表
-            if (it.is_doc || it.doc_type) {
-              const dtype = it.doc_type || it.id;
-              const tagMap = {
-                price_adjust: '[调价]', asm_doc: '[拆装]', cost_adjust: '[成本调整]', batch_check: '[分量盘点]',
-              };
-              docsType = dtype;
-              docsStatus = '';
-              docsTag = tagMap[it.id] || '';
-              docsBizLabel = it.title || dtype;
-              docsLabel = listTabTitle(it.title || dtype);
-              _enterGen += 1;
-              openNewDoc(dtype).catch((e) => alert(e.message || '开单失败'));
-              return;
-            }
-            if (it.id === 'goods_list') {
-              openGoodsEdit(0).catch((e) => alert(e.message || '新增商品失败'));
-              return;
-            }
-            if (it.id === 'customer_list' || it.id === 'supplier_list') {
-              const pk = it.id === 'supplier_list' ? 'supplier' : 'customer';
-              openPartnersTab(pk, it.title || pk);
-              loadPartners().then(() => {
-                if ($('btnNewPartner')) $('btnNewPartner').click();
-              }).catch((e) => alert(e.message || '新建失败'));
-              return;
-            }
-            openItem(it);
+            openItemNew(it);
           };
           row.appendChild(addBtn);
         }
@@ -6717,7 +6761,7 @@
     if (on) {
       openSide(false);
       // force=登录进壳；resize 亦可能走到这里。silent home 在业务页签会保留开单/列表面板。
-      if (force || mobileShellTab === 'home') switchMobileTab('home', true);
+      if (!IS_EMBED && (force || mobileShellTab === 'home')) switchMobileTab('home', true);
     } else {
       app.classList.remove('mobile-detail', 'search-open');
       document.querySelectorAll('.mobile-shell-panel').forEach((p) => {
@@ -6746,6 +6790,7 @@
   }
 
   function applyOrientLockNative(mode) {
+    if (IS_EMBED) return;
     const m = mode || getOrientLock();
     // Android WebView bridge
     try {
@@ -6773,6 +6818,8 @@
 
   /** 竖屏加载时静默尝试全屏 + 锁定横屏；不支持或失败一律跳过，无弹窗/无刷屏日志。 */
   function tryPreferLandscapeOnLoad() {
+    // 内嵌 iframe 里请求全屏会把整个 iframe 顶到视口最上层盖住新版壳
+    if (IS_EMBED) return;
     try {
       const portrait = window.matchMedia('(orientation: portrait)').matches
         || (!window.matchMedia('(orientation: landscape)').matches && window.innerHeight >= window.innerWidth);
@@ -8430,6 +8477,8 @@
   }
 
   function isPhoneShell() {
+    // 内嵌在新版壳里：窄屏也走桌面布局（新版壳自己负责导航/窄屏适配，不要旧版手机壳的底栏与单据中心）
+    if (IS_EMBED) return false;
     // 网页 / 宽屏 Mac：左侧栏固定；窄屏手机才自动藏
     if (window.matchMedia('(max-width: 900px)').matches) return true;
     // 触屏平板竖屏等：仍走手机壳

@@ -225,7 +225,7 @@ for (const { w, h } of VIEWPORTS) {
     check((await page.locator('.zz-fly').count()) === 0, `${tag} 再点同一项 → 收起`);
     await page.locator('.zz-nav-item', { hasText: '销售' }).tap();
     await page.locator('.zz-fly').waitFor();
-    await page.locator('.zz-fly .zz-fly-item', { hasText: '销售订单' }).tap();
+    await page.locator('.zz-fly .zz-fly-item', { hasText: /^\s*销售订单\s*$/ }).tap();
     await page.waitForURL(/\/sales\/orders$/, { timeout: 5000 });
     check((await page.locator('.zz-side.is-open').count()) === 0 && (await page.locator('.zz-fly').count()) === 0, `${tag} 点子项 → 进入列表，抽屉与弹层收起`);
     await ctx.close();
@@ -240,6 +240,7 @@ for (const [w, h] of [[1024, 768], [1440, 900]]) {
     await page.waitForSelector('.zz-applist .el-table__body tbody tr');
     check((await page.locator('.zz-applist').getAttribute('data-mode')) === 'table', `${tag} 桌面仍是表格`);
     check((await page.locator('.zz-viewbar, .zz-idx-col, .zz-nav').count()) === 0, `${tag} 无窄屏专属控件（切换条 / 序号冻结列 / 窄屏导航）`);
+    await page.locator('.zz-side > .el-menu').waitFor();
     check((await page.locator('.zz-side > .el-menu').count()) === 1, `${tag} 侧栏仍是 el-menu 手风琴`);
     const row = await box(page.locator('.zz-applist .el-table__body tbody tr').first());
     check(row.height >= 33 && row.height <= 36, `${tag} 行高 ${row.height.toFixed(1)}`);
