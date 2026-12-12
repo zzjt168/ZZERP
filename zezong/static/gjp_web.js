@@ -18135,6 +18135,14 @@
     });
   }
   $('btnLogout').onclick = () => logout();
+  document.querySelectorAll('.js-switch-new').forEach((a) => {
+    a.addEventListener('click', () => {
+      // 新版 /web/ 与本页同源共用 zezong_token / zezong_user，跳转前再写一遍保证免重复登录
+      if (token) {
+        try { localStorage.setItem(TOKEN_KEY, token); localStorage.setItem(USER_KEY, user || ''); } catch (_) { /* ignore */ }
+      }
+    });
+  });
   if ($('btnMobileLogout')) $('btnMobileLogout').onclick = () => logout();
   if ($('btnMobileBack')) $('btnMobileBack').onclick = () => mobileGoBack();
   if ($('btnMobileSearch')) {

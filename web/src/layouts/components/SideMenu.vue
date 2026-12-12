@@ -1,9 +1,10 @@
 <script setup>
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { Plus } from '@element-plus/icons-vue';
+import { Back, Plus } from '@element-plus/icons-vue';
 import { menuConfig, quickAllowed } from '@/config/menu';
 import { useAuthStore } from '@/stores/auth';
+import { LEGACY_URL } from '@/config/legacy';
 import logo from '../../../../zezong/static/brand/zezong-logo.png';
 
 defineProps({ collapsed: Boolean, narrow: Boolean, open: Boolean });
@@ -49,5 +50,9 @@ const quick = (c) => {
         </el-menu-item>
       </template>
     </el-menu>
+    <a class="zz-side-legacy" :href="LEGACY_URL" title="回到旧版网页端（登录状态通用）">
+      <el-icon><Back /></el-icon>
+      <span v-show="!collapsed">回到旧版</span>
+    </a>
   </aside>
 </template>

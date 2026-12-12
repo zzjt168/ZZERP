@@ -45,6 +45,22 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   --el-menu-sub-item-height: var(--zz-tap-min);
   --el-menu-base-level-padding: var(--zz-space-16);
 }
+.zz-side-legacy {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--zz-space-8);
+  min-height: var(--zz-tap-min);
+  color: #fff;
+  background: var(--zz-nav-bg-deep);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: var(--zz-fs-14);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.zz-side-legacy:active { background: var(--zz-nav-hover); }
+
 .zz-side .el-menu .el-sub-menu .el-menu { --el-menu-bg-color: var(--zz-nav-bg-deep); background: var(--zz-nav-bg-deep); }
 /* 二级菜单：每项高 48（≥44）、项间距 6，两侧留白成圆角胶囊，组与组之间一条分隔线，减少误触 */
 .zz-side .el-menu > .el-sub-menu + .el-sub-menu,
