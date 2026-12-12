@@ -42,6 +42,13 @@ npm test         # utils 纯函数单测（node --test）
 - 菜单与路由同源：`src/config/menu.js`；占位页组件 name = 路由 cacheName，供 `<KeepAlive :include>`；标签状态在 `stores/tabs.js`（右键：刷新 / 关闭其他）。
 - 样式：`styles/theme.css` 直接 `@import zezong/static/tokens.css`（DESIGN.md 的 SSOT），并把 Element Plus 变量映射到这些 token。顶栏 50px 按任务要求（DESIGN.md 写 56px，待统一）。
 
+## 商品资料页（Phase 3）
+
+- 视图 `views/ProductList.vue`（+ `views/product/` 弹窗）；适配层 `api/adapters/product.js`（纯函数，有单测）+ `api/products.js`（请求）。
+- 真实接口：`GET /api/erp/product-categories`、`GET /api/erp/products?q&category_id|category&limit&offset`、`GET /api/erp/products/{id}`、`POST /api/erp/products`、`POST /api/erp/products/delete`。
+- 来源判定：`gjp_id` 有值 = 管家婆同步，只读（编辑/删除置灰并提示「来自管家婆，只读」）；无值 = 泽众自有，需 `erp.products.write` 或 `erp.archives.write`。
+- 分类后端无增删改接口（只有管家婆同步 upsert），树为只读。导入后端无接口，按钮置灰。导出为前端按当前过滤条件生成 CSV。
+
 ## 目录
 
 ```

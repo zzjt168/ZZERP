@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  normalizeProduct,
+  editState,
+  toBackendProduct,
+  buildCategoryTree,
+  categoryQuery,
+  listQuery,
+  READONLY_REASON,
+} from './product.js';
+
+const gjpRow = {
+  id: 602, sku: '**0001', name: '出库登记本', unit: 'PCS', cost: 1.7567, price: 0, stock_qty: 3,
+  category: '办公用品类', category_id: 1033, gjp_id: 2558, is_stop: 0, use_multi_unit: 1,
+  units: [{ unit_name: 'PCS', rate: 1, is_base: 1 }, { unit_name: '本', rate: 1, is_base: 0 }],
+};
+const ownRow = { id: 9, sku: 'Z0001', name: '自有品', unit: 'PCS', cost: '2', price: '3.5', gjp_id: null };
+
+test('normalizeProduct 字段映射与来源', () => {
+  const p = normalizeProduct(gjpRow);
+  assert.equal(p.code, '**0001');
+  assert.equal(p.costPrice, 1.7567);
+  assert.equal(p.stock, 3);
+  assert.equal(p.source, 'gjp');
+  assert.equal(p.useMultiUnit, true);
+  assert.equal(p.units.length, 2);
+  const o = normalizeProduct(ownRow);
+  assert.equal(o.source, 'own');
+  assert.equal(o.salePrice, 3.5);
+  assert.equal(o.stock, 0);
+});
+
+test('editState：管家婆只读，自有需权限', () => {
+  assert.deepEqual(editState(normalizeProduct(gjpRow), true), { editable: false, reason: READONLY_REASON });
+  assert.equal(editState(normalizeProduct(ownRow), false).editable, false);
+  assert.equal(editState(normalizeProduct(ownRow), true).editable, true);
+});
+
+test('toBackendProduct', () => {
+  const p = normalizeProduct(ownRow);
+  const body = toBackendProduct({ ...p, code: ' Z0001 ', forceDupName: true });
+  assert.equal(body.sku, 'Z0001');
+  assert.equal(body.id, 9);
+  assert.equal(body.cost, 2);
+  assert.equal(body.price, 3.5);
+  assert.equal(body.force_dup_name, true);
+  assert.equal('force_dup_barcode' in body, false);
+  assert.equal('units' in body, false);
+  assert.equal(toBackendProduct({ code: 'A', name: 'B' }).unit, 'PCS');
+});
+
+test('buildCategoryTree：父子、排序、未分类置末', () => {
+  const rows = [
+    { id: 1001, parent_id: 0, name: '端子类', sort_order: 1 },
+    { id: 1020, parent_id: 1001, name: 'TE', sort_order: 1 },
+    { id: 1021, parent_id: 1001, name: 'JAE', sort_order: 2 },
+    { id: 0, parent_id: 0, name: '未分类', sort_order: 0 },
+    { id: 1002, parent_id: 0, name: '胶壳类', sort_order: 2 },
+  ];
+  const t = buildCategoryTree(rows);
+  assert.deepEqual(t.map((n) => n.label), ['端子类', '胶壳类', '未分类']);
+  assert.deepEqual(t[0].children.map((n) => n.label), ['TE', 'JAE']);
+});
+
+test('categoryQuery / listQuery', () => {
+  assert.deepEqual(categoryQuery({ id: 'all' }), {});
+  assert.deepEqual(categoryQuery({ id: 0 }), { category: '未分类' });
+  assert.deepEqual(categoryQuery({ id: 1001 }), { category_id: 1001 });
+  assert.deepEqual(listQuery({ q: ' 笔 ', node: { id: 1001 }, page: 3, pageSize: 20 }), {
+    category_id: 1001, limit: 20, offset: 40, q: '笔',
+  });
+  assert.deepEqual(listQuery({ q: '', node: null, page: 1, pageSize: 20 }), { limit: 20, offset: 0 });
+});

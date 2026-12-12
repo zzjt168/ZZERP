@@ -8,10 +8,15 @@ export const useAuthStore = defineStore('auth', {
     token: localStorage.getItem(TOKEN_KEY) || '',
     user: localStorage.getItem(USER_KEY) || '',
     dept: '',
+    perms: [],
+    accountPerms: {},
     verified: false,
   }),
   getters: {
     loggedIn: (s) => !!s.token,
+    can: (s) => (p) => s.perms.includes(p),
+    // cost_view 显式为 false 才隐藏；旧后端不校验，此处仅作展示层屏蔽
+    canViewCost: (s) => s.accountPerms.cost_view !== false,
   },
   actions: {
     async login(account, password) {
@@ -23,15 +28,21 @@ export const useAuthStore = defineStore('auth', {
       localStorage.setItem(TOKEN_KEY, j.token);
       sessionStorage.setItem(TOKEN_KEY, j.token);
       localStorage.setItem(USER_KEY, j.user);
+      await this.loadMe();
+    },
+    async loadMe() {
+      const j = await authApi.fetchMe();
+      if (!j.ok) throw new Error('未登录');
+      this.user = j.user;
+      this.dept = j.dept || '';
+      this.perms = j.erp_permissions || [];
+      this.accountPerms = j.account_perms || {};
     },
     /** 刷新页面后用 /api/me 校验 token 是否仍有效（后端会话在内存里，重启即失效） */
     async verify() {
       if (this.verified) return true;
       try {
-        const j = await authApi.fetchMe();
-        if (!j.ok) throw new Error('未登录');
-        this.user = j.user;
-        this.dept = j.dept || '';
+        await this.loadMe();
         this.verified = true;
         return true;
       } catch (_) {
@@ -44,6 +55,8 @@ export const useAuthStore = defineStore('auth', {
       this.token = '';
       this.user = '';
       this.dept = '';
+      this.perms = [];
+      this.accountPerms = {};
       this.verified = false;
       localStorage.removeItem(TOKEN_KEY);
       sessionStorage.removeItem(TOKEN_KEY);
