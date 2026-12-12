@@ -6,6 +6,7 @@ import { ARCHIVE_KINDS } from '@/api/adapters/archive';
 import { CATEGORY_KINDS } from '@/api/adapters/partnerCategory';
 import { REPORT_KINDS } from '@/api/adapters/report';
 import { READ_KINDS } from '@/api/adapters/docRead';
+import { STOCK_HISTORY_PAGE } from '@/api/adapters/stockHistory';
 import { CASH_KINDS } from '@/api/adapters/receipt';
 import LegacyStub from '@/views/legacyStub';
 import { useAuthStore } from '@/stores/auth';
@@ -37,6 +38,7 @@ for (const k of Object.keys(READ_KINDS)) realViews[READ_KINDS[k].routeName] = re
 for (const k of Object.keys(ARCHIVE_KINDS)) realViews[ARCHIVE_KINDS[k].routeName] = archiveListView(ARCHIVE_KINDS[k].routeName, k);
 // 报表类：一份配置驱动的只读报表页
 for (const k of Object.keys(REPORT_KINDS)) realViews[REPORT_KINDS[k].routeName] = reportListView(REPORT_KINDS[k].routeName, k);
+realViews[STOCK_HISTORY_PAGE.routeName] = () => import('@/views/StockHistory.vue');
 // 客户分类 / 供应商分类：树形列表
 for (const k of Object.keys(CATEGORY_KINDS)) realViews[CATEGORY_KINDS[k].routeName] = categoryListView(CATEGORY_KINDS[k].routeName, k);
 

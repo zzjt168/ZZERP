@@ -92,6 +92,10 @@ test('已重写的 Vue 页直达：商品 / 客户 / 销售订单 / 进货订单
   assert.equal(quickOf('Operators').to.path, '/operators');
   assert.deepEqual(quickOf('Operators').perms, ['erp.operators']);
   assert.deepEqual(pv('stock_transfer'), ['/stock/transfer|true']);
+  assert.deepEqual(pv('history'), ['/history|true']);
+  for (const [id, path] of [['so_exec', '/reports/so-exec'], ['po_exec', '/reports/po-exec'], ['stock_warning', '/stock/warning'], ['stock_warn_stats', '/stock/warning-stats'], ['negative_stock', '/stock/negative'], ['zero_stock', '/stock/zero'], ['r_open_orders', '/reports/open-orders'], ['r_so_track', '/reports/so-exec'], ['r_po_track', '/reports/po-exec'], ['r_so_exec', '/reports/so-exec'], ['stock_history', '/stock/history'], ['r_stock_hist', '/stock/history']]) {
+    assert.deepEqual(pv(id), [`${path}|true`], `${id} 应是 Vue 页`);
+  }
   assert.deepEqual(pv('stock_check'), ['/stock/check|true']);
   assert.deepEqual(pv('other_out'), ['/stock/other-out|true']);
   assert.equal(all.find((c) => c.id === 'stock_transfer').quick.legacyNew, undefined, '移仓单：新建已是 Vue 开单页');

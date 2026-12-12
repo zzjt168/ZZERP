@@ -187,3 +187,12 @@ src/
 - 只含已过账单据；成本类列 / 合计项（销售成本、毛利、毛利率、存货金额）受「成本查看」权限控制；明细表最多 2000 行，触顶会提示缩小期间。
 - 骨架：`ReportList.vue` 由本机 Qwen3-Coder 起草，评审修掉了：合计栏把 ref 当值用导致永远显示「加载失败」、模板里多写 `.value`、重复加载（`onMounted` + `onActivated`）、期间为空被误当成「不限日期」等；e2e-batch5 脚本骨架同样由 Qwen 起草，选择器（`.lfb-chip`）和侧栏分组归属由我修正。
 - 验证：`node scripts/e2e-batch5.mjs <前端> <后端>`（灌进货 100 / 销售 20×1 + 10×1.2，核对每页数字：销售额 32.00、成本 15.00、毛利 17.00、毛利率 53.12%）。
+
+## 迁移第六批：订单执行 / 库存预警三件套 / 历史库存 / 经营历程（只读）
+
+- **复用 `ReportList` + `REPORT_KINDS`（`adapters/report.js`）新增 7 项**：销售订单执行表 `/reports/so-exec`、进货订单执行表 `/reports/po-exec`（旧版 `r_so_track` / `r_po_track` / `r_so_exec` / `r_po_exec` 都指向它们；接口 `/api/erp/order-exec`，「执行」标签筛选未完成 / 已完成，点行进订单详情）、未完成订单表 `/reports/open-orders`（`biz-report?kind=r_open_orders`，销售 + 进货订单里没转完的，点行进订单）、库存预警 `/stock/warning`（`/api/erp/low-stock`，前端算「缺口」）、库存预警统计 `/stock/warning-stats`（按仓库汇总同一份预警数据）、负库存查询 `/stock/negative`、零库存查询 `/stock/zero`（`biz-report`）。新增 `chips`（前端标签筛选）、`rowPath`（点行跳转）、`transform`（前端二次加工）、`extraProps` 配置项。
+  - **后端接口缺口**：库存预警阈值固定 10、没有按商品设置预警线，最多 2000 行；`biz-report` 明细最多 500 行（触顶会提示）；订单执行表没有日期筛选。
+- **经营历程 `/history`**：`DocReadList` 的第六种 kind（`READ_KINDS.history`，`type` 为空 = `/api/erp/docs` 不带单据类型，全部类型混排）。多一列「单据类型」、一个「类别」标签组（订单 / 进货·销售 / 退货 / 资金 / 库存，前端过滤）；点行按单据类型进对应页面（开单类进详情，资金类 / 库存业务类进各自列表）。合计栏只显示张数（不同类型的数量 / 金额相加没有意义）。
+- **历史库存查询 `/stock/history`**（`views/StockHistory.vue`，`adapters/stockHistory.js`）：搜索框输入商品编号 / 名称 / 条码，回车（或防抖）后：编号 / 条码完全相等或唯一候选直接查，多个候选在表头下列出按钮点选；日期（含自定义）+ 仓库标签筛选；显示期初 / 入库 / 出库 / 期末 + 逐笔流水（变动前 / 后库存），可导出。后端 `/api/erp/sku-stock-history` 必须带 sku，只含已过账单据，最多 2000 笔。
+- 骨架：`e2e-batch6.mjs` 由本机 Qwen3-Coder 起草（落盘路径不对、销售 / 进货订单没审核导致未完成订单表为空、候选按钮文本含商品名、空态选择器、窄屏抽屉断言只测了一个页），人工修正；页面 / 适配层本批直接手写（改动都是在已有骨架上加配置）。
+- 验证：`node scripts/e2e-batch6.mjs <前端> <后端>`。

@@ -1,6 +1,7 @@
 // 只读单据列表（库存业务：移仓单 / 盘点单 / 库存调整单 / 其他入库单 / 其他出库单）的纯函数适配层（无依赖，可 node --test）。
 // 后端：`/api/erp/docs?type=…` 列表、`/api/erp/docs/{id}` 详情。新建 / 修改仍走旧版「+」内嵌面板，本页只查看。
-import { cleanRemark, orderPhase, orderStatusLabel } from './saleOrder.js';
+import { DOC_KINDS, cleanRemark, orderPhase, orderStatusLabel } from './saleOrder.js';
+import { CASH_KINDS } from './receipt.js';
 import { asObj, objList, toNum as num, toStr as str } from '../../utils/safe.js';
 
 const base = (o) => ({
@@ -63,7 +64,49 @@ export const READ_KINDS = {
   }),
 };
 
+// 经营历程：全部单据类型混排的只读时间线（/api/erp/docs 不带 type），点行按单据类型进对应页面
+READ_KINDS.history = base({
+  type: '',
+  tableKey: 'history',
+  title: '经营历程',
+  listPath: '/history',
+  routeName: 'DocHistory',
+  whLabel: '仓库',
+  qtyLabel: '数量',
+  amtLabel: '金额',
+  group: '财务管理',
+  allTypes: true,
+});
+
 export const readKind = (k) => READ_KINDS[k] || READ_KINDS.stock_transfer;
+
+/** 经营历程里的单据类型短名（后端 type_label 带括号说明，列表里太长） */
+export const DOC_SHORT = {
+  so: '销售订单', po: '进货订单', outbound: '销售单', inbound: '进货单', sales_return: '销售退货单', purchase_return: '进货退货单',
+  receipt: '收款单', payment: '付款单', pre_receipt: '预收款单', pre_payment: '预付款单', writeoff: '核销单',
+  other_expense: '其他费用单', other_income: '其他收入单', voucher: '会计凭证', transfer: '账户转款单', acct_adjust: '账户调整单',
+  other_in: '其他入库单', other_out: '其他出库单', stock_transfer: '移仓单', stock_check: '盘点单', stock_adjust: '库存调整单',
+  opening_stock: '期初库存单', opening_ar: '期初应收单', opening_ap: '期初应付单',
+};
+
+/** 经营历程的「类别」筛选：把 20+ 种单据类型收成 5 类 */
+export const HISTORY_CATS = [
+  { value: 'order', label: '订单', types: ['so', 'po'] },
+  { value: 'trade', label: '进货 / 销售', types: ['inbound', 'outbound'] },
+  { value: 'return', label: '退货', types: ['sales_return', 'purchase_return'] },
+  { value: 'cash', label: '资金', types: ['receipt', 'payment', 'pre_receipt', 'pre_payment', 'writeoff', 'other_expense', 'other_income', 'voucher', 'transfer', 'acct_adjust'] },
+  { value: 'stock', label: '库存', types: ['other_in', 'other_out', 'stock_transfer', 'stock_check', 'stock_adjust'] },
+];
+export const docInCat = (docType, cat) => !cat || (HISTORY_CATS.find((c) => c.value === cat) || { types: [] }).types.includes(docType);
+
+/** 点一行去哪：开单类有详情页（带 id）；资金类 / 库存业务类没有按 id 的页面，去它们的列表；其余返回 '' */
+export function docOpenPath(docType, id) {
+  if (DOC_KINDS[docType] && DOC_KINDS[docType].listPath) return `${DOC_KINDS[docType].listPath}/${id}`;
+  const cash = Object.values(CASH_KINDS).find((k) => k.type === docType);
+  if (cash) return cash.listPath;
+  const read = Object.values(READ_KINDS).find((k) => k.type === docType && k.type);
+  return read ? read.listPath : '';
+}
 
 export function normalizeReadRow(raw) {
   const r = asObj(raw);
@@ -82,6 +125,8 @@ export function normalizeReadRow(raw) {
     createdBy: str(r.created_by),
     remark: cleanRemark(r.remark),
     hint: str(r.product_hint),
+    docType: str(r.doc_type),
+    typeLabel: DOC_SHORT[str(r.doc_type)] || str(r.type_label) || str(r.doc_type),
   };
 }
 
@@ -117,7 +162,8 @@ export function normalizeReadDetail(raw) {
 
 /** 列表查询参数：日期区间 / 状态 / 关键字 */
 export function readParams({ range, status, q, limit = 2000, type } = {}) {
-  const p = { type, limit };
+  const p = { limit };
+  if (type) p.type = type;
   if (Array.isArray(range) && range[0]) p.d0 = range[0];
   if (Array.isArray(range) && range[1]) p.d1 = range[1];
   if (status) p.status = str(status);

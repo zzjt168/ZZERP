@@ -19,6 +19,6 @@ export async function fetchReadDoc(id, kind) {
   const K = readKind(kind);
   const j = unwrap(await http.get(`/api/erp/docs/${id}`));
   if (!j.doc || typeof j.doc !== 'object') throw new Error('单据不存在或已被删除');
-  if (j.doc.doc_type && j.doc.doc_type !== K.type) throw new Error(`该单据不是${K.title}`);
+  if (K.type && j.doc.doc_type && j.doc.doc_type !== K.type) throw new Error(`该单据不是${K.title}`);
   return normalizeReadDetail(j.doc);
 }

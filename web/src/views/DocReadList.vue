@@ -10,7 +10,7 @@ import StatusTag from '@/components/StatusTag.vue';
 import { DATE_OPTIONS, buildGroupTags, presetRange, sanitizeSelection } from '@/components/list/filterBar';
 import { buildPickerTags } from '@/components/list/pickSheet';
 import { fetchReadDocs } from '@/api/docRead';
-import { readKind, summarizeRead } from '@/api/adapters/docRead';
+import { HISTORY_CATS, docInCat, docOpenPath, readKind, summarizeRead } from '@/api/adapters/docRead';
 import { DOC_KINDS, LIST_LIMIT, PHASE_TONE } from '@/api/adapters/saleOrder';
 import { useClientPage } from '@/composables/useClientPage';
 import { useIsWide } from '@/composables/useIsWide';
@@ -39,10 +39,12 @@ const loading = ref(false);
 const loadError = ref('');
 let seq = 0;
 
-const bar = ref({ date: '', status: '' });
+const bar = ref({ date: '', status: '', cat: '' });
 const barGroups = [
   { key: 'date', label: '日期', options: DATE_OPTIONS, custom: true },
   { key: 'status', label: '状态', options: K.statusOptions },
+  // 经营历程（全部单据类型混排）才有的「类别」筛选，前端过滤
+  ...(K.allTypes ? [{ key: 'cat', label: '类别', options: HISTORY_CATS.map((c) => ({ value: c.value, label: c.label })) }] : []),
 ];
 const customRange = ref([]);
 const picked = ref({ wh: [] });
@@ -62,9 +64,10 @@ const whOptions = computed(() => {
 const pickers = computed(() => [{ key: 'wh', label: '仓库', title: '选择仓库（可多选）', options: whOptions.value }]);
 const tags = computed(() => [...buildGroupTags(barGroups, bar.value, customRange.value), ...buildPickerTags(pickers.value, picked.value)]);
 
-const shown = computed(() =>
-  picked.value.wh.length ? all.value.filter((r) => picked.value.wh.includes(r.warehouse) || picked.value.wh.includes(r.warehouseTo)) : all.value,
-);
+const shown = computed(() => {
+  const byCat = K.allTypes && bar.value.cat ? all.value.filter((r) => docInCat(r.docType, bar.value.cat)) : all.value;
+  return picked.value.wh.length ? byCat.filter((r) => picked.value.wh.includes(r.warehouse) || picked.value.wh.includes(r.warehouseTo)) : byCat;
+});
 const list = useClientPage(shown, wide);
 const { rows, page, pageSize } = list;
 const totals = computed(() => summarizeRead(shown.value));
@@ -74,6 +77,7 @@ const emptyText = computed(() => (tags.value.length || filters.q ? `当前筛选
 const columns = [
   { prop: 'docNo', label: '单据编号', width: 190, locked: 'left', sortable: 'custom', card: 'title' },
   { prop: 'seq', label: '序号', width: 70, align: 'center', index: true },
+  ...(K.allTypes ? [{ prop: 'typeLabel', label: '单据类型', width: 120, sortable: 'custom', card: 'sub' }] : []),
   { prop: 'docDate', label: '业务日期', width: 116, sortable: 'custom' },
   { prop: 'statusLabel', label: '状态', width: 100, align: 'center', sortable: 'custom', noTooltip: true },
   { prop: 'warehouse', label: K.whLabel, width: 130, sortable: 'custom', card: 'sub' },
@@ -124,7 +128,7 @@ function clearTag(key) {
   onSearch();
 }
 function clearTags() {
-  bar.value = { date: '', status: '' };
+  bar.value = { date: '', status: '', cat: '' };
   customRange.value = [];
   picked.value = { wh: [] };
   onSearch();
@@ -135,12 +139,19 @@ const onScan = (code) => {
 };
 
 const detailRef = ref(null);
-const openRow = (row) => (E ? router.push(`${E.listPath}/${row.id}`) : detailRef.value.open(row.id));
+const openRow = (row) => {
+  if (E) return router.push(`${E.listPath}/${row.id}`);
+  if (K.allTypes) {
+    const to = docOpenPath(row.docType, row.id);
+    if (to) return router.push(to);
+  }
+  return detailRef.value.open(row.id);
+};
 const openNew = () => router.push(E.newPath);
 const statusTone = (row) => PHASE_TONE[row.phase];
 
-const CSV_HEAD = ['单据编号', '业务日期', '状态', K.whLabel, ...(K.hasTo ? ['调入仓库'] : []), K.qtyLabel, K.amtLabel, '经手人', '单据备注'];
-const csvRow = (r) => [r.docNo, r.docDate, r.statusLabel, r.warehouse, ...(K.hasTo ? [r.warehouseTo] : []), r.totalQty, r.totalAmt, r.createdBy, r.remark];
+const CSV_HEAD = ['单据编号', ...(K.allTypes ? ['单据类型'] : []), '业务日期', '状态', K.whLabel, ...(K.hasTo ? ['调入仓库'] : []), K.qtyLabel, K.amtLabel, '经手人', '单据备注'];
+const csvRow = (r) => [r.docNo, ...(K.allTypes ? [r.typeLabel] : []), r.docDate, r.statusLabel, r.warehouse, ...(K.hasTo ? [r.warehouseTo] : []), r.totalQty, r.totalAmt, r.createdBy, r.remark];
 function onExportPicked(sel) {
   downloadCsv(`${K.title}_所选${sel.length}张_${new Date().toISOString().slice(0, 10)}.csv`, CSV_HEAD, sel.map(csvRow));
   notifySuccess(`已导出所选 ${sel.length} 张`);
@@ -216,7 +227,7 @@ useHotkeys({ F1: () => (canAdd.value ? openNew() : false), F5: () => load() });
       <span v-if="loadError" class="so-total"><em class="warn">加载失败，列表为空</em>　<el-link type="primary" underline="never" @click="load">重试</el-link></span>
       <span v-else-if="loading && !all.length" class="so-total">加载中…</span>
       <span v-else class="so-total">
-        合计（当前筛选 {{ totals.count }} 张）　{{ K.qtyLabel }} {{ qty(totals.totalQty) }}　{{ K.amtLabel }} {{ fmtMoney(totals.totalAmt) }}
+        合计（当前筛选 {{ totals.count }} 张）<template v-if="!K.allTypes">　{{ K.qtyLabel }} {{ qty(totals.totalQty) }}　{{ K.amtLabel }} {{ fmtMoney(totals.totalAmt) }}</template>
         <template v-if="truncated">　<em class="warn">仅显示最近 {{ LIST_LIMIT }} 张，请缩小日期范围</em></template>
       </span>
       <LoadMore v-if="!wide" :shown="rows.length" :total="totals.count" :loading="loading" @more="list.onMore" />
