@@ -6,8 +6,9 @@ export default { name: 'SaleOrderEdit' };
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
-import { Delete, Plus } from '@element-plus/icons-vue';
+import { ArrowDown, ArrowUp, Delete, Plus } from '@element-plus/icons-vue';
 import StatusTag from '@/components/StatusTag.vue';
+import { useIsWide } from '@/composables/useIsWide';
 import { useHotkeys } from '@/composables/useHotkeys';
 import { confirmAction } from '@/utils/confirmAction';
 import { notifyError, notifySuccess } from '@/utils/notify';
@@ -51,6 +52,7 @@ const orderId = Number(route.params.id || 0);
 const LIST_PATH = '/sales/orders';
 const COLS = ['product', 'qty', 'price', 'note'];
 
+const wide = useIsWide();
 const root = ref(null);
 const form = reactive(blankOrder({ user: auth.user, today: fmtDate(new Date()) }));
 const baseline = ref('');
@@ -66,7 +68,7 @@ const dirty = computed(() => !!baseline.value && snapshot(form) !== baseline.val
 const totals = computed(() => calcTotals(form.lines));
 const isNew = !orderId;
 
-const prep = (l) => Object.assign(l, { _opts: [], _loading: false, _q: '', _lq: null, _open: false, _t: 0, _seq: 0, _rev: 0 });
+const prep = (l) => Object.assign(l, { _opts: [], _loading: false, _q: '', _lq: null, _open: false, _exp: false, _t: 0, _seq: 0, _rev: 0 });
 const newLine = () => prep(blankLine());
 const lineAmount = (row) => calcLineAmount(row);
 
@@ -207,8 +209,19 @@ function focusCell(ri, col) {
   }
 }
 
+/** 窄屏明细是可展开卡片，同一时刻只展开一行 */
+function openLine(ri) {
+  form.lines.forEach((l, i) => (l._exp = i === ri));
+}
+function toggleLine(row) {
+  const open = !row._exp;
+  form.lines.forEach((l) => (l._exp = false));
+  row._exp = open;
+}
+
 function addLine(focus = true) {
   form.lines.push(newLine());
+  if (!wide.value) openLine(form.lines.length - 1);
   if (focus) nextTick(() => focusCell(form.lines.length - 1, 'product'));
 }
 
@@ -216,6 +229,10 @@ function removeLine(ri) {
   if (form.lines.length === 1) form.lines.splice(0, 1, newLine());
   else form.lines.splice(ri, 1);
 }
+
+const lineTitle = (row) => row.name || '未选择商品';
+const lineSub = (row) =>
+  row.sku ? `${row.sku} · ${row.qty || 0}${row.unit || ''} × ${fmtMoney(row.price)}` : '点开选择商品 / 扫码';
 
 function goNext(ri, col) {
   const ci = COLS.indexOf(col);
@@ -255,6 +272,7 @@ async function load() {
     }
   }
   form.lines.forEach(prep);
+  if (!wide.value && isNew && form.lines.length) form.lines[0]._exp = true;
   baseline.value = snapshot(form);
 }
 
@@ -296,6 +314,7 @@ function check() {
   if (v.ok) return true;
   ElMessage.error(v.messages[0]);
   const firstBad = Object.keys(v.errors.lines)[0];
+  if (!wide.value && firstBad != null) openLine(Number(firstBad));
   if (v.errors.partner) nextTick(() => root.value && root.value.querySelector('[data-field="partner"] input')?.focus());
   else if (firstBad != null) nextTick(() => focusCell(Number(firstBad), form.lines[firstBad].sku ? 'qty' : 'product'));
   else nextTick(() => focusCell(0, 'product'));
@@ -488,7 +507,7 @@ onBeforeUnmount(() => {
         <el-button :icon="Plus" :disabled="readonly" @click="addLine()">添加行</el-button>
       </div>
       <el-alert v-if="errors.general" :title="errors.general" type="error" show-icon :closable="false" />
-      <div class="soe-table zz-table">
+      <div v-if="wide" class="soe-table zz-table">
         <el-table
           :data="form.lines"
           row-key="key"
@@ -591,6 +610,92 @@ onBeforeUnmount(() => {
           </el-table-column>
         </el-table>
       </div>
+      <div v-else class="soe-cards">
+        <div v-if="!form.lines.length" class="soe-empty">暂无明细</div>
+        <div v-for="(row, ri) in form.lines" :key="row.key" class="lc" :class="{ 'is-open': row._exp, 'is-err': errors.lines[ri] }" :data-line="ri">
+          <div class="lc-sum" role="button" tabindex="0" :aria-expanded="!!row._exp" @click="toggleLine(row)" @keydown.enter.prevent="toggleLine(row)">
+            <span class="lc-no">{{ ri + 1 }}</span>
+            <div class="lc-main">
+              <div class="lc-name">{{ lineTitle(row) }}</div>
+              <div class="lc-sub">{{ lineSub(row) }}</div>
+              <div v-if="errors.lines[ri]" class="row-msg">{{ errors.lines[ri] }}</div>
+            </div>
+            <span class="lc-amt">{{ fmtMoney(lineAmount(row)) }}</span>
+            <el-icon class="lc-arrow"><component :is="row._exp ? ArrowUp : ArrowDown" /></el-icon>
+          </div>
+          <div v-if="row._exp" class="lc-body">
+            <div class="lc-f">
+              <label>商品</label>
+              <div class="cell-wrap" :data-cell="`${ri}|product`" @keydown.capture="onProductKeydown($event, row, ri)">
+                <el-select
+                  :key="`${row.key}-${row._rev}`"
+                  :model-value="row.sku"
+                  filterable
+                  remote
+                  default-first-option
+                  clearable
+                  :disabled="readonly"
+                  :loading="row._loading"
+                  :remote-method="(q) => onProductQuery(row, q)"
+                  placeholder="名称 / 货号 / 条码，或扫码后回车"
+                  popper-class="soe-product-pop"
+                  style="width: 100%"
+                  @change="(v) => onProductChange(row, ri, v)"
+                  @visible-change="(v) => onProductVisible(row, v)"
+                >
+                  <el-option v-for="p in rowChoices(row)" :key="p.sku" :label="`${p.sku}  ${p.name}`" :value="p.sku">
+                    <span class="opt-sku">{{ p.sku }}</span>
+                    <span class="opt-name">{{ p.name }}</span>
+                    <span v-if="p.stock != null" class="opt-sub">库存 {{ p.stock }}</span>
+                    <span class="opt-price">{{ fmtMoney(p.price) }}</span>
+                  </el-option>
+                </el-select>
+              </div>
+            </div>
+            <div class="lc-f2">
+              <div class="lc-f">
+                <label>数量{{ row.unit ? `（${row.unit}）` : '' }}</label>
+                <div class="cell-wrap" :data-cell="`${ri}|qty`">
+                  <el-input-number
+                    :model-value="row.qty || null"
+                    :controls="false"
+                    :min="0"
+                    :disabled="readonly"
+                    placeholder="0"
+                    inputmode="decimal"
+                    style="width: 100%"
+                    @update:model-value="(v) => (row.qty = v == null ? 0 : v)"
+                    @keydown="onCellKeydown($event, ri, 'qty')"
+                  />
+                </div>
+              </div>
+              <div class="lc-f">
+                <label>单价</label>
+                <div class="cell-wrap" :data-cell="`${ri}|price`">
+                  <el-input-number
+                    :model-value="row.price || null"
+                    :controls="false"
+                    :min="0"
+                    :disabled="readonly"
+                    placeholder="0.00"
+                    inputmode="decimal"
+                    style="width: 100%"
+                    @update:model-value="(v) => (row.price = v == null ? 0 : v)"
+                    @keydown="onCellKeydown($event, ri, 'price')"
+                  />
+                </div>
+              </div>
+            </div>
+            <div class="lc-f">
+              <label>备注</label>
+              <div class="cell-wrap" :data-cell="`${ri}|note`">
+                <el-input v-model="row.note" maxlength="100" :disabled="readonly" placeholder="商品备注" @keydown="onCellKeydown($event, ri, 'note')" />
+              </div>
+            </div>
+            <el-button class="lc-del" type="danger" plain :icon="Delete" :disabled="readonly" @click="removeLine(ri)">删除此行</el-button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <footer class="soe-foot">
@@ -645,4 +750,40 @@ onBeforeUnmount(() => {
 .soe-foot .sum { display: flex; gap: var(--zz-space-24); font-size: var(--zz-fs-14); color: var(--zz-text-secondary); }
 .soe-foot .sum b { color: var(--zz-text); font-variant-numeric: tabular-nums; }
 .soe-foot .sum .money { color: var(--zz-danger); font-size: var(--zz-fs-16); }
+
+/* 窄屏：明细折叠成可展开卡片；整页滚动，合计 + 按钮固定在底部 */
+.soe-cards { display: flex; flex-direction: column; gap: var(--zz-space-12); padding: var(--zz-space-12) var(--zz-page-pad-x); background: var(--zz-page-bg); }
+.soe-empty { padding: var(--zz-space-24); text-align: center; color: var(--zz-text-secondary); }
+.lc { background: #fff; border: 1px solid var(--zz-border); border-radius: 4px; }
+.lc.is-err { border-color: var(--zz-danger); }
+.lc.is-open { border-color: var(--zz-primary); }
+.lc-sum { display: flex; align-items: center; gap: var(--zz-space-8); min-height: 64px; padding: var(--zz-space-8) var(--zz-space-12); cursor: pointer; touch-action: manipulation; user-select: none; transition: background var(--zz-tap-feedback-ms) ease; }
+.lc-sum:active { background: var(--zz-tap-active-bg); }
+.lc-no { flex-shrink: 0; width: 24px; height: 24px; line-height: 24px; text-align: center; font-size: var(--zz-fs-12); color: var(--zz-text-secondary); background: var(--zz-muted-bg); border-radius: 2px; }
+.lc-main { flex: 1; min-width: 0; }
+.lc-name { font-size: var(--zz-fs-14); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-sub { margin-top: var(--zz-space-4); font-size: var(--zz-fs-12); color: var(--zz-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lc-amt { flex-shrink: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lc-arrow { flex-shrink: 0; color: var(--zz-text-secondary); }
+.lc-body { display: flex; flex-direction: column; gap: var(--zz-space-12); padding: var(--zz-space-12); border-top: 1px solid var(--zz-border); }
+.lc-f { display: flex; flex-direction: column; gap: var(--zz-space-4); min-width: 0; }
+.lc-f label { font-size: var(--zz-fs-12); color: var(--zz-text-secondary); }
+.lc-f2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--zz-space-12); }
+.lc-del { align-self: flex-end; min-height: var(--zz-tap-min); }
+
+@media (max-width: 1023.98px) {
+  .soe { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .soe-form { grid-template-columns: 1fr; }
+  .soe-form .span2 { grid-column: auto; }
+  .soe-lines { flex: 1 0 auto; }
+  .soe-linebar { flex-wrap: wrap; }
+  .soe-linebar .hint,
+  .soe-linebar .spacer { display: none; }
+  .soe-linebar .el-button { margin-left: auto; }
+  .soe-foot { position: sticky; bottom: 0; z-index: 5; flex-wrap: wrap; box-shadow: 0 -1px 0 var(--zz-border); }
+  .soe-foot .sum { width: 100%; justify-content: space-between; gap: var(--zz-space-8); font-size: var(--zz-fs-13); }
+  .soe-foot .spacer { display: none; }
+  .soe-foot .el-button { flex: 1; min-width: 0; min-height: var(--zz-tap-min); margin: 0; }
+  :global(.soe-product-pop) { min-width: 0 !important; width: calc(100vw - var(--zz-space-16)) !important; }
+}
 </style>

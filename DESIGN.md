@@ -86,6 +86,33 @@
 | 壳层 | `<1024`：侧栏变抽屉（点顶栏菜单钮），控件高度 `--el-component-size` = `--zz-tap-min`，分页钮 ≥ `--zz-tap-min`，弹窗近满屏 |
 | 触控 CSS | `touch-action: manipulation`；卡片 `:active` 底 `--zz-tap-active-bg`（`--zz-tap-feedback-ms`）；滚动后 `--zz-scroll-guard-ms` 内忽略点击 |
 
+## 字体大小三档（`--font-base`）
+
+设置页「字体大小」与顶栏「Aa」切换：**标准 14px / 大 16.1px / 特大 18.2px**（倍率 1 / 1.15 / 1.3），存 `localStorage`（`zezong_font_level`），启动时写入 `:root`。
+
+| 规则 | 说明 |
+|---|---|
+| 唯一写入口 | JS 只写 `:root` 的 `--font-scale` 与 `--font-base`（`web/src/utils/fontScale.js`）；禁止组件内自行改字号或存第二套 |
+| 字号一律用 token | `--zz-fs-12/13/14/16` 全部由 `--font-base` 派生（`12/14·base` 等）；**禁止**写死 `font-size: NNpx`（新代码用 `var(--zz-fs-*)`） |
+| 尺寸随字号缩放 | `--row-h`（48）/ `--head-h`（44）/ `--zz-nav-item-h` / 顶栏 / 标签栏 / `--zz-side-w` / `--el-component-size` 乘 `--zz-size-k`（= 1 + (倍率−1)×0.6，避免特大档行高膨胀过度） |
+| 触控热区不缩 | `--zz-tap-min`（48）不随字号变小；<1024 时 `--el-component-size` 固定为 `--zz-tap-min` |
+| Element Plus | `--el-font-size-*` 全部映射到 `--zz-fs-*`；按钮高度写死 32，需 `--el-button-size: var(--el-component-size)` 才会跟随 |
+
+## 列表筛选条 `ListFilterBar`（Vue `web/`）
+
+列表页顶部固定一条（`web/src/components/list/ListFilterBar.vue`），替换各页零散工具栏：
+
+| 项 | 规则 |
+|---|---|
+| 搜索 | 只有**一个**搜索框，防抖 300ms，回车 / 清除立即查；复用后端 `q`（商品：编号/名称/条码/助记码；订单：单号/客户/备注/仓库/商品）。后端无拼音全文索引，助记码即拼音首字母 |
+| 常用筛选 | 日期（今天/本周/本月/自定义）、状态、分类用**标签按钮点选**，再点取消；**禁止下拉框堆叠** |
+| 右上快捷 | 「新增 / 导出 / 扫码」图标 + 文字；扫码 = USB/蓝牙扫码枪输入框聚焦，摄像头入口占位置灰（TODO，不引扫码库） |
+| 窄屏 | 搜索与按钮各占一行，筛选标签行**横向滑动**；标签与按钮高度 ≥ `--zz-tap-min` |
+
+## 开单页窄屏（`SaleOrderEdit`，<1024）
+
+表头字段单列；商品明细折叠成**可展开卡片**（摘要 ≥ 64px：序号 / 品名 / 数量×单价 / 行金额），默认收起、点一行展开编辑（同时只展开一行，新增行自动展开）；底部**固定栏**放合计 + 按钮，按钮 ≥ `--zz-tap-min`。≥1024 仍是原明细表格与键盘跳格。
+
 ## 触感 / HIG（只补可点性与反馈，不抄营销风）
 
 来源：数字大脑 `zzjt168/zreodanao` 的苹果设计归档 + 郑总定案。**只取触感/可点性硬条款**；ERP 视觉仍以管家婆密度 + 本文其余章节 + `tokens.css` 为准。禁止把壳改成苹果营销页（大圆角、大阴影、渐变 hero、`max-width` 卡片回潮）。

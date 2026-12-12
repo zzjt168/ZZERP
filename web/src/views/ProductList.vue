@@ -3,12 +3,13 @@ export default { name: 'Goods' };
 </script>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue';
-import { Plus, Search, Upload, Download } from '@element-plus/icons-vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { fetchCategoryTree, fetchProducts, fetchAllProducts, deleteProduct } from '@/api/products';
 import { editState } from '@/api/adapters/product';
 import { useAuthStore } from '@/stores/auth';
 import AppList from '@/components/list/AppList.vue';
+import ListFilterBar from '@/components/list/ListFilterBar.vue';
+import { downloadCsv } from '@/utils/csv';
 import { useIsWide } from '@/composables/useIsWide';
 import { useHotkeys } from '@/composables/useHotkeys';
 import { confirmAction } from '@/utils/confirmAction';
@@ -66,6 +67,10 @@ function onNodeClick(node) {
 }
 
 function onSearch() {
+  const id = filters.value.cat;
+  const hit = id ? categories.value.find((c) => String(c.id) === id) : null;
+  if (!hit && currentNode.value.id !== 'all' && !wide.value) currentNode.value = treeData.value[0];
+  else if (hit) currentNode.value = hit;
   page.value = 1;
   load();
 }
@@ -89,7 +94,6 @@ async function onDelete(row) {
   }
 }
 
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 const exporting = ref(false);
 
 async function onExport() {
@@ -98,20 +102,11 @@ async function onExport() {
     const all = await fetchAllProducts({ q: keyword.value, node: currentNode.value });
     const showCost = auth.canViewCost;
     const head = ['商品编号', '名称', '分类', '单位', ...(showCost ? ['采购价'] : []), '销售价', '库存'];
-    const lines = [head.map(csvCell).join(',')];
-    for (const p of all) {
-      lines.push(
-        [p.code, p.name, p.category, p.unit, ...(showCost ? [p.costPrice] : []), p.salePrice, p.stock]
-          .map(csvCell)
-          .join(','),
-      );
-    }
-    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `商品资料_${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    downloadCsv(
+      `商品资料_${new Date().toISOString().slice(0, 10)}.csv`,
+      head,
+      all.map((p) => [p.code, p.name, p.category, p.unit, ...(showCost ? [p.costPrice] : []), p.salePrice, p.stock]),
+    );
     notifySuccess(`已导出 ${all.length} 条`);
   } catch (e) {
     notifyError(e);
@@ -143,20 +138,20 @@ const listRows = computed(() =>
 );
 const sourceTone = (row) => (row.source === 'gjp' ? 'info' : 'success');
 
-const nodeId = computed({
-  get: () => currentNode.value.id,
-  set: (id) => {
-    const hit = findNode(treeData.value, id);
-    if (hit) onNodeClick(hit);
-  },
+// 窄屏没有左侧分类树：一级分类改成标签按钮点选（值用字符串，避免「未分类」id=0 被当成空）
+const filters = ref({ cat: '' });
+const groups = computed(() =>
+  wide.value
+    ? []
+    : [{ key: 'cat', label: '分类', options: categories.value.map((c) => ({ value: String(c.id), label: c.label })) }],
+);
+watch(wide, (w) => {
+  if (w && filters.value.cat) filters.value = { cat: '' };
 });
-function findNode(list, id) {
-  for (const n of list) {
-    if (n.id === id) return n;
-    const sub = n.children && findNode(n.children, id);
-    if (sub) return sub;
-  }
-  return null;
+
+function onScan(code) {
+  keyword.value = code;
+  onSearch();
 }
 
 const qty = (n) => Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
@@ -190,39 +185,20 @@ onMounted(async () => {
     </aside>
 
     <section class="pl-main">
-      <div class="pl-toolbar">
-        <el-tree-select
-          v-if="!wide"
-          v-model="nodeId"
-          class="pl-cat"
-          :data="treeData"
-          node-key="id"
-          :props="{ label: 'label', children: 'children' }"
-          :render-after-expand="false"
-          check-on-click-node
-          default-expand-all
-        />
-        <el-input
-          v-model="keyword"
-          clearable
-          placeholder="搜索商品名称 / 编号"
-          style="width: 260px"
-          :prefix-icon="Search"
-          @keyup.enter="onSearch"
-          @clear="onSearch"
-        />
-        <el-button type="primary" @click="onSearch">查询</el-button>
-        <span class="spacer" />
-        <el-tooltip :content="addState.tip" placement="bottom">
-          <span>
-            <el-button type="danger" :icon="Plus" :disabled="addState.disabled" @click="formRef.open()">新增</el-button>
-          </span>
-        </el-tooltip>
-        <el-tooltip content="后端暂无商品导入接口" placement="bottom">
-          <span><el-button :icon="Upload" disabled>导入</el-button></span>
-        </el-tooltip>
-        <el-button :icon="Download" :loading="exporting" @click="onExport">导出</el-button>
-      </div>
+      <ListFilterBar
+        v-model:keyword="keyword"
+        v-model:filters="filters"
+        placeholder="搜索 编号 / 名称 / 条码 / 助记码"
+        :groups="groups"
+        add-text="新增商品"
+        :add-disabled="addState.disabled"
+        :add-tip="addState.disabled ? addState.tip : ''"
+        :exporting="exporting"
+        @search="onSearch"
+        @add="formRef.open()"
+        @export="onExport"
+        @scan="onScan"
+      />
 
       <div class="pl-table">
         <el-alert v-if="loadError" :title="loadError" type="error" show-icon :closable="false" />
