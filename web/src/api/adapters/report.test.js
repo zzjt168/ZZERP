@@ -25,10 +25,10 @@ const salesRows = [
 ];
 const salesData = { ok: true, kpis: { sales_amt: 32, sales_cost: 15, gross_profit: 17, margin_pct: 53.12, receipt_amt: 0 }, totals: { sales_amt: 99 }, rows: salesRows };
 
-test('REPORT_KINDS：34 种报表，路径 / 路由名 / 菜单 id 不重复，每种都有接口、列、默认维度合法', () => {
+test('REPORT_KINDS：54 种报表，路径 / 路由名 / 菜单 id 不重复，每种都有接口、列、默认维度合法', () => {
   const ks = Object.values(REPORT_KINDS);
-  assert.equal(ks.length, 34);
-  for (const p of ['listPath', 'routeName', 'menuId', 'key']) assert.equal(new Set(ks.map((x) => x[p])).size, 34, p);
+  assert.equal(ks.length, 54);
+  for (const p of ['listPath', 'routeName', 'menuId', 'key']) assert.equal(new Set(ks.map((x) => x[p])).size, 54, p);
   for (const K of ks) {
     assert.ok(K.api.startsWith('/api/erp/'), K.key);
     const dim = defaultDim(K.key);
@@ -246,4 +246,50 @@ test('价格跟踪：进货 / 销售两个维度，分页参数，行跳转，�
   assert.equal(K.rowPath({ side: 'buy' }), '');
   assert.equal(formatCell('price', 0.4), '0.40');
   assert.equal(formatCell('price', 0.12345), '0.1235');
+});
+
+test('第八批 flow-stats：一份配置 6 页，维度决定列，参数带单据类型 / 标签', () => {
+  assert.deepEqual(buildParams('inbound_stats', { period: 'month', dim: 'product' }), { type: 'inbound', dim: 'product', period: 'month', limit: 500 });
+  assert.deepEqual(buildParams('transfer_stats', { period: 'week', dim: 'day' }), { type: 'stock_transfer', dim: 'day', period: 'week', limit: 500 });
+  assert.deepEqual(buildParams('asm_stats', { dim: 'warehouse' }), { type: 'stock_adjust', dim: 'warehouse', period: 'month', limit: 500, tag: '[拆装]' });
+  const K = REPORT_KINDS.outbound_stats;
+  assert.deepEqual(K.columns('product').map((x) => x.label).slice(0, 2), ['商品名称', '商品编号']);
+  assert.equal(K.columns('warehouse')[0].label, '仓库');
+  assert.equal(K.columns('day')[0].type, 'date');
+  const rows = normalizeReportRows([{ dim_key: 'S1', dim_name: '甲', bill_cnt: 2, qty: 30, amt: 32, cost_amt: 15 }], 'outbound_stats', 'product');
+  assert.equal(rows[0].dim_name, '甲');
+  assert.equal(rows[0].cost_amt, 15);
+  assert.equal(reportTotals('outbound_stats', { totals: { bill_cnt: 2, qty: 30, amt: 32, cost_amt: 15 } }, [], false).map((x) => x.label).join(','), '笔数,数量,金额');
+});
+
+test('第八批：商品 / 客户销售分析是销售分析的固定维度别名（商品进货分析并入进货分析）', () => {
+  assert.equal(defaultDim('product_sales_analysis'), 'product');
+  assert.equal(defaultDim('customer_sales_analysis'), 'partner');
+  assert.deepEqual(buildParams('product_sales_analysis'), { kind: 'sales', period: 'month', dim: 'product' });
+});
+
+test('第八批：财务三表 / 往来统计 / 费用报表', () => {
+  assert.deepEqual(buildParams('finance_pl', { period: 'last_month' }), { kind: 'pl', period: 'last_month' });
+  assert.deepEqual(buildParams('finance_cf'), { kind: 'cf', period: 'month' });
+  assert.deepEqual(buildParams('partner_stats', { dim: 'supplier' }), { kind: 'supplier' });
+  assert.equal(REPORT_KINDS.partner_stats.columns('supplier')[0].label, '供应商');
+  // 利润表：汇总行 + 收入 / 支出构成行
+  const j = {
+    rows: [{ item_name: '【收入】', prev_balance: 1000, curr_add: 235.5, balance: 1235.5 }],
+    income_items: [{ label: '主营业务收入', amt: 70.5, pct: 29.94 }],
+    expense_items: [{ label: '财务费用', amt: 1.5, pct: 2.83 }],
+  };
+  const pl = normalizeReportRows(REPORT_KINDS.finance_pl.rowsFrom(j), 'finance_pl');
+  assert.equal(pl.length, 3);
+  assert.equal(pl[0].balance, 1235.5);
+  assert.equal(pl[1].item_name, '收入构成 · 主营业务收入');
+  assert.equal(pl[1].prev_balance, null);
+  assert.equal(pl[2].kind, '支出构成');
+  assert.deepEqual(applyChips(pl, 'finance_pl', { kind: '收入构成' }).map((r) => r.item_name), ['收入构成 · 主营业务收入']);
+  // 资产负债表：kpis 当合计栏；没有成本权限时看不到存货
+  const bs = reportTotals('finance_balance', { kpis: { assets: 10, liabilities: 4, equity: 6, inventory: 3, ar: 5, ap: 4 } }, []);
+  assert.deepEqual(bs.map((x) => x.label), ['资产', '负债', '权益', '存货', '应收', '应付']);
+  assert.equal(reportTotals('finance_balance', { kpis: { assets: 10, inventory: 3 } }, [], false).some((x) => x.label === '存货'), false);
+  const ex = normalizeReportRows([{ section: '按月', ym: '2026-12', subject: '', cnt: 2, amt: 5 }, { section: '按科目/摘要', ym: '', subject: '运输公司', cnt: 2, amt: 5 }], 'expense_report');
+  assert.equal(applyChips(ex, 'expense_report', { section: '按月' }).length, 1);
 });

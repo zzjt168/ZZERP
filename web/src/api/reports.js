@@ -15,5 +15,5 @@ export async function fetchReport(kind, { period = '', dim = '' } = {}) {
     rows = rows.concat(asArray(j.rows));
     if (!K.paged || page >= Number(j.page_count || 1)) break;
   }
-  return { rows: normalizeReportRows(rows, kind, dim), data: j };
+  return { rows: normalizeReportRows(K.rowsFrom ? K.rowsFrom(j) : rows, kind, dim), data: j };
 }

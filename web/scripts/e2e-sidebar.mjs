@@ -134,10 +134,10 @@ async function waitFrame(page, id) {
   await page.locator('.zz-side .el-sub-menu__title', { hasText: '报表' }).first().click();
   const rcols = await page.locator('.zz-side .el-sub-menu.is-opened .el-menu-item-group__title').allInnerTexts();
   check(rcols.join('|') === '进货|销售|库存|财务|业务报表', `报表分列：${rcols.join('|')}`);
-  await sideItem(page, '赠品报表').first().scrollIntoViewIfNeeded();
-  await sideItem(page, '赠品报表').first().click();
-  await page.waitForURL('**/l/r_gift');
-  await waitFrame(page, 'r_gift');
+  await sideItem(page, '进货走势').first().scrollIntoViewIfNeeded();
+  await sideItem(page, '进货走势').first().click();
+  await page.waitForURL('**/l/r_purchase_trend');
+  await waitFrame(page, 'r_purchase_trend');
   await page.screenshot({ path: `${out}/desktop-report.png` });
 
   // 概况 / 界面设置
