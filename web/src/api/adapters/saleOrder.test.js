@@ -316,3 +316,34 @@ test('进货订单（po）：同一套适配，类型 / 往来方 / 取价口径
   assert.equal(m.editability({ id: 0, phase: 'draft' }, false, 'po').reason, '您的岗位无进货开单权限');
   assert.equal(m.editability({ id: 0, phase: 'draft' }, false).reason, '您的岗位无销售开单权限');
 });
+
+test('正式单（进货单 / 销售单 / 两种退货单）：同一套适配，无弃审、走红冲，往来方与取价各自口径', async () => {
+  const m = await import('./saleOrder.js');
+  const want = {
+    inbound: ['erp.purchase.receive', 'supplier', 'cost', 'buy', '/purchase/inbound'],
+    purchase_return: ['erp.purchase.receive', 'supplier', 'cost', 'buy', '/purchase/returns'],
+    outbound: ['erp.sales.ship', 'customer', 'price', 'sell', '/sales/outbound'],
+    sales_return: ['erp.sales.return', 'customer', 'price', 'sell', '/sales/returns'],
+  };
+  for (const [k, [perm, partner, priceKey, side, path]] of Object.entries(want)) {
+    const K = m.docKind(k);
+    assert.equal(K.type, k);
+    assert.equal(K.order, false);
+    assert.equal(K.recall, false);
+    assert.equal(K.writePerm, perm);
+    assert.equal(K.partnerKind, partner);
+    assert.equal(K.priceKey, priceKey);
+    assert.equal(K.priceSide, side);
+    assert.equal(K.listPath, path);
+    assert.equal(K.newPath, `${path}/new`);
+    assert.deepEqual(K.statusOptions.map((o) => o.value), ['draft', 'posted', 'red']);
+    assert.equal(m.toSavePayload({ id: 0, partner: 'x', lines: [] }, k).body.type, k);
+  }
+  assert.equal(m.docKind('so').recall, true);
+  assert.deepEqual(m.docKind('so').statusOptions.map((o) => o.value), ['draft', 'posted', 'partial', 'done']);
+  const posted = { id: 1, phase: 'posted', statusLabel: '已过账' };
+  assert.equal(m.editability(posted, true, 'so').reason, '「已过账」订单不能直接修改，请先弃审');
+  assert.equal(m.editability(posted, true, 'outbound').reason, '「已过账」销售单不能直接修改，更正请用「红冲」');
+  assert.equal(m.orderPhase('已结算'), 'done');
+  assert.equal(m.orderPhase('红冲单'), 'void');
+});

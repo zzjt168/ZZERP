@@ -4,6 +4,51 @@ import { asObj, objList, toNum as num, toStr as str } from '../../utils/safe.js'
 
 export const CUSTOMER_WRITE_PERM = 'erp.customers.write';
 
+/** 客户页 / 供应商页共用一套页面，差异收在这里 */
+export const PARTNER_PAGES = {
+  customer: {
+    kind: 'customer',
+    label: '客户',
+    writePerm: CUSTOMER_WRITE_PERM,
+    deny: '无客户建档权限',
+    listPath: '/customers',
+    tableKey: 'customers',
+    balanceLabel: '应收余额',
+    oweLabel: '应收',
+    oweTotal: '应收欠款合计',
+    docKind: 'so',
+    kindOptions: [
+      { value: 'customer', label: '客户' },
+      { value: 'both', label: '客商（兼供应商）' },
+    ],
+    filterKinds: [
+      { value: 'customer', label: '客户' },
+      { value: 'both', label: '客商' },
+    ],
+  },
+  supplier: {
+    kind: 'supplier',
+    label: '供应商',
+    writePerm: 'erp.suppliers.write',
+    deny: '无供应商建档权限',
+    listPath: '/suppliers',
+    tableKey: 'suppliers',
+    balanceLabel: '应付余额',
+    oweLabel: '应付',
+    oweTotal: '应付欠款合计',
+    docKind: 'po',
+    kindOptions: [
+      { value: 'supplier', label: '供应商' },
+      { value: 'both', label: '客商（兼客户）' },
+    ],
+    filterKinds: [
+      { value: 'supplier', label: '供应商' },
+      { value: 'both', label: '客商' },
+    ],
+  },
+};
+export const partnerPage = (k) => PARTNER_PAGES[k] || PARTNER_PAGES.customer;
+
 export const KIND_LABEL = { customer: '客户', supplier: '供应商', both: '客商' };
 /** 客户页新增 / 编辑可选的类型（客商 = 既是客户又是供应商） */
 export const CUSTOMER_KIND_OPTIONS = [
@@ -28,6 +73,8 @@ export function normalizePartnerRow(raw) {
 }
 
 export const isCustomer = (p) => p.kind === 'customer' || p.kind === 'both';
+/** 客户页（kind=customer）/ 供应商页（kind=supplier）各自包含的行：本类 + 客商 */
+export const isPartnerOf = (p, kind) => p.kind === kind || p.kind === 'both';
 
 /** 把 partner-balances（按客户汇总的应收）按名称并进客户行；没有往来的客户余额为 0 */
 export function withBalances(rows, balanceRows) {
@@ -43,13 +90,9 @@ export function summarizePartners(rows) {
 }
 
 export const OWE_OPTIONS = [{ value: 'owe', label: '有欠款' }];
-export const KIND_OPTIONS = [
-  { value: 'customer', label: '客户' },
-  { value: 'both', label: '客商' },
-];
 
-/** 客户页筛选：kind（客户 / 客商）、owe（有欠款） */
-export function filterCustomers(rows, { kind = '', owe = '' } = {}) {
+/** 客户 / 供应商页筛选：kind（本类 / 客商）、owe（有欠款） */
+export function filterPartners(rows, { kind = '', owe = '' } = {}) {
   return (rows || []).filter((p) => (!kind || p.kind === kind) && (owe !== 'owe' || p.balance > 0.005));
 }
 
