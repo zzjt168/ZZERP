@@ -77,6 +77,9 @@ test('已重写的 Vue 页直达：商品 / 客户 / 销售订单 / 进货订单
   assert.equal(quickOf('SalesReturns').perms[0], 'erp.sales.return');
   assert.equal(quickOf('Suppliers').to.path, '/suppliers');
   assert.deepEqual(pv('payment'), ['/payments|true']);
+  for (const [id, path] of [['sales_analysis', '/reports/sales'], ['purchase_analysis', '/reports/purchase'], ['r_sales_detail', '/reports/sales-detail'], ['r_purchase_detail', '/reports/purchase-detail'], ['r_sales_daily', '/reports/sales-daily'], ['r_sales_rank', '/reports/sales-rank'], ['warehouse_summary', '/stock/warehouse-summary'], ['r_profit_analysis', '/reports/profit']]) {
+    assert.deepEqual(pv(id), [`${path}|true`], `报表 ${id} 应是 Vue 页`);
+  }
   assert.deepEqual(pv('other_expense'), ['/finance/other-expense|true']);
   assert.deepEqual(pv('other_income'), ['/finance/other-income|true']);
   assert.deepEqual(pv('transfer'), ['/finance/transfer|true']);

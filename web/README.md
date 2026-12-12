@@ -177,3 +177,13 @@ src/
 - **商品侧档案** `/goods/{unit,price-type,spec,nature,brand,price-level}`：沿用 `ArchiveList` 的配置驱动（`adapters/archive.js`）。商品单位 / 价格类型走通用扩展接口 `/api/erp/addon`（可增删改，同名拦截）；商品规格 / 商品性质档案是后端从商品档案汇总出来的（只读）；价格等级是 `biz-report?kind=price_level`（只读，最多 500 个在售商品，成本列受 `cost_view` 控制）；**品牌管理**：后端 `biz-report?kind=brand` 的分支是死代码（恒返回「未知报表」），所以由前端按商品列表汇总（品牌空用供应商，都空算「未填品牌」），只读。
 - **移仓单新建** `/stock/transfer/new`：复用 `SaleOrderEdit`，`DOC_KINDS.stock_transfer`（`editOnly` / `noPartner` / `noPrice` / `toWarehouse` / `deletePosted`）：没有往来方和单价，多「调入仓库」（≠调出仓库），权限 `erp.stock_moves.write`。库存业务只读列表里移仓单的「新增 / 点行」改进这个开单页；已过账不能红冲 / 弃审，只能「删除」（后端会先反冲库存再删）。盘点单 / 库存调整 / 其他入库 / 其他出库 的「+」仍进旧版内嵌。
 - 验证：`node scripts/e2e-batch4.mjs <前端> <后端>`（e2e 脚本骨架由本机 Qwen3-Coder 起草，人工修正选择器 / 数据污染 / 重复运行问题）。
+
+## 迁移第五批：报表（只读，`REPORT_KINDS` 一份配置驱动 `ReportList`）
+
+销售分析 `/reports/sales`、进货分析 `/reports/purchase`、销售明细表 `/reports/sales-detail`、进货明细表 `/reports/purchase-detail`、销售日报 `/reports/sales-daily`、销售排行报表 `/reports/sales-rank`、仓库库存汇总 `/stock/warehouse-summary`、利润分析 `/reports/profit`。
+
+- 配置（`adapters/report.js`）同时决定接口与参数、维度切换（销售分析：客户 / 商品 / 业务员 / 客户分类；日报：日 / 周 / 月 / 季 / 年；排行、利润各自的维度）、列、合计栏、导出；新增一种报表只加一项配置，路由 / 菜单自动派生。
+- **期间只有命名区间**（今天 / 昨天 / 本周 / 上周 / 本月 / 上月 / 本季 / 本年 / 去年 / 不限日期，默认本月）——后端 `period_date_range` 不支持自定义起止日期，这是接口缺口。期间 / 维度变了才重新请求，搜索 / 排序 / 翻页在前端。
+- 只含已过账单据；成本类列 / 合计项（销售成本、毛利、毛利率、存货金额）受「成本查看」权限控制；明细表最多 2000 行，触顶会提示缩小期间。
+- 骨架：`ReportList.vue` 由本机 Qwen3-Coder 起草，评审修掉了：合计栏把 ref 当值用导致永远显示「加载失败」、模板里多写 `.value`、重复加载（`onMounted` + `onActivated`）、期间为空被误当成「不限日期」等；e2e-batch5 脚本骨架同样由 Qwen 起草，选择器（`.lfb-chip`）和侧栏分组归属由我修正。
+- 验证：`node scripts/e2e-batch5.mjs <前端> <后端>`（灌进货 100 / 销售 20×1 + 10×1.2，核对每页数字：销售额 32.00、成本 15.00、毛利 17.00、毛利率 53.12%）。
