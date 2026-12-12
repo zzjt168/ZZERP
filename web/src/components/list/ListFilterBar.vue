@@ -231,7 +231,7 @@ function onScanEnter() {
 </template>
 
 <style scoped>
-.lfb { flex-shrink: 0; position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--zz-border); }
+.lfb { flex-shrink: 0; position: sticky; top: calc(-1 * var(--zz-page-pad-x)); z-index: 5; background: #fff; border-bottom: 1px solid var(--zz-border); }
 .lfb-row { display: flex; align-items: center; gap: var(--zz-space-8); padding: var(--zz-space-8) var(--zz-page-pad-x); }
 .lfb-search { flex: 1; min-width: 0; max-width: 420px; }
 .lfb-actions { margin-left: auto; display: flex; align-items: center; gap: var(--zz-space-8); }

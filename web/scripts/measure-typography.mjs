@@ -11,7 +11,7 @@ if (!login.token) throw new Error('登录失败');
 
 const PROBES = {
   home: [['body', 'body'], ['.zz-nav .el-menu-item,.zz-side .el-menu-item', '侧栏菜单项'], ['.zz-topbar', '顶栏'], ['.zz-tab', '标签页'], ['.home-card-title', '首页卡片标题'], ['.home-card-desc', '首页卡片说明'], ['.el-button:not(.is-link)', '按钮']],
-  '/sales/orders': [['.zz-card-title', '卡片标题'], ['.zz-card-sub', '卡片副字段'], ['.zz-card-label', '卡片标签'], ['.el-table th.el-table__cell', '表头'], ['.el-table td.el-table__cell', '表格单元格'], ['.el-table__row', '表格行'], ['.lfb-chip', '筛选chip'], ['.el-input__inner', '输入框'], ['.el-button:not(.is-link)', '按钮'], ['.zz-tab', '标签页']],
+  '/sales/orders': [['.zz-card-title', '卡片标题'], ['.zz-card-sub', '卡片副字段'], ['.zz-card-label', '卡片标签'], ['.el-table th.el-table__cell', '表头'], ['.el-table td.el-table__cell', '表格单元格'], ['.el-table__row', '表格行'], ['.lfb-chip', '筛选chip'], ['.el-input__inner', '输入框'], ['.zz-op', '表内操作钮'], ['.el-button:not(.is-link)', '按钮'], ['.zz-tab', '标签页']],
 };
 const VIEWS = [
   { name: '390x844', viewport: { width: 390, height: 844 }, mobile: true },

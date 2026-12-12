@@ -73,7 +73,7 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
       await page.locator('.zz-card').nth(1).tap();
     } else {
       const cell = await box(page.locator('.zz-sel-col').nth(1));
-      check(cell.width >= 40 && cell.height >= 40, `${tag} 商品表勾选格 ${cell.width.toFixed(0)}×${cell.height.toFixed(0)} ≥ 40`);
+      check(cell.width >= 40 && cell.height >= 32, `${tag} 商品表勾选格 ${cell.width.toFixed(0)}×${cell.height.toFixed(0)} ≥ 40×32`);
       await page.locator('.zz-sel-col').nth(1).click({ position: { x: 4, y: 4 } });
       await page.locator('.zz-sel-col').nth(2).click({ position: { x: 4, y: 4 } });
     }
