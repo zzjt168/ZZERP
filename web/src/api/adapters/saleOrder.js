@@ -49,6 +49,8 @@ export const DOC_KINDS = {
     newPath: '/sales/orders/new',
     tableKey: 'sale-orders',
     addText: '新增订单',
+    convertTo: 'outbound',
+    convertText: '转销售单',
     deny: '您的岗位无销售开单权限',
     routeName: 'SalesOrders',
     group: '销售管理',
@@ -79,6 +81,8 @@ export const DOC_KINDS = {
     newPath: '/purchase/orders/new',
     tableKey: 'purchase-orders',
     addText: '新增订单',
+    convertTo: 'inbound',
+    convertText: '转进货单',
     deny: '您的岗位无进货开单权限',
     routeName: 'PurchaseOrders',
     group: '进货管理',
@@ -224,6 +228,7 @@ export function normalizeOrderRow(raw) {
     salesperson: str(r.salesperson) || str(r.created_by),
     paidAmt: num(r.paid_amt != null ? r.paid_amt : r.deposit_amt),
     createdBy: str(r.created_by),
+    canConvert: !!r.can_convert,
   };
 }
 
@@ -367,6 +372,8 @@ export function normalizeOrderDetail(raw) {
     lines: lines.length ? lines : [blankLine()],
     canUnaudit: !!d.can_unaudit,
     canForceDelete: !!d.can_force_delete,
+    canConvert: !!d.can_convert,
+    convertRemaining: num(d.convert_remaining_qty),
     childBillNos: Array.isArray(d.child_bill_nos) ? d.child_bill_nos.map(str) : [],
   };
 }
@@ -532,6 +539,32 @@ export function snapshot(form) {
       .filter((l) => l.sku || num(l.qty) > 0 || str(l.note).trim())
       .map((l) => [l.sku, num(l.qty), num(l.price), str(l.note), num(l.discount)]),
   });
+}
+
+/* ───────── 订单转单（销售订单→销售单 / 进货订单→进货单） ───────── */
+
+/** 后端按「货号，没有货号用品名」认行 */
+export const convertKey = (line) => str(line.sku).trim() || str(line.name || line.product_name).trim();
+
+/**
+ * 转单对话框的行：取订单明细里有货号 / 品名的行，本次数量默认 = 订货数量
+ * （后端按「订货 − 已转出」取小，所以默认值不会超转；部分转过的订单直接点确定就是转出全部剩余）。
+ */
+export function convertLines(lines) {
+  return (lines || [])
+    .filter((l) => convertKey(l) && num(l.qty) > 0)
+    .map((l) => ({ key: convertKey(l), sku: str(l.sku), name: str(l.name), unit: str(l.unit), ordered: num(l.qty), qty: num(l.qty), price: num(l.price) }));
+}
+
+/** 对话框 → POST /api/erp/docs/convert 的 convert_qtys：同一货号多行合并，本次数量 ≤0 的不转，一行都没有返回 null */
+export function toConvertQtys(lines) {
+  const map = {};
+  for (const l of lines || []) {
+    const q = Math.max(0, num(l.qty));
+    if (!(q > 0)) continue;
+    map[l.key] = (map[l.key] || 0) + q;
+  }
+  return Object.keys(map).length ? map : null;
 }
 
 /* ───────── 审核（过账）确认链 ───────── */

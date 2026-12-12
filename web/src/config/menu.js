@@ -1,6 +1,8 @@
 import { DOC_KINDS } from '../api/adapters/saleOrder.js';
 import { READ_KINDS } from '../api/adapters/docRead.js';
 import { OPERATOR_PERM } from '../api/adapters/operator.js';
+import { ARCHIVE_KINDS } from '../api/adapters/archive.js';
+import { CATEGORY_KINDS } from '../api/adapters/partnerCategory.js';
 import {
   House, Star, Monitor, Goods, User, ShoppingCart, Sell, Box, Wallet, DataAnalysis, Files, UserFilled,
   Setting, Service, Medal, Shop, SetUp, Message, InfoFilled, MagicStick,
@@ -60,6 +62,15 @@ for (const k of ['po', 'inbound', 'purchase_return', 'outbound', 'sales_return']
 // 库存业务单据（移仓 / 盘点 / 库存调整 / 其他入库 / 其他出库）：只读列表是 Vue 页，新建仍走旧版「+」
 for (const k of Object.keys(READ_KINDS)) {
   FIXED[k] = { path: READ_KINDS[k].listPath, name: READ_KINDS[k].routeName, view: true };
+}
+
+// 档案类（仓库 / 结算账户 / 物流商 / 费用科目 / 收入科目 / 业务员）：列表 + 弹窗新增编辑是 Vue 页
+for (const k of Object.keys(ARCHIVE_KINDS)) {
+  FIXED[ARCHIVE_KINDS[k].menuId] = { path: ARCHIVE_KINDS[k].listPath, name: ARCHIVE_KINDS[k].routeName, view: true };
+}
+
+for (const k of Object.keys(CATEGORY_KINDS)) {
+  FIXED[CATEGORY_KINDS[k].menuId] = { path: CATEGORY_KINDS[k].listPath, name: CATEGORY_KINDS[k].routeName, view: true };
 }
 
 const QUICK = {

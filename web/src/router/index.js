@@ -1,7 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { menuConfig, routeItems } from '@/config/menu';
 import { DOC_KINDS } from '@/api/adapters/saleOrder';
-import { cashListView, docEditView, docListView, partnerListView, readListView, reconListView } from '@/views/docViews';
+import { archiveListView, cashListView, categoryListView, docEditView, docListView, partnerListView, readListView, reconListView } from '@/views/docViews';
+import { ARCHIVE_KINDS } from '@/api/adapters/archive';
+import { CATEGORY_KINDS } from '@/api/adapters/partnerCategory';
 import { READ_KINDS } from '@/api/adapters/docRead';
 import LegacyStub from '@/views/legacyStub';
 import { useAuthStore } from '@/stores/auth';
@@ -29,6 +31,10 @@ const docKindIds = Object.keys(DOC_KINDS).filter((k) => k !== 'so');
 for (const k of docKindIds) realViews[DOC_KINDS[k].routeName] = docListView(DOC_KINDS[k].routeName, k);
 // 库存业务单据：只读列表是 Vue 页，「+ 新增」仍是旧版内嵌面板（见 childRoutes）
 for (const k of Object.keys(READ_KINDS)) realViews[READ_KINDS[k].routeName] = readListView(READ_KINDS[k].routeName, k);
+// 档案类：一份配置驱动的列表 + 新增编辑弹窗
+for (const k of Object.keys(ARCHIVE_KINDS)) realViews[ARCHIVE_KINDS[k].routeName] = archiveListView(ARCHIVE_KINDS[k].routeName, k);
+// 客户分类 / 供应商分类：树形列表
+for (const k of Object.keys(CATEGORY_KINDS)) realViews[CATEGORY_KINDS[k].routeName] = categoryListView(CATEGORY_KINDS[k].routeName, k);
 
 // 不在菜单里的详情/编辑页：每张单据一个标签（path 即标签 key），共用组件名 SaleOrderEdit 作 keep-alive 缓存
 const saleOrderEditRoutes = [
