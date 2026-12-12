@@ -4,14 +4,16 @@ export default { name: 'Goods' };
 
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import { Plus, Search, Upload, Download } from '@element-plus/icons-vue';
 import { fetchCategoryTree, fetchProducts, fetchAllProducts, deleteProduct } from '@/api/products';
 import { editState } from '@/api/adapters/product';
 import { useAuthStore } from '@/stores/auth';
-import { fmtMoney } from '@/utils';
 import AppList from '@/components/list/AppList.vue';
 import { useIsWide } from '@/composables/useIsWide';
+import { useHotkeys } from '@/composables/useHotkeys';
+import { confirmAction } from '@/utils/confirmAction';
+import { notifyError, notifySuccess } from '@/utils/notify';
+import { fmtMoney } from '@/utils';
 import ProductFormDialog from './product/ProductFormDialog.vue';
 import ProductDetailDialog from './product/ProductDetailDialog.vue';
 
@@ -77,21 +79,13 @@ const formRef = ref(null);
 const detailRef = ref(null);
 
 async function onDelete(row) {
-  try {
-    await ElMessageBox.confirm(`确定删除商品「${row.name}」？有库存或已被单据引用时系统会拒绝。`, '删除商品', {
-      type: 'warning',
-      confirmButtonText: '删除',
-      cancelButtonText: '取消',
-    });
-  } catch (_) {
-    return;
-  }
+  if (!(await confirmAction({ title: '删除商品', message: `确定删除商品「${row.name}」？有库存或已被单据引用时系统会拒绝。`, danger: true }))) return;
   try {
     await deleteProduct(row.id);
-    ElMessage.success('已删除');
+    notifySuccess('已删除');
     load();
   } catch (e) {
-    ElMessage.error(e.message);
+    notifyError(e);
   }
 }
 
@@ -118,29 +112,36 @@ async function onExport() {
     a.download = `商品资料_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
-    ElMessage.success(`已导出 ${all.length} 条`);
+    notifySuccess(`已导出 ${all.length} 条`);
   } catch (e) {
-    ElMessage.error(e.message);
+    notifyError(e);
   } finally {
     exporting.value = false;
   }
 }
 
-const qty = (n) => Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
+// 表格列：编号左锁、操作右锁；本页内排序（后端商品列表无排序参数，排序只作用于当前页）
+const columns = computed(() => [
+  { prop: 'code', label: '商品编号', width: 180, locked: 'left', sortable: true },
+  { prop: 'name', label: '名称', minWidth: 260, sortable: true, noTooltip: true, card: 'title' },
+  { prop: 'category', label: '分类', width: 140, sortable: true },
+  { prop: 'unit', label: '单位', width: 90, sortable: true },
+  { prop: 'costPrice', label: '采购价', width: 110, align: 'right', sortable: auth.canViewCost },
+  { prop: 'salePrice', label: '销售价', width: 110, align: 'right', sortable: true, card: 'sub', formatter: (r) => fmtMoney(r.salePrice) },
+  { prop: 'stock', label: '库存', width: 110, align: 'right', sortable: true, card: 'sub', formatter: (r) => qty(r.stock) },
+  { prop: 'ops', label: '操作', width: 170, locked: 'right', noTooltip: true },
+]);
+
+// F1 新增商品 / F5 只刷新本标签数据
+useHotkeys({
+  F1: () => (addState.value.disabled ? false : formRef.value.open()),
+  F5: () => load(),
+});
 
 const listRows = computed(() =>
   rows.value.map((r) => ({ ...r, sourceLabel: r.source === 'gjp' ? '管家婆' : '泽众自有' })),
 );
 const sourceTone = (row) => (row.source === 'gjp' ? 'info' : 'success');
-const columns = computed(() => [
-  { prop: 'code', label: '商品编号', width: 180, fixed: 'left' },
-  { prop: 'name', label: '名称', minWidth: 260, card: 'title' },
-  { prop: 'category', label: '分类', width: 140 },
-  { prop: 'unit', label: '单位', width: 90 },
-  ...(auth.canViewCost ? [{ prop: 'costPrice', label: '采购价', width: 110, align: 'right', formatter: (r) => fmtMoney(r.costPrice) }] : []),
-  { prop: 'salePrice', label: '销售价', width: 110, align: 'right', card: 'sub', formatter: (r) => fmtMoney(r.salePrice) },
-  { prop: 'stock', label: '库存', width: 110, align: 'right', card: 'sub', formatter: (r) => qty(r.stock) },
-]);
 
 const nodeId = computed({
   get: () => currentNode.value.id,
@@ -158,12 +159,14 @@ function findNode(list, id) {
   return null;
 }
 
+const qty = (n) => Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
+
 onMounted(async () => {
   load();
   try {
     categories.value = await fetchCategoryTree();
   } catch (e) {
-    ElMessage.error('分类加载失败：' + e.message);
+    notifyError(e);
   }
 });
 </script>
@@ -224,6 +227,7 @@ onMounted(async () => {
       <div class="pl-table">
         <el-alert v-if="loadError" :title="loadError" type="error" show-icon :closable="false" />
         <AppList
+          table-key="products"
           :columns="columns"
           :data="listRows"
           :loading="loading"
@@ -232,15 +236,17 @@ onMounted(async () => {
           :status-tone="sourceTone"
           empty-text="暂无商品"
           :table-click="false"
-          :ops-width="170"
           @row-click="(row) => detailRef.open(row.id)"
           @row-dblclick="(row) => detailRef.open(row.id)"
         >
-          <template #cell-name="{ row }">
-            <span>{{ row.name }}</span>
+          <template #col-name="{ row }">
+            <span class="pl-name" :title="row.name">{{ row.name }}</span>
             <el-tag v-if="row.source === 'gjp'" size="small" type="info" class="src-tag">管家婆</el-tag>
           </template>
-          <template #table-ops="{ row }">
+          <template #col-costPrice="{ row }">{{ auth.canViewCost ? fmtMoney(row.costPrice) : '—' }}</template>
+          <template #col-salePrice="{ row }">{{ fmtMoney(row.salePrice) }}</template>
+          <template #col-stock="{ row }">{{ qty(row.stock) }}</template>
+          <template #col-ops="{ row }">
             <el-button link type="primary" @click="detailRef.open(row.id)">详情</el-button>
             <el-tooltip :content="stateOf(row).reason" :disabled="stateOf(row).editable" placement="top">
               <span>
@@ -274,3 +280,9 @@ onMounted(async () => {
     <ProductDetailDialog ref="detailRef" @edit="(id) => formRef.open(id)" />
   </div>
 </template>
+
+<style scoped>
+.pl-table { display: flex; flex-direction: column; }
+.pl-table > .bt { flex: 1; }
+.pl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; display: inline-block; max-width: calc(100% - 56px); }
+</style>

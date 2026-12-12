@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { ElMessage } from 'element-plus';
+import { notifyError } from '@/utils/notify';
 import { fetchProduct } from '@/api/products';
 import { READONLY_REASON, editState } from '@/api/adapters/product';
 import { useAuthStore } from '@/stores/auth';
@@ -9,6 +9,7 @@ import { useIsWide } from '@/composables/useIsWide';
 
 const emit = defineEmits(['edit']);
 const auth = useAuthStore();
+const wide = useIsWide();
 const canWrite = computed(() => auth.can('erp.products.write') || auth.can('erp.archives.write'));
 const editable = computed(() => !!p.value && editState(p.value, canWrite.value).editable);
 function onEdit() {
@@ -16,7 +17,6 @@ function onEdit() {
   visible.value = false;
   emit('edit', id);
 }
-const wide = useIsWide();
 const visible = ref(false);
 const loading = ref(false);
 const p = ref(null);
@@ -28,7 +28,7 @@ async function open(id) {
   try {
     p.value = await fetchProduct(id);
   } catch (e) {
-    ElMessage.error(e.message);
+    notifyError(e);
     visible.value = false;
   } finally {
     loading.value = false;

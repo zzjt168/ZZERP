@@ -1,44 +1,36 @@
 <script setup>
-// 触控优先列表：视口 ≥1024 用表格（对标管家婆 B/S），<1024 用卡片流（按手指设计）。
+// 触控优先列表：视口 ≥1024 用表格（BaseTable，对标管家婆 B/S），<1024 用卡片流（按手指设计）。
 // 两种形态都只「展示 + 点进详情」，不做单元格内联编辑；编辑走路由详情页或弹窗。
-import { computed, ref } from 'vue';
+// 表格形态原样透传 BaseTable 的 props / attrs / `col-<prop>` 插槽；卡片只取列上标了 card 的字段。
+import { computed } from 'vue';
+import BaseTable from '@/components/BaseTable.vue';
 import StatusTag from '@/components/StatusTag.vue';
 import { useIsWide } from '@/composables/useIsWide';
 import { buildCard, resolveMode } from './cardModel';
 
+defineOptions({ inheritAttrs: false });
+
 const props = defineProps({
-  /** { prop, label, width, minWidth, align, fixed, sortable, showOverflowTooltip, formatter, card: 'title'|'sub' } */
+  /** BaseTable 列定义 + { card: 'title'|'sub', formatter(row) }；卡片用 formatter 取显示值 */
   columns: { type: Array, required: true },
   data: { type: Array, default: () => [] },
   loading: Boolean,
   rowKey: { type: String, default: 'id' },
+  tableKey: { type: String, required: true },
+  selection: Boolean,
   /** 行上状态文案字段；卡片右上角 Tag 取它 */
   statusField: { type: String, default: '' },
   /** row → tone（success / warn / info / muted） */
   statusTone: { type: Function, default: null },
   mode: { type: String, default: 'auto' },
+  emptyText: { type: String, default: '暂无数据' },
   /** 表格形态单击整行触发 row-click；false 时只发 row-dblclick（沿用旧交互） */
   tableClick: { type: Boolean, default: true },
-  emptyText: { type: String, default: '暂无数据' },
-  /** 表格形态：带复选框 / 序号 / 操作列 */
-  selection: Boolean,
-  indexOffset: { type: Number, default: 0 },
-  showIndex: Boolean,
-  opsWidth: { type: Number, default: 0 },
-  opsLabel: { type: String, default: '操作' },
 });
 const emit = defineEmits(['row-click', 'row-dblclick', 'sort-change']);
 
 const wide = useIsWide();
 const current = computed(() => resolveMode(props.mode, wide.value));
-// 序号列紧跟最后一个左冻结列，保证冻结列连续
-const indexAt = computed(() => {
-  let at = -1;
-  props.columns.forEach((c, i) => {
-    if (c.fixed === 'left') at = i;
-  });
-  return at;
-});
 const cards = computed(() =>
   props.data.map((row) => ({ row, key: row[props.rowKey], ...buildCard(props.columns, row, props) })),
 );
@@ -59,56 +51,31 @@ function onTableRow(row, column, event) {
   if (column.type === 'selection' || (event && event.target.closest('.col-ops'))) return;
   emit('row-click', row);
 }
-function onSort({ prop, order }) {
-  emit('sort-change', { prop, order });
-}
-
-const listRef = ref(null);
-defineExpose({ listRef });
 </script>
 
 <template>
   <div class="zz-applist" :class="`is-${current}`" :data-mode="current">
-    <div v-if="current === 'table'" class="zz-applist-table zz-table">
-      <el-table
-        v-loading="loading"
-        :data="data"
-        height="100%"
-        :row-key="rowKey"
-        :row-style="{ height: 'var(--row-h)', cursor: tableClick ? 'pointer' : 'default' }"
-        :header-row-style="{ height: 'var(--head-h)' }"
-        :empty-text="emptyText"
-        @row-click="onTableRow"
-        @row-dblclick="(row) => emit('row-dblclick', row)"
-        @sort-change="onSort"
-      >
-        <el-table-column v-if="selection" type="selection" width="48" fixed="left" />
-        <template v-for="(c, i) in columns" :key="c.prop">
-          <el-table-column
-            :prop="c.prop"
-            :label="c.label"
-            :width="c.width"
-            :min-width="c.minWidth"
-            :align="c.align"
-            :fixed="c.fixed"
-            :sortable="c.sortable ? 'custom' : false"
-            :show-overflow-tooltip="c.showOverflowTooltip !== false && !$slots[`cell-${c.prop}`]"
-          >
-            <template #default="{ row }">
-              <slot :name="`cell-${c.prop}`" :row="row" :col="c">{{ c.formatter ? c.formatter(row) : row[c.prop] }}</slot>
-            </template>
-          </el-table-column>
-          <el-table-column v-if="showIndex && i === indexAt" label="序号" width="64" align="center">
-            <template #default="{ $index }">{{ indexOffset + $index + 1 }}</template>
-          </el-table-column>
-        </template>
-        <el-table-column v-if="$slots['table-ops']" :label="opsLabel" :width="opsWidth || 160" class-name="col-ops">
-          <template #default="{ row }"><slot name="table-ops" :row="row" /></template>
-        </el-table-column>
-      </el-table>
-    </div>
+    <BaseTable
+      v-if="current === 'table'"
+      v-bind="$attrs"
+      :table-key="tableKey"
+      :columns="columns"
+      :data="data"
+      :loading="loading"
+      :row-key="rowKey"
+      :selection="selection"
+      :empty-text="emptyText"
+      :row-style="{ height: 'var(--row-h)', cursor: tableClick ? 'pointer' : 'default' }"
+      @row-click="onTableRow"
+      @row-dblclick="(row) => emit('row-dblclick', row)"
+      @sort-change="(e) => emit('sort-change', e)"
+    >
+      <template v-for="(_, name) in $slots" #[name]="scope">
+        <slot :name="name" v-bind="scope || {}" />
+      </template>
+    </BaseTable>
 
-    <div v-else v-loading="loading" ref="listRef" class="zz-applist-cards" @scroll.passive="onScroll">
+    <div v-else v-loading="loading" class="zz-applist-cards" @scroll.passive="onScroll">
       <div v-if="!cards.length && !loading" class="zz-card-empty">{{ emptyText }}</div>
       <div
         v-for="c in cards"
@@ -136,7 +103,6 @@ defineExpose({ listRef });
 
 <style scoped>
 .zz-applist { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
-.zz-applist-table { flex: 1; min-height: 0; }
 .zz-applist-cards {
   flex: 1;
   min-height: 0;

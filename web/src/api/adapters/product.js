@@ -1,72 +1,73 @@
 // 后端字段 -> 前端字段的纯函数适配层（无依赖，可 node --test）。
 // 后端：zezong/goods_store.py（products / product_categories），经 /api/erp/products*。
 
-const num = (v) => {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : 0;
-};
+import { asObj, objList, toNum as num, toStr as str } from '../../utils/safe.js';
 
 export const READONLY_REASON = '来自管家婆，只读';
 
 /** gjp_id 有值 = 由管家婆同步而来；无值 = 泽众自有建档 */
-export function normalizeProduct(r) {
-  const gjpId = r.gjp_id ? Number(r.gjp_id) : null;
+export function normalizeProduct(raw) {
+  const r = asObj(raw);
+  const gjpNum = Number(r.gjp_id);
+  const gjpId = r.gjp_id && Number.isFinite(gjpNum) && gjpNum > 0 ? gjpNum : null;
+  const catId = r.category_id == null || r.category_id === '' ? null : Number(r.category_id);
   return {
-    id: r.id,
-    code: r.sku || '',
-    name: r.name || '',
-    category: r.category || '',
-    categoryId: r.category_id == null ? null : Number(r.category_id),
-    unit: r.unit || '',
+    id: r.id == null ? null : r.id,
+    code: str(r.sku),
+    name: str(r.name),
+    category: str(r.category),
+    categoryId: Number.isFinite(catId) ? catId : null,
+    unit: str(r.unit),
     costPrice: num(r.cost),
     salePrice: num(r.price),
     tradePrice: num(r.trade_price),
     stock: num(r.stock_qty),
-    barcode: r.barcode || '',
-    memCode: r.mem_code || '',
-    brand: r.brand || '',
-    spec: r.spec || '',
-    model: r.model || '',
-    supplier: r.supplier || '',
-    note: r.note || '',
-    goodsType: r.goods_type || '普通商品',
-    disabled: !!Number(r.is_stop || 0),
-    useMultiUnit: !!Number(r.use_multi_unit || 0),
+    barcode: str(r.barcode),
+    memCode: str(r.mem_code),
+    brand: str(r.brand),
+    spec: str(r.spec),
+    model: str(r.model),
+    supplier: str(r.supplier),
+    note: str(r.note),
+    goodsType: str(r.goods_type) || '普通商品',
+    disabled: !!num(r.is_stop),
+    useMultiUnit: !!num(r.use_multi_unit),
     source: gjpId ? 'gjp' : 'own',
     gjpId,
-    units: (r.units || []).map((u) => ({
-      name: u.unit_name,
-      rate: num(u.rate || 1),
-      isBase: !!Number(u.is_base || 0),
+    units: objList(r.units).map((u) => ({
+      name: str(u.unit_name),
+      rate: num(u.rate) || 1,
+      isBase: !!num(u.is_base),
     })),
-    prices: (r.prices || []).map((p) => ({
-      unit: p.unit_name,
-      name: p.price_name,
+    prices: objList(r.prices).map((p) => ({
+      unit: str(p.unit_name),
+      name: str(p.price_name),
       value: num(p.price_value),
     })),
-    warehouseStocks: (r.stocks || []).map((s) => ({
-      warehouse: s.warehouse,
+    warehouseStocks: objList(r.stocks).map((s) => ({
+      warehouse: str(s.warehouse),
       qty: num(s.qty != null ? s.qty : s.stock_qty),
     })),
-    createdAt: r.created_at || '',
-    updatedAt: r.updated_at || '',
+    createdAt: str(r.created_at),
+    updatedAt: str(r.updated_at),
   };
 }
 
 /** 是否可编辑：只有泽众自有商品（无 gjp_id）且账号有建档权限 */
 export function editState(product, canWrite) {
-  if (product.source === 'gjp') return { editable: false, reason: READONLY_REASON };
+  if (product && product.source === 'gjp') return { editable: false, reason: READONLY_REASON };
   if (!canWrite) return { editable: false, reason: '无商品建档权限' };
   return { editable: true, reason: '' };
 }
 
 /** 前端表单 -> save_product 入参。保留 id 以走 UPDATE，并回传 use_multi_unit 以免被重置；不带 units/prices 数组，后端不会动子表 */
-export function toBackendProduct(form) {
+export function toBackendProduct(raw) {
+  const form = asObj(raw);
   const out = {
-    sku: String(form.code || '').trim(),
-    name: String(form.name || '').trim(),
-    unit: String(form.unit || '').trim() || 'PCS',
-    category: form.category || '',
+    sku: str(form.code).trim(),
+    name: str(form.name).trim(),
+    unit: str(form.unit).trim() || 'PCS',
+    category: str(form.category),
     cost: num(form.costPrice),
     price: num(form.salePrice),
     trade_price: num(form.tradePrice),
@@ -93,19 +94,34 @@ export function toBackendProduct(form) {
  */
 export function buildCategoryTree(rows) {
   const nodes = new Map();
-  for (const r of rows || []) {
-    nodes.set(Number(r.id), {
-      id: Number(r.id),
-      label: r.name,
-      namePath: r.name_path || r.name,
-      parentId: Number(r.parent_id || 0),
-      sort: Number(r.sort_order || 0),
+  for (const r of objList(rows)) {
+    const id = Number(r.id);
+    if (!Number.isFinite(id) || nodes.has(id)) continue;
+    nodes.set(id, {
+      id,
+      label: str(r.name),
+      namePath: str(r.name_path) || str(r.name),
+      parentId: num(r.parent_id),
+      sort: num(r.sort_order),
       children: [],
     });
   }
+  // 沿 parent 链走一遍：自指或成环的节点视作根，避免脏数据造成递归爆栈 / 节点丢失
+  const reachesRoot = (n) => {
+    const seen = new Set([n.id]);
+    let cur = n;
+    while (cur.id !== 0 && cur.parentId !== 0) {
+      const p = nodes.get(cur.parentId);
+      if (!p) return true;
+      if (seen.has(p.id)) return false;
+      seen.add(p.id);
+      cur = p;
+    }
+    return true;
+  };
   const roots = [];
   for (const n of nodes.values()) {
-    const parent = n.id !== 0 && n.parentId !== 0 ? nodes.get(n.parentId) : null;
+    const parent = n.id !== 0 && n.parentId !== 0 && n.parentId !== n.id && reachesRoot(n) ? nodes.get(n.parentId) : null;
     (parent ? parent.children : roots).push(n);
   }
   const sortRec = (list) => {
@@ -120,13 +136,16 @@ export function buildCategoryTree(rows) {
 
 /** 点击树节点 -> 列表查询参数。未分类(id=0)后端需走 category 名称；其余按 id 含子树 */
 export function categoryQuery(node) {
-  if (!node || node.id === 'all') return {};
+  if (!node || node.id == null || node.id === 'all') return {};
   if (node.id === 0) return { category: '未分类' };
   return { category_id: node.id };
 }
 
-export function listQuery({ q, node, page, pageSize }) {
-  const params = { ...categoryQuery(node), limit: pageSize, offset: (page - 1) * pageSize };
-  if (q && q.trim()) params.q = q.trim();
+export function listQuery({ q, node, page, pageSize } = {}) {
+  const size = Math.max(1, Math.floor(num(pageSize)) || 20);
+  const p = Math.max(1, Math.floor(num(page)) || 1);
+  const params = { ...categoryQuery(node), limit: size, offset: (p - 1) * size };
+  const kw = str(q).trim();
+  if (kw) params.q = kw;
   return params;
 }

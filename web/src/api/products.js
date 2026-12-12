@@ -1,4 +1,5 @@
 import http from './http';
+import { asArray, toNum } from '@/utils/safe';
 import { buildCategoryTree, listQuery, normalizeProduct, toBackendProduct } from './adapters/product';
 
 function assertOk(j) {
@@ -17,11 +18,12 @@ export async function fetchCategoryTree() {
 
 export async function fetchProducts({ q, node, page, pageSize }) {
   const j = assertOk(await http.get('/api/erp/products', { params: listQuery({ q, node, page, pageSize }) }));
-  return { rows: (j.rows || []).map(normalizeProduct), total: j.total || 0, stockSum: j.stock_sum || 0 };
+  return { rows: asArray(j.rows).map(normalizeProduct), total: toNum(j.total), stockSum: toNum(j.stock_sum) };
 }
 
 export async function fetchProduct(id) {
   const j = assertOk(await http.get(`/api/erp/products/${id}`));
+  if (!j.product || typeof j.product !== 'object') throw new Error('商品不存在或已被删除');
   return normalizeProduct(j.product);
 }
 

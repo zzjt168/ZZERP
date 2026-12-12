@@ -118,6 +118,8 @@
 .zz-login-card { width: 360px; padding: var(--zz-space-24); background: #fff; border: 1px solid var(--zz-border); border-radius: 4px; }
 .zz-login-brand { display: flex; align-items: center; gap: var(--zz-space-12); margin-bottom: var(--zz-space-24); font-size: var(--zz-fs-16); font-weight: 600; }
 .zz-login-brand img { width: 36px; height: 36px; border-radius: 2px; }
+.zz-login-legacy { margin-top: var(--zz-space-12); text-align: center; font-size: var(--zz-fs-13); color: var(--zz-text-secondary); }
+.zz-login-legacy a { color: var(--zz-primary); }
 .zz-login-err { margin-top: var(--zz-space-12); color: var(--zz-danger); font-size: var(--zz-fs-13); min-height: 18px; }
 
 /* 商品资料页：左树 + 右表（DESIGN.md 密度：行 48 / 表头 44，表体 13、表头 12） */
@@ -148,11 +150,9 @@
 .zz-table .el-table .cell { padding: var(--cell-pad); }
 .zz-table .el-table .el-button.is-link { padding: 0 var(--zz-space-4); height: auto; }
 
-.zz-soon-tag { display: inline-block; margin: 0 0 var(--zz-space-8); padding: 0 var(--zz-space-8); line-height: 22px; background: var(--zz-info-bg); color: var(--zz-info-text); border-radius: 2px; font-size: var(--zz-fs-12); }
+.zz-topbar a.el-button { text-decoration: none; }
 
-/* 列表区：flex 链路（表格 / 卡片流都撑满剩余高度） */
-.so-table,
-.pl-table { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.zz-soon-tag { display: inline-block; margin: 0 0 var(--zz-space-8); padding: 0 var(--zz-space-8); line-height: 22px; background: var(--zz-info-bg); color: var(--zz-info-text); border-radius: 2px; font-size: var(--zz-fs-12); }
 
 /* 触控优先：视口 <1024 时列表走卡片流，控件按手指放大（≥1024 保持管家婆 B/S 表格密度，一行不改） */
 @media (max-width: 1023.98px) {

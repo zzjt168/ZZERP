@@ -1,6 +1,8 @@
 <script setup>
 import { reactive, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { useHotkeys } from '@/composables/useHotkeys';
+import { confirmAction } from '@/utils/confirmAction';
+import { notifyError, notifySuccess } from '@/utils/notify';
 import { fetchProduct, saveProduct } from '@/api/products';
 
 defineProps({ categories: { type: Array, default: () => [] } });
@@ -51,7 +53,7 @@ async function open(id) {
     try {
       Object.assign(form, await fetchProduct(id));
     } catch (e) {
-      ElMessage.error(e.message);
+      notifyError(e);
       visible.value = false;
     } finally {
       loading.value = false;
@@ -61,6 +63,7 @@ async function open(id) {
 }
 
 async function submit() {
+  if (saving.value) return;
   try {
     await formEl.value.validate();
   } catch (_) {
@@ -75,20 +78,23 @@ async function submit() {
       } catch (e) {
         // 后端重名/重条码需二次确认：need_confirm 字段带回类型
         if (e.needConfirm !== 'dup_name' && e.needConfirm !== 'dup_barcode') throw e;
-        await ElMessageBox.confirm(e.message, '请确认', { type: 'warning' });
+        if (!(await confirmAction({ title: '请确认', message: e.message, confirmText: '仍要保存' }))) return;
         if (e.needConfirm === 'dup_name') form.forceDupName = true;
         else form.forceDupBarcode = true;
       }
     }
-    ElMessage.success('已保存');
+    notifySuccess('已保存');
     visible.value = false;
     emit('saved');
   } catch (e) {
-    if (e !== 'cancel' && e !== 'close') ElMessage.error(e.message || '保存失败');
+    notifyError(e, '保存失败');
   } finally {
     saving.value = false;
   }
 }
+
+// 弹窗显示期间 F2 = 保存（压在页面快捷键之上）；Esc 由 el-dialog 自带
+useHotkeys({ F2: () => submit() }, { modal: true, when: visible });
 
 defineExpose({ open });
 </script>

@@ -3,11 +3,14 @@ export default { name: 'SaleOrderEdit' };
 </script>
 
 <script setup>
-import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessage } from 'element-plus';
 import { Delete, Plus } from '@element-plus/icons-vue';
 import StatusTag from '@/components/StatusTag.vue';
+import { useHotkeys } from '@/composables/useHotkeys';
+import { confirmAction } from '@/utils/confirmAction';
+import { notifyError, notifySuccess } from '@/utils/notify';
 import {
   confirmOrder,
   deleteOrder,
@@ -85,7 +88,7 @@ function onPartnerQuery(q) {
     try {
       partnerOpts.value = await searchPartners(q.trim());
     } catch (e) {
-      ElMessage.error('客户加载失败：' + e.message);
+      notifyError(e);
     } finally {
       partnerLoading.value = false;
     }
@@ -95,15 +98,10 @@ function onPartnerQuery(q) {
 async function loadDropdowns() {
   const [p, w, s] = await Promise.allSettled([searchPartners(''), fetchWarehouses(), fetchSalespeople()]);
   if (p.status === 'fulfilled') partnerOpts.value = p.value;
-  else ElMessage.error('客户加载失败：' + p.reason.message);
+  else notifyError(p.reason);
   if (w.status === 'fulfilled') whOpts.value = w.value;
   if (s.status === 'fulfilled') spOpts.value = s.value;
 }
-
-/* ───────── 弹层状态（ESC 时避免和下拉/对话框抢） ───────── */
-
-const popups = new Set();
-const trackPopup = (id, open) => (open ? popups.add(id) : popups.delete(id));
 
 /* ───────── 明细：商品搜索 / 扫码 ───────── */
 
@@ -124,7 +122,7 @@ async function runProductSearch(row, q) {
     row._lq = q;
     return list;
   } catch (e) {
-    if (my === row._seq) ElMessage.error('商品查询失败：' + e.message);
+    if (my === row._seq) notifyError(e);
     return null;
   } finally {
     if (my === row._seq) row._loading = false;
@@ -142,7 +140,6 @@ function onProductQuery(row, q) {
 
 function onProductVisible(row, open) {
   row._open = open;
-  trackPopup(row.key, open);
   if (open && !row._opts.length) runProductSearch(row, '');
 }
 
@@ -187,7 +184,6 @@ function pickProduct(row, ri, p) {
   // 扫码路径绕过了 el-select 自己的选中流程：换 key 重建下拉，收起弹层并清掉输入框里残留的条码
   row._rev += 1;
   row._open = false;
-  popups.delete(row.key);
   row._opts = [p, ...row._opts.filter((x) => x.sku !== p.sku)];
   row._lq = row._q;
   // 自动带单价：先放档案销售价，再异步换成该客户最近成交价（不覆盖手改价）
@@ -262,19 +258,9 @@ async function load() {
   baseline.value = snapshot(form);
 }
 
-async function confirmDiscard() {
-  if (!dirty.value) return true;
-  try {
-    await ElMessageBox.confirm('有未保存的修改，确定放弃并关闭？', '放弃修改', {
-      type: 'warning',
-      confirmButtonText: '放弃并关闭',
-      cancelButtonText: '继续编辑',
-    });
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
+const confirmDiscard = async () =>
+  !dirty.value ||
+  confirmAction({ title: '放弃修改', message: '有未保存的修改，确定放弃并关闭？', confirmText: '放弃并关闭', cancelText: '继续编辑', danger: true });
 
 function closeSelf(next = LIST_PATH) {
   tabs.close(tabPath, route.path);
@@ -330,43 +316,32 @@ async function onSave() {
   busy.value = true;
   try {
     const doc = await saveOrder(form);
-    ElMessage.success(`已保存 ${doc.docNo}`);
+    notifySuccess(`已保存 ${doc.docNo}`);
     afterSaved(doc);
   } catch (e) {
-    ElMessage.error(e.message);
+    notifyError(e);
   } finally {
     busy.value = false;
   }
 }
 
-const askForce = (tip) =>
-  ElMessageBox.confirm(tip, '审核确认', { type: 'warning', confirmButtonText: '继续审核', cancelButtonText: '取消' })
-    .then(() => true)
-    .catch(() => false);
+const askForce = (tip) => confirmAction({ title: '审核确认', message: tip, confirmText: '继续审核' });
 
 async function onSaveAndConfirm() {
   if (busy.value || readonly.value || !check()) return;
-  try {
-    await ElMessageBox.confirm('保存并审核该订单？审核后不能直接修改，需先弃审。', '审核订单', {
-      type: 'warning',
-      confirmButtonText: '保存并审核',
-      cancelButtonText: '取消',
-    });
-  } catch (_) {
-    return;
-  }
+  if (!(await confirmAction({ title: '审核订单', message: '保存并审核该订单？审核后不能直接修改，需先弃审。', confirmText: '保存并审核' }))) return;
   busy.value = true;
   let doc = null;
   try {
     doc = await saveOrder(form);
   } catch (e) {
-    ElMessage.error(e.message);
+    notifyError(e);
     busy.value = false;
     return;
   }
   try {
     doc = await confirmOrder(doc.id, askForce);
-    ElMessage.success(`已审核 ${doc.docNo}`);
+    notifySuccess(`已审核 ${doc.docNo}`);
   } catch (e) {
     if (e.cancelled) ElMessage.warning(`已保存为草稿 ${doc.docNo}，未审核`);
     else ElMessage.error(`草稿 ${doc.docNo} 已保存，但审核失败：${e.message}`);
@@ -376,63 +351,50 @@ async function onSaveAndConfirm() {
 }
 
 async function onRecall() {
-  try {
-    await ElMessageBox.confirm(`确认弃审订单「${form.docNo}」？订单将回到草稿；已转出销售单的订单不能弃审。`, '弃审订单', {
-      type: 'warning',
-      confirmButtonText: '弃审',
-      cancelButtonText: '取消',
-    });
-  } catch (_) {
-    return;
-  }
+  if (!(await confirmAction({ title: '弃审订单', message: `确认弃审订单「${form.docNo}」？订单将回到草稿；已转出销售单的订单不能弃审。`, confirmText: '弃审', danger: true }))) return;
   busy.value = true;
   try {
     afterSaved(await recallOrder(form.id));
-    ElMessage.success('已弃审，订单回到草稿');
+    notifySuccess('已弃审，订单回到草稿');
   } catch (e) {
-    ElMessage.error(e.message);
+    notifyError(e);
   } finally {
     busy.value = false;
   }
 }
 
 async function onDelete() {
-  try {
-    await ElMessageBox.confirm(`确定删除订单「${form.docNo}」？删除后不可恢复。`, '删除订单', {
-      type: 'warning',
-      confirmButtonText: '删除',
-      cancelButtonText: '取消',
-    });
-  } catch (_) {
-    return;
-  }
+  if (!(await confirmAction({ title: '删除订单', message: `确定删除订单「${form.docNo}」？删除后不可恢复。`, danger: true }))) return;
   busy.value = true;
   try {
     await deleteOrder(form.id);
-    ElMessage.success('已删除');
+    notifySuccess('已删除');
     baseline.value = snapshot(form);
     closeSelf();
   } catch (e) {
-    ElMessage.error(e.message);
+    notifyError(e);
   } finally {
     busy.value = false;
   }
 }
 
-/* ───────── 快捷键：F2 保存、ESC 取消 ───────── */
-
-function onKey(e) {
-  if (route.path !== tabPath) return;
-  if (e.key === 'F2') {
-    e.preventDefault();
-    onSave();
-  } else if (e.key === 'Escape') {
-    if (popups.size || document.querySelector('.el-message-box, .el-overlay-dialog')) return;
-    e.preventDefault();
-    // 让出本次按键：否则确认框刚挂载就会被同一个 Esc 关掉
-    setTimeout(onCancel, 0);
-  }
+/** F5：只重新取本单数据（有未保存修改先确认）；新单没有可刷新的 */
+async function onReload() {
+  if (!orderId || busy.value) return;
+  if (!(await confirmDiscard())) return;
+  await load();
+  notifySuccess('已刷新');
 }
+
+// F1 新增单据 / F2 保存 / F5 刷新本单 / Esc 取消；弹窗、下拉打开时 Esc 先留给它们
+useHotkeys({
+  F1: () => (isNew ? false : router.push('/sales/orders/new')),
+  F2: () => onSave(),
+  F5: () => onReload(),
+  // 让出本次按键：否则确认框刚挂载就会被同一个 Esc 关掉
+  Escape: () => setTimeout(onCancel, 0),
+});
+
 const onBeforeUnload = (e) => {
   if (dirty.value) e.preventDefault();
 };
@@ -443,11 +405,7 @@ onMounted(async () => {
   await Promise.all([load(), loadDropdowns()]);
   if (isNew) nextTick(() => root.value && root.value.querySelector('[data-field="partner"] input')?.focus());
 });
-// 捕获阶段监听：el-select 等组件会在冒泡前吞掉 Esc，只靠 popups 判断是否有弹层
-onActivated(() => window.addEventListener('keydown', onKey, true));
-onDeactivated(() => window.removeEventListener('keydown', onKey, true));
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKey, true);
   window.removeEventListener('beforeunload', onBeforeUnload);
   tabs.setGuard(tabPath, null);
 });
@@ -472,7 +430,6 @@ onBeforeUnmount(() => {
             :clearable="false"
             :disabled="readonly"
             style="width: 100%"
-            @visible-change="(v) => trackPopup('date', v)"
           />
         </el-form-item>
         <el-form-item label="经手人">
@@ -484,7 +441,6 @@ onBeforeUnmount(() => {
             :disabled="readonly || !isNew"
             placeholder="默认当前用户"
             style="width: 100%"
-            @visible-change="(v) => trackPopup('sp', v)"
           >
             <el-option v-for="s in spChoices" :key="s.name" :label="s.name" :value="s.name" />
           </el-select>
@@ -495,7 +451,6 @@ onBeforeUnmount(() => {
             filterable
             :disabled="readonly"
             style="width: 100%"
-            @visible-change="(v) => trackPopup('wh', v)"
           >
             <el-option v-for="w in whChoices" :key="w.name" :label="w.name" :value="w.name" />
           </el-select>
@@ -512,7 +467,6 @@ onBeforeUnmount(() => {
             placeholder="输入客户名称搜索并选择"
             style="width: 100%"
             @change="() => nextTick(() => focusCell(0, 'product'))"
-            @visible-change="(v) => trackPopup('partner', v)"
           >
             <el-option v-for="p in partnerChoices" :key="p.name" :label="p.name" :value="p.name">
               <span>{{ p.name }}</span>

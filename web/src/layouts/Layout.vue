@@ -1,5 +1,6 @@
 <script setup>
-import { ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { installHotkeys } from '@/utils/hotkeys';
 import { useTabsStore } from '@/stores/tabs';
 import { useIsWide } from '@/composables/useIsWide';
 import SideMenu from './components/SideMenu.vue';
@@ -12,6 +13,11 @@ const drawer = ref(false);
 const toggle = () => (wide.value ? (collapsed.value = !collapsed.value) : (drawer.value = !drawer.value));
 const tabs = useTabsStore();
 tabs.ensureHome();
+
+// 全局快捷键（F1 新增 / F2 保存 / F5 刷新本标签数据 / Esc）；只在登录后的壳层里生效
+let offHotkeys = null;
+onMounted(() => (offHotkeys = installHotkeys()));
+onBeforeUnmount(() => offHotkeys && offHotkeys());
 </script>
 
 <template>

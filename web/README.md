@@ -57,6 +57,29 @@ npm run e2e      # 列表卡片化 e2e（需后端 :8765 + npm run dev；Chrome 
 - 真实接口（`zezong/erp_api.py`，type=so）：`GET /api/erp/docs?type=so&d0&d1&partner&status&q&limit`（**无 offset/total，分页在前端**，一次最多取 2000 张）、`GET /api/erp/docs/{id}`、`POST /api/erp/docs`（新建草稿）、`POST /api/erp/docs/update`（仅草稿，**不处理 salesperson**）、`POST /api/erp/docs/confirm`（审核=过账，可能要二次确认 need_confirm）、`POST /api/erp/docs/recall`（弃审）、`POST /api/erp/docs/force-delete`（删除）。下拉：`/api/erp/partners?kind=customer`、`/api/erp/warehouses`、`/api/erp/salespeople`（需 erp.operators，无权限回落为当前用户）、`/api/erp/products?q`、`/api/erp/last-price`。
 - 没有真实库时联调：`config.json`（已 gitignore）里把 `data_hub` / `database_path` 指到 `/tmp` 下的空目录，起 `python -m zezong.seal_mobile_server`，再 `node scripts/seed-demo.mjs` 灌演示客户/商品/订单。**只对一次性目录运行，别对真实库。**
 
+## 全局交互与表格（Phase 5/6）
+
+- **加载状态**：`api/http.js` 请求拦截器统一计数，`utils/loading.js`（纯逻辑，有单测）——请求超过 150ms 才显示顶部进度条（`components/GlobalLoading.vue`），显示后至少停留 300ms，快请求不闪。联想/探测类请求加 `silentLoading: true` 不计入。表格首次加载显示骨架屏（`BaseTable` 的 empty 槽），有数据时刷新用遮罩。
+- **错误提示**：拦截器里用 `utils/errors.js` 把 HTTP 层错误翻成人话——断网「网络异常…」、超时、401 清会话回登录并提示「登录已过期」、403/404/5xx、后端 `error` 字段原文优先；弹过的错误带 `e.handled`，页面 catch 里用 `utils/notify.js` 的 `notifyError(e)` 不会重复弹。后端业务错误是 HTTP 200 + `ok:false`，由各 api 模块 `unwrap` 成 Error 后同样走 `notifyError`。请求加 `silent: true` 可不弹（登录、探测）。
+- **确认框**：`utils/confirmAction.js` 统一封装（`confirmAction({ message, title, confirmText, danger })` → true/false，危险操作红色确定钮，不可点遮罩关闭）；删除/弃审/放弃修改/审核都走它。
+- **快捷键**：`utils/hotkeys.js`（栈式登记，纯逻辑有单测）+ `composables/useHotkeys.js`，Layout 里 `installHotkeys()` 全局挂一次。页面登记 `{F1,F2,F5,Escape}`，栈顶生效；F1/F5 一律拦截浏览器默认（帮助页 / 整页刷新），F5 只刷新当前标签数据；弹窗（`modal:true`）压在页面之上；下拉/日期面板/对话框打开时页面的 Esc 让给它们。已接：销售订单列表（F1 新增、F5 刷新）、销售订单编辑（F1 新增、F2 保存、F5 重取本单、Esc 取消）、商品页（F1 新增、F5 刷新）、商品弹窗（F2 保存，Esc 关闭）。
+- **BaseTable**（`components/BaseTable.vue`）：el-table 封装——固定表头、列排序（`sortable: true` 本页排序 / `'custom'` 交给页面）、拖拽列宽、列显隐/顺序面板（最后一列表头的 ⚙，「恢复默认」）、骨架屏；配置按 `tableKey` 存 `localStorage['zz:table:<key>']`，计算逻辑在 `utils/tableConfig.js`（有单测）。列定义 `{prop,label,width|minWidth,align,sortable,locked:'left'|'right'}`，`locked` 列不可隐藏/移动；单元格用具名槽 `col-<prop>`。销售订单列表（`sale-orders`）与商品列表（`products`）已改用。
+- **容错**：`utils/safe.js`（`toNum/toStr/asArray/asObj/objList`）+ 两个适配层对缺字段/null/异常类型/脏子表/成环分类树全部兜底，`adapters/compat.test.js` 覆盖。
+- **e2e**（`web/e2e/`，需另装 playwright：`npm i --no-save playwright`；对一次性库运行）：`sale-order` / `tabs` / `product` / `ux` / `edge` / `perf`，公共部分 `lib.mjs`；环境变量见 `lib.mjs` 头注释。大数据：`node scripts/seed-edge.mjs --orders 2500 --products 3000`。
+
+## 上线挂载（/web/，试用）
+
+新版构建后由旧后端 `:8765` **只读托管在 `/web/`**，旧壳（`/`、`/static`、`/api`、`/m` …）完全不受影响：
+
+- **构建**：`bash scripts/build_web.sh [--test]`（`VITE_BASE=/web/`，产物 `web/dist`，会自检资源路径；没有 node 退出码 2）。本地开发仍是 `npm run dev`（base `/`）。
+- **路由**：history 模式（`createWebHistory(BASE_URL)`）；`zezong/web_mount.py` 做 SPA 回退——无扩展名的路径回退 `index.html`，刷新子路由不 404；有扩展名的缺失文件 404（不把 HTML 当 JS 返回）。
+- **缓存**：`index.html` `no-cache`；`/web/assets/*`（文件名带 hash）`max-age=31536000, immutable`；其余 `no-cache`；文本类按 `Accept-Encoding` gzip。
+- **安全**：拒绝 `..`、`%2e%2e`、反斜杠、NUL、点文件、symlink 逃逸（`resolve()` 后必须仍在 dist 内）。
+- **兼容**：没有 `web/dist/index.html` 时整体不生效，`/web/` 仍是旧壳别名（与改动前一致）；`/web`（无斜杠）始终是旧壳别名。目录可用 `ZZERP_WEB_DIST` 覆盖。
+- **部署**：`bash scripts/deploy_zzerp_dual.sh` 新增一步（`ZZERP_SYNC_WEB=0` 可关）：有 node 先构建、没有 node 跳过构建；`web/dist` 存在且是 `/web/` 基路径则 rsync 到 `${ZZERP_VPS_ROOT}/web/dist/`（静态，不需重启；首次需连同 `zezong/web_mount.py` 一起推，即 `ZZERP_SYNC_CODE=1`）。
+- **入口**：顶栏与登录页有「返回旧版」（链到 `/`，登录态与旧版同源共用）；dev 下在 `.env` 设 `VITE_LEGACY_URL`。
+- **验证**：`BASE=http://127.0.0.1:8765/web node e2e/mount.e2e.mjs`（另可用同一 BASE 跑 `sale-order` / `tabs` / `product`）；后端单测 `python -m pytest tests/test_web_mount.py`。
+
 ## 目录
 
 ```
