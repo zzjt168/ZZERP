@@ -11,15 +11,17 @@
   --zz-fs-12: calc(var(--font-base) * 12 / 14);
   --zz-fs-13: calc(var(--font-base) * 13 / 14);
   --zz-fs-14: var(--font-base);
-  --zz-fs-16: calc(var(--font-base) * 16 / 14);
+  /* 管家婆实测（iPhone 17 Pro 无缩放）正文 14 / 次要 12，没有 16 档：fs-16 与正文同大，层级靠加粗 */
+  --zz-fs-16: var(--font-base);
 
   --row-h: calc(48px * var(--zz-size-k));
   --head-h: calc(44px * var(--zz-size-k));
-  --zz-nav-item-h: calc(56px * var(--zz-size-k));
-  /* 触控 token（US-002）：最小热区 44、相邻可点间距 8、列表行最小高 56。<1024 一律按此；≥1024 保持管家婆密度不引用 */
-  --tap-min: 44px;
-  --tap-gap: 8px;
-  --row-min: 56px;
+  --zz-nav-item-h: calc(40px * var(--zz-size-k));
+  /* 触控 token：热区可大、字不撑大。按管家婆手机实测收紧：最小热区 40、相邻可点间距 6、列表行最小高 44。<1024 一律按此；≥1024 保持管家婆密度不引用 */
+  --tap-min: 40px;
+  --tap-gap: 6px;
+  --row-min: 44px;
+  --zz-tap-min: var(--tap-min);
   /* P0 触控：行内操作钮 / 批量条按钮最小边 = --tap-min，钮间距 = --tap-gap（旧名保留） */
   --zz-op-min: var(--tap-min);
   --zz-op-gap: var(--tap-gap);
@@ -31,9 +33,9 @@
   --zz-nav-bg-deep: #252933;
   --zz-nav-text: #d1d5db;
   --zz-nav-hover: #3b4350;
-  --zz-side-w: calc(200px * var(--zz-size-k));
+  --zz-side-w: calc(168px * var(--zz-size-k));
   --zz-side-w-collapsed: 64px;
-  --zz-topbar-h: calc(50px * var(--zz-size-k));
+  --zz-topbar-h: calc(44px * var(--zz-size-k));
   --zz-tabs-h: calc(36px * var(--zz-size-k));
 
   /* Element Plus 主题对齐 tokens：主色 #1890ff、直角 ≤4px、无渐变 */
@@ -71,7 +73,7 @@
   --el-box-shadow-light: none;
   --el-menu-item-height: var(--zz-nav-item-h);
   --el-menu-sub-item-height: var(--zz-tap-min);
-  --zz-tab-h: max(var(--zz-tabs-h), var(--zz-op-min));
+  --zz-tab-h: var(--zz-tabs-h);
 }
 
 html,

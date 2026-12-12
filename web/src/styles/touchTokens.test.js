@@ -5,10 +5,10 @@ import { readFileSync } from 'node:fs';
 const theme = readFileSync(new URL('./theme.css', import.meta.url), 'utf8');
 const layout = readFileSync(new URL('./layout.css', import.meta.url), 'utf8');
 
-test('触控 token：--tap-min 44 / --tap-gap 8 / --row-min 56，旧名 --zz-op-* 指向新 token', () => {
-  assert.match(theme, /--tap-min:\s*44px/);
-  assert.match(theme, /--tap-gap:\s*8px/);
-  assert.match(theme, /--row-min:\s*56px/);
+test('触控 token：--tap-min 40 / --tap-gap 6 / --row-min 44，旧名 --zz-op-* 指向新 token', () => {
+  assert.match(theme, /--tap-min:\s*40px/);
+  assert.match(theme, /--tap-gap:\s*6px/);
+  assert.match(theme, /--row-min:\s*44px/);
   assert.match(theme, /--zz-op-min:\s*var\(--tap-min\)/);
   assert.match(theme, /--zz-op-gap:\s*var\(--tap-gap\)/);
 });

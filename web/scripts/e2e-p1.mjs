@@ -70,7 +70,7 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     const gd = page.locator('[data-card=goods] .home-add');
     const sb = await box(so);
     const gb = await box(gd);
-    check(sb.height >= 44 && gb.height >= 44, `${tag} 首页「新增销售订单」${sb.width.toFixed(0)}×${sb.height.toFixed(0)} /「新增商品」${gb.width.toFixed(0)}×${gb.height.toFixed(0)} 高 ≥ 44`);
+    check(sb.height >= 40 && gb.height >= 40, `${tag} 首页「新增销售订单」${sb.width.toFixed(0)}×${sb.height.toFixed(0)} /「新增商品」${gb.width.toFixed(0)}×${gb.height.toFixed(0)} 高 ≥ 40`);
     await page.screenshot({ path: `${out}/p1-home-${name}.png` });
     await tap(page, gd, narrow);
     await page.locator('.el-dialog__title', { hasText: '新增商品' }).waitFor({ timeout: 8000 });
@@ -97,13 +97,13 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     await page.waitForTimeout(400);
     const items = await page.locator('.zz-side .el-sub-menu.is-opened .el-menu-item').all();
     const rects = await Promise.all(items.map((i) => i.boundingBox()));
-    check(rects.length === 3 && rects.every((r) => r.height >= 44), `${tag} 二级菜单项高 ${rects.map((r) => r.height.toFixed(0)).join(',')} ≥ 44`);
+    check(rects.length === 3 && rects.every((r) => r.height >= 40), `${tag} 二级菜单项高 ${rects.map((r) => r.height.toFixed(0)).join(',')} ≥ 40`);
     const gaps = rects.slice(1).map((r, i) => r.y - (rects[i].y + rects[i].height));
     check(gaps.every((g) => g >= 6), `${tag} 二级菜单项垂直间距 ${gaps.map((g) => g.toFixed(0)).join(',')} ≥ 6`);
     const plus = page.locator('.zz-side .el-sub-menu.is-opened .zz-menu-plus');
     check((await plus.count()) === 1, `${tag} 展开「资料」后「商品」右侧有「+」（客户等无）`);
     const pb = await box(plus.first());
-    check(pb.width >= 44 && pb.height >= 44, `${tag} 侧栏「+」热区 ${pb.width.toFixed(0)}×${pb.height.toFixed(0)} ≥ 44`);
+    check(pb.width >= 40 && pb.height >= 40, `${tag} 侧栏「+」热区 ${pb.width.toFixed(0)}×${pb.height.toFixed(0)} ≥ 40`);
     const goodsRow = await box(page.locator('.zz-side .el-menu-item', { hasText: '商品' }));
     check(pb.x + pb.width <= goodsRow.x + goodsRow.width + 1 && pb.x > goodsRow.x + goodsRow.width / 2, `${tag} 「+」在商品行右侧`);
     await page.screenshot({ path: `${out}/p1-sidebar-plus-${name}.png` });
@@ -126,7 +126,7 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
 
     const xs = await page.locator('.zz-tab .x').all();
     const xb = await Promise.all(xs.map((x) => x.boundingBox()));
-    check(xb.length >= 2 && xb.every((b) => b.width >= 44 && b.height >= 44), `${tag} 标签关闭「×」热区 ${xb.map((b) => `${b.width.toFixed(0)}×${b.height.toFixed(0)}`).join(' ')} ≥ 44×44`);
+    check(xb.length >= 2 && xb.every((b) => b.width >= 40 && b.height >= 40), `${tag} 标签关闭「×」热区 ${xb.map((b) => `${b.width.toFixed(0)}×${b.height.toFixed(0)}`).join(' ')} ≥ 40×44`);
     await page.screenshot({ path: `${out}/p1-tabs-${name}.png` });
     const n0 = await page.locator('.zz-tab').count();
     await tap(page, xs[0], narrow);
@@ -147,7 +147,7 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     check((await page.locator('.lfb-tag-all').count()) === 1, `${tag} 两个以上标签时出现「清空」`);
     check(texts.some((t) => t.includes('日期') && t.includes('本年')) && texts.some((t) => t.includes('状态') && t.includes('草稿')), `${tag} 顶部回显：${texts.map((t) => t.replace(/\s+/g, '')).join(' / ')}`);
     const tb = await Promise.all((await page.locator('.lfb-tag').all()).map((t) => t.boundingBox()));
-    if (narrow) check(tb.every((b) => b.height >= 44), `${tag} 回显标签高 ≥ 44（${tb.map((b) => b.height.toFixed(0)).join(',')}）`);
+    if (narrow) check(tb.every((b) => b.height >= 40), `${tag} 回显标签高 ≥ 40（${tb.map((b) => b.height.toFixed(0)).join(',')}）`);
     const key = await page.evaluate(() => Object.keys(localStorage).find((k) => k.startsWith('zz.web.listFilter')) || '');
     check(key.includes('陈犇') && key.includes('sale-orders'), `${tag} 记忆键按账号区分：${key}`);
 
@@ -174,7 +174,7 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     const ok = drawer.locator('.lfb-range-foot .el-button', { hasText: '确定' });
     check(await ok.isDisabled(), `${tag} 未选满起止日期时「确定」置灰`);
     const db = await box(drawer.locator('.lfb-date').first());
-    check(db.height >= 44, `${tag} 日期输入高 ${db.height.toFixed(0)} ≥ 44`);
+    check(db.height >= 40, `${tag} 日期输入高 ${db.height.toFixed(0)} ≥ 40`);
     await drawer.locator('.lfb-date').nth(0).fill('2026-12-11');
     await drawer.locator('.lfb-date').nth(1).fill('2026-12-10');
     check((await drawer.locator('.lfb-range-err').count()) === 1 && (await ok.isDisabled()), `${tag} 起 > 止时报错且「确定」置灰`);
@@ -254,7 +254,7 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
       check((await page.locator(`${pager} .el-pagination`).count()) === 0, `${tag} ${label} 窄屏无页码`);
       const btn = page.locator(`${pager} .zz-loadmore-btn`);
       const bb = await box(btn);
-      check(bb.height >= 44 && bb.width >= 300, `${tag} ${label}「加载更多」${bb.width.toFixed(0)}×${bb.height.toFixed(0)}`);
+      check(bb.height >= 40 && bb.width >= 300, `${tag} ${label}「加载更多」${bb.width.toFixed(0)}×${bb.height.toFixed(0)}`);
       const c0 = await page.locator(cardSel).count();
       await btn.tap();
       await page.waitForFunction(([s, n]) => document.querySelectorAll(s).length > n, [cardSel, c0]);
