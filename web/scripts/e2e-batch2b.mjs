@@ -122,8 +122,8 @@ const docs = async (type, partner = '') => ((await call(`/api/erp/docs?type=${ty
     await goto(page, path);
     const n = await rowsOf(page).count();
     check(n >= 1, `${title} 列表有数据：${n} 行`);
-    // 移仓单（第四批）、其他入库 / 其他出库 / 库存调整单（第九批）已有 Vue 开单页：有「新增」，点行进开单页（详见 e2e-batch4 / e2e-batch9）；盘点单仍只读
-    const hasVueEdit = ['/stock/transfer', '/stock/adjust', '/stock/other-in', '/stock/other-out'].includes(path);
+    // 移仓单（第四批）、其他入库 / 其他出库 / 库存调整单（第九批）、盘点单（第十批）已有 Vue 开单页：有「新增」，点行进开单页（详见 e2e-batch4 / 9 / 10）
+    const hasVueEdit = ['/stock/transfer', '/stock/check', '/stock/adjust', '/stock/other-in', '/stock/other-out'].includes(path);
     check((await page.locator('.lfb-add').count()) === (hasVueEdit ? 1 : 0), `${title} ${hasVueEdit ? '有「新增」（Vue 开单页）' : '只读：列表页没有「新增」钮'}`);
     if (hasTo) check((await page.locator('.zz-applist .el-table__header').innerText()).includes('调入仓库'), `${title} 有「调入仓库」列`);
     if (hasVueEdit) {
@@ -143,15 +143,15 @@ const docs = async (type, partner = '') => ((await call(`/api/erp/docs?type=${ty
     await page.waitForTimeout(400);
   }
 
-  // 侧栏「+」仍进旧版内嵌新建
-  const sideItem = page.locator('.zz-side .el-menu-item:visible').filter({ hasText: /^\s*盘点单\s*$/ });
+  // 口径未定的页（成本调整单）侧栏「+」仍进旧版内嵌新建
+  const sideItem = page.locator('.zz-side .el-menu-item:visible').filter({ hasText: /^\s*成本调整单\s*$/ });
   if (!(await sideItem.count())) await page.locator('.zz-side .el-sub-menu__title', { hasText: '库存' }).first().click();
-  const item = page.locator('.zz-side .el-menu-item:visible').filter({ hasText: /^\s*盘点单\s*$/ }).first();
+  const item = page.locator('.zz-side .el-menu-item:visible').filter({ hasText: /^\s*成本调整单\s*$/ }).first();
   await item.hover();
   await item.locator('.zz-menu-plus').click();
-  await page.waitForURL('**/stock/check/new');
-  await page.locator('iframe[data-legacy="stock_check"]').first().waitFor({ state: 'attached' });
-  check(true, '侧栏「盘点单 +」→ /stock/check/new，内嵌旧版新建面板（移仓单的 + 已进 Vue 开单页）');
+  await page.waitForURL('**/cost_adjust/new');
+  await page.locator('iframe[data-legacy="cost_adjust"]').first().waitFor({ state: 'attached' });
+  check(true, '侧栏「成本调整单 +」→ 内嵌旧版新建面板（盘点单 / 移仓单 / 其他入出库 / 库存调整的 + 已进 Vue 开单页）');
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${out}/b2b-transfer-new-legacy-wide.png` });
   check(logs.length === 0, `桌面 console 无 error ${logs.slice(0, 3).join(' | ')}`);
@@ -161,7 +161,7 @@ const docs = async (type, partner = '') => ((await call(`/api/erp/docs?type=${ty
 // ================= 窄屏 =================
 {
   const { ctx, page, logs } = await open({ width: 390, height: 844 }, { touch: true });
-  for (const [path, name, add] of [['/payments', 'payments', true], ['/stock/transfer', 'transfer', true], ['/stock/check', 'check', false], ['/stock/other-in', 'other-in', true]]) {
+  for (const [path, name, add] of [['/payments', 'payments', true], ['/stock/transfer', 'transfer', true], ['/stock/check', 'check', true], ['/stock/other-in', 'other-in', true]]) {
     await goto(page, path);
     const barH = await page.locator('.lfb').evaluate((el) => el.getBoundingClientRect().height);
     check((await page.locator('.zz-applist').getAttribute('data-mode')) === 'table', `${name} 窄屏默认表格`);
@@ -176,10 +176,10 @@ const docs = async (type, partner = '') => ((await call(`/api/erp/docs?type=${ty
   }
   await goto(page, '/stock/check');
   await rowsOf(page).first().tap();
-  await page.locator('.el-dialog:visible').waitFor();
-  await page.waitForTimeout(500);
-  const w = await page.locator('.el-dialog:visible').evaluate((el) => el.getBoundingClientRect().width);
-  check(w <= 390, `窄屏盘点明细弹窗不超屏（宽 ${Math.round(w)}）`);
+  await page.waitForURL(/\/stock\/check\/\d+$/);
+  await page.locator('.soe').waitFor();
+  const w = await page.locator('.soe').evaluate((el) => el.getBoundingClientRect().width);
+  check(w <= 390, `窄屏盘点单详情页不超屏（宽 ${Math.round(w)}）`);
   await page.screenshot({ path: `${out}/b2b-check-dialog-narrow.png` });
   check(logs.length === 0, `窄屏 console 无 error ${logs.slice(0, 3).join(' | ')}`);
   await ctx.close();

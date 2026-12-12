@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CASH_KINDS, blankReceipt, cashKind, toReceiptExtra, normalizeReceipt, receiptEditability, snapshotReceipt, toReceiptPayload, validateReceipt } from './receipt.js';
+import { CASH_KINDS, blankReceipt, canStornoRow, canVoidRow, cashKind, toReceiptExtra, normalizeReceipt, receiptEditability, snapshotReceipt, toReceiptPayload, validateReceipt } from './receipt.js';
 
 const doc = {
   id: 9, doc_type: 'receipt', doc_no: 'SKD2612120001', doc_date: '2026-12-12', partner_name: '深圳市宏达电子有限公司',
@@ -59,7 +59,7 @@ test('付款单：同一套适配，往来方是供应商，type=payment', () =>
   assert.equal(K.partnerKind, 'supplier');
   assert.equal(K.listPath, '/payments');
   assert.equal(cashKind('nope').type, 'receipt');
-  assert.deepEqual(Object.keys(CASH_KINDS), ['receipt', 'payment', 'other_expense', 'other_income', 'transfer']);
+  assert.deepEqual(Object.keys(CASH_KINDS), ['receipt', 'payment', 'other_expense', 'other_income', 'acct_adjust', 'voucher', 'transfer']);
   const f = { ...blankReceipt({ user: '陈犇', today: '2026-12-12' }), partner: '东莞胶壳厂', amount: 80, remark: '货款' };
   assert.deepEqual(toReceiptPayload(f, 'payment'), {
     path: '/api/erp/docs',
@@ -73,7 +73,7 @@ test('付款单：同一套适配，往来方是供应商，type=payment', () =>
 
 test('其他费用单 / 其他收入单 / 账户转款单：往来方模式、必填项、补写字段', () => {
   const ks = Object.values(CASH_KINDS);
-  for (const k of ['listPath', 'routeName', 'menuId', 'tableKey']) assert.equal(new Set(ks.map((x) => x[k])).size, 5, k);
+  for (const k of ['listPath', 'routeName', 'menuId', 'tableKey']) assert.equal(new Set(ks.map((x) => x[k])).size, 7, k);
   assert.equal(cashKind('other_expense').partnerMode, 'text');
   assert.equal(cashKind('transfer').partnerMode, 'none');
   assert.equal(cashKind('receipt').partnerMode, 'select');
@@ -105,4 +105,33 @@ test('其他费用单 / 其他收入单 / 账户转款单：往来方模式、�
   assert.equal(r.accountTo, '工商银行');
   assert.equal(r.account, '招商银行');
   assert.notEqual(snapshotReceipt(r), snapshotReceipt({ ...r, account: '微信支付' }));
+});
+
+test('第十批：账户调整单（金额可负）/ 会计凭证（只能作废）并入资金类单据', () => {
+  const A = cashKind('acct_adjust');
+  assert.equal(A.signedAmount, true);
+  assert.equal(A.partnerMode, 'none');
+  assert.equal(A.listPath, '/finance/acct-adjust');
+  const base = { ...blankReceipt({ user: '陈犇', today: '2026-12-12' }), amount: -10 };
+  assert.equal(validateReceipt(base, 'acct_adjust').ok, true);
+  assert.equal(validateReceipt({ ...base, amount: 25 }, 'acct_adjust').ok, true);
+  assert.match(validateReceipt({ ...base, amount: 0 }, 'acct_adjust').errors.amount, /不能为 0/);
+  assert.equal(validateReceipt({ ...base, amount: -10 }, 'receipt').errors.amount.length > 0, true);
+  assert.equal(toReceiptPayload({ ...base, partner: '' }, 'acct_adjust').body.amount, -10);
+  assert.deepEqual(toReceiptExtra({ ...base, account: '现金' }, 'acct_adjust'), { partner: '', settle_account: '现金' });
+
+  const V = cashKind('voucher');
+  assert.equal(V.undo, 'void');
+  assert.equal(V.signedAmount, false);
+  const posted = (o) => ({ phase: 'posted', totalAmt: 5, remark: '', ...o });
+  assert.equal(canStornoRow(cashKind('receipt'), posted()), true);
+  assert.equal(canStornoRow(cashKind('receipt'), posted({ totalAmt: -5 })), false);
+  assert.equal(canStornoRow(A, posted({ totalAmt: 5 })), true, '正数调整单可以红冲');
+  assert.equal(canStornoRow(A, posted({ totalAmt: -5 })), false, '负数调整单不给红冲（后端会生成同号对冲单）');
+  assert.equal(canStornoRow(A, posted({ totalAmt: -5, remark: '红冲原单：ZHTZ1' })), false, '红冲单本身不能再红冲');
+  assert.equal(canStornoRow(A, posted({ remark: '[已红冲 → ZHTZ2]' })), false, '已红冲过的不能重复红冲');
+  assert.equal(canStornoRow(V, posted()), false);
+  assert.equal(canVoidRow(V, posted()), true);
+  assert.equal(canVoidRow(V, posted({ phase: 'draft' })), false);
+  assert.equal(canVoidRow(cashKind('receipt'), posted()), false);
 });

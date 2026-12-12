@@ -24,6 +24,12 @@ const cash = (o) => ({
   deny: '您的岗位无财务开单权限',
   tableKey: o.type,
   noteHint: '单据备注',
+  // 金额可正可负（账户调整单：正数增加、负数减少）
+  signedAmount: false,
+  // 过账后的影响（审核确认文案用）
+  effect: '记入现金流',
+  // 已过账更正方式：storno 红冲（默认）/ void 作废（后端不支持红冲的会计凭证）
+  undo: 'storno',
   ...o,
 });
 
@@ -84,6 +90,36 @@ export const CASH_KINDS = {
     group: '财务管理',
     noteHint: '收入说明（如：废料处理 / 补贴）',
   }),
+  // 账户调整单：按结算账户调增 / 调减（金额可负）。后端过账只记单据，**不计入现金流量表 / 账户余额**
+  acct_adjust: cash({
+    type: 'acct_adjust',
+    menuId: 'acct_adjust',
+    title: '账户调整单',
+    partnerMode: 'none',
+    amtLabel: '调整金额',
+    accountLabel: '调整账户',
+    signedAmount: true,
+    effect: '登记账户调整（后端暂不计入现金流量表；负数调整不能红冲，更正请再开一张正数调整）',
+    listPath: '/finance/acct-adjust',
+    routeName: 'AcctAdjust',
+    group: '财务管理',
+    noteHint: '调整原因（如：期初校准 / 盘点差异）',
+  }),
+  // 会计凭证：后端只是一张带金额的单（没有借贷分录 / 平衡校验），已过账不能红冲，只能作废
+  voucher: cash({
+    type: 'voucher',
+    menuId: 'voucher',
+    title: '会计凭证',
+    partnerMode: 'none',
+    amtLabel: '凭证金额',
+    accountLabel: '关联账户',
+    undo: 'void',
+    effect: '登记入凭证簿（后端没有借贷分录，不影响账户余额）',
+    listPath: '/finance/voucher',
+    routeName: 'Voucher',
+    group: '财务管理',
+    noteHint: '凭证摘要',
+  }),
   transfer: cash({
     type: 'transfer',
     menuId: 'transfer',
@@ -98,6 +134,18 @@ export const CASH_KINDS = {
   }),
 };
 export const cashKind = (k) => CASH_KINDS[k] || CASH_KINDS.receipt;
+
+/**
+ * 列表行能不能「红冲」：已过账、该类单据支持红冲、金额为正（红冲单本身是负数）、也没被红冲过。
+ * 账户调整单的**负数原单不给红冲**：后端对负数调整单红冲会生成同号（仍为负）的对冲单，等于再减一次；
+ * 负数调整更正请再开一张正数调整单。
+ */
+export function canStornoRow(K, row) {
+  if (!row || row.phase !== 'posted' || K.undo !== 'storno') return false;
+  return num(row.totalAmt) > 0 && !/已红冲/.test(str(row.remark));
+}
+/** 已过账能不能「作废」（不支持红冲的会计凭证） */
+export const canVoidRow = (K, row) => !!row && row.phase === 'posted' && K.undo === 'void';
 
 export function blankReceipt({ user = '', today = '' } = {}) {
   return { id: 0, docNo: '', status: '', statusLabel: '', phase: 'draft', partner: '', docDate: today, amount: 0, remark: '', salesperson: user, account: '', accountFrom: '', accountTo: '' };
@@ -136,7 +184,7 @@ export function validateReceipt(form, kind = 'receipt') {
   const K = cashKind(kind);
   const errors = { partner: '', amount: '', accountFrom: '', accountTo: '' };
   if (K.partnerMode === 'select' && !str(form.partner).trim()) errors.partner = `请选择${K.partnerLabel}`;
-  if (!(num(form.amount) > 0)) errors.amount = `请填写大于 0 的${K.amtLabel}`;
+  if (K.signedAmount ? num(form.amount) === 0 : !(num(form.amount) > 0)) errors.amount = K.signedAmount ? `${K.amtLabel}不能为 0（正数增加、负数减少）` : `请填写大于 0 的${K.amtLabel}`;
   if (K.transfer) {
     const from = str(form.accountFrom).trim();
     const to = str(form.accountTo).trim();

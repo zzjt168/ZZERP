@@ -9,9 +9,9 @@ import LoadMore from '@/components/list/LoadMore.vue';
 import StatusTag from '@/components/StatusTag.vue';
 import { DATE_OPTIONS, buildGroupTags, presetRange, sanitizeSelection } from '@/components/list/filterBar';
 import { confirmOrder, deleteOrder, fetchOrders } from '@/api/saleOrders';
-import { redStornoReceipt } from '@/api/receipts';
+import { redStornoReceipt, voidReceipt } from '@/api/receipts';
 import { LIST_LIMIT, PHASE_TONE, STATUS_OPTIONS, summarize } from '@/api/adapters/saleOrder';
-import { cashKind } from '@/api/adapters/receipt';
+import { canStornoRow, canVoidRow, cashKind } from '@/api/adapters/receipt';
 import { useClientPage } from '@/composables/useClientPage';
 import { useIsWide } from '@/composables/useIsWide';
 import { useHotkeys } from '@/composables/useHotkeys';
@@ -130,7 +130,7 @@ const openRow = (row) => formRef.value.open(row.id);
 const statusTone = (row) => PHASE_TONE[row.phase];
 
 async function onConfirm(row) {
-  if (!(await confirmAction({ title: `审核${K.title}`, message: `确认审核${K.title}「${row.docNo}」（${fmtMoney(row.totalAmt)}）？审核后记入现金流，不能直接修改（更正走「红冲」）。`, confirmText: '审核' }))) return;
+  if (!(await confirmAction({ title: `审核${K.title}`, message: `确认审核${K.title}「${row.docNo}」（${fmtMoney(row.totalAmt)}）？审核后${K.effect}，不能直接修改（更正走「${K.undo === 'void' ? '作废' : '红冲'}」）。`, confirmText: '审核' }))) return;
   try {
     await confirmOrder(row.id, (tip) => confirmAction({ title: '审核确认', message: tip, confirmText: '继续审核' }));
     notifySuccess('已审核');
@@ -144,6 +144,16 @@ async function onStorno(row) {
   try {
     await redStornoReceipt(row.id);
     notifySuccess(`已红冲，已生成对冲${K.title}`);
+  } catch (e) {
+    notifyError(e);
+  }
+  load();
+}
+async function onVoid(row) {
+  if (!(await confirmAction({ title: `作废${K.title}`, message: `确认作废${K.title}「${row.docNo}」（${fmtMoney(row.totalAmt)}）？作废后这张单不再有效，不能恢复。`, confirmText: '作废', danger: true }))) return;
+  try {
+    await voidReceipt(row.id);
+    notifySuccess('已作废');
   } catch (e) {
     notifyError(e);
   }
@@ -243,7 +253,8 @@ useHotkeys({
           </template>
           <template v-else>
             <el-button class="zz-op" plain type="primary" @click.stop="openRow(row)">详情</el-button>
-            <el-button v-if="row.phase === 'posted' && row.totalAmt > 0" class="zz-op" plain type="danger" :disabled="!canWrite" @click.stop="onStorno(row)">红冲</el-button>
+            <el-button v-if="canStornoRow(K, row)" class="zz-op" plain type="danger" :disabled="!canWrite" @click.stop="onStorno(row)">红冲</el-button>
+            <el-button v-if="canVoidRow(K, row)" class="zz-op" plain type="danger" :disabled="!canWrite" @click.stop="onVoid(row)">作废</el-button>
           </template>
         </template>
       </AppList>

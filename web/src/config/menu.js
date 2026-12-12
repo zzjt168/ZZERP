@@ -107,7 +107,7 @@ const QUICK = {
   // 移仓单：列表是库存业务只读列表（Vue），新建走 Vue 开单页（不再进旧版内嵌）
   stock_transfer: { to: DOC_KINDS.stock_transfer.newPath, perms: [DOC_KINDS.stock_transfer.writePerm], text: '新增移仓单' },
   ...Object.fromEntries(
-    ['other_in', 'other_out', 'stock_adjust'].map((k) => [k, { to: DOC_KINDS[k].newPath, perms: [DOC_KINDS[k].writePerm], text: `新增${DOC_KINDS[k].title}` }]),
+    ['other_in', 'other_out', 'stock_adjust', 'stock_check'].map((k) => [k, { to: DOC_KINDS[k].newPath, perms: [DOC_KINDS[k].writePerm], text: `新增${DOC_KINDS[k].title}` }]),
   ),
   customer_list: { to: { path: '/customers', query: { add: '1' } }, perms: [CUSTOMER_WRITE], text: '新增客户' },
   supplier_list: { to: { path: '/suppliers', query: { add: '1' } }, perms: [SUPPLIER_WRITE], text: '新增供应商' },

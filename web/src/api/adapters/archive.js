@@ -292,7 +292,7 @@ Object.assign(ARCHIVE_KINDS, {
     ],
   }),
   barcode_map: addonPage({
-    key: 'barcode_map', menuId: 'barcode_map', title: '条码对照表', listPath: '/goods/barcode-map', routeName: 'BarcodeMap', addText: '新增对照', nameLabel: '品名',
+    key: 'barcode_map', menuId: 'barcode_map', title: '条码对照表', listPath: '/goods/barcode-map', routeName: 'BarcodeMap', addText: '新增对照', nameLabel: '品名', quick: false,
     fields: [
       f('barcode', '条码', { required: true, width: 170, card: 'title' }),
       f('sku', '货号', { width: 150, card: 'sub' }),
@@ -303,7 +303,7 @@ Object.assign(ARCHIVE_KINDS, {
     ],
   }),
   barcode_plan: addonPage({
-    key: 'barcode_plan', menuId: 'barcode_plan', title: '条码方案', listPath: '/goods/barcode-plan', routeName: 'BarcodePlan', addText: '新增方案', nameLabel: '方案名', allowDupName: false,
+    key: 'barcode_plan', menuId: 'barcode_plan', title: '条码方案', listPath: '/goods/barcode-plan', routeName: 'BarcodePlan', addText: '新增方案', nameLabel: '方案名', allowDupName: false, quick: false,
     fields: [
       f('name', '方案名', { required: true, width: 180, card: 'title' }),
       f('rule', '规则', { width: 160, card: 'sub' }),
@@ -384,6 +384,107 @@ Object.assign(ARCHIVE_KINDS, {
   }),
 });
 
+// ===== 第十批：剩余通用扩展档案（网店 / 短信 / 服务 / 迁移模板 / RFID / 支付通）；仍是登记表，不触发真实业务 =====
+const YESNO = [
+  { value: '是', label: '是' },
+  { value: '否', label: '否' },
+];
+const SHOP_STATUS = [
+  { value: '启用', label: '启用' },
+  { value: '停用', label: '停用' },
+];
+const tail = (extra = []) => [...extra, f('note', '备注', { type: 'textarea', width: 220, span: 2 })];
+Object.assign(ARCHIVE_KINDS, {
+  ws_list: addonPage({
+    key: 'ws_list', menuId: 'ws_list', title: '网店列表', listPath: '/ws/list', routeName: 'WsList', addText: '新增网店', nameLabel: '店铺名', allowDupName: false, group: '网店',
+    hint: `${REGISTER_HINT}网店平台对接（订单下载 / 库存同步）不在这里。`,
+    fields: tail([f('name', '店铺名', { required: true, width: 180, card: 'title' }), f('platform', '平台', { width: 120, card: 'sub' }), f('shop_id', '店铺ID', { width: 160 }), f('status', '状态', { type: 'select', options: SHOP_STATUS, width: 90, tag: true })]),
+  }),
+  ws_map: addonPage({
+    key: 'ws_map', menuId: 'ws_map', title: '商品下载与对应', listPath: '/ws/map', routeName: 'WsMap', addText: '新增对应', nameLabel: '品名', group: '网店',
+    fields: tail([f('shop', '网店', { width: 140, card: 'sub' }), f('remote_sku', '网店货号', { required: true, width: 160, card: 'title' }), f('local_sku', '本机货号', { width: 160 }), f('name', '品名', { width: 200 })]),
+  }),
+  ws_order: addonPage({
+    key: 'ws_order', menuId: 'ws_order', noDefaultStatus: true, title: '网店订单', listPath: '/ws/orders', routeName: 'WsOrders', addText: '登记网店订单', nameLabel: '网店单号', group: '网店',
+    fields: tail([f('order_no', '网店单号', { required: true, width: 170, card: 'title' }), f('shop', '店铺', { width: 140, card: 'sub' }), f('buyer', '买家', { width: 120 }), f('amt', '金额', { type: 'money', width: 120, align: 'right', card: 'sub' }), f('status', '状态', { width: 100, tag: true })]),
+  }),
+  ws_after: addonPage({
+    key: 'ws_after', menuId: 'ws_after', noDefaultStatus: true, title: '网店售后单', listPath: '/ws/after', routeName: 'WsAfter', addText: '登记售后单', nameLabel: '售后单号', group: '网店',
+    fields: tail([f('after_no', '售后单号', { required: true, width: 170, card: 'title' }), f('order_no', '原单号', { width: 170, card: 'sub' }), f('shop', '店铺', { width: 140 }), f('reason', '原因', { width: 200 }), f('status', '状态', { width: 100, tag: true })]),
+  }),
+  ws_out: addonPage({
+    key: 'ws_out', menuId: 'ws_out', noDefaultStatus: true, title: '网店出库单', listPath: '/ws/out', routeName: 'WsOut', addText: '登记出库单', nameLabel: '出库单号', group: '网店',
+    hint: `${REGISTER_HINT}这里登记的出库单不会动库存。`,
+    fields: tail([f('out_no', '出库单号', { required: true, width: 170, card: 'title' }), f('order_no', '网店单号', { width: 170, card: 'sub' }), f('sku', '货号', { width: 150 }), f('qty', '数量', { width: 100, align: 'right' }), f('status', '状态', { width: 100, tag: true })]),
+  }),
+  ws_in: addonPage({
+    key: 'ws_in', menuId: 'ws_in', noDefaultStatus: true, title: '网店入库单', listPath: '/ws/in', routeName: 'WsIn', addText: '登记入库单', nameLabel: '入库单号', group: '网店',
+    hint: `${REGISTER_HINT}这里登记的入库单不会动库存。`,
+    fields: tail([f('in_no', '入库单号', { required: true, width: 170, card: 'title' }), f('order_no', '网店单号', { width: 170, card: 'sub' }), f('sku', '货号', { width: 150 }), f('qty', '数量', { width: 100, align: 'right' }), f('status', '状态', { width: 100, tag: true })]),
+  }),
+  sms_set: addonPage({
+    key: 'sms_set', menuId: 'sms_set', title: '短信设置', listPath: '/sms/settings', routeName: 'SmsSettings', nameLabel: '通道', group: '短信', quick: false, noAdd: true, noDelete: true, allowDupName: true,
+    hint: '只有一条设置，直接编辑即可。短信不接真网关，只记台账。「密钥提示」里请勿填真实密钥。',
+    fields: tail([f('provider', '通道', { required: true, width: 200, card: 'title' }), f('api_key_hint', '密钥提示(勿存真密钥)', { width: 200 }), f('sign_default', '默认签名', { width: 140, card: 'sub' }), f('enabled', '启用', { type: 'select', options: YESNO, width: 90, tag: true })]),
+  }),
+  sms_pkg: addonPage({
+    key: 'sms_pkg', menuId: 'sms_pkg', title: '短信套餐', listPath: '/sms/packages', routeName: 'SmsPackages', addText: '新增套餐', nameLabel: '套餐', group: '短信', quick: false, allowDupName: false,
+    fields: tail([f('name', '套餐', { required: true, width: 180, card: 'title' }), f('quota', '总量', { width: 100, align: 'right', card: 'sub' }), f('used', '已用', { width: 100, align: 'right' }), f('expire', '到期', { width: 120 })]),
+  }),
+  sms_push: addonPage({
+    key: 'sms_push', menuId: 'sms_push', title: '短信推送', listPath: '/sms/push', routeName: 'SmsPush', addText: '新增推送规则', nameLabel: '事件', group: '短信',
+    fields: tail([f('event', '事件', { required: true, width: 180, card: 'title' }), f('tpl', '模板', { width: 160, card: 'sub' }), f('enabled', '启用', { type: 'select', options: YESNO, width: 90, tag: true })]),
+  }),
+  // 群发：新增时后端按手机号拆成逐条明细并累加套餐已用量；已发出的不能再改（改了会重复拆明细），所以创建后只读
+  sms_mass: addonPage({
+    key: 'sms_mass', menuId: 'sms_mass', title: '群发短信', listPath: '/sms/mass', routeName: 'SmsMass', addText: '新增群发', nameLabel: '正文', group: '短信', createOnly: true,
+    hint: '只记台账，不真发短信。新增时按手机号拆成「短信发送明细」，并累加「短信套餐」的已用量；记录创建后不能再改。',
+    fields: [
+      f('phones', '手机号(逗号分隔)', { type: 'textarea', required: true, width: 220, span: 2, card: 'title' }),
+      f('sign', '签名', { width: 120 }),
+      f('content', '正文', { type: 'textarea', required: true, width: 300, span: 2, card: 'sub' }),
+      f('status', '状态', { width: 100, tag: true, form: false }),
+      f('created_at', '时间', { width: 170, form: false }),
+      f('note', '备注', { type: 'textarea', width: 200, span: 2 }),
+    ],
+  }),
+  sms_detail: addonPage({
+    key: 'sms_detail', menuId: 'sms_detail', title: '短信发送明细', listPath: '/sms/detail', routeName: 'SmsDetail', nameLabel: '手机', group: '短信', quick: false, readonly: true,
+    hint: '由「群发短信」按手机号拆出的逐条台账，只读。',
+    fields: [f('phone', '手机', { width: 140, card: 'title' }), f('sign', '签名', { width: 120 }), f('content', '正文', { width: 300, card: 'sub' }), f('status', '状态', { width: 100, tag: true }), f('created_at', '时间', { width: 170 }), f('note', '备注', { width: 200 })],
+  }),
+  sms_vol: addonPage({
+    key: 'sms_vol', menuId: 'sms_vol', title: '短信发送量统计', listPath: '/sms/volume', routeName: 'SmsVolume', nameLabel: '日期', group: '短信', quick: false, readonly: true,
+    hint: '按发送明细按天汇总，只读。',
+    fields: [f('day', '日期', { width: 130, card: 'title' }), f('cnt', '条数', { width: 100, align: 'right', card: 'sub' }), f('ok', '成功', { width: 100, align: 'right' }), f('fail', '失败', { width: 100, align: 'right' })],
+  }),
+  svc_buy: addonPage({
+    key: 'svc_buy', menuId: 'svc_buy', title: '购买/续期/加用户', listPath: '/services/buy', routeName: 'ServicesBuy', nameLabel: '项目', group: '服务', quick: false, readonly: true,
+    hint: '本机自建账套，无需向官方购买 / 续期，这里只展示登记的项目。',
+    fields: [f('item', '项目', { width: 220, card: 'title' }), f('qty', '数量', { width: 90, align: 'right' }), f('amt', '金额', { width: 100, align: 'right', card: 'sub' }), f('expire', '到期', { width: 120 }), f('note', '备注', { width: 260 })],
+  }),
+  svc_mall: addonPage({
+    key: 'svc_mall', menuId: 'svc_mall', title: '官方商城', listPath: '/services/mall', routeName: 'ServicesMall', nameLabel: '名称', group: '服务', quick: false, readonly: true,
+    hint: '本机自建账套，不接官方商城，这里只展示占位项目。',
+    fields: [f('sku', '货号', { width: 140 }), f('name', '名称', { width: 220, card: 'title' }), f('price', '标价', { width: 100, align: 'right', card: 'sub' }), f('note', '备注', { width: 260 })],
+  }),
+  s_migrate: addonPage({
+    key: 's_migrate', menuId: 's_migrate', title: '跨账套迁移及打印模板', listPath: '/settings/migrate', routeName: 'SettingsMigrate', addText: '新增模板', nameLabel: '模板名', group: '系统设置', allowDupName: false,
+    hint: `${REGISTER_HINT}只登记打印模板文本，跨账套迁移本身不在这里。`,
+    fields: [f('name', '模板名', { required: true, width: 180, card: 'title' }), f('doc_type', '单据类型', { width: 140, card: 'sub' }), f('content', '模板内容', { type: 'textarea', width: 320, span: 2 }), f('note', '备注', { type: 'textarea', width: 200, span: 2 })],
+  }),
+  rfid: addonPage({
+    key: 'rfid', menuId: 'rfid', title: 'RFID报表', listPath: '/stock/rfid', routeName: 'StockRfid', nameLabel: '货号', group: '库存管理', quick: false, readonly: true,
+    hint: '没有接 RFID 设备：这里按库存明细生成（EPC 为占位），只读。',
+    fields: [f('epc', 'EPC', { width: 200 }), f('sku', '货号', { width: 150, card: 'title' }), f('warehouse', '仓库', { width: 110 }), f('qty', '数量', { width: 100, align: 'right', card: 'sub' }), f('note', '备注', { width: 220 })],
+  }),
+  r_paytong: addonPage({
+    key: 'r_paytong', menuId: 'r_paytong', title: '支付通对账单', listPath: '/reports/paytong', routeName: 'ReportPaytong', addText: '登记流水', nameLabel: '流水号', group: '财务管理', quick: false,
+    hint: `${REGISTER_HINT}没有接支付通：流水需手工登记。`,
+    fields: tail([f('trade_no', '流水号', { required: true, width: 180, card: 'title' }), f('channel', '渠道', { width: 110 }), f('amt', '金额', { type: 'money', width: 120, align: 'right', card: 'sub' }), f('partner', '往来', { width: 160 }), f('paid_at', '支付时间', { type: 'date', width: 130 })]),
+  }),
+});
+
 export const archiveKind = (k) => ARCHIVE_KINDS[k] || ARCHIVE_KINDS.warehouse;
 
 /** 商品列表（normalizeProduct 后）→ 品牌汇总行 { brand, cnt }：品牌空时用供应商，都空算「未填品牌」；按商品数降序、同数按名称 */
@@ -410,7 +511,7 @@ export function normalizeArchiveRow(raw, kind, index) {
     const v = r[fld.from || fld.prop];
     out[fld.prop] = fld.type === 'money' || fld.type === 'int' ? num(v) : str(v);
   }
-  if (!out.status && K.fields.some((x) => x.prop === 'status')) out.status = '启用';
+  if (!out.status && !K.noDefaultStatus && K.fields.some((x) => x.prop === 'status')) out.status = '启用';
   return out;
 }
 
@@ -438,7 +539,7 @@ export function summarizeArchives(rows, kind) {
 export function blankArchive(kind) {
   const K = archiveKind(kind);
   const out = { id: '' };
-  for (const fld of K.fields) out[fld.prop] = fld.type === 'money' || fld.type === 'int' ? 0 : fld.prop === 'status' ? '启用' : fld.prop === 'direction' ? (kind === 'expense' ? '借方' : '贷方') : '';
+  for (const fld of K.fields) out[fld.prop] = fld.type === 'money' || fld.type === 'int' ? 0 : fld.prop === 'status' && !K.noDefaultStatus ? '启用' : fld.prop === 'direction' ? (kind === 'expense' ? '借方' : '贷方') : '';
   return out;
 }
 

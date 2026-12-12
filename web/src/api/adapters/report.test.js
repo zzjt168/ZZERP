@@ -25,10 +25,10 @@ const salesRows = [
 ];
 const salesData = { ok: true, kpis: { sales_amt: 32, sales_cost: 15, gross_profit: 17, margin_pct: 53.12, receipt_amt: 0 }, totals: { sales_amt: 99 }, rows: salesRows };
 
-test('REPORT_KINDS：54 种报表，路径 / 路由名 / 菜单 id 不重复，每种都有接口、列、默认维度合法', () => {
+test('REPORT_KINDS：55 种报表，路径 / 路由名 / 菜单 id 不重复，每种都有接口、列、默认维度合法', () => {
   const ks = Object.values(REPORT_KINDS);
-  assert.equal(ks.length, 54);
-  for (const p of ['listPath', 'routeName', 'menuId', 'key']) assert.equal(new Set(ks.map((x) => x[p])).size, 54, p);
+  assert.equal(ks.length, 55);
+  for (const p of ['listPath', 'routeName', 'menuId', 'key']) assert.equal(new Set(ks.map((x) => x[p])).size, 55, p);
   for (const K of ks) {
     assert.ok(K.api.startsWith('/api/erp/'), K.key);
     const dim = defaultDim(K.key);
@@ -307,4 +307,15 @@ test('第九批：价格跟踪「隐藏所选」批量操作配置', () => {
   assert.equal(B.done({ changed: 2 }, 3), '已隐藏 2 条');
   assert.equal(B.done({}, 3), '已隐藏 3 条');
   assert.equal(REPORT_KINDS.sales_analysis.batch, null);
+});
+
+test('第十批：地址管理（只读通讯录）类型转中文 + 类型标签', () => {
+  const rows = normalizeReportRows([
+    { name: '甲客户', kind: 'customer', contact: '张', phone: '138', address: '深圳' },
+    { name: '乙供应商', kind: 'supplier', contact: '', phone: '', address: '' },
+    { name: '丙', kind: 'both' },
+  ], 'address_book');
+  assert.deepEqual(rows.map((r) => r.kind), ['客户', '供应商', '客户 / 供应商']);
+  assert.deepEqual(applyChips(rows, 'address_book', { kind: '客户' }).map((r) => r.name), ['甲客户', '丙']);
+  assert.equal(REPORT_KINDS.address_book.listPath, '/archives/address');
 });

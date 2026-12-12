@@ -190,7 +190,7 @@ const { rows, page, pageSize } = list;
       v-model:filters="bar"
       :placeholder="`搜索 编号 / 名称 / 助记码 / 联系人 / 电话`"
       :groups="barGroups"
-      :show-add="!K.readonly"
+      :show-add="!K.readonly && !K.noAdd"
       :add-text="K.addText"
       :add-disabled="!canWrite"
       :add-tip="canWrite ? '' : '无档案维护权限'"
@@ -234,7 +234,7 @@ const { rows, page, pageSize } = list;
         </template>
         <template #col-ops="{ row }">
           <el-button class="zz-op" plain type="primary" @click.stop="openEdit(row)">{{ canWrite ? '编辑' : '详情' }}</el-button>
-          <el-button v-if="canWrite" class="zz-op" plain type="danger" @click.stop="onDelete(row)">删除</el-button>
+          <el-button v-if="canWrite && !K.noDelete" class="zz-op" plain type="danger" @click.stop="onDelete(row)">删除</el-button>
         </template>
       </AppList>
     </div>
