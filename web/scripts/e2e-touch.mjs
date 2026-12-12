@@ -65,7 +65,7 @@ for (const [w, h] of [[1280, 800], [1920, 1080]]) {
 
   const dates = await page.locator('.lfb-group').first().locator('.lfb-chip').allInnerTexts();
   check(['今天', '近7天', '本周', '本月', '本季', '本年', '自定义'].every((t) => dates.includes(t)), `${tag} 日期标签：${dates.join(' / ')}`);
-  check((await page.locator('.lfb-range').count()) === 0, `${tag} 未选自定义时无日期控件`);
+  check((await page.locator('.lfb-date').count()) === 0, `${tag} 未点自定义时无日期控件`);
 
   const al = await alignment(page);
   check(al.bad.length === 0, `${tag} 表头/首行 ${al.n} 列 x 与宽度逐列对齐 ${al.bad.join(' | ')}`);
@@ -142,8 +142,8 @@ for (const [w, h] of [[1280, 800], [1920, 1080]]) {
   const want = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
   check(reqs.length === 2 && reqs[1].get('d0') === want, `点「近7天」→ 请求 d0=${reqs[1] && reqs[1].get('d0')}（期望 ${want}）`);
   await page.locator('.lfb-chip', { hasText: '自定义' }).click();
-  await page.locator('.lfb-range').waitFor();
-  check(true, '点「自定义」才出现日期控件');
+  await page.locator('.lfb-drawer .lfb-date').first().waitFor();
+  check(true, '点「自定义」才弹出日期抽屉');
   await page.screenshot({ path: `${out}/touch-sales-dates-1920.png` });
   await ctx.close();
 }

@@ -3,12 +3,16 @@ export default { name: 'Goods' };
 </script>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onActivated, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { fetchCategoryTree, fetchProductsByNodes, fetchAllProducts, deleteProduct } from '@/api/products';
-import { editState } from '@/api/adapters/product';
+import { editState, findCategory } from '@/api/adapters/product';
 import { useAuthStore } from '@/stores/auth';
 import AppList from '@/components/list/AppList.vue';
 import ListFilterBar from '@/components/list/ListFilterBar.vue';
+import LoadMore from '@/components/list/LoadMore.vue';
+import { mergePage } from '@/components/list/loadMore';
+import { loadFilter, saveFilter } from '@/utils/filterMemory';
 import { downloadCsv } from '@/utils/csv';
 import { useIsWide } from '@/composables/useIsWide';
 import { useHotkeys } from '@/composables/useHotkeys';
@@ -20,7 +24,10 @@ import ProductDetailDialog from './product/ProductDetailDialog.vue';
 
 const PAGE_SIZE = 20;
 const auth = useAuthStore();
+const route = useRoute();
+const router = useRouter();
 const wide = useIsWide();
+const MEMORY_KEY = 'products';
 
 const treeRef = ref(null);
 const categories = ref([]);
@@ -46,17 +53,22 @@ const addState = computed(() =>
 
 async function load() {
   const my = ++seq;
+  // 窄屏「加载更多」：第 2 页起追加到已有卡片后面；宽屏翻页始终整页替换
+  const append = !wide.value && page.value > 1;
   loading.value = true;
   loadError.value = '';
   try {
     const r = await fetchProductsByNodes({ q: keyword.value, nodes: activeNodes.value, page: page.value, pageSize: PAGE_SIZE });
     if (my !== seq) return;
-    rows.value = r.rows;
+    rows.value = mergePage(rows.value, r.rows, append ? page.value : 1);
     total.value = r.total;
   } catch (e) {
     if (my !== seq) return;
-    rows.value = [];
-    total.value = 0;
+    if (append) page.value -= 1;
+    else {
+      rows.value = [];
+      total.value = 0;
+    }
     loadError.value = e.message;
   } finally {
     if (my === seq) loading.value = false;
@@ -94,6 +106,31 @@ function onPage(p) {
   page.value = p;
   load();
 }
+// 增删改 / F5 之后重取：窄屏累计列表回到第 1 段，宽屏停留当前页
+function reload() {
+  if (!wide.value) page.value = 1;
+  load();
+}
+function onMore() {
+  page.value += 1;
+  load();
+}
+
+// 顶部回显：当前生效的分类（树勾选 / 点节点 / 窄屏标签），点标签清除
+const tags = computed(() =>
+  activeNodes.value.length ? [{ key: 'cat', label: '分类', text: activeNodes.value.map((n) => n.label).join('、') }] : [],
+);
+function clearTags() {
+  filters.value = { cat: '' };
+  checkedNodes.value = [];
+  currentNode.value = treeData.value[0];
+  if (treeRef.value) {
+    treeRef.value.setCheckedKeys([]);
+    treeRef.value.setCurrentKey('all');
+  }
+  page.value = 1;
+  load();
+}
 
 const formRef = ref(null);
 const detailRef = ref(null);
@@ -103,7 +140,7 @@ async function onDelete(row) {
   try {
     await deleteProduct(row.id);
     notifySuccess('已删除');
-    load();
+    reload();
   } catch (e) {
     notifyError(e);
   }
@@ -148,7 +185,7 @@ const columns = computed(() => [
 // F1 新增商品 / F5 只刷新本标签数据
 useHotkeys({
   F1: () => (addState.value.disabled ? false : formRef.value.open()),
-  F5: () => load(),
+  F5: () => reload(),
 });
 
 const listRows = computed(() =>
@@ -165,7 +202,50 @@ const groups = computed(() =>
 );
 watch(wide, (w) => {
   if (w && filters.value.cat) filters.value = { cat: '' };
+  page.value = 1;
+  load();
 });
+
+// 筛选记忆（按账号）：勾选的分类 + 点选的节点；进页自动恢复，没恢复完之前不写回，免得把旧记忆冲掉
+const memoryReady = ref(false);
+watch([checkedNodes, currentNode], () => {
+  if (!memoryReady.value) return;
+  saveFilter(auth.user, MEMORY_KEY, {
+    checked: checkedNodes.value.map((n) => n.id),
+    current: currentNode.value.id === 'all' ? null : currentNode.value.id,
+  });
+});
+
+async function restoreFilter(saved) {
+  const checked = (saved.checked || []).map((id) => findCategory(categories.value, id)).filter(Boolean);
+  const cur = findCategory(categories.value, saved.current);
+  if (wide.value && checked.length) {
+    checkedNodes.value = checked;
+    currentNode.value = treeData.value[0];
+    await nextTick();
+    treeRef.value && treeRef.value.setCheckedKeys(checked.map((n) => n.id));
+  } else if (cur) {
+    currentNode.value = cur;
+    if (wide.value) {
+      await nextTick();
+      treeRef.value && treeRef.value.setCurrentKey(cur.id);
+    } else if (categories.value.includes(cur)) {
+      filters.value = { cat: String(cur.id) };
+    }
+  }
+}
+
+// 侧栏「+」/ 首页卡片：带 ?add=1 进来，直接弹新增商品（不先停在列表上）
+function consumeQuickAdd() {
+  if (route.path !== '/goods' || route.query.add !== '1') return;
+  router.replace({ path: '/goods' });
+  nextTick(() => {
+    if (addState.value.disabled) return notifyError(new Error(addState.value.tip));
+    formRef.value && formRef.value.open();
+  });
+}
+watch(() => route.query.add, consumeQuickAdd);
+onActivated(consumeQuickAdd);
 
 function onScan(code) {
   keyword.value = code;
@@ -175,11 +255,19 @@ function onScan(code) {
 const qty = (n) => Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
 
 onMounted(async () => {
-  load();
+  const saved = loadFilter(auth.user, MEMORY_KEY);
+  const hasSaved = !!saved && ((saved.checked || []).length > 0 || (saved.current != null && saved.current !== ''));
+  if (!hasSaved) load();
   try {
     categories.value = await fetchCategoryTree();
+    if (hasSaved) {
+      await restoreFilter(saved);
+      load();
+    }
+    memoryReady.value = true;
   } catch (e) {
     notifyError(e);
+    if (hasSaved) load();
   }
 });
 </script>
@@ -211,11 +299,14 @@ onMounted(async () => {
         v-model:filters="filters"
         placeholder="搜索 编号 / 名称 / 条码 / 助记码"
         :groups="groups"
+        :tags="tags"
         add-text="新增商品"
         :add-disabled="addState.disabled"
         :add-tip="addState.disabled ? addState.tip : ''"
         :exporting="exporting"
         @search="onSearch"
+        @clear-tag="clearTags"
+        @clear-tags="clearTags"
         @add="formRef.open()"
         @export="onExport"
         @scan="onScan"
@@ -258,11 +349,13 @@ onMounted(async () => {
       </div>
 
       <div class="pl-pager">
-        <span class="pl-total">共 {{ total }} 条</span>
+        <span v-if="wide" class="pl-total">共 {{ total }} 条</span>
+        <LoadMore v-if="!wide" :shown="rows.length" :total="total" :loading="loading" @more="onMore" />
         <el-pagination
+          v-else
           background
-          :pager-count="wide ? 7 : 5"
-          :layout="wide ? 'prev, pager, next, jumper' : 'prev, pager, next'"
+          :pager-count="7"
+          layout="prev, pager, next, jumper"
           :page-size="PAGE_SIZE"
           :total="total"
           :current-page="page"
@@ -271,7 +364,7 @@ onMounted(async () => {
       </div>
     </section>
 
-    <ProductFormDialog ref="formRef" :categories="categories" @saved="load" />
+    <ProductFormDialog ref="formRef" :categories="categories" @saved="reload" />
     <ProductDetailDialog ref="detailRef" @edit="(id) => formRef.open(id)" />
   </div>
 </template>

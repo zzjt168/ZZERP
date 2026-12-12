@@ -1,0 +1,273 @@
+// P1 压层级与密度 e2e：首页卡片内嵌新增 / 侧栏「+」直达 / 二级菜单留白 / 标签关闭热区 /
+// 筛选记忆 + 顶部回显标签 / 自定义时间抽屉 / 窄屏「加载更多」（宽屏页码不退化）。
+// 前置同 e2e-cards.mjs；本脚本需要 ≥ 25 条商品 / 订单来验「加载更多」，不够会自己经后端写接口补灌（只对一次性数据目录运行），
+// 因此放在 e2e-cards / e2e-touch 之后跑（它们按 5 条商品 / 3 张订单的演示数据断言）。
+// 用法：node scripts/e2e-p1.mjs [前端地址] [后端地址]   E2E_OUT 截图目录；CHROME_PATH 指向 Chrome。
+import { chromium } from 'playwright-core';
+import { mkdirSync } from 'node:fs';
+
+const web = process.argv[2] || 'http://127.0.0.1:5173';
+const api = process.argv[3] || 'http://127.0.0.1:8765';
+const out = process.env.E2E_OUT || 'e2e/out';
+mkdirSync(out, { recursive: true });
+
+const login = await (
+  await fetch(`${api}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user: '陈犇', password: '' }) })
+).json();
+if (!login.token) throw new Error('登录失败：' + JSON.stringify(login));
+const call = async (path, body) =>
+  (await fetch(api + path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'X-Zezong-Token': login.token }, body: body ? JSON.stringify(body) : undefined })).json();
+
+// ───── 补灌：商品 / 订单各 ≥ 30，才能验窄屏「加载更多」─────
+{
+  const have = (await call('/api/erp/products?limit=1')).total || 0;
+  for (let i = have; i < 30; i++) await call('/api/erp/products', { sku: `P1-${String(i).padStart(4, '0')}`, name: `P1 演示商品 ${i}`, unit: 'PCS', cost: 1, price: 2, barcode: `69100000${String(i).padStart(5, '0')}` });
+  const docs = (await call('/api/erp/docs?type=so&limit=200')).rows || [];
+  for (let i = docs.length; i < 30; i++) {
+    await call('/api/erp/docs', {
+      type: 'so', partner: '演示客户（测试）', doc_date: '2026-11-01', warehouse: '默认仓', note: `P1 补灌 ${i}`, salesperson: login.user,
+      lines: [{ sku: 'T-0001', product_name: '端子 2.54mm 公头', qty: 1, price: 0.5, unit: 'PCS', amount: 0.5 }],
+    });
+  }
+}
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/local/bin/google-chrome', headless: true, args: ['--no-sandbox'] });
+let failed = 0;
+const check = (ok, msg) => {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`);
+  if (!ok) failed++;
+};
+const NARROW = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
+const WIDE = { viewport: { width: 1920, height: 1080 } };
+
+async function open(opts, path, fresh = true) {
+  const ctx = await browser.newContext(opts);
+  await ctx.addInitScript(([t, u, f]) => {
+    localStorage.setItem('zezong_token', t);
+    localStorage.setItem('zezong_user', u);
+    // 刷新页面时不再清记忆；只有首次进入才清（fresh）
+    if (f && !sessionStorage.getItem('__p1_seen')) {
+      Object.keys(localStorage).filter((k) => k.startsWith('zz.web.listFilter')).forEach((k) => localStorage.removeItem(k));
+      sessionStorage.setItem('__p1_seen', '1');
+    }
+  }, [login.token, login.user, fresh]);
+  const page = await ctx.newPage();
+  await page.goto(web + path);
+  return { ctx, page };
+}
+const box = (loc) => loc.boundingBox();
+const tap = (page, loc, narrow) => (narrow ? loc.tap() : loc.click());
+
+for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
+  const narrow = name === '390';
+  const tag = `${name}`;
+
+  // ───── 首页：卡片内嵌新增 ─────
+  {
+    const { ctx, page } = await open(opts, '/');
+    await page.waitForSelector('.home-card');
+    const so = page.locator('[data-card=so] .home-add');
+    const gd = page.locator('[data-card=goods] .home-add');
+    const sb = await box(so);
+    const gb = await box(gd);
+    check(sb.height >= 44 && gb.height >= 44, `${tag} 首页「新增销售订单」${sb.width.toFixed(0)}×${sb.height.toFixed(0)} /「新增商品」${gb.width.toFixed(0)}×${gb.height.toFixed(0)} 高 ≥ 44`);
+    await page.screenshot({ path: `${out}/p1-home-${name}.png` });
+    await tap(page, gd, narrow);
+    await page.locator('.el-dialog__title', { hasText: '新增商品' }).waitFor({ timeout: 8000 });
+    check(new URL(page.url()).pathname === '/goods' && !page.url().includes('add='), `${tag} 首页点「新增商品」→ 直接弹新增商品（URL ${new URL(page.url()).pathname + new URL(page.url()).search}）`);
+    await page.keyboard.press('Escape');
+    await page.goto(web + '/');
+    await page.waitForSelector('.home-card');
+    await tap(page, page.locator('[data-card=so] .home-add'), narrow);
+    await page.waitForURL(/\/sales\/orders\/new$/, { timeout: 8000 });
+    check(true, `${tag} 首页点「新增销售订单」→ 直接进开单页（不先跳列表）`);
+    await ctx.close();
+  }
+
+  // ───── 侧栏「+」/ 二级菜单留白 / 标签关闭热区 ─────
+  {
+    const { ctx, page } = await open(opts, '/');
+    await page.waitForSelector('.home-card');
+    if (narrow) {
+      await page.locator('.zz-fold').tap();
+      await page.locator('.zz-side.is-open').waitFor();
+    }
+    await tap(page, page.locator('.zz-side .el-sub-menu__title', { hasText: '资料' }), narrow);
+    await page.locator('.zz-side .el-menu-item', { hasText: '客户' }).waitFor();
+    await page.waitForTimeout(400);
+    const items = await page.locator('.zz-side .el-sub-menu.is-opened .el-menu-item').all();
+    const rects = await Promise.all(items.map((i) => i.boundingBox()));
+    check(rects.length === 3 && rects.every((r) => r.height >= 44), `${tag} 二级菜单项高 ${rects.map((r) => r.height.toFixed(0)).join(',')} ≥ 44`);
+    const gaps = rects.slice(1).map((r, i) => r.y - (rects[i].y + rects[i].height));
+    check(gaps.every((g) => g >= 6), `${tag} 二级菜单项垂直间距 ${gaps.map((g) => g.toFixed(0)).join(',')} ≥ 6`);
+    const plus = page.locator('.zz-side .el-sub-menu.is-opened .zz-menu-plus');
+    check((await plus.count()) === 1, `${tag} 展开「资料」后「商品」右侧有「+」（客户等无）`);
+    const pb = await box(plus.first());
+    check(pb.width >= 44 && pb.height >= 44, `${tag} 侧栏「+」热区 ${pb.width.toFixed(0)}×${pb.height.toFixed(0)} ≥ 44`);
+    const goodsRow = await box(page.locator('.zz-side .el-menu-item', { hasText: '商品' }));
+    check(pb.x + pb.width <= goodsRow.x + goodsRow.width + 1 && pb.x > goodsRow.x + goodsRow.width / 2, `${tag} 「+」在商品行右侧`);
+    await page.screenshot({ path: `${out}/p1-sidebar-plus-${name}.png` });
+    await tap(page, plus.first(), narrow);
+    await page.locator('.el-dialog__title', { hasText: '新增商品' }).waitFor({ timeout: 8000 });
+    check(true, `${tag} 点商品「+」→ 直接弹新增商品`);
+    if (narrow) check((await page.locator('.zz-side.is-open').count()) === 0, `${tag} 点「+」后抽屉自动收起`);
+    await page.keyboard.press('Escape');
+
+    if (narrow) {
+      await page.locator('.zz-fold').tap();
+      await page.locator('.zz-side.is-open').waitFor();
+    }
+    await tap(page, page.locator('.zz-side .el-sub-menu__title', { hasText: '销售' }), narrow);
+    await page.locator('.zz-side .el-menu-item', { hasText: '销售订单' }).waitFor();
+    await page.waitForTimeout(400);
+    await tap(page, page.locator('.zz-side .el-menu-item', { hasText: '销售订单' }).locator('.zz-menu-plus'), narrow);
+    await page.waitForURL(/\/sales\/orders\/new$/, { timeout: 8000 });
+    check(true, `${tag} 点销售订单「+」→ 进开单页`);
+
+    const xs = await page.locator('.zz-tab .x').all();
+    const xb = await Promise.all(xs.map((x) => x.boundingBox()));
+    check(xb.length >= 2 && xb.every((b) => b.width >= 44 && b.height >= 44), `${tag} 标签关闭「×」热区 ${xb.map((b) => `${b.width.toFixed(0)}×${b.height.toFixed(0)}`).join(' ')} ≥ 44×44`);
+    await page.screenshot({ path: `${out}/p1-tabs-${name}.png` });
+    const n0 = await page.locator('.zz-tab').count();
+    await tap(page, xs[0], narrow);
+    await page.waitForTimeout(500);
+    check((await page.locator('.zz-tab').count()) === n0 - 1, `${tag} 点「×」关闭一个标签`);
+    await ctx.close();
+  }
+
+  // ───── 销售订单：筛选记忆 + 回显标签 + 自定义抽屉 ─────
+  {
+    const { ctx, page } = await open(opts, '/sales/orders');
+    await page.waitForSelector(narrow ? '.zz-card' : '.zz-applist .el-table tbody tr');
+    check((await page.locator('.lfb-tags').count()) === 0, `${tag} 无筛选时不显示回显标签行`);
+    await tap(page, page.locator('.lfb-group', { hasText: '日期' }).locator('.lfb-chip', { hasText: '本年' }), narrow);
+    await tap(page, page.locator('.lfb-group', { hasText: '状态' }).locator('.lfb-chip', { hasText: '草稿' }), narrow);
+    await page.waitForTimeout(600);
+    const texts = await page.locator('.lfb-tag:not(.lfb-tag-all)').allInnerTexts();
+    check((await page.locator('.lfb-tag-all').count()) === 1, `${tag} 两个以上标签时出现「清空」`);
+    check(texts.some((t) => t.includes('日期') && t.includes('本年')) && texts.some((t) => t.includes('状态') && t.includes('草稿')), `${tag} 顶部回显：${texts.map((t) => t.replace(/\s+/g, '')).join(' / ')}`);
+    const tb = await Promise.all((await page.locator('.lfb-tag').all()).map((t) => t.boundingBox()));
+    if (narrow) check(tb.every((b) => b.height >= 44), `${tag} 回显标签高 ≥ 44（${tb.map((b) => b.height.toFixed(0)).join(',')}）`);
+    const key = await page.evaluate(() => Object.keys(localStorage).find((k) => k.startsWith('zz.web.listFilter')) || '');
+    check(key.includes('陈犇') && key.includes('sale-orders'), `${tag} 记忆键按账号区分：${key}`);
+
+    await page.reload();
+    await page.waitForSelector(narrow ? '.zz-card' : '.zz-applist .el-table tbody tr');
+    const after = await page.locator('.lfb-tag:not(.lfb-tag-all)').allInnerTexts();
+    check(after.length === 2 && (await page.locator('.lfb-chip.is-on', { hasText: '本年' }).count()) === 1, `${tag} 刷新后自动套用并回显：${after.map((t) => t.replace(/\s+/g, '')).join(' / ')}`);
+    const drafts = await page.locator(narrow ? '.zz-card .zz-status' : '.zz-applist .el-table__body .zz-status').allInnerTexts();
+    check(drafts.length > 0 && drafts.every((t) => t.includes('草稿')), `${tag} 列表确实按「草稿」过滤（${drafts.length} 条）`);
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${out}/p1-filter-tags-${name}.png` });
+
+    await tap(page, page.locator('.lfb-tag', { hasText: '状态' }), narrow);
+    await page.waitForTimeout(600);
+    const left = await page.locator('.lfb-tag').allInnerTexts();
+    check(left.length === 1 && left[0].includes('日期'), `${tag} 点「状态」标签只清除该项（余 ${left.length} 个）`);
+
+    // 自定义：抽屉选区间（不跳二级页），取消不改筛选，确定后回显「起 ~ 止」
+    const url0 = page.url();
+    await tap(page, page.locator('.lfb-group', { hasText: '日期' }).locator('.lfb-chip', { hasText: '自定义' }), narrow);
+    const drawer = page.locator('.lfb-drawer');
+    await drawer.locator('.lfb-date').first().waitFor();
+    check(page.url() === url0, `${tag} 自定义时间用抽屉，不跳页`);
+    const ok = drawer.locator('.lfb-range-foot .el-button', { hasText: '确定' });
+    check(await ok.isDisabled(), `${tag} 未选满起止日期时「确定」置灰`);
+    const db = await box(drawer.locator('.lfb-date').first());
+    check(db.height >= 44, `${tag} 日期输入高 ${db.height.toFixed(0)} ≥ 44`);
+    await drawer.locator('.lfb-date').nth(0).fill('2026-12-11');
+    await drawer.locator('.lfb-date').nth(1).fill('2026-12-10');
+    check((await drawer.locator('.lfb-range-err').count()) === 1 && (await ok.isDisabled()), `${tag} 起 > 止时报错且「确定」置灰`);
+    await page.screenshot({ path: `${out}/p1-range-drawer-${name}.png` });
+    await drawer.locator('.lfb-date').nth(0).fill('2026-12-10');
+    await drawer.locator('.lfb-date').nth(1).fill('2026-12-11');
+    const reqs = [];
+    page.on('request', (r) => r.url().includes('/api/erp/docs?') && reqs.push(new URL(r.url()).searchParams));
+    await tap(page, ok, narrow);
+    await drawer.waitFor({ state: 'hidden' });
+    await page.waitForTimeout(600);
+    const t2 = (await page.locator('.lfb-tag').allInnerTexts()).map((t) => t.replace(/\s+/g, ''));
+    check(t2.some((t) => t.includes('2026-12-10~2026-12-11')), `${tag} 自定义区间回显：${t2.join(' / ')}`);
+    check(reqs.length >= 1 && reqs.at(-1).get('d0') === '2026-12-10' && reqs.at(-1).get('d1') === '2026-12-11', `${tag} 请求带 d0/d1 = ${reqs.at(-1) && reqs.at(-1).get('d0')} ~ ${reqs.at(-1) && reqs.at(-1).get('d1')}`);
+    check((await page.locator(narrow ? '.zz-card' : '.zz-applist .el-table__body tbody tr').count()) === 2, `${tag} 区间内订单 2 张`);
+
+    await page.reload();
+    await page.waitForSelector(narrow ? '.zz-card' : '.zz-applist .el-table tbody tr');
+    const t3 = (await page.locator('.lfb-tag').allInnerTexts()).map((t) => t.replace(/\s+/g, ''));
+    check(t3.some((t) => t.includes('2026-12-10~2026-12-11')), `${tag} 刷新后自定义区间仍在：${t3.join(' / ')}`);
+
+    // 点自定义再取消 → 筛选不变
+    await tap(page, page.locator('.lfb-group', { hasText: '日期' }).locator('.lfb-chip', { hasText: '自定义' }), narrow);
+    await drawer.locator('.lfb-date').first().waitFor();
+    check((await drawer.locator('.lfb-date').first().inputValue()) === '2026-12-10', `${tag} 再点自定义，抽屉带出已选区间`);
+    await tap(page, drawer.locator('.lfb-range-foot .el-button', { hasText: '取消' }), narrow);
+    await drawer.waitFor({ state: 'hidden' });
+    check((await page.locator('.lfb-tag').count()) === 1, `${tag} 取消后筛选不变`);
+
+    await tap(page, page.locator('.lfb-tag', { hasText: '日期' }), narrow);
+    await page.waitForTimeout(600);
+    check((await page.locator('.lfb-tags').count()) === 0, `${tag} 清掉最后一个标签，回显行消失`);
+    await page.reload();
+    await page.waitForSelector(narrow ? '.zz-card' : '.zz-applist .el-table tbody tr');
+    check((await page.locator('.lfb-tags').count()) === 0, `${tag} 清除后刷新不再套用`);
+    await ctx.close();
+  }
+
+  // ───── 商品：分类记忆 + 回显 ─────
+  {
+    const { ctx, page } = await open(opts, '/goods');
+    await page.waitForSelector(narrow ? '.zz-card' : '.zz-applist .el-table tbody tr');
+    if (narrow) await page.locator('.lfb-group', { hasText: '分类' }).locator('.lfb-chip', { hasText: '线材' }).tap();
+    else await page.locator('.pl-tree .el-tree-node__content', { hasText: '线材' }).locator('.el-checkbox').click();
+    await page.waitForTimeout(700);
+    const t1 = (await page.locator('.lfb-tag').allInnerTexts()).map((t) => t.replace(/\s+/g, ''));
+    check(t1.length === 1 && t1[0].includes('分类') && t1[0].includes('线材'), `${tag} 商品分类回显：${t1.join(' / ')}`);
+    const n = await page.locator(narrow ? '.zz-card' : '.zz-applist .el-table__body tbody tr').count();
+    check(n === 2, `${tag} 线材 2 个商品（${n}）`);
+    await page.reload();
+    await page.waitForSelector(narrow ? '.zz-card' : '.zz-applist .el-table tbody tr');
+    await page.waitForTimeout(800);
+    const t2 = (await page.locator('.lfb-tag').allInnerTexts()).map((t) => t.replace(/\s+/g, ''));
+    check(t2.length === 1 && t2[0].includes('线材'), `${tag} 刷新后自动套用分类：${t2.join(' / ')}`);
+    check((await page.locator(narrow ? '.zz-card' : '.zz-applist .el-table__body tbody tr').count()) === 2, `${tag} 刷新后列表仍只有线材 2 个`);
+    if (!narrow) check((await page.locator('.pl-tree .el-checkbox.is-checked').count()) === 1, `${tag} 左树勾选态也恢复`);
+    await page.screenshot({ path: `${out}/p1-goods-tags-${name}.png` });
+    await tap(page, page.locator('.lfb-tag', { hasText: '分类' }), narrow);
+    await page.waitForTimeout(700);
+    check((await page.locator('.lfb-tags').count()) === 0 && (await page.locator(narrow ? '.zz-card' : '.zz-applist .el-table__body tbody tr').count()) >= 20, `${tag} 点标签清除分类，列表回到全部`);
+    if (!narrow) check((await page.locator('.pl-tree .el-checkbox.is-checked').count()) === 0, `${tag} 左树勾选同步清掉`);
+    await ctx.close();
+  }
+
+  // ───── 分页：窄屏加载更多 / 宽屏页码 ─────
+  for (const [label, path, cardSel, rowSel, pager] of [
+    ['销售订单', '/sales/orders', '.zz-card', '.zz-applist .el-table__body tbody tr', '.so-pager'],
+    ['商品', '/goods', '.zz-card', '.zz-applist .el-table__body tbody tr', '.pl-pager'],
+  ]) {
+    const { ctx, page } = await open(opts, path);
+    await page.waitForSelector(narrow ? cardSel : '.zz-applist .el-table tbody tr');
+    if (narrow) {
+      check((await page.locator(`${pager} .el-pagination`).count()) === 0, `${tag} ${label} 窄屏无页码`);
+      const btn = page.locator(`${pager} .zz-loadmore-btn`);
+      const bb = await box(btn);
+      check(bb.height >= 44 && bb.width >= 300, `${tag} ${label}「加载更多」${bb.width.toFixed(0)}×${bb.height.toFixed(0)}`);
+      const c0 = await page.locator(cardSel).count();
+      await btn.tap();
+      await page.waitForFunction(([s, n]) => document.querySelectorAll(s).length > n, [cardSel, c0]);
+      const c1 = await page.locator(cardSel).count();
+      check(c0 === 20 && c1 > c0, `${tag} ${label}：${c0} → ${c1}（追加，不替换）`);
+      const keys = await page.locator(`${cardSel} .zz-card-title`).allInnerTexts();
+      check(new Set(keys).size === keys.length, `${tag} ${label}：无重复卡片`);
+      await page.screenshot({ path: `${out}/p1-loadmore-${label === '商品' ? 'goods' : 'sales'}-${name}.png` });
+    } else {
+      check((await page.locator(`${pager} .el-pagination .el-pager`).count()) === 1, `${tag} ${label} 宽屏仍有页码`);
+      check((await page.locator(`${pager} .el-pagination__jump input`).count()) === 1, `${tag} ${label} 宽屏保留页码跳转输入`);
+      check((await page.locator(`${pager} .zz-loadmore`).count()) === 0, `${tag} ${label} 宽屏无「加载更多」`);
+    }
+    await ctx.close();
+  }
+}
+
+await browser.close();
+console.log(failed ? `\n${failed} 项失败` : '\n全部通过');
+process.exit(failed ? 1 : 0);

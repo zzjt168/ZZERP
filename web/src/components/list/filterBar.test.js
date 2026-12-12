@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DATE_OPTIONS, SEARCH_DEBOUNCE_MS, createDebouncer, presetRange, toggleChip } from './filterBar.js';
+import { DATE_OPTIONS, SEARCH_DEBOUNCE_MS, buildGroupTags, createDebouncer, describeOption, presetRange, sanitizeSelection, toggleChip, validRange } from './filterBar.js';
 
 // 手动时钟，不依赖真实计时
 const fakeTimers = () => {
@@ -63,4 +63,37 @@ test('toggleChip：再点取消；DATE_OPTIONS 含自定义', () => {
   assert.equal(toggleChip('today', 'today'), '');
   assert.equal(toggleChip('today', 'this_week'), 'this_week');
   assert.deepEqual(DATE_OPTIONS.map((o) => o.label), ['今天', '近7天', '本周', '本月', '本季', '本年', '自定义']);
+});
+
+const GROUPS = [
+  { key: 'date', label: '日期', options: DATE_OPTIONS, custom: true },
+  { key: 'status', label: '状态', options: [{ value: 'draft', label: '草稿' }, { value: 'posted', label: '已审核' }] },
+];
+
+test('回显标签：只列已选，自定义显示起止', () => {
+  assert.deepEqual(buildGroupTags(GROUPS, { date: '', status: '' }), []);
+  assert.deepEqual(buildGroupTags(GROUPS, { date: 'this_quarter', status: 'draft' }), [
+    { key: 'date', label: '日期', text: '本季' },
+    { key: 'status', label: '状态', text: '草稿' },
+  ]);
+  assert.equal(buildGroupTags(GROUPS, { date: 'custom' }, ['2026-01-01', '2026-02-01'])[0].text, '2026-01-01 ~ 2026-02-01');
+  assert.equal(describeOption(GROUPS[0], 'custom', []), '自定义');
+  assert.deepEqual(buildGroupTags([], {}), []);
+});
+
+test('自定义区间校验：起止齐全且起 ≤ 止', () => {
+  assert.equal(validRange('2026-01-01', '2026-01-01'), true);
+  assert.equal(validRange('2026-01-02', '2026-01-01'), false);
+  assert.equal(validRange('', '2026-01-01'), false);
+});
+
+test('记忆恢复：丢弃失效选项；自定义区间要齐全合法', () => {
+  assert.deepEqual(sanitizeSelection(GROUPS, { filters: { date: 'this_year', status: 'gone' } }), { filters: { date: 'this_year', status: '' }, range: [] });
+  assert.deepEqual(
+    sanitizeSelection(GROUPS, { filters: { date: 'custom', status: 'draft' }, range: ['2026-01-01', '2026-02-01'] }),
+    { filters: { date: 'custom', status: 'draft' }, range: ['2026-01-01', '2026-02-01'] },
+  );
+  assert.deepEqual(sanitizeSelection(GROUPS, { filters: { date: 'custom' }, range: ['2026-02-01', '2026-01-01'] }).range, []);
+  assert.deepEqual(sanitizeSelection(GROUPS, { filters: { date: 'today' }, range: ['2026-01-01', '2026-02-01'] }).range, []);
+  assert.deepEqual(sanitizeSelection(GROUPS, null), { filters: { date: '', status: '' }, range: [] });
 });

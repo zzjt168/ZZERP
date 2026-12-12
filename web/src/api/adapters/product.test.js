@@ -8,6 +8,7 @@ import {
   toBackendProduct,
   buildCategoryTree,
   categoryQuery,
+  findCategory,
   listQuery,
   READONLY_REASON,
 } from './product.js';
@@ -85,4 +86,14 @@ test('unionProducts：按 id 去重、保留首次顺序；pageSlice 本地分�
   assert.deepEqual(pageSlice(rows, 2, 2).map((p) => p.id), [3, 4]);
   assert.deepEqual(pageSlice(rows, 3, 2).map((p) => p.id), [5]);
   assert.deepEqual(pageSlice(rows, 9, 2), []);
+});
+
+test('findCategory：按 id（数字或字符串）递归找节点，含 0=未分类', () => {
+  const tree = [{ id: 10, children: [{ id: 11, children: [] }] }, { id: 0, children: [] }];
+  assert.equal(findCategory(tree, 11).id, 11);
+  assert.equal(findCategory(tree, '11').id, 11);
+  assert.equal(findCategory(tree, 0).id, 0);
+  assert.equal(findCategory(tree, 99), null);
+  assert.equal(findCategory(tree, ''), null);
+  assert.equal(findCategory(null, 1), null);
 });
