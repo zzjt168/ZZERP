@@ -282,13 +282,13 @@
 
   .el-button:not(.is-link) { --el-button-size: var(--zz-tap-min); height: var(--zz-tap-min); }
   /* 表单控件：Element Plus 的 select / 日期 / 数字框 / 开关自带 32px，窄屏统一抬到 --tap-min */
-  .el-select__wrapper,
-  .el-input__wrapper,
-  .el-input-number .el-input__wrapper { min-height: var(--tap-min); }
-  .el-select,
-  .el-date-editor.el-input,
-  .el-input-number { min-height: var(--tap-min); }
-  .el-switch { height: var(--tap-min); }
+  html:root .el-select__wrapper,
+  html:root .el-input__wrapper,
+  html:root .el-input-number .el-input__wrapper { min-height: var(--tap-min); }
+  html:root .el-select,
+  html:root .el-date-editor.el-input,
+  html:root .el-input-number { min-height: var(--tap-min); }
+  html:root .el-switch { height: var(--tap-min); }
   .el-button,
   .el-menu-item,
   .el-sub-menu__title { touch-action: manipulation; }

@@ -209,7 +209,8 @@ async function scanInPage({ tapMin, gapMin }) {
       }
     }
     // 数字类输入
-    const numRe = /数量|单价|价格|金额|折扣|采购价|销售价|批发价|条码|qty|price|amount|quantity|barcode/i;
+    // 条码可能含字母（Code128 等），不强求数字键盘，不计入
+    const numRe = /数量|单价|价格|金额|折扣|采购价|销售价|批发价|qty|price|amount|quantity/i;
     for (const inp of document.querySelectorAll('input, textarea')) {
       const r = inp.getBoundingClientRect();
       if (r.width < 1 || r.height < 1 || getComputedStyle(inp).visibility === 'hidden') continue;
@@ -351,13 +352,13 @@ try {
   });
   await step('选客户（点下拉 → 点选项）', async () => {
     await tap(page.locator('[data-field="partner"] .el-select'));
-    await tap(page.locator('.el-select-dropdown__item:visible', { hasText: '深圳市宏达电子有限公司' }));
+    await tap(page.locator('.el-select-dropdown__item:visible'));
   });
   await step('选商品（点下拉 → 点选项）', async () => {
     await page.waitForSelector('.lc.is-open [data-cell="0|product"]');
     await tap(page.locator('.lc.is-open [data-cell="0|product"] .el-select'));
     await page.waitForSelector('.el-select-dropdown__item:visible');
-    await tap(page.locator('.el-select-dropdown__item:visible', { hasText: 'T-0001' }));
+    await tap(page.locator('.el-select-dropdown__item:visible'));
   });
   pages.push(await scan('sales-order-new-line-expanded', '/sales/orders/new（已选客户与商品）'));
   await step('输入数量（点格 → 键入 100）', async () => {
