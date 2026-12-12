@@ -39,7 +39,12 @@ import {
   snapshot,
   validateOrder,
   withCurrent,
+  PRICE_STEP,
+  QTY_STEP,
+  QUICK_QTYS,
+  stepValue,
 } from '@/api/adapters/saleOrder';
+import { clearDraft, draftKey, loadDraft, saveDraft } from '@/utils/orderDraft';
 import { useAuthStore } from '@/stores/auth';
 import { useTabsStore } from '@/stores/tabs';
 import { calcLineAmount, calcTotals, fmtDate, fmtMoney } from '@/utils';
@@ -80,6 +85,44 @@ const isNew = !orderId;
 const prep = (l) => Object.assign(l, { _opts: [], _loading: false, _q: '', _lq: null, _open: false, _exp: false, _t: 0, _seq: 0, _rev: 0 });
 const newLine = () => prep(blankLine());
 const lineAmount = (row) => calcLineAmount(row);
+
+/* ───────── 窄屏：数量 / 单价 +/- 步进与数量快捷值 ───────── */
+
+const stepQty = (row, dir) => (row.qty = stepValue(row.qty, dir * QTY_STEP));
+const stepPrice = (row, dir) => (row.price = stepValue(row.price, dir * PRICE_STEP));
+const setQty = (row, v) => (row.qty = v);
+
+/* ───────── 新单本机草稿：中途掉登录 / 刷新 / 切走都不丢 ───────── */
+
+const DKEY = draftKey(auth.user, props.kind);
+const restoredAt = ref(0);
+let draftTimer = 0;
+function persistDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = 0;
+  if (isNew && !readonly.value && baseline.value) saveDraft(DKEY, form);
+}
+function restoreDraft() {
+  const d = loadDraft(DKEY);
+  if (!d) return;
+  const { lines, ...head } = d.form;
+  Object.assign(form, head);
+  form.lines = (lines.length ? lines : [{}]).map((l) => prep({ ...blankLine(), ...l }));
+  restoredAt.value = d.savedAt;
+}
+function discardDraft() {
+  clearDraft(DKEY);
+  restoredAt.value = 0;
+  Object.assign(form, blankOrder({ user: auth.user, today: fmtDate(new Date()) }));
+  form.lines.forEach(prep);
+  if (!wide.value && form.lines.length) form.lines[0]._exp = true;
+  baseline.value = snapshot(form);
+}
+const restoredText = computed(() => {
+  const d = new Date(restoredAt.value);
+  const p = (n) => String(n).padStart(2, '0');
+  return `已恢复 ${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())} 自动保存的草稿`;
+});
 
 /* ───────── 下拉：客户 / 仓库 / 经手人 ───────── */
 
@@ -283,6 +326,10 @@ async function load() {
   form.lines.forEach(prep);
   if (!wide.value && isNew && form.lines.length) form.lines[0]._exp = true;
   baseline.value = snapshot(form);
+  if (isNew) {
+    restoreDraft();
+    if (restoredAt.value && !wide.value && form.lines.length) form.lines[0]._exp = true;
+  }
 }
 
 const confirmDiscard = async () =>
@@ -290,6 +337,10 @@ const confirmDiscard = async () =>
   confirmAction({ title: '放弃修改', message: '有未保存的修改，确定放弃并关闭？', confirmText: '放弃并关闭', cancelText: '继续编辑', danger: true });
 
 function closeSelf(next = LIST_PATH) {
+  if (isNew) {
+    clearTimeout(draftTimer);
+    clearDraft(DKEY);
+  }
   tabs.close(tabPath, route.path);
   router.push(next);
 }
@@ -439,6 +490,17 @@ useHotkeys({
   Escape: () => setTimeout(onCancel, 0),
 });
 
+const onHidden = () => document.visibilityState === 'hidden' && persistDraft();
+
+watch(
+  () => snapshot(form),
+  () => {
+    if (!isNew || !baseline.value) return;
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(persistDraft, 600);
+  },
+);
+
 const onBeforeUnload = (e) => {
   if (dirty.value) e.preventDefault();
 };
@@ -461,13 +523,25 @@ function applyQueryPartner() {
 onActivated(applyQueryPartner);
 
 onMounted(async () => {
-  tabs.setGuard(tabPath, confirmDiscard);
+  tabs.setGuard(tabPath, async () => {
+    const ok = await confirmDiscard();
+    if (ok && isNew) {
+      clearTimeout(draftTimer);
+      clearDraft(DKEY);
+    }
+    return ok;
+  });
   window.addEventListener('beforeunload', onBeforeUnload);
+  window.addEventListener('pagehide', persistDraft);
+  document.addEventListener('visibilitychange', onHidden);
   await Promise.all([load(), loadDropdowns()]);
   if (isNew && !form.partner) nextTick(() => root.value && root.value.querySelector('[data-field="partner"] input')?.focus());
 });
 onBeforeUnmount(() => {
+  clearTimeout(draftTimer);
   window.removeEventListener('beforeunload', onBeforeUnload);
+  window.removeEventListener('pagehide', persistDraft);
+  document.removeEventListener('visibilitychange', onHidden);
   tabs.setGuard(tabPath, null);
 });
 </script>
@@ -476,6 +550,9 @@ onBeforeUnmount(() => {
   <div ref="root" v-loading="loading" class="soe">
     <el-alert v-if="loadError" :title="loadError" type="error" show-icon :closable="false" />
     <el-alert v-else-if="readonly && ed.reason" :title="ed.reason" type="info" show-icon :closable="false" />
+    <el-alert v-if="restoredAt" class="soe-restored" :title="restoredText" type="info" show-icon :closable="false">
+      <el-button class="soe-restored-btn" size="small" @click="discardDraft">丢弃，重新开单</el-button>
+    </el-alert>
 
     <section class="soe-head">
       <el-form label-position="left" label-width="82px" class="soe-form" @submit.prevent>
@@ -701,38 +778,51 @@ onBeforeUnmount(() => {
                 </el-select>
               </div>
             </div>
-            <div class="lc-f2">
-              <div class="lc-f">
-                <label>数量{{ row.unit ? `（${row.unit}）` : '' }}</label>
-                <div class="cell-wrap" :data-cell="`${ri}|qty`">
-                  <el-input-number
-                    :model-value="row.qty || null"
-                    :controls="false"
-                    :min="0"
-                    :disabled="readonly"
-                    placeholder="0"
-                    inputmode="decimal"
-                    style="width: 100%"
-                    @update:model-value="(v) => (row.qty = v == null ? 0 : v)"
-                    @keydown="onCellKeydown($event, ri, 'qty')"
-                  />
-                </div>
+            <div class="lc-f">
+              <label>数量{{ row.unit ? `（${row.unit}）` : '' }}</label>
+              <div class="stp" :data-cell="`${ri}|qty`">
+                <button type="button" class="stp-btn" aria-label="数量减一" :disabled="readonly || !(row.qty > 0)" @click="stepQty(row, -1)">−</button>
+                <el-input-number
+                  :model-value="row.qty || null"
+                  :controls="false"
+                  :min="0"
+                  :disabled="readonly"
+                  placeholder="0"
+                  inputmode="decimal"
+                  class="stp-input"
+                  @update:model-value="(v) => (row.qty = v == null ? 0 : v)"
+                  @keydown="onCellKeydown($event, ri, 'qty')"
+                />
+                <button type="button" class="stp-btn" aria-label="数量加一" :disabled="readonly" @click="stepQty(row, 1)">+</button>
               </div>
-              <div v-if="!K.noPrice" class="lc-f">
-                <label>单价</label>
-                <div class="cell-wrap" :data-cell="`${ri}|price`">
-                  <el-input-number
-                    :model-value="row.price || null"
-                    :controls="false"
-                    :min="0"
-                    :disabled="readonly"
-                    placeholder="0.00"
-                    inputmode="decimal"
-                    style="width: 100%"
-                    @update:model-value="(v) => (row.price = v == null ? 0 : v)"
-                    @keydown="onCellKeydown($event, ri, 'price')"
-                  />
-                </div>
+              <div class="chips" role="group" aria-label="数量快捷值">
+                <button v-for="q in QUICK_QTYS" :key="q" type="button" class="chip" :class="{ 'is-on': row.qty === q }" :disabled="readonly" @click="setQty(row, q)">{{ q }}</button>
+                <button
+                  type="button"
+                  class="chip"
+                  :class="{ 'is-on': row.boxQty > 0 && row.qty === row.boxQty }"
+                  :disabled="readonly || !(row.boxQty > 0)"
+                  :title="row.boxQty > 0 ? `整箱 ${row.boxQty}` : '该商品未设置整箱规格'"
+                  @click="setQty(row, row.boxQty)"
+                >整箱{{ row.boxQty > 0 ? ` ${row.boxQty}` : '' }}</button>
+              </div>
+            </div>
+            <div v-if="!K.noPrice" class="lc-f">
+              <label>单价</label>
+              <div class="stp" :data-cell="`${ri}|price`">
+                <button type="button" class="stp-btn" aria-label="单价减" :disabled="readonly || !(row.price > 0)" @click="stepPrice(row, -1)">−</button>
+                <el-input-number
+                  :model-value="row.price || null"
+                  :controls="false"
+                  :min="0"
+                  :disabled="readonly"
+                  placeholder="0.00"
+                  inputmode="decimal"
+                  class="stp-input"
+                  @update:model-value="(v) => (row.price = v == null ? 0 : v)"
+                  @keydown="onCellKeydown($event, ri, 'price')"
+                />
+                <button type="button" class="stp-btn" aria-label="单价加" :disabled="readonly" @click="stepPrice(row, 1)">+</button>
               </div>
             </div>
             <div class="lc-f">
@@ -759,12 +849,12 @@ onBeforeUnmount(() => {
         <el-button v-if="form.id && form.phase === 'posted' && form.canUnaudit" :disabled="!canWrite || busy" @click="onRecall">弃审</el-button>
         <el-button v-if="form.id && form.phase === 'posted' && !K.order && !K.deletePosted" type="danger" plain :disabled="!canWrite || busy" @click="onStorno">红冲</el-button>
         <el-button v-if="form.id && ((form.canForceDelete && K.order) || (K.deletePosted && form.phase === 'posted'))" type="danger" plain :disabled="!canWrite || busy" @click="onDelete">删除</el-button>
-        <el-button @click="onCancel">关闭 (Esc)</el-button>
+        <el-button class="foot-btn" title="快捷键 Esc" @click="onCancel">关闭</el-button>
       </template>
       <template v-else>
         <el-button v-if="form.id" type="danger" plain :disabled="busy" @click="onDelete">删除</el-button>
-        <el-button :disabled="busy" @click="onCancel">取消 (Esc)</el-button>
-        <el-button :loading="busy" @click="onSave">保存 (F2)</el-button>
+        <el-button class="foot-btn" :disabled="busy" title="快捷键 Esc" @click="onCancel">取消</el-button>
+        <el-button class="foot-btn" :loading="busy" title="快捷键 F2" @click="onSave">保存</el-button>
         <el-button type="primary" :loading="busy" @click="onSaveAndConfirm">保存并审核</el-button>
       </template>
     </footer>
@@ -821,7 +911,18 @@ onBeforeUnmount(() => {
 .lc-body { display: flex; flex-direction: column; gap: var(--zz-space-12); padding: var(--zz-space-12); border-top: 1px solid var(--zz-border); }
 .lc-f { display: flex; flex-direction: column; gap: var(--zz-space-4); min-width: 0; }
 .lc-f label { font-size: var(--zz-fs-12); color: var(--zz-text-secondary); }
-.lc-f2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--zz-space-12); }
+.stp { display: flex; align-items: stretch; gap: var(--zz-op-gap); }
+.stp-input { flex: 1; min-width: 0; width: auto; }
+.stp-btn { flex-shrink: 0; width: var(--zz-op-min); height: var(--zz-op-min); padding: 0; font: inherit; font-size: 22px; line-height: 1; color: var(--zz-primary); background: var(--zz-info-bg); border: 1px solid var(--el-color-primary-light-5); border-radius: 2px; cursor: pointer; touch-action: manipulation; transition: background var(--zz-tap-feedback-ms) ease; }
+.stp-btn:active:not(:disabled) { background: var(--zz-tap-active-bg); transform: scale(0.97); }
+.stp-btn:disabled { color: var(--zz-text-secondary); background: var(--zz-muted-bg); border-color: var(--zz-border); cursor: not-allowed; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--zz-op-gap); }
+.chip { min-width: var(--zz-op-min); height: var(--zz-op-min); padding: 0 var(--zz-space-12); font: inherit; font-size: var(--zz-fs-14); color: var(--zz-text); background: #fff; border: 1px solid var(--zz-border); border-radius: 2px; cursor: pointer; touch-action: manipulation; transition: background var(--zz-tap-feedback-ms) ease; }
+.chip:active:not(:disabled) { background: var(--zz-tap-active-bg); }
+.chip.is-on { color: #fff; background: var(--zz-primary); border-color: var(--zz-primary); }
+.chip:disabled { color: var(--zz-text-secondary); background: var(--zz-muted-bg); cursor: not-allowed; }
+.soe-restored { flex-shrink: 0; align-items: center; }
+.soe-restored-btn { margin-left: var(--zz-space-12); }
 .lc-del { align-self: flex-end; }
 
 @media (max-width: 1023.98px) {
@@ -833,7 +934,9 @@ onBeforeUnmount(() => {
   .soe-linebar .hint,
   .soe-linebar .spacer { display: none; }
   .soe-linebar .el-button { margin-left: auto; }
-  .soe-foot { position: sticky; bottom: 0; z-index: 5; flex-wrap: wrap; box-shadow: 0 -1px 0 var(--zz-border); }
+  .soe-foot { position: sticky; bottom: 0; z-index: 5; flex-wrap: wrap; gap: var(--zz-op-gap); padding-bottom: calc(var(--zz-space-8) + env(safe-area-inset-bottom)); box-shadow: 0 -1px 0 var(--zz-border); }
+  .soe-foot .foot-btn,
+  .soe-foot .el-button { height: var(--zz-op-min); }
   .soe-foot .sum { width: 100%; justify-content: space-between; gap: var(--zz-space-8); font-size: var(--zz-fs-13); }
   .soe-foot .spacer { display: none; }
   .soe-foot .el-button { flex: 1; min-width: 0; margin: 0; }

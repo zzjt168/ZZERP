@@ -25,9 +25,10 @@
   --zz-tap-min: var(--tap-min);
   /* 管家婆手机按钮视觉高 ≈28（工具栏 / 标签 / 操作钮）；热区仍 ≥ --tap-min，靠 ::after 伪元素外扩，见 layout.css */
   --zz-btn-h: calc(28px * var(--zz-size-k));
-  /* P0 触控：行内操作钮 / 批量条按钮最小边 = --tap-min，钮间距 = --tap-gap（旧名保留） */
-  --zz-op-min: var(--tap-min);
-  --zz-op-gap: var(--tap-gap);
+  /* 行内操作钮（列表行 / 卡片底栏 / 操作面板）：有背景块，最小 44×44、钮间距 ≥8（郑总 12-13 定；不再跟 --tap-min/--tap-gap 走，
+     其余控件仍按上面 40/6 的管家婆口径）。≥1024 桌面表格里的 .zz-op 仍是 24 紧凑钮，不引用这两个 token */
+  --zz-op-min: 44px;
+  --zz-op-gap: 8px;
 }
 
 /* 壳层专用（DESIGN.md 未定义深色侧栏，取自旧壳 gjp_web.css 的 --gjp-nav 系） */

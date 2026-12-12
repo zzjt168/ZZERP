@@ -9,6 +9,7 @@ import { useRouter } from 'vue-router';
 import { Plus } from '@element-plus/icons-vue';
 import { quickAllowed, quickOf } from '@/config/menu';
 import { useAuthStore } from '@/stores/auth';
+import A2hsGuide from '@/components/A2hsGuide.vue';
 
 const router = useRouter();
 const auth = useAuthStore();
@@ -31,6 +32,7 @@ const cards = computed(() =>
 <template>
   <div class="zz-page home">
     <h2 class="zz-page-title">工作台</h2>
+    <A2hsGuide />
     <div class="home-grid">
       <section v-for="c in cards" :key="c.key" class="home-card" :data-card="c.key">
         <div class="home-card-head">

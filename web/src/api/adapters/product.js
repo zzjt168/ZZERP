@@ -3,9 +3,9 @@
 
 import { asObj, objList, toNum as num, toStr as str } from '../../utils/safe.js';
 
-export const READONLY_REASON = '来自管家婆，只读';
+export const READONLY_REASON = '同步档案，只读';
 
-/** gjp_id 有值 = 由管家婆同步而来；无值 = 泽众自有建档 */
+/** gjp_id 有值 = 外部同步而来的档案（只读）；无值 = 泽众自建。字段名保留，界面不显示外部系统品牌 */
 export function normalizeProduct(raw) {
   const r = asObj(raw);
   const gjpNum = Number(r.gjp_id);

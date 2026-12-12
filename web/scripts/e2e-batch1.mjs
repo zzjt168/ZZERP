@@ -132,7 +132,7 @@ const fs = (page, sel) => page.locator(sel).first().evaluate((el) => getComputed
   check(Number(price) === 0.3, `进货取采购价 0.3（实际 ${price}）`);
   await page.locator('[data-cell="0|qty"] input').fill('10');
   await page.screenshot({ path: `${out}/b1-po-edit-wide.png` });
-  await page.getByRole('button', { name: '保存', exact: false }).filter({ hasText: /^保存 \(F2\)$/ }).click();
+  await page.getByRole('button', { name: '保存', exact: false }).filter({ hasText: /^保存$/ }).click();
   await page.waitForTimeout(1200);
   const pos = (await call('/api/erp/docs?type=po&limit=50')).rows || [];
   check(pos.length >= 1 && pos[0].doc_type === 'po' && pos[0].partner_name === '东莞胶壳厂E2E', `进货订单已落库 type=po：${pos[0] && pos[0].doc_no}`);
@@ -183,7 +183,7 @@ const fs = (page, sel) => page.locator(sel).first().evaluate((el) => getComputed
   await page.waitForTimeout(600);
   await page.locator('.el-select-dropdown__item:visible', { hasText: '联创' }).first().click();
   await page.locator('.el-dialog:visible .el-input-number input').fill('50');
-  await page.locator('.el-dialog:visible .el-button', { hasText: /^保存 \(F2\)$/ }).click();
+  await page.locator('.el-dialog:visible .el-button', { hasText: /^保存$/ }).click();
   await page.waitForTimeout(1200);
   check((await page.locator('.so-table').innerText()).includes('草稿'), '保存为草稿后列表出现「草稿」');
   // 客户页开单按钮 → 带客户进销售订单

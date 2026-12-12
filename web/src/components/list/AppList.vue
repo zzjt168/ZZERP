@@ -3,12 +3,14 @@
 // 首列组 齿轮序号 + 勾选 左冻结），也可切「卡片流」（按手指设计，偏好存本机）。
 // 都只「展示 + 点进详情」，不做单元格内联编辑；编辑走路由详情页或弹窗。
 // 表格形态原样透传 BaseTable 的 props / attrs / `col-<prop>` 插槽；卡片只取列上标了 card 的字段。
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, useSlots, watch } from 'vue';
 import BaseTable from '@/components/BaseTable.vue';
 import StatusTag from '@/components/StatusTag.vue';
+import RowActionSheet from './RowActionSheet.vue';
 import { useIsWide } from '@/composables/useIsWide';
+import { useIsPhone } from '@/composables/useIsPhone';
 import { useListView } from '@/composables/useListView';
-import { buildCard, resolveMode } from './cardModel';
+import { OPS_SHEET_COL_WIDTH, buildCard, opsMode, resolveMode } from './cardModel';
 import { LONG_PRESS_MOVE_PX, LONG_PRESS_MS, toggleKey } from './selection';
 
 defineOptions({ inheritAttrs: false });
@@ -35,9 +37,21 @@ const props = defineProps({
 const emit = defineEmits(['row-click', 'row-dblclick', 'sort-change', 'selection-change']);
 
 const wide = useIsWide();
+const phone = useIsPhone();
+const slots = useSlots();
 const { view: narrowView, set: setView } = useListView();
 const current = computed(() => resolveMode(props.mode, wide.value, narrowView.value));
 const switchable = computed(() => props.mode === 'auto' && !wide.value);
+
+// 操作列：宽屏原样；平板窄屏内联块状钮 + 右 sticky；手机窄屏只留一个「操作」钮，点开底部面板（面板里渲染同一份 col-ops 插槽）
+const ops = computed(() => opsMode({ wide: wide.value, phone: phone.value, hasOps: !!slots['col-ops'] }));
+const tableColumns = computed(() =>
+  ops.value === 'sheet' ? props.columns.map((c) => (c.className === 'col-ops' ? { ...c, width: OPS_SHEET_COL_WIDTH, minWidth: undefined } : c)) : props.columns,
+);
+const fwdSlots = computed(() => Object.keys(slots).filter((n) => !(ops.value === 'sheet' && n === 'col-ops')));
+const sheet = ref({ open: false, row: null, index: 0 });
+const openSheet = (row, index) => (sheet.value = { open: true, row, index });
+const sheetTitle = computed(() => (sheet.value.row ? buildCard(props.columns, sheet.value.row, props).title : ''));
 const cards = computed(() =>
   props.data.map((row, index) => ({ row, index, key: row[props.rowKey], ...buildCard(props.columns, row, props) })),
 );
@@ -154,7 +168,7 @@ function onTableRow(row, column, event) {
       ref="bt"
       v-bind="$attrs"
       :table-key="tableKey"
-      :columns="columns"
+      :columns="tableColumns"
       :data="data"
       :loading="loading"
       :row-key="rowKey"
@@ -167,8 +181,11 @@ function onTableRow(row, column, event) {
       @row-dblclick="(row) => emit('row-dblclick', row)"
       @sort-change="(e) => emit('sort-change', e)"
     >
-      <template v-for="(_, name) in $slots" #[name]="scope">
+      <template v-for="name in fwdSlots" :key="name" #[name]="scope">
         <slot :name="name" v-bind="scope || {}" />
+      </template>
+      <template v-if="ops === 'sheet'" #col-ops="{ row, $index }">
+        <el-button class="zz-op zz-ops-open" plain type="primary" @click.stop="openSheet(row, $index)">操作</el-button>
       </template>
     </BaseTable>
 
@@ -208,6 +225,9 @@ function onTableRow(row, column, event) {
         </div>
       </div>
     </div>
+    <RowActionSheet v-if="ops === 'sheet'" v-model="sheet.open" :title="sheetTitle">
+      <slot v-if="sheet.row" name="col-ops" v-bind="{ row: sheet.row, $index: sheet.index }" />
+    </RowActionSheet>
   </div>
 </template>
 

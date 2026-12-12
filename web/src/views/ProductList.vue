@@ -190,7 +190,7 @@ useHotkeys({
 });
 
 const listRows = computed(() =>
-  rows.value.map((r) => ({ ...r, sourceLabel: r.source === 'gjp' ? '管家婆' : '泽众自有' })),
+  rows.value.map((r) => ({ ...r, sourceLabel: r.source === 'gjp' ? '同步' : '自建' })),
 );
 const sourceTone = (row) => (row.source === 'gjp' ? 'info' : 'success');
 
@@ -300,7 +300,7 @@ onMounted(async () => {
         @node-click="onNodeClick"
         @check="onNodeCheck"
       />
-      <div class="pl-tree-foot">分类由管家婆同步，本页只读；可勾选多个分类</div>
+      <div class="pl-tree-foot">分类为同步档案，本页只读；可勾选多个分类</div>
     </aside>
 
     <section class="pl-main">
@@ -343,7 +343,6 @@ onMounted(async () => {
           </template>
           <template #col-name="{ row }">
             <span class="pl-name" :title="row.name">{{ row.name }}</span>
-            <el-tag v-if="row.source === 'gjp'" size="small" type="info" class="src-tag">管家婆</el-tag>
           </template>
           <template #col-costPrice="{ row }">{{ auth.canViewCost ? fmtMoney(row.costPrice) : '—' }}</template>
           <template #col-salePrice="{ row }">{{ fmtMoney(row.salePrice) }}</template>

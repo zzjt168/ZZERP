@@ -69,7 +69,7 @@ async function makeDoc(page, listPath, partnerKeyword, partnerName, sku, qty, { 
   const price = Number(await page.locator('[data-cell="0|price"] input').inputValue());
   await page.locator('[data-cell="0|qty"] input').fill(String(qty));
   if (!confirm) {
-    await page.locator('.soe-foot .el-button', { hasText: /^保存 \(F2\)$/ }).click();
+    await page.locator('.soe-foot .el-button', { hasText: /^保存$/ }).click();
     await page.waitForTimeout(1200);
     return price;
   }

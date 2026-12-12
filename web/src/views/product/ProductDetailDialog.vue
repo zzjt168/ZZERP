@@ -68,7 +68,7 @@ defineExpose({ open });
           <el-descriptions-item label="供应商">{{ p.supplier || '—' }}</el-descriptions-item>
           <el-descriptions-item label="状态">{{ p.disabled ? '停用' : '启用' }}</el-descriptions-item>
           <el-descriptions-item label="来源">
-            {{ p.source === 'gjp' ? `管家婆（ID ${p.gjpId}）` : '泽众自有' }}
+            {{ p.source === 'gjp' ? `同步档案（ID ${p.gjpId}）` : '泽众自建' }}
           </el-descriptions-item>
           <el-descriptions-item label="更新时间">{{ p.updatedAt || '—' }}</el-descriptions-item>
           <el-descriptions-item label="备注" :span="wide ? 2 : 1">{{ p.note || '—' }}</el-descriptions-item>

@@ -105,7 +105,7 @@ const clickButton = async (page, text) => {
   await page.locator('.lfb-add').click();
   await dlg(page).waitFor();
   await fillNumber(page, /金额/, '20');
-  await clickButton(page, '保存 (F2)');
+  await clickButton(page, /^保存$/);
   await page.waitForTimeout(600);
   const otherInc = (await call('/api/erp/docs?type=other_income&limit=200')).rows || [];
   const newInc = otherInc.filter(r => r.status === 'draft' && Number(r.total_amt) === 20)[0];
@@ -127,13 +127,13 @@ const clickButton = async (page, text) => {
   await page.locator('.lfb-add').click();
   await dlg(page).waitFor();
   // 不填直接保存
-  await clickButton(page, '保存 (F2)');
+  await clickButton(page, /^保存$/);
   await page.waitForTimeout(400);
   check(await dlg(page).locator('.el-form-item__error').first().isVisible(), '未填账户直接保存出现表单错误');
   // 转出=转入报错
   await selectDropdown(page, /转出账户/, CASH);
   await selectDropdown(page, /转入账户/, CASH);
-  await clickButton(page, '保存 (F2)');
+  await clickButton(page, /^保存$/);
   await page.waitForTimeout(400);
   check(await dlg(page).locator('.el-message--error').isVisible() || await dlg(page).locator('.el-form-item__error').first().isVisible(), '转出=转入报错');
   // 正确填写
@@ -160,7 +160,7 @@ const clickButton = async (page, text) => {
   await page.waitForTimeout(600);
   await fillNumber(page, /金额/, '10');
   await selectDropdown(page, /收款账户/, CASH);
-  await clickButton(page, '保存 (F2)');
+  await clickButton(page, /^保存$/);
   await page.waitForTimeout(600);
   const receipts = (await call('/api/erp/docs?type=receipt&limit=200')).rows || [];
   const newRec = receipts.filter(r => r.partner_name === '深圳市宏达电子有限公司' && Number(r.total_amt) === 10)[0];
@@ -279,7 +279,7 @@ const clickButton = async (page, text) => {
   check(!(await soe.innerText()).includes('金额'), '移仓单开单页不含「金额」');
 
   // 不选调入仓库保存
-  await clickButton(page, '保存 (F2)');
+  await clickButton(page, /^保存$/);
   await page.waitForTimeout(400);
   check(await page.locator('.el-message--error').isVisible() || await page.locator('.el-form-item__error').first().isVisible(), '未选调入仓库保存报错');
   // 选调入仓库

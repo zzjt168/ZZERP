@@ -27,7 +27,7 @@ const props = defineProps({
   rowKey: { type: String, default: 'id' },
   emptyText: { type: String, default: '暂无数据' },
   skeletonRows: { type: Number, default: 10 },
-  /** 窄屏触控表（管家婆手机形态）：左冻结「齿轮序号 + 勾选」，编号/操作列不再钉住，随中间列横向滚动 */
+  /** 窄屏触控表：左冻结「齿轮序号 + 勾选」，编号列随中间列横向滚动；操作列右 sticky */
   frozen: { type: Boolean, default: false },
   /** 冻结序号列的起始偏移（分页时 = (page-1)*pageSize） */
   indexOffset: { type: Number, default: 0 },
@@ -46,7 +46,8 @@ const defs = computed(() => (props.frozen ? props.columns.filter((c) => !c.index
 const cols = computed(() => resolveColumns(defs.value, cfg));
 const list = computed(() => configurableList(defs.value, cfg));
 const lastProp = computed(() => (cols.value.length ? cols.value[cols.value.length - 1].prop : ''));
-const fixedOf = (c) => (props.frozen ? undefined : c.locked === 'left' ? 'left' : c.locked === 'right' ? 'right' : undefined);
+// frozen 时左侧只钉「齿轮序号 + 勾选」两列；操作列（locked: 'right'）仍右 sticky，手指不用横滑到底才摸得到
+const fixedOf = (c) => (c.locked === 'right' ? 'right' : props.frozen ? undefined : c.locked === 'left' ? 'left' : undefined);
 
 // el-table-column 不支持就地重排：中间列的 key 带上位置，顺序/显隐变化时这些列重建；
 // 锁定列（含放配置按钮的最后一列）key 不变，避免配置面板正打开时被销毁

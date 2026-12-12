@@ -209,7 +209,7 @@ defineExpose({ open });
       </template>
       <template v-else>
         <el-button :disabled="busy" @click="beforeClose(() => (visible = false))">取消</el-button>
-        <el-button :loading="busy" @click="onSave(false)">保存 (F2)</el-button>
+        <el-button :loading="busy" @click="onSave(false)">保存</el-button>
         <el-button type="primary" :loading="busy" @click="onSave(true)">保存并审核</el-button>
       </template>
     </template>

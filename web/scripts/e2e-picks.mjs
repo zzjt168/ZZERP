@@ -87,7 +87,7 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     const eb = await box(ex);
     if (narrow) {
       const hb = await hitBox(ex);
-      check(hitOk(hb), `${tag} 「导出所选」${fmt(hb)}`);
+      check(hb.vis.h >= 44 && hb.hit.w >= 44, `${tag} 「导出所选」${fmt(hb)}（12-13 起 .zz-op 视觉 ≥44）`);
     } else check(eb.height >= 24 && eb.width >= 40, `${tag} 「导出所选」${eb.width.toFixed(0)}×${eb.height.toFixed(0)} ≥ 40×24（桌面紧凑钮）`);
     const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), tap(ex, narrow)]);
     check(/商品资料_所选2条/.test(dl.suggestedFilename()), `${tag} 导出所选文件名：${dl.suggestedFilename()}`);

@@ -37,14 +37,14 @@
       "title": "列表整行可点 + 操作列固定（商品列表试点）",
       "priority": 3,
       "passes": true,
-      "notes": "重验通过，无需改代码（PR#82/#80 已覆盖）。证据 web/scripts/e2e-touch.mjs（dev + 一次性后端，69 PASS）：销售订单/商品列表单击行进详情（cursor:pointer，整行可点）；操作列右 sticky：1280/1920 横滚到底操作列位置不变(1040→1040 / 1680→1680)，th/td 同宽 240，13 列表头与首行逐列 x/宽对齐 0 偏差；左固定勾选+单号仍在左；窄屏<1024 走卡片流整卡可点（390 点卡进详情）。≥1024 表格形态未动。"
+      "notes": "重验通过，无需改代码（PR#82/#80 已覆盖）。证据 web/scripts/e2e-touch.mjs（dev + 一次性后端，69 PASS）：销售订单/商品列表单击行进详情（cursor:pointer，整行可点）；操作列右 sticky：1280/1920 横滚到底操作列位置不变(1040→1040 / 1680→1680)，th/td 同宽 240，13 列表头与首行逐列 x/宽对齐 0 偏差；左固定勾选+单号仍在左；窄屏<1024 走卡片流整卡可点（390 点卡进详情）。≥1024 表格形态未动。 【12-13 增补】窄屏操作列也右 sticky：BaseTable.fixedOf 让 locked:'right' 在 frozen（窄屏触控表）下仍 fixed=right；≥768 平板内联块状钮，<768 手机只留一个 44×44「操作」钮 + 底部面板 RowActionSheet（渲染同一份 col-ops 插槽，点任一可用钮收起）。AppList.opsMode(inline|sticky|sheet) 决定。证据 web/scripts/e2e-top5.mjs：820 横滑到底/回头操作列位置 580→580；390 手机「操作」钮 54x44 在首屏视口内、横滑后 318→318；整行可点（点日期格进详情）820 通过。商品列表同。≥1024（1024/1280/1920）行内钮仍 24 紧凑钮、无「操作」钮/底部 Tab/引导（e2e 断言）。"
     },
     {
       "id": "US-004",
       "title": "行内操作由文本链接升级为按钮",
       "priority": 4,
       "passes": true,
-      "notes": "重验通过，无需改代码。e2e-touch：.zz-op 54x44（表格操作列，1280/1920）、卡片底栏 108x48 / 125x48，钮间距 8；特大字号下 3 个钮仍在操作列内；商品、销售订单两个真实列表均为块状按钮（无文本链接式行内操作）。进货订单/库存查询仍是占位页（无行内操作可升级），上线时复用 .zz-op 与 AppList 的 col-ops 插槽即可。"
+      "notes": "重验通过，无需改代码。e2e-touch：.zz-op 54x44（表格操作列，1280/1920）、卡片底栏 108x48 / 125x48，钮间距 8；特大字号下 3 个钮仍在操作列内；商品、销售订单两个真实列表均为块状按钮（无文本链接式行内操作）。进货订单/库存查询仍是占位页（无行内操作可升级），上线时复用 .zz-op 与 AppList 的 col-ops 插槽即可。 【12-13 增补】行内操作钮改口径：--zz-op-min 44px / --zz-op-gap 8px 脱钩于 --tap-min(40)/--tap-gap(6)，<1024 的 .zz-op 不再走视觉 28，改为有背景块（plain 浅底 + 边框）≥44×44、间距≥8（820 内联 54x44×3 间距≥8；390 卡片底栏 111x44×3；面板 4 钮 ≥44 间距≥8）。表单弹窗（.zz-dlg）底部钮通栏等分 ≥44。例外：手机横屏（视口高≤520）表格内 .zz-op 视觉 28 + ::after 外扩到 44，保 5 行（e2e-filterbar）。代价：窄屏表格行高随操作列 ≥44（390 实测 ≈53），旧 e2e 里「行高 ≈35 / 操作列不右钉 / 视觉 28」的断言已同步改（cards/touch/narrow/filterbar/picks）。DESIGN.md 新增「12-13 触控 Top5」节。 变基到含 #99 操作员 / #100 档案·分类·转单的 main 后复验：操作员 / 仓库档案 / 客户分类三个新页走同一套（AppList + .zz-op）：820 内联钮 ≥44×44 有背景、间距≥8、操作列右 sticky；390 「操作」钮 + 面板 ≥44 间距≥8（e2e-top5 85 PASS）。新增弹窗（操作员 / 档案 / 分类 / 岗位权限）按钮文案同去 (F2)。"
     },
     {
       "id": "US-005",
@@ -120,8 +120,8 @@
       "id": "US-015",
       "title": "底部 Tab 与添加到主屏幕引导",
       "priority": 15,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "完成（真机需复测）。底部 Tab：BottomTabBar（<1024）工作台 / 开单（销售订单新增，无权限置灰）/ 查库存 / 我的（设置页），放 .zz-main 末尾不盖内容、贴安全区（env(safe-area-inset-bottom)）；Tab ≥44×44（实测 88x52）、贴视口底；全屏编辑页（cacheName 以 Edit 结尾）与手机横屏矮视口隐藏，避免与保存栏叠两条底栏、保 5 行。添加到主屏幕：A2hsGuide——工作台顶部横幅（「知道了」写 localStorage zz:a2hs-dismissed，14 天免打扰）+「我的」页常驻说明；iOS 三步手动（分享→添加到主屏幕），Android 接 beforeinstallprompt 一键；standalone / 宽屏不显示。web/index.html 补 viewport-fit=cover、apple-mobile-web-app-capable/status-bar-style/title、theme-color、manifest（web/public/manifest.webmanifest，start_url ./?source=pwa，随 /web/ 挂载；图标复用 /static/icon-192|512.png）。证据 e2e-top5：390 Tab 4 个文案「工作台/开单/查库存/我的」、点查库存→/stock 高亮、开单页隐藏 Tab、引导出现→知道了→刷新不再弹；1024/1280/1920 无 Tab/引导。未验：iOS Safari/Android Chrome 真机安装与独立窗口体验；本机 http 局域网不能触发 beforeinstallprompt（需 https）。"
     },
     {
       "id": "US-016",
@@ -135,7 +135,7 @@
       "title": "开单手速模式",
       "priority": 17,
       "passes": false,
-      "notes": ""
+      "notes": "部分完成，passes 保持 false。已做（窄屏开单页）：数量 / 单价「− [输入] +」步进（44×44，数量 ±1、单价 ±0.1，不低于 0，4 位小数收口）+ 数量快捷值 1 / 5 / 10 / 整箱（整箱 = 商品多单位里名带「箱」且换算率>1 的最大值，normalizeProductHit.boxQty；无整箱规格置灰；只改数量，不动单位/换算/金额口径）；保存栏 <1024 sticky 贴底、钮 ≥44、间距 8、文案去掉 (Esc)(F2)（热键保留，title 悬停提示；收据 / 往来方表单弹窗同改）；新建单草稿本机自动保存（utils/orderDraft.js，zz:order-draft:<类型>:<账号>，600ms 防抖 + 切后台即存，7 天过期，保存成功/放弃清掉，进页恢复并提示「丢弃，重新开单」）。证据 e2e-top5 70 PASS：步进 1→2→0 不为负、chip 5/10/整箱 100（T-0001 箱=100）、无箱规格商品整箱置灰、草稿含客户+T-0001×100、刷新恢复、清 token 后跳登录且草稿仍在、重登后恢复、丢弃清掉。未做：连续扫码/批量加行等「手速」其余项；单价快捷值；步进长按连加。"
     },
     {
       "id": "US-018",
@@ -143,6 +143,19 @@
       "priority": 18,
       "passes": false,
       "notes": ""
+    }
+  ],
+  "riskLog_20261213": [
+    {
+      "risk": "session 约 2 分钟掉登录",
+      "finding": "代码里没有 TTL：zezong/seal_mobile_server.py 的 sessions 是进程内存 dict，登录写入、之后只读，既无过期也无续期；唯一会让 token 失效的是进程重启（部署 / systemctl restart zzerp / 推库停服 / 崩溃拉起 / 本机 :8765 重启）——重启后所有人带旧 token 请求得 401，前端 http 拦截器收到 401 即清会话跳登录（main.js setUnauthorizedHandler）。「约 2 分钟」与频繁重启（部署窗口）吻合，但 VPS 上的实际重启时间线本次未取证（未连生产）。",
+      "fix": "zezong/session_store.py：滑动续期（空闲 7 天，自创建最长 30 天）+ 落盘 data/zz_sessions.local.json（0600，*.local.json 已被 gitignore；推库只动 _系统/ 三文件，不覆盖它），重启读回；文件不可写退化为内存。tests/test_session_store.py 8 项；一次性后端实测：登录→杀进程→重启→旧 token /api/me 仍 200，伪造 token 401。前端：新建单草稿本机自动保存，掉线 / 刷新不丢。",
+      "todo": "上线后在 VPS 查 journalctl -u zzerp 的重启时间线确认是否确为频繁重启；若 VPS 数据目录不可写需设 ZZERP_SESSION_FILE。"
+    },
+    {
+      "risk": "商品名旁大量「管家婆」标签",
+      "finding": "展示残留：ProductList 名称列对每个 source==='gjp' 的商品挂 el-tag「管家婆」，另有卡片 Tag、详情「来源」、只读提示、分类树脚注。",
+      "fix": "UI 全部去掉对手品牌：同步档案卡片 Tag「同步」、详情「同步档案（ID）」、只读提示「同步档案，只读」、树脚注「分类为同步档案」，自建显示「自建」；数据字段 source:'gjp' / gjpId 保留。e2e-top5 断言 820/390/1280 商品页文本不含「管家婆」。未动：侧栏菜单项「吸收管家婆」（config/menu.js、legacy-menu.json，非商品名旁）、旧版 zezong/static/gjp_web.js（106 处，线上旧壳，不在 web/ 范围）。"
     }
   ]
 }
