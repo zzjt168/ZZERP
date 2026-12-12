@@ -6,6 +6,7 @@ import FontSizeSwitch from '@/components/FontSizeSwitch.vue';
 import { LEGACY_URL } from '@/config/legacy';
 import { useAuthStore } from '@/stores/auth';
 import { useTabsStore } from '@/stores/tabs';
+import { useMenuStore } from '@/stores/menu';
 
 defineProps({ collapsed: Boolean });
 defineEmits(['toggle']);
@@ -24,6 +25,7 @@ const crumbs = computed(() => {
 function logout() {
   auth.clear();
   tabs.reset();
+  useMenuStore().reset();
   router.replace({ name: 'Login' });
 }
 </script>

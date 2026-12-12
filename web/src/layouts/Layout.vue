@@ -6,6 +6,9 @@ import { useIsWide } from '@/composables/useIsWide';
 import SideMenu from './components/SideMenu.vue';
 import TopBar from './components/TopBar.vue';
 import TabsBar from './components/TabsBar.vue';
+import LegacyHost from './components/LegacyHost.vue';
+import { useRoute } from 'vue-router';
+import { useMenuStore } from '@/stores/menu';
 
 const wide = useIsWide();
 const collapsed = ref(false);
@@ -13,6 +16,8 @@ const drawer = ref(false);
 const toggle = () => (wide.value ? (collapsed.value = !collapsed.value) : (drawer.value = !drawer.value));
 const tabs = useTabsStore();
 tabs.ensureHome();
+const route = useRoute();
+useMenuStore().load();
 
 // 全局快捷键（F1 新增 / F2 保存 / F5 刷新本标签数据 / Esc）；只在登录后的壳层里生效
 let offHotkeys = null;
@@ -27,12 +32,13 @@ onBeforeUnmount(() => offHotkeys && offHotkeys());
     <div class="zz-main">
       <TopBar :collapsed="wide ? collapsed : !drawer" @toggle="toggle" />
       <TabsBar />
-      <main class="zz-content">
+      <main class="zz-content" :class="{ 'is-legacy': !!route.meta.legacy }">
         <RouterView v-slot="{ Component, route: r }">
           <KeepAlive :include="tabs.cached">
             <component :is="Component" v-if="Component" :key="tabs.keyOf(r.path)" />
           </KeepAlive>
         </RouterView>
+        <LegacyHost />
       </main>
     </div>
   </div>

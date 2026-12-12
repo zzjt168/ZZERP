@@ -18,8 +18,8 @@ await page.evaluate(() => {
   }).observe(document.body, { childList: true, subtree: true });
 });
 await page.route('**/api/erp/products?**', async (r) => { await sleep(30); await r.continue(); });
-await page.locator('.zz-side .el-sub-menu__title', { hasText: '资料' }).click();
-await page.locator('.zz-side .el-menu-item', { hasText: '商品' }).click();
+await page.locator('.zz-side .el-sub-menu__title', { hasText: /^\s*商品\s*$/ }).click();
+await page.locator('.zz-side .el-menu-item:visible', { hasText: /^\s*商品信息\s*$/ }).click();
 await page.waitForSelector('.pl-table .el-table__body-wrapper .el-table__row'); await sleep(500);
 check('快请求（<150ms）顶部 loading 不出现', (await page.evaluate(() => window.__gl.shown)) === 0);
 await page.unroute('**/api/erp/products?**');

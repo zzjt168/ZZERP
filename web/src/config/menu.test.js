@@ -1,0 +1,105 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { menuConfig, routeItems, itemKey, filterMenuByBackend, quickOf } from './menu.js';
+import { buildEmbedSrc } from '../utils/legacyUrl.js';
+
+const legacy = JSON.parse(readFileSync(new URL('./fixtures/legacy-menu.json', import.meta.url), 'utf8'));
+const gOf = (id) => menuConfig.find((m) => m.id === id);
+
+test('旧版 FULL_MENU 的每个一级组都在新版侧栏里（可点、无遗漏）', () => {
+  for (const lg of legacy) {
+    if (lg.id === 'favorites' || lg.id === 'overview') {
+      assert.ok(gOf(lg.id), `缺一级项 ${lg.title}`);
+      continue;
+    }
+    assert.ok(gOf(lg.id), `缺一级组 ${lg.id} ${lg.title}`);
+    assert.equal(gOf(lg.id).title, lg.title, `一级组文案 ${lg.id}`);
+  }
+});
+
+test('旧版每个菜单项都挂在新版同名组 / 同名列下，文案一致，旧版带「+ 新增」的新版也带', () => {
+  for (const lg of legacy) {
+    const g = gOf(lg.id);
+    if (!g || !g.columns) continue;
+    for (const lc of lg.columns) {
+      for (const li of lc.items) {
+        const hit = g.children.find((c) => c.id === li.id);
+        assert.ok(hit, `缺：${lg.title} / ${lc.title || '·'} / ${li.title} (${li.id})`);
+        assert.equal(hit.title, li.title, `文案：${li.id}`);
+        if (li.can_new) assert.ok(hit.quick, `缺「+ 新增」：${lg.title} / ${li.title}`);
+      }
+      const col = g.columns.find((c) => c.title === lc.title && c.items.some((i) => lc.items.some((l) => l.id === i.id)));
+      assert.ok(col, `列名未对齐：${lg.title} / ${lc.title}`);
+    }
+  }
+});
+
+test('常用 = 管家婆「常用功能」14 项；每项都能在别的组里找到同 id', () => {
+  const fav = gOf('favorites');
+  assert.equal(fav.children.length, 14);
+  const others = menuConfig.filter((m) => m.id !== 'favorites' && m.children).flatMap((m) => m.children.map((c) => c.id));
+  for (const f of fav.children) assert.ok(others.includes(f.id), `常用里的 ${f.id} 不在任何业务组`);
+});
+
+test('菜单项 key 在组内唯一；同一路径对应同一路由名（路由不重复注册）', () => {
+  for (const g of menuConfig.filter((m) => m.columns)) {
+    const keys = g.columns.flatMap((c, ci) => c.items.map((i) => itemKey(g, ci, i)));
+    assert.equal(new Set(keys).size, keys.length, `${g.id} 内 key 重复`);
+  }
+  const byPath = new Map();
+  for (const m of menuConfig) {
+    for (const c of m.children || [m]) {
+      const prev = byPath.get(c.path);
+      if (prev) assert.equal(prev, c.name, `${c.path} 对应了两个路由名`);
+      byPath.set(c.path, c.name);
+    }
+  }
+  const names = routeItems().map((r) => r.name);
+  assert.equal(new Set(names).size, names.length, '路由名重复');
+});
+
+test('已重写的 Vue 页直达：商品 / 销售订单 / 界面设置；其余走旧版内嵌', () => {
+  const all = menuConfig.flatMap((m) => m.children || [m]);
+  assert.deepEqual(all.filter((c) => c.id === 'goods_list').map((c) => [c.path, c.view]), [['/goods', true], ['/goods', true]]);
+  assert.deepEqual(all.filter((c) => c.id === 'so').map((c) => [c.path, c.view]), [['/sales/orders', true]]);
+  assert.equal(all.find((c) => c.id === 'receipt').view, false);
+  assert.equal(all.find((c) => c.id === 'receipt').legacy, 'receipt');
+  assert.equal(quickOf('SalesOrders').to, '/sales/orders/new');
+  assert.equal(quickOf('Goods').to.query.add, '1');
+});
+
+test('旧版别名合并成同一个标签（库存查询在「库存」与「报表」里是同一页）', () => {
+  const all = menuConfig.flatMap((m) => m.children || []);
+  const stock = all.filter((c) => c.title === '库存查询');
+  assert.ok(stock.length >= 2);
+  assert.equal(new Set(stock.map((c) => c.path)).size, 1);
+});
+
+test('filterMenuByBackend：按岗位裁剪；can_new 以后端为准；取不到时原样返回', () => {
+  const navs = [
+    { id: 'sales', columns: [{ items: [{ id: 'so', can_new: true }, { id: 'receipt', can_new: false }] }] },
+    { id: 'goods', columns: [{ items: [{ id: 'goods_list', can_new: true }, { id: 'goods_combo', can_new: false }, { id: 'brand', hidden: true }] }] },
+  ];
+  assert.equal(filterMenuByBackend(menuConfig, null), menuConfig);
+  assert.equal(filterMenuByBackend(menuConfig, []), menuConfig);
+  const out = filterMenuByBackend(menuConfig, navs);
+  assert.ok(out.find((g) => g.id === 'home'), '首页（无 columns）保留');
+  assert.ok(!out.find((g) => g.id === 'staff'), '后端没给的组（员工）隐藏');
+  const sales = out.find((g) => g.id === 'sales');
+  assert.deepEqual(sales.children.map((c) => c.id), ['so', 'receipt']);
+  assert.ok(sales.children.find((c) => c.id === 'so').quick, '销售订单 + 保留（Vue 页，权限走 perms）');
+  assert.equal(sales.children.find((c) => c.id === 'receipt').quick, undefined, 'can_new=false → 去掉 +');
+  const goods = out.find((g) => g.id === 'goods');
+  assert.deepEqual(goods.children.map((c) => c.id), ['goods_list', 'goods_combo']);
+  assert.equal(goods.children.find((c) => c.id === 'goods_combo').quick, undefined);
+  const fav = out.find((g) => g.id === 'favorites');
+  assert.ok(fav && fav.children.some((c) => c.id === 'goods_list'), '常用按「任一组可见」保留');
+});
+
+test('buildEmbedSrc：同源 /?embed=1#open=id[&new=1]，忽略 base 里已有的 query/hash', () => {
+  assert.equal(buildEmbedSrc('/', 'receipt'), '/?embed=1#open=receipt');
+  assert.equal(buildEmbedSrc('/', 'receipt', true), '/?embed=1#open=receipt&new=1');
+  assert.equal(buildEmbedSrc('http://127.0.0.1:8765/?x=1#y', 'so'), 'http://127.0.0.1:8765/?embed=1#open=so');
+  assert.equal(buildEmbedSrc('', 'a b'), '/?embed=1#open=a%20b');
+});

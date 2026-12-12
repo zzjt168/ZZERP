@@ -30,6 +30,7 @@ export const useTabsStore = defineStore('tabs', {
           title: typeof meta.title === 'function' ? meta.title(route) : meta.title,
           name: meta.cacheName,
           affix: !!meta.affix,
+          legacy: meta.legacy || null,
         });
       }
       if (meta.cacheName && !this.cached.includes(meta.cacheName)) this.cached.push(meta.cacheName);
