@@ -33,7 +33,7 @@
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
 | — | 商品信息 | `goods_list` | `/goods` | Vue 页 | + → `/goods?add=1` |
-| — | 套餐商品 | `goods_combo` | `/l/goods_combo` | 内嵌旧版 | + → `/l/goods_combo/new` |
+| — | 套餐商品 | `goods_combo` | `/goods/combo` | Vue 页 | + → `/goods/combo?add=1` |
 | 商品管理 | 商品分类 | `goods_category` | `/l/goods_category` | 内嵌旧版 |  |
 | 商品管理 | 品牌管理 | `brand` | `/goods/brand` | Vue 页 |  |
 | 商品管理 | 价格等级 | `price_level` | `/goods/price-level` | Vue 页 |  |
@@ -42,10 +42,10 @@
 | 商品管理 | 商品规格 | `goods_spec` | `/goods/spec` | Vue 页 |  |
 | 商品管理 | 价格类型 | `price_type` | `/goods/price-type` | Vue 页 |  |
 | 商品管理 | 商品性质档案 | `goods_nature` | `/goods/nature` | Vue 页 |  |
-| 条码管理 | 条码管理 | `barcode_mgr` | `/l/barcode_mgr` | 内嵌旧版 | + → `/l/barcode_mgr/new` |
-| 条码管理 | 条码对照表 | `barcode_map` | `/l/barcode_map` | 内嵌旧版 |  |
-| 条码管理 | 条码方案 | `barcode_plan` | `/l/barcode_plan` | 内嵌旧版 |  |
-| — | 商品协议价格管理 | `goods_agree` | `/l/goods_agree` | 内嵌旧版 | + → `/l/goods_agree/new` |
+| 条码管理 | 条码管理 | `barcode_mgr` | `/goods/barcode` | Vue 页 | + → `/goods?add=1` |
+| 条码管理 | 条码对照表 | `barcode_map` | `/goods/barcode-map` | Vue 页 | + → `/goods/barcode-map?add=1` |
+| 条码管理 | 条码方案 | `barcode_plan` | `/goods/barcode-plan` | Vue 页 | + → `/goods/barcode-plan?add=1` |
+| — | 商品协议价格管理 | `goods_agree` | `/goods/agree` | Vue 页 | + → `/goods/agree?add=1` |
 
 ## 客户（`customer`）
 
@@ -76,7 +76,7 @@
 | 销售业务 | 销售单 | `outbound` | `/sales/outbound` | Vue 页 | + → `/sales/outbound/new` |
 | 销售业务 | 销售退货单 | `sales_return` | `/sales/returns` | Vue 页 | + → `/sales/returns/new` |
 | 销售业务 | 收款单 | `receipt` | `/receipts` | Vue 页 | + → `/receipts?add=1` |
-| 销售业务 | 退换货率设置 | `return_rate` | `/l/return_rate` | 内嵌旧版 |  |
+| 销售业务 | 退换货率设置 | `return_rate` | `/sales/return-rate` | Vue 页 |  |
 | 销售业务 | 合同盖章new | `contract_seal_new` | `/l/contract_seal_new` | 内嵌旧版 |  |
 | 销售报表 | 客户对账 | `customer_recon` | `/reports/customer-recon` | Vue 页 |  |
 | 销售报表 | 销售分析 | `sales_analysis` | `/reports/sales` | Vue 页 |  |
@@ -227,12 +227,12 @@
 |---|---|---|---|---|---|
 | 系统设置 | 基础设置 | `s_basic` | `/l/s_basic` | 内嵌旧版 |  |
 | 系统设置 | 单据设置 | `s_doc` | `/l/s_doc` | 内嵌旧版 |  |
-| 系统设置 | 设备管理 | `s_device` | `/l/s_device` | 内嵌旧版 | + → `/l/s_device/new` |
+| 系统设置 | 设备管理 | `s_device` | `/settings/devices` | Vue 页 | + → `/settings/devices?add=1` |
 | 系统设置 | 跨账套迁移及打印模板 | `s_migrate` | `/l/s_migrate` | 内嵌旧版 | + → `/l/s_migrate/new` |
 | 系统设置 | 界面设置（字号）（新版独有） | `ui_settings` | `/settings` | Vue 页 |  |
 | 其他管理 | 系统初始化 | `s_init` | `/l/s_init` | 内嵌旧版 |  |
 | 其他管理 | 数据备份/还原 | `s_backup` | `/l/s_backup` | 内嵌旧版 |  |
-| 个性化设置 | 自定义字段 | `s_fields` | `/l/s_fields` | 内嵌旧版 | + → `/l/s_fields/new` |
+| 个性化设置 | 自定义字段 | `s_fields` | `/settings/fields` | Vue 页 | + → `/settings/fields?add=1` |
 
 ## 服务（`service`）
 
@@ -246,7 +246,7 @@
 
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
-| 会员 | 会员 | `member_levels` | `/l/member_levels` | 内嵌旧版 | + → `/l/member_levels/new` |
+| 会员 | 会员 | `member_levels` | `/members/levels` | Vue 页 | + → `/members/levels?add=1` |
 
 ## 网店（`webshop`）
 
@@ -272,8 +272,8 @@
 |---|---|---|---|---|---|
 | 短信业务 | 群发短信 | `sms_mass` | `/l/sms_mass` | 内嵌旧版 | + → `/l/sms_mass/new` |
 | 短信业务 | 短信推送 | `sms_push` | `/l/sms_push` | 内嵌旧版 | + → `/l/sms_push/new` |
-| 短信业务 | 签名管理 | `sms_sign` | `/l/sms_sign` | 内嵌旧版 | + → `/l/sms_sign/new` |
-| 短信业务 | 正文模板管理 | `sms_tpl` | `/l/sms_tpl` | 内嵌旧版 | + → `/l/sms_tpl/new` |
+| 短信业务 | 签名管理 | `sms_sign` | `/sms/signs` | Vue 页 | + → `/sms/signs?add=1` |
+| 短信业务 | 正文模板管理 | `sms_tpl` | `/sms/templates` | Vue 页 | + → `/sms/templates?add=1` |
 | 短信业务 | 短信套餐 | `sms_pkg` | `/l/sms_pkg` | 内嵌旧版 |  |
 | 短信业务 | 短信设置 | `sms_set` | `/l/sms_set` | 内嵌旧版 |  |
 | 短信报表 | 短信发送量统计 | `sms_vol` | `/l/sms_vol` | 内嵌旧版 |  |

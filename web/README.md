@@ -222,3 +222,14 @@ src/
 - 配置层新增：`rowsFrom(接口原样响应)`（行不止来自 `rows`）。
 - 骨架：`e2e-batch8.mjs` 由本机 Qwen3-Coder 起草（100 秒），人工修正：资金单重复建单、按日期维度前要清掉搜索词、成本重算报告两个仓两行、侧栏「报表」菜单展开逻辑。
 - 验证：`node scripts/e2e-batch8.mjs <前端> <后端>`。
+
+## 迁移第九批：库存业务新建 / 退换货率设置 / 价格跟踪隐藏 / 通用扩展档案（写操作页）
+
+- **其他入库单 `/stock/other-in/new`、其他出库单 `/stock/other-out/new`、库存调整单 `/stock/adjust/new`**：复用 `SaleOrderEdit` + `DOC_KINDS`（`editOnly` + `noPartner`，权限 `erp.inventory.write`）。库存业务只读列表（`DocReadList`）的「新增 / 点行」和侧栏「+」都改进这些开单页（`docOpenPath` 也跟着走，经营历程点行进对应详情）。
+  - 其他入库：有单价（影响成本）；其他出库：无单价（成本由后端按库存均价算）；**库存调整单数量可正可负**（`signedQty`：正数调增、负数调减、0 不允许；窄屏「−」步进可减到负数；`isValidLine` / `calcTotals` / `toBackendLines` / `validateOrder` 都带 `signed` 参数）。
+  - 已过账走「红冲」（后端对 `other_in` / `other_out` / `stock_adjust` 支持红冲，库存会被反向冲回）；草稿可改可审。没有往来方：后端会记成「未命名往来」。
+- **退换货率设置 `/sales/return-rate`**（`ReturnRateSettings.vue` + `adapters/returnRate.js`）：默认退换货率 % / 预警阈值 % / 备注，读写 `/api/erp/settings/return_rate`（写需 `erp.finance.write` 或 `erp.operators`，没有权限时表单只读）。
+- **价格跟踪「隐藏所选」**：`REPORT_KINDS` 新增 `batch` 配置（勾选 → 确认 → POST `/api/erp/price-track/hide`，只写一个本机隐藏集合，不动单据）；`ReportList` 在批量栏显示按钮。**暂不支持恢复**：后端列表恒过滤已隐藏行，也没有「已隐藏列表」接口。
+- **通用扩展档案 9 页（`/api/erp/addon`，`ARCHIVE_KINDS` 配置）**：套餐商品 `/goods/combo`、条码对照表 `/goods/barcode-map`、条码方案 `/goods/barcode-plan`、商品协议价格 `/goods/agree`、会员等级 `/members/levels`、设备管理 `/settings/devices`、自定义字段 `/settings/fields`、正文模板 `/sms/templates`、签名管理 `/sms/signs`；另有 **条码管理 `/goods/barcode` 只读**。侧栏「+」进列表并弹出新增（`quick`）。这些都是**登记表**（数据存在系统设置里），不会触发真实业务：不会拆套餐出库、不会真发短信、协议价是否带入开单要看取价规则。
+  - **后端行为（已核实，页面按它处理）**：① 条码管理列表每次用「商品档案里有条码的商品」整体覆盖，手工新增的行存下了也不显示，所以页面只读、「+」改为去新增商品；② 设备管理的「类型」字段和接口的 `kind` 路由键同名，提交会冲掉路由键，所以「类型」只读展示、不能改；③ 新增的行排在最前，但列表很长时请用搜索框定位。
+- 验证：`node scripts/e2e-batch9.mjs <前端> <后端>`——写操作页逐步用 API 回读落库与库存（其他入库 +40 → 红冲回 0；其他出库 50 → 30 → 草稿不动库存 → 审核 25；库存调整 −5 / +8 / 红冲 → 38；退换货率保存 / 刷新；隐藏后单据与库存不变；9 个 addon 页新增 / 编辑 / 删除都用 `GET /api/erp/addon?kind=` 回读）。脚本骨架由本机 Qwen3-Coder 起草（103 秒），人工修正了辅助函数（点标签 vs 点按钮、确认框选择器）、API 回读写成了 POST、addon 循环、选择器等。

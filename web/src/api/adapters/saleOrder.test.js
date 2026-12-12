@@ -24,6 +24,8 @@ import {
   snapshot,
   runConfirmFlow,
   LIST_LIMIT,
+  DOC_KINDS,
+  calcTotals,
 } from './saleOrder.js';
 
 // 夹具取自本地后端（空库 + 演示数据）的真实响应字段，裁掉无关列
@@ -434,4 +436,30 @@ test('normalizeProductHit / applyProductToLine 带上整箱规格；没有多单
   assert.equal(line.boxQty, 100);
   assert.equal(line.qty, 1);
   assert.equal(normalizeProductHit({ sku: 'x' }).boxQty, 0);
+});
+
+test('第九批：其他入库 / 其他出库 / 库存调整单 配置，库存调整单数量可正可负', () => {
+  for (const k of ['other_in', 'other_out', 'stock_adjust']) {
+    const K = DOC_KINDS[k];
+    assert.equal(K.editOnly, true);
+    assert.equal(K.noPartner, true);
+    assert.equal(K.writePerm, 'erp.inventory.write');
+    assert.equal(K.newPath, `${K.listPath}/new`);
+  }
+  assert.equal(DOC_KINDS.other_out.noPrice, true);
+  assert.equal(DOC_KINDS.other_in.noPrice, undefined);
+  assert.equal(DOC_KINDS.stock_adjust.signedQty, true);
+  assert.equal(DOC_KINDS.other_in.signedQty, undefined);
+
+  const form = { partner: '', lines: [{ sku: 'A', qty: -2, price: 1, discount: 1 }, { sku: '', qty: 0 }] };
+  assert.equal(validateOrder(form, '', { noPartner: true }).ok, false);
+  assert.equal(validateOrder(form, '', { noPartner: true, signedQty: true }).ok, true);
+  const zero = validateOrder({ partner: '', lines: [{ sku: 'A', qty: 0 }] }, '', { noPartner: true, signedQty: true });
+  assert.equal(zero.ok, false);
+  assert.match(zero.messages[0], /不能为 0/);
+  assert.equal(toBackendLines([{ sku: 'A', qty: -2, price: 1, discount: 1 }, { sku: 'B', qty: 0 }], '默认仓', true).length, 1);
+  assert.equal(toBackendLines([{ sku: 'A', qty: -2, price: 1, discount: 1 }], '默认仓').length, 0);
+  assert.equal(toBackendLines([{ sku: 'A', qty: -2, price: 1, discount: 1 }], '默认仓', true)[0].qty, -2);
+  assert.deepEqual(calcTotals([{ sku: 'A', qty: -2, price: 1, discount: 1 }, { sku: 'B', qty: 5, price: 1, discount: 1 }], true), { count: 2, totalQty: 3, totalAmt: 5 });
+  assert.equal(toSavePayload({ id: 0, partner: '', warehouse: '默认仓', docDate: '', lines: [{ sku: 'A', qty: -1, price: 0, discount: 1 }] }, 'stock_adjust').body.lines[0].qty, -1);
 });

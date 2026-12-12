@@ -6,7 +6,8 @@ import AppList from '@/components/list/AppList.vue';
 import ListFilterBar from '@/components/list/ListFilterBar.vue';
 import LoadMore from '@/components/list/LoadMore.vue';
 import { buildGroupTags } from '@/components/list/filterBar';
-import { fetchReport } from '@/api/reports';
+import { fetchReport, runReportBatch } from '@/api/reports';
+import { confirmAction } from '@/utils/confirmAction';
 import {
   reportKind,
   PERIOD_OPTIONS,
@@ -172,6 +173,22 @@ function onExportPicked(sel) {
   downloadCsv(`${fileTag()}_所选${sel.length}条_${new Date().toISOString().slice(0, 10)}.csv`, head(), sel.map(csvRow));
   notifySuccess(`已导出所选 ${sel.length} 条`);
 }
+const canBatch = computed(() => !!K.batch && auth.can(K.batch.perm));
+const batching = ref(false);
+async function onBatch(sel) {
+  if (!K.batch || !sel.length || batching.value) return;
+  if (!(await confirmAction({ title: K.batch.label, message: K.batch.confirm(sel.length), confirmText: K.batch.label }))) return;
+  batching.value = true;
+  try {
+    const j = await runReportBatch(K.key, sel, bar.value.dim);
+    notifySuccess(K.batch.done(j, sel.length));
+    await load();
+  } catch (e) {
+    notifyError(e);
+  } finally {
+    batching.value = false;
+  }
+}
 function onExport() {
   if (!filtered.value.length) return notifyError(new Error('当前没有可导出的记录'));
   downloadCsv(`${fileTag()}_${new Date().toISOString().slice(0, 10)}.csv`, head(), list.sorted.value.map(csvRow));
@@ -226,6 +243,7 @@ useHotkeys({ F5: () => load() });
         <template #col-seq="{ $index }">{{ (page - 1) * pageSize + $index + 1 }}</template>
         <template #batch="{ rows: sel }">
           <el-button class="zz-op" plain type="primary" @click="onExportPicked(sel)">导出所选</el-button>
+          <el-button v-if="canBatch" class="zz-op" plain type="danger" :loading="batching" @click="onBatch(sel)">{{ K.batch.label }}</el-button>
         </template>
       </AppList>
     </div>

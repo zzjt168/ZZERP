@@ -27,15 +27,18 @@ const wh = normalizeArchiveRows(
   'warehouse',
 );
 
-test('ARCHIVE_KINDS：十二种档案，路径 / 路由名 / 菜单 id 不重复；可编辑的都有必填名称，只读的不能有写入口', () => {
+test('ARCHIVE_KINDS：二十二种档案，路径 / 路由名 / 菜单 id 不重复；可编辑的都有必填名称，只读的不能有写入口', () => {
   const kinds = Object.values(ARCHIVE_KINDS);
-  assert.equal(kinds.length, 12);
-  for (const k of ['listPath', 'routeName', 'menuId', 'tableKey']) assert.equal(new Set(kinds.map((x) => x[k])).size, 12, k);
+  assert.equal(kinds.length, 22);
+  for (const k of ['listPath', 'routeName', 'menuId', 'tableKey']) assert.equal(new Set(kinds.map((x) => x[k])).size, 22, k);
   for (const K of kinds) {
-    assert.ok(K.fields.find((f) => f.prop === 'name'), `${K.key} 缺名称字段`);
-    if (!K.readonly) assert.ok(K.fields.find((f) => f.prop === 'name' && f.required), `${K.key} 缺必填名称`);
+    // 通用扩展档案（quick）的主键字段不一定叫 name（条码 / 字段名 / 签名），其余档案必须有必填 name
+    if (!K.quick) assert.ok(K.fields.find((f) => f.prop === 'name'), `${K.key} 缺名称字段`);
+    if (!K.readonly) assert.ok(K.fields.find((f) => f.required), `${K.key} 缺必填项`);
+    if (!K.readonly && !K.quick) assert.ok(K.fields.find((f) => f.prop === 'name' && f.required), `${K.key} 缺必填名称`);
+    assert.ok(K.fields.find((f) => f.card === 'title') || K.readonly, `${K.key} 没有卡片标题列`);
   }
-  assert.deepEqual(kinds.filter((k) => k.readonly).map((k) => k.key).sort(), ['brand', 'goods_nature', 'goods_spec', 'price_level']);
+  assert.deepEqual(kinds.filter((k) => k.readonly).map((k) => k.key).sort(), ['barcode_mgr', 'brand', 'goods_nature', 'goods_spec', 'price_level']);
   assert.equal(ARCHIVE_KINDS.salesperson.listApi, '/api/erp/salespeople');
   assert.equal(ARCHIVE_KINDS.salesperson.writePerm, 'erp.operators');
   assert.equal(ARCHIVE_KINDS.warehouse.deleteApi, '/api/erp/archives/warehouse/delete');
