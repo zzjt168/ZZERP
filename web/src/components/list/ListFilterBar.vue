@@ -5,6 +5,8 @@ import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { Camera, Close, Download, Plus, Search } from '@element-plus/icons-vue';
 import { useIsWide } from '@/composables/useIsWide';
 import { SEARCH_DEBOUNCE_MS, createDebouncer, toggleChip, validRange } from './filterBar';
+import { pickSummary } from './pickSheet';
+import MultiSelectSheet from './MultiSelectSheet.vue';
 import CameraScanDialog from './CameraScanDialog.vue';
 
 const props = defineProps({
@@ -25,10 +27,14 @@ const props = defineProps({
   exportTip: { type: String, default: '' },
   showScan: { type: Boolean, default: true },
   scanPlaceholder: { type: String, default: '请用扫码枪扫描条码，回车确认' },
+  /** 多选弹窗型筛选 [{ key, label, title?, options: [{ value, label, depth? }] }]：标签行里一个按钮，点开「已选 N 个」多选弹窗 */
+  pickers: { type: Array, default: () => [] },
+  /** { [pickerKey]: 已选 value 数组 } */
+  picked: { type: Object, default: () => ({}) },
   /** 已生效筛选的回显标签 [{ key, label, text }]；点标签 → clear-tag(key)，「清空」→ clear-tags */
   tags: { type: Array, default: () => [] },
 });
-const emit = defineEmits(['update:keyword', 'update:filters', 'update:range', 'search', 'add', 'export', 'scan', 'clear-tag', 'clear-tags']);
+const emit = defineEmits(['update:keyword', 'update:filters', 'update:range', 'update:picked', 'search', 'add', 'export', 'scan', 'clear-tag', 'clear-tags']);
 const wide = useIsWide();
 
 const debouncer = createDebouncer(() => emit('search'), SEARCH_DEBOUNCE_MS);
@@ -70,6 +76,19 @@ function applyRange() {
   emit('update:range', [draft.value.from, draft.value.to]);
   emit('update:filters', { ...props.filters, [rangeGroup.value.key]: 'custom' });
   rangeOpen.value = false;
+  debouncer.cancel();
+  emit('search');
+}
+
+const pickOpen = ref(false);
+const pickCur = ref(null);
+function openPicker(p) {
+  pickCur.value = p;
+  pickOpen.value = true;
+}
+function applyPicked(values) {
+  if (!pickCur.value) return;
+  emit('update:picked', { ...props.picked, [pickCur.value.key]: values });
   debouncer.cancel();
   emit('search');
 }
@@ -150,7 +169,7 @@ function onScanEnter() {
       <button v-if="tags.length > 1" type="button" class="lfb-tag lfb-tag-all" @click="emit('clear-tags')">清空</button>
     </div>
 
-    <div v-if="groups.length" class="lfb-chips">
+    <div v-if="groups.length || pickers.length" class="lfb-chips">
       <div v-for="g in groups" :key="g.key" class="lfb-group">
         <span class="lfb-label">{{ g.label }}</span>
         <button type="button" class="lfb-chip" :class="{ 'is-on': !filters[g.key] }" @click="pick(g, '')">全部</button>
@@ -165,8 +184,21 @@ function onScanEnter() {
           {{ o.label }}
         </button>
       </div>
+      <div v-for="p in pickers" :key="p.key" class="lfb-group">
+        <span class="lfb-label">{{ p.label }}</span>
+        <button type="button" class="lfb-chip lfb-pick" :class="{ 'is-on': (picked[p.key] || []).length }" :data-picker="p.key" @click="openPicker(p)">
+          {{ pickSummary(p.options, picked[p.key] || []) }}<span class="lfb-pick-caret" aria-hidden="true">▾</span>
+        </button>
+      </div>
     </div>
 
+    <MultiSelectSheet
+      v-model="pickOpen"
+      :title="pickCur ? pickCur.title || `选择${pickCur.label}` : ''"
+      :options="pickCur ? pickCur.options : []"
+      :selected="pickCur ? picked[pickCur.key] || [] : []"
+      @confirm="applyPicked"
+    />
     <CameraScanDialog v-model="camOpen" @scan="onCamScan" />
 
     <el-drawer
@@ -246,6 +278,7 @@ function onScanEnter() {
   touch-action: manipulation;
   transition: background var(--zz-tap-feedback-ms) ease;
 }
+.lfb-pick-caret { margin-left: var(--zz-space-4); font-size: var(--zz-fs-12); }
 .lfb-chip:active { background: var(--zz-tap-active-bg); }
 .lfb-chip.is-on { color: var(--zz-primary); border-color: var(--zz-primary); background: var(--zz-info-bg); font-weight: 600; }
 

@@ -217,7 +217,11 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
   {
     const { ctx, page } = await open(opts, '/goods');
     await page.waitForSelector(narrow ? '.zz-card' : '.zz-applist .el-table tbody tr');
-    if (narrow) await page.locator('.lfb-group', { hasText: '分类' }).locator('.lfb-chip', { hasText: '线材' }).tap();
+    if (narrow) {
+      await page.locator('.lfb-pick[data-picker=cat]').tap();
+      await page.locator('.mss-row', { hasText: '线材' }).tap();
+      await page.locator('.mss-foot .el-button--primary').tap();
+    }
     else await page.locator('.pl-tree .el-tree-node__content', { hasText: '线材' }).locator('.el-checkbox').click();
     await page.waitForTimeout(700);
     const t1 = (await page.locator('.lfb-tag').allInnerTexts()).map((t) => t.replace(/\s+/g, ''));
