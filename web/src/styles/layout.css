@@ -147,3 +147,64 @@
 .zz-table .el-table td.el-table__cell { height: var(--row-h); padding: 0; }
 .zz-table .el-table .cell { padding: var(--cell-pad); }
 .zz-table .el-table .el-button.is-link { padding: 0 var(--zz-space-4); height: auto; }
+
+.zz-soon-tag { display: inline-block; margin: 0 0 var(--zz-space-8); padding: 0 var(--zz-space-8); line-height: 22px; background: var(--zz-info-bg); color: var(--zz-info-text); border-radius: 2px; font-size: var(--zz-fs-12); }
+
+/* 列表区：flex 链路（表格 / 卡片流都撑满剩余高度） */
+.so-table,
+.pl-table { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+
+/* 触控优先：视口 <1024 时列表走卡片流，控件按手指放大（≥1024 保持管家婆 B/S 表格密度，一行不改） */
+@media (max-width: 1023.98px) {
+  html:root { --el-component-size: var(--zz-tap-min); }
+
+  .zz-layout { min-width: 0; position: relative; }
+  .zz-side.is-drawer {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 2100;
+    width: var(--zz-side-w);
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+  .zz-side.is-drawer.is-open { transform: translateX(0); }
+  .zz-side-mask { position: fixed; inset: 0; z-index: 2000; background: rgba(0, 0, 0, 0.35); }
+  .zz-fold { width: var(--zz-tap-min); height: var(--zz-tap-min); padding: 0; justify-content: center; align-items: center; font-size: 22px; touch-action: manipulation; }
+  .zz-fold:active { background: var(--zz-tap-active-bg); }
+  .zz-topbar { gap: var(--zz-space-8); padding: 0 var(--zz-space-8); }
+  .zz-topbar .el-breadcrumb { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+  .zz-topbar .el-breadcrumb__item:not(:last-child) { display: none; }
+  .zz-topbar .spacer,
+  .zz-user .dept { display: none; }
+  .zz-tab { height: var(--zz-tap-min); padding: 0 var(--zz-space-16); }
+  .zz-tabs { height: calc(var(--zz-tap-min) + 4px); }
+  .zz-content { padding: var(--zz-space-8); }
+
+  .pl { flex-direction: column; }
+  .so-toolbar,
+  .pl-toolbar { flex-wrap: wrap; padding: var(--zz-space-8); }
+  .so-toolbar .spacer,
+  .pl-toolbar .spacer { display: none; }
+  .so-toolbar > .el-input,
+  .so-toolbar > .el-select,
+  .so-toolbar > .el-date-editor,
+  .pl-toolbar > .el-input,
+  .pl-toolbar > .el-select { flex: 1 1 140px; width: auto !important; min-width: 0; }
+  .so-toolbar > .el-date-editor { flex-basis: 100%; }
+  .pl-toolbar .pl-cat,
+  .pl-toolbar > .el-input { flex-basis: 100%; }
+  .so-pager,
+  .pl-pager { flex-wrap: wrap; justify-content: center; padding: var(--zz-space-8); }
+  .so-total { font-size: var(--zz-fs-12); }
+  .el-pagination.is-background .btn-prev,
+  .el-pagination.is-background .btn-next,
+  .el-pagination.is-background .el-pager li { min-width: var(--zz-tap-min); height: var(--zz-tap-min); line-height: var(--zz-tap-min); }
+
+  .el-dialog.zz-dlg { width: calc(100vw - var(--zz-space-16)) !important; max-width: none; }
+  .el-dialog.zz-dlg .pf-grid { grid-template-columns: 1fr; }
+
+  .el-button,
+  .el-menu-item,
+  .el-sub-menu__title { touch-action: manipulation; }
+  .el-button:active { background: var(--zz-tap-active-bg); }
+}

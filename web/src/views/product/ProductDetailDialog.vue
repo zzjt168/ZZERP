@@ -1,12 +1,22 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import { fetchProduct } from '@/api/products';
-import { READONLY_REASON } from '@/api/adapters/product';
+import { READONLY_REASON, editState } from '@/api/adapters/product';
 import { useAuthStore } from '@/stores/auth';
 import { fmtMoney } from '@/utils';
+import { useIsWide } from '@/composables/useIsWide';
 
+const emit = defineEmits(['edit']);
 const auth = useAuthStore();
+const canWrite = computed(() => auth.can('erp.products.write') || auth.can('erp.archives.write'));
+const editable = computed(() => !!p.value && editState(p.value, canWrite.value).editable);
+function onEdit() {
+  const id = p.value.id;
+  visible.value = false;
+  emit('edit', id);
+}
+const wide = useIsWide();
 const visible = ref(false);
 const loading = ref(false);
 const p = ref(null);
@@ -29,7 +39,7 @@ defineExpose({ open });
 </script>
 
 <template>
-  <el-dialog v-model="visible" title="商品详情" width="720px" append-to-body>
+  <el-dialog v-model="visible" title="商品详情" width="720px" class="zz-dlg" append-to-body>
     <div v-loading="loading" style="min-height: 120px">
       <template v-if="p">
         <el-alert
@@ -40,7 +50,7 @@ defineExpose({ open });
           :closable="false"
           style="margin-bottom: 12px"
         />
-        <el-descriptions :column="2" border size="small">
+        <el-descriptions :column="wide ? 2 : 1" border size="small">
           <el-descriptions-item label="商品编号">{{ p.code }}</el-descriptions-item>
           <el-descriptions-item label="名称">{{ p.name }}</el-descriptions-item>
           <el-descriptions-item label="分类">{{ p.category || '—' }}</el-descriptions-item>
@@ -61,7 +71,7 @@ defineExpose({ open });
             {{ p.source === 'gjp' ? `管家婆（ID ${p.gjpId}）` : '泽众自有' }}
           </el-descriptions-item>
           <el-descriptions-item label="更新时间">{{ p.updatedAt || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="备注" :span="2">{{ p.note || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="备注" :span="wide ? 2 : 1">{{ p.note || '—' }}</el-descriptions-item>
         </el-descriptions>
 
         <template v-if="p.units.length">
@@ -95,7 +105,10 @@ defineExpose({ open });
         </template>
       </template>
     </div>
-    <template #footer><el-button @click="visible = false">关闭</el-button></template>
+    <template #footer>
+      <el-button v-if="editable" type="primary" @click="onEdit">编辑</el-button>
+      <el-button @click="visible = false">关闭</el-button>
+    </template>
   </el-dialog>
 </template>
 

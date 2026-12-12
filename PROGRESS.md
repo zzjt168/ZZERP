@@ -90,3 +90,4 @@ Day3 只诊断不改代码。范围：`gjp_web.js` / `gjp_web.css` / `erp_table.
 | 2026-12-12 | `feat(ui): ActionSheet for docs more` | so/po「更多」底部滑出；抽 `ErpTable.showActionSheet`；`?v=20261212as1` |
 | 2026-12-12 | `feat(ui): header sort asc/desc/off` | so/po 表头 ↑↓ 三态排序 + localStorage；`?v=20261212sort1` |
 | 2026-12-12 | `feat(ui): header gear column config` | so/po 表头⚙列显隐 + 冻结列保护；`?v=20261212cols1` |
+| 2026-12-12 | `feat(web): AppList cards <1024` | Vue 版列表：<1024 卡片流 / ≥1024 表格；商品+销售订单接入；窄屏侧栏抽屉；占位页「即将上线」；单测 + e2e（390×844 / 1920×1080） |

@@ -94,7 +94,7 @@ defineExpose({ open });
 </script>
 
 <template>
-  <el-dialog v-model="visible" :title="form.id ? '编辑商品' : '新增商品'" width="640px" destroy-on-close append-to-body>
+  <el-dialog v-model="visible" :title="form.id ? '编辑商品' : '新增商品'" width="640px" class="zz-dlg" destroy-on-close append-to-body>
     <el-form ref="formEl" v-loading="loading" :model="form" :rules="rules" label-width="84px">
       <div class="pf-grid">
         <el-form-item label="商品编号" prop="code"><el-input v-model="form.code" maxlength="60" /></el-form-item>

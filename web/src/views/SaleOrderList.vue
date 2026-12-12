@@ -8,6 +8,8 @@ import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Plus, Search } from '@element-plus/icons-vue';
 import StatusTag from '@/components/StatusTag.vue';
+import AppList from '@/components/list/AppList.vue';
+import { useIsWide } from '@/composables/useIsWide';
 import { confirmOrder, deleteOrder, fetchOrders, recallOrder } from '@/api/saleOrders';
 import { LIST_LIMIT, PHASE_TONE, STATUS_OPTIONS, WRITE_PERM, paginate, sortRows, summarize } from '@/api/adapters/saleOrder';
 import { useAuthStore } from '@/stores/auth';
@@ -16,6 +18,7 @@ import { fmtMoney, getDateRange } from '@/utils';
 const router = useRouter();
 const auth = useAuthStore();
 const canWrite = computed(() => auth.can(WRITE_PERM));
+const wide = useIsWide();
 
 const filters = reactive({ range: [], partner: '', status: '', q: '' });
 const sort = reactive({ prop: '', order: '' });
@@ -86,10 +89,20 @@ function onSize(n) {
 
 const openOrder = (id) => router.push(`/sales/orders/${id}`);
 const openNew = () => router.push('/sales/orders/new');
-function onRowClick(row, column, event) {
-  if (column.type === 'selection' || (event && event.target.closest('.col-ops'))) return;
-  openOrder(row.id);
-}
+const columns = [
+  { prop: 'docNo', label: '单据编号', width: 190, fixed: 'left', sortable: true, card: 'title' },
+  { prop: 'docDate', label: '业务日期', width: 116, sortable: true },
+  { prop: 'remark', label: '单据备注', minWidth: 160, sortable: true },
+  { prop: 'statusLabel', label: '状态', width: 100, align: 'center', sortable: true },
+  { prop: 'partner', label: '客户名称', minWidth: 220, sortable: true, card: 'sub' },
+  { prop: 'totalAmt', label: '订货金额', width: 130, align: 'right', sortable: true, card: 'sub', formatter: (r) => fmtMoney(r.totalAmt) },
+  { prop: 'warehouse', label: '出库仓库', width: 120, sortable: true },
+  { prop: 'salesperson', label: '业务员', width: 110, sortable: true },
+  { prop: 'totalQty', label: '订货数量', width: 110, align: 'right', sortable: true },
+  { prop: 'paidAmt', label: '收款金额', width: 130, align: 'right', sortable: true },
+];
+const statusTone = (row) => PHASE_TONE[row.phase];
+const onRowClick = (row) => openOrder(row.id);
 
 async function onConfirm(row) {
   try {
@@ -200,70 +213,47 @@ onActivated(load);
       </el-tooltip>
     </div>
 
-    <div class="so-table zz-table">
+    <div class="so-table">
       <el-alert v-if="loadError" :title="loadError" type="error" show-icon :closable="false" />
-      <el-table
-        v-loading="loading"
+      <AppList
+        :columns="columns"
         :data="rows"
-        height="100%"
+        :loading="loading"
         row-key="id"
-        :row-style="{ height: 'var(--row-h)', cursor: 'pointer' }"
-        :header-row-style="{ height: 'var(--head-h)' }"
+        status-field="statusLabel"
+        :status-tone="statusTone"
         empty-text="暂无销售订单"
+        selection
+        show-index
+        :index-offset="(page - 1) * pageSize"
+        :ops-width="200"
         @row-click="onRowClick"
         @sort-change="onSort"
       >
-        <el-table-column type="selection" width="48" fixed="left" />
-        <el-table-column prop="docNo" label="单据编号" width="190" fixed="left" sortable="custom" show-overflow-tooltip>
-          <template #default="{ row }">
-            <el-link type="primary" underline="never" @click.stop="openOrder(row.id)">{{ row.docNo }}</el-link>
+        <template #cell-docNo="{ row }">
+          <el-link type="primary" underline="never" @click.stop="openOrder(row.id)">{{ row.docNo }}</el-link>
+        </template>
+        <template #cell-statusLabel="{ row }"><StatusTag :label="row.statusLabel" :tone="PHASE_TONE[row.phase]" /></template>
+        <template #cell-totalAmt="{ row }">{{ fmtMoney(row.totalAmt) }}</template>
+        <template #cell-totalQty="{ row }">{{ qty(row.totalQty) }}</template>
+        <template #cell-paidAmt="{ row }">{{ fmtMoney(row.paidAmt) }}</template>
+        <template #table-ops="{ row }">
+          <template v-if="row.phase === 'draft'">
+            <el-button link type="primary" @click="openOrder(row.id)">编辑</el-button>
+            <el-button link type="primary" :disabled="!canWrite" @click="onConfirm(row)">审核</el-button>
+            <el-button link type="danger" :disabled="!canWrite" @click="onDelete(row)">删除</el-button>
           </template>
-        </el-table-column>
-        <el-table-column label="序号" width="64" align="center">
-          <template #default="{ $index }">{{ (page - 1) * pageSize + $index + 1 }}</template>
-        </el-table-column>
-        <el-table-column prop="docDate" label="业务日期" width="116" sortable="custom" />
-        <el-table-column prop="remark" label="单据备注" min-width="160" sortable="custom" show-overflow-tooltip />
-        <el-table-column prop="statusLabel" label="状态" width="100" align="center" sortable="custom">
-          <template #default="{ row }"><StatusTag :label="row.statusLabel" :tone="PHASE_TONE[row.phase]" /></template>
-        </el-table-column>
-        <el-table-column prop="partner" label="客户名称" min-width="220" sortable="custom" show-overflow-tooltip />
-        <el-table-column prop="totalAmt" label="订货金额" width="130" align="right" sortable="custom">
-          <template #default="{ row }">{{ fmtMoney(row.totalAmt) }}</template>
-        </el-table-column>
-        <el-table-column prop="warehouse" label="出库仓库" width="120" sortable="custom" show-overflow-tooltip />
-        <el-table-column prop="salesperson" label="业务员" width="110" sortable="custom" show-overflow-tooltip />
-        <el-table-column prop="totalQty" label="订货数量" width="110" align="right" sortable="custom">
-          <template #default="{ row }">{{ qty(row.totalQty) }}</template>
-        </el-table-column>
-        <el-table-column prop="paidAmt" label="收款金额" width="130" align="right" sortable="custom">
-          <template #default="{ row }">{{ fmtMoney(row.paidAmt) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="200" class-name="col-ops">
-          <template #default="{ row }">
-            <template v-if="row.phase === 'draft'">
-              <el-button link type="primary" @click="openOrder(row.id)">编辑</el-button>
-              <el-button link type="primary" :disabled="!canWrite" @click="onConfirm(row)">审核</el-button>
-              <el-button link type="danger" :disabled="!canWrite" @click="onDelete(row)">删除</el-button>
-            </template>
-            <template v-else>
-              <el-button link type="primary" @click="openOrder(row.id)">详情</el-button>
-              <el-button v-if="row.phase === 'posted'" link type="primary" :disabled="!canWrite" @click="onRecall(row)">
-                弃审
-              </el-button>
-              <el-button
-                v-if="row.phase === 'posted'"
-                link
-                type="danger"
-                :disabled="!canWrite"
-                @click="onDelete(row)"
-              >
-                删除
-              </el-button>
-            </template>
+          <template v-else>
+            <el-button link type="primary" @click="openOrder(row.id)">详情</el-button>
+            <el-button v-if="row.phase === 'posted'" link type="primary" :disabled="!canWrite" @click="onRecall(row)">
+              弃审
+            </el-button>
+            <el-button v-if="row.phase === 'posted'" link type="danger" :disabled="!canWrite" @click="onDelete(row)">
+              删除
+            </el-button>
           </template>
-        </el-table-column>
-      </el-table>
+        </template>
+      </AppList>
     </div>
 
     <div class="so-pager">
@@ -273,7 +263,9 @@ onActivated(load);
       </span>
       <el-pagination
         background
-        layout="total, sizes, prev, pager, next, jumper"
+        :small="!wide"
+        :pager-count="wide ? 7 : 5"
+        :layout="wide ? 'total, sizes, prev, pager, next, jumper' : 'prev, pager, next'"
         :page-sizes="[20, 50, 100]"
         :page-size="pageSize"
         :total="totals.count"

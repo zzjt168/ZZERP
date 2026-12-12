@@ -10,11 +10,14 @@ import { fetchCategoryTree, fetchProducts, fetchAllProducts, deleteProduct } fro
 import { editState } from '@/api/adapters/product';
 import { useAuthStore } from '@/stores/auth';
 import { fmtMoney } from '@/utils';
+import AppList from '@/components/list/AppList.vue';
+import { useIsWide } from '@/composables/useIsWide';
 import ProductFormDialog from './product/ProductFormDialog.vue';
 import ProductDetailDialog from './product/ProductDetailDialog.vue';
 
 const PAGE_SIZE = 20;
 const auth = useAuthStore();
+const wide = useIsWide();
 
 const treeRef = ref(null);
 const categories = ref([]);
@@ -125,6 +128,36 @@ async function onExport() {
 
 const qty = (n) => Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
 
+const listRows = computed(() =>
+  rows.value.map((r) => ({ ...r, sourceLabel: r.source === 'gjp' ? '管家婆' : '泽众自有' })),
+);
+const sourceTone = (row) => (row.source === 'gjp' ? 'info' : 'success');
+const columns = computed(() => [
+  { prop: 'code', label: '商品编号', width: 180, fixed: 'left' },
+  { prop: 'name', label: '名称', minWidth: 260, card: 'title' },
+  { prop: 'category', label: '分类', width: 140 },
+  { prop: 'unit', label: '单位', width: 90 },
+  ...(auth.canViewCost ? [{ prop: 'costPrice', label: '采购价', width: 110, align: 'right', formatter: (r) => fmtMoney(r.costPrice) }] : []),
+  { prop: 'salePrice', label: '销售价', width: 110, align: 'right', card: 'sub', formatter: (r) => fmtMoney(r.salePrice) },
+  { prop: 'stock', label: '库存', width: 110, align: 'right', card: 'sub', formatter: (r) => qty(r.stock) },
+]);
+
+const nodeId = computed({
+  get: () => currentNode.value.id,
+  set: (id) => {
+    const hit = findNode(treeData.value, id);
+    if (hit) onNodeClick(hit);
+  },
+});
+function findNode(list, id) {
+  for (const n of list) {
+    if (n.id === id) return n;
+    const sub = n.children && findNode(n.children, id);
+    if (sub) return sub;
+  }
+  return null;
+}
+
 onMounted(async () => {
   load();
   try {
@@ -137,7 +170,7 @@ onMounted(async () => {
 
 <template>
   <div class="pl">
-    <aside class="pl-tree">
+    <aside v-if="wide" class="pl-tree">
       <div class="pl-tree-head">商品分类</div>
       <el-tree
         ref="treeRef"
@@ -155,6 +188,17 @@ onMounted(async () => {
 
     <section class="pl-main">
       <div class="pl-toolbar">
+        <el-tree-select
+          v-if="!wide"
+          v-model="nodeId"
+          class="pl-cat"
+          :data="treeData"
+          node-key="id"
+          :props="{ label: 'label', children: 'children' }"
+          :render-after-expand="false"
+          check-on-click-node
+          default-expand-all
+        />
         <el-input
           v-model="keyword"
           clearable
@@ -177,61 +221,47 @@ onMounted(async () => {
         <el-button :icon="Download" :loading="exporting" @click="onExport">导出</el-button>
       </div>
 
-      <div class="pl-table zz-table">
+      <div class="pl-table">
         <el-alert v-if="loadError" :title="loadError" type="error" show-icon :closable="false" />
-        <el-table
-          v-loading="loading"
-          :data="rows"
-          height="100%"
+        <AppList
+          :columns="columns"
+          :data="listRows"
+          :loading="loading"
           row-key="id"
-          :row-style="{ height: 'var(--row-h)' }"
-          :header-row-style="{ height: 'var(--head-h)' }"
+          status-field="sourceLabel"
+          :status-tone="sourceTone"
           empty-text="暂无商品"
-          @row-dblclick="detailRef.open($event.id)"
+          :table-click="false"
+          :ops-width="170"
+          @row-click="(row) => detailRef.open(row.id)"
+          @row-dblclick="(row) => detailRef.open(row.id)"
         >
-          <el-table-column prop="code" label="商品编号" width="180" fixed="left" show-overflow-tooltip />
-          <el-table-column prop="name" label="名称" min-width="260" show-overflow-tooltip>
-            <template #default="{ row }">
-              <span>{{ row.name }}</span>
-              <el-tag v-if="row.source === 'gjp'" size="small" type="info" class="src-tag">管家婆</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column prop="category" label="分类" width="140" show-overflow-tooltip />
-          <el-table-column prop="unit" label="单位" width="90" show-overflow-tooltip />
-          <el-table-column label="采购价" width="110" align="right">
-            <template #default="{ row }">{{ auth.canViewCost ? fmtMoney(row.costPrice) : '—' }}</template>
-          </el-table-column>
-          <el-table-column label="销售价" width="110" align="right">
-            <template #default="{ row }">{{ fmtMoney(row.salePrice) }}</template>
-          </el-table-column>
-          <el-table-column label="库存" width="110" align="right">
-            <template #default="{ row }">{{ qty(row.stock) }}</template>
-          </el-table-column>
-          <el-table-column label="操作" width="170">
-            <template #default="{ row }">
-              <el-button link type="primary" @click="detailRef.open(row.id)">详情</el-button>
-              <el-tooltip :content="stateOf(row).reason" :disabled="stateOf(row).editable" placement="top">
-                <span>
-                  <el-button link type="primary" :disabled="!stateOf(row).editable" @click="formRef.open(row.id)">
-                    编辑
-                  </el-button>
-                </span>
-              </el-tooltip>
-              <el-tooltip :content="stateOf(row).reason" :disabled="stateOf(row).editable" placement="top">
-                <span>
-                  <el-button link type="danger" :disabled="!stateOf(row).editable" @click="onDelete(row)">删除</el-button>
-                </span>
-              </el-tooltip>
-            </template>
-          </el-table-column>
-        </el-table>
+          <template #cell-name="{ row }">
+            <span>{{ row.name }}</span>
+            <el-tag v-if="row.source === 'gjp'" size="small" type="info" class="src-tag">管家婆</el-tag>
+          </template>
+          <template #table-ops="{ row }">
+            <el-button link type="primary" @click="detailRef.open(row.id)">详情</el-button>
+            <el-tooltip :content="stateOf(row).reason" :disabled="stateOf(row).editable" placement="top">
+              <span>
+                <el-button link type="primary" :disabled="!stateOf(row).editable" @click="formRef.open(row.id)">编辑</el-button>
+              </span>
+            </el-tooltip>
+            <el-tooltip :content="stateOf(row).reason" :disabled="stateOf(row).editable" placement="top">
+              <span>
+                <el-button link type="danger" :disabled="!stateOf(row).editable" @click="onDelete(row)">删除</el-button>
+              </span>
+            </el-tooltip>
+          </template>
+        </AppList>
       </div>
 
       <div class="pl-pager">
         <span class="pl-total">共 {{ total }} 条</span>
         <el-pagination
           background
-          layout="prev, pager, next, jumper"
+          :pager-count="wide ? 7 : 5"
+          :layout="wide ? 'prev, pager, next, jumper' : 'prev, pager, next'"
           :page-size="PAGE_SIZE"
           :total="total"
           :current-page="page"
@@ -241,6 +271,6 @@ onMounted(async () => {
     </section>
 
     <ProductFormDialog ref="formRef" :categories="categories" @saved="load" />
-    <ProductDetailDialog ref="detailRef" />
+    <ProductDetailDialog ref="detailRef" @edit="(id) => formRef.open(id)" />
   </div>
 </template>
