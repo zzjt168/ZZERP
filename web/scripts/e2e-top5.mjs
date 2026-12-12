@@ -146,6 +146,40 @@ const transparent = (bg) => bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent';
   await d.ctx.close();
 }
 
+/* ───────── 第三批新页（操作员 / 档案 / 分类）也走 44/8 + sticky 操作列 ───────── */
+for (const [path, name] of [['/operators', '操作员'], ['/archives/warehouse', '仓库档案'], ['/archives/customer-category', '客户分类']]) {
+  const t = await open({ width: 820, height: 1180 }, path);
+  await t.page.waitForSelector('.zz-applist .el-table__body tr', { timeout: 15000 }).catch(() => {});
+  const rows = await t.page.locator('.zz-applist .el-table__body tr').count();
+  if (!rows) { check(false, `820 ${name}：没有数据行可验`); await t.ctx.close(); continue; }
+  const ops = t.page.locator('.zz-applist .el-table__body tr').first().locator('td.col-ops .zz-op');
+  const bs = [];
+  for (let i = 0; i < (await ops.count()); i++) bs.push(await box(ops.nth(i)));
+  check(bs.length >= 1 && bs.every((b) => b.w >= 44 && b.h >= 44 && !transparent(b.bg)), `820 ${name}：操作钮 ${bs.length} 个均 ≥44×44 有背景（${bs.map((b) => `${b.w.toFixed(0)}x${b.h.toFixed(0)}`).join(' ')}）`);
+  check(gapsOk(bs, 8), `820 ${name}：操作钮间距 ≥8`);
+  const st = await t.page.evaluate(() => {
+    const w = document.querySelector('.zz-applist .el-scrollbar__wrap');
+    const td = document.querySelector('.zz-applist .el-table__body tr td.col-ops');
+    const a = td.getBoundingClientRect().left;
+    w.scrollLeft = w.scrollWidth;
+    return { a, b: td.getBoundingClientRect().left, r: td.getBoundingClientRect().right, vw: innerWidth };
+  });
+  check(Math.abs(st.a - st.b) < 1 && st.r <= st.vw + 1, `820 ${name}：操作列右 sticky（${st.a.toFixed(0)}→${st.b.toFixed(0)}）`);
+  await t.ctx.close();
+  const p = await open({ width: 390, height: 844 }, path);
+  await p.page.waitForSelector('.zz-applist .el-table__body tr', { timeout: 15000 });
+  const op = p.page.locator('.zz-applist .el-table__body tr').first().locator('td.col-ops .zz-ops-open');
+  const ob = await box(op);
+  check(ob.w >= 44 && ob.h >= 44 && ob.r <= 391, `390 ${name}：「操作」钮 ${ob.w.toFixed(0)}x${ob.h.toFixed(0)} 在首屏内`);
+  await op.click();
+  await p.page.waitForSelector('.ras-drawer .zz-op');
+  const sb = [];
+  const sbtn = p.page.locator('.ras-drawer .ras-body .el-button');
+  for (let i = 0; i < (await sbtn.count()); i++) sb.push(await box(sbtn.nth(i)));
+  check(sb.length >= 2 && sb.every((b) => b.h >= 44) && gapsOk(sb, 8), `390 ${name}：面板 ${sb.length} 钮 ≥44 高、间距 ≥8`);
+  await p.ctx.close();
+}
+
 /* ───────── 桌面 ≥1024 不回退 ───────── */
 for (const [w, h] of [[1024, 800], [1280, 800], [1920, 1080]]) {
   const { ctx, page } = await open({ width: w, height: h }, '/sales/orders');

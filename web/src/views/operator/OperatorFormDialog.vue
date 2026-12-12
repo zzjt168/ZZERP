@@ -173,7 +173,7 @@ defineExpose({ open });
         <span class="of-main">
           <el-button v-if="form.roleCode && !form.isNew" class="zz-op" plain type="primary" @click="emit('edit-post', form.roleCode)">岗位权限</el-button>
           <el-button @click="visible = false">{{ readonly ? '关闭' : '取消' }}</el-button>
-          <el-button v-if="!readonly" type="primary" :loading="saving" @click="submit">保存 (F2)</el-button>
+          <el-button v-if="!readonly" type="primary" :loading="saving" @click="submit">保存</el-button>
         </span>
       </div>
     </template>

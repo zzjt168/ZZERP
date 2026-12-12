@@ -234,7 +234,7 @@ const confirmBox = async (page) => {
   const barH = await page.locator('.lfb').evaluate((el) => el.getBoundingClientRect().height);
   check(barH < 70, `窄屏筛选条一行（高 ${Math.round(barH)}px）`);
   const rowH = (await rowsOf(page).first().boundingBox()).height;
-  check(rowH >= 32 && rowH <= 36, `行高 ${rowH.toFixed(1)}（与商品页同 ≈35）`);
+  check(rowH >= 44 && rowH <= 60, `行高 ${rowH.toFixed(1)}（与商品页同：操作列有 ≥44 块状钮，12-13 起行高随之 ≥44）`);
   const cellF = await rowsOf(page).first().locator('td').nth(2).evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
   check(cellF === 14, `单元格字号 ${cellF}px = 14`);
   const strip = await page.locator('.op-posts').boundingBox();
