@@ -20,6 +20,7 @@ const realViews = {
   Receipts: cashListView('Receipts', 'receipt'),
   Payments: cashListView('Payments', 'payment'),
   Stock: () => import('@/views/StockList.vue'),
+  Operators: () => import('@/views/OperatorList.vue'),
   Settings: () => import('@/views/SettingsView.vue'),
 };
 

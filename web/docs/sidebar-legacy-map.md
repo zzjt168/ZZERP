@@ -218,7 +218,7 @@
 
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
-| 员工管理 | 操作员 | `operator` | `/l/operator` | 内嵌旧版 |  |
+| 员工管理 | 操作员 | `operator` | `/operators` | Vue 页 | + → `/operators?add=1` |
 | 员工管理 | 业务员 | `salesperson` | `/l/salesperson` | 内嵌旧版 |  |
 
 ## 设置（`settings`）
