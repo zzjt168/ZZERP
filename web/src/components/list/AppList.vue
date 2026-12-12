@@ -206,8 +206,8 @@ function onTableRow(row, column, event) {
   -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
-  gap: var(--zz-space-12);
-  padding: var(--zz-space-12);
+  gap: var(--zz-space-8);
+  padding: var(--zz-space-8);
   background: var(--zz-page-bg);
 }
 .zz-card {
@@ -215,7 +215,7 @@ function onTableRow(row, column, event) {
   display: flex;
   align-items: stretch;
   min-height: var(--row-min);
-  padding: var(--zz-space-12);
+  padding: var(--zz-space-8) var(--zz-space-12);
   background: #fff;
   border: 1px solid var(--zz-border);
   border-radius: 4px;
@@ -224,10 +224,10 @@ function onTableRow(row, column, event) {
   user-select: none;
   transition: background var(--zz-tap-feedback-ms) ease;
 }
-.zz-card-body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: var(--zz-space-8); }
+.zz-card-body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: var(--zz-space-4); }
 .zz-card:active { background: var(--zz-tap-active-bg); }
 .zz-card.is-checked { background: var(--zz-info-bg); border-color: var(--zz-primary); }
-.zz-card-check { flex-shrink: 0; width: var(--zz-tap-min); margin: calc(-1 * var(--zz-space-12)) var(--zz-space-8) calc(-1 * var(--zz-space-12)) calc(-1 * var(--zz-space-12)); display: flex; align-items: center; justify-content: center; }
+.zz-card-check { flex-shrink: 0; width: var(--zz-tap-min); margin: calc(-1 * var(--zz-space-8)) var(--zz-space-4) calc(-1 * var(--zz-space-8)) calc(-1 * var(--zz-space-12)); display: flex; align-items: center; justify-content: center; }
 .zz-card-check i { width: 22px; height: 22px; border: 2px solid var(--zz-border); border-radius: 2px; background: #fff; box-sizing: border-box; }
 .zz-card.is-checked .zz-card-check i { border-color: var(--zz-primary); background: var(--zz-primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 5' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E") center / 100% no-repeat; }
 .zz-card-ops { display: flex; flex-wrap: wrap; gap: var(--zz-op-gap); padding-top: var(--zz-space-8); border-top: 1px solid var(--zz-border); cursor: default; }
@@ -240,11 +240,11 @@ function onTableRow(row, column, event) {
 .zz-batch-btn { min-width: var(--zz-op-min); height: var(--zz-op-min); padding: 0 var(--zz-space-16); font: inherit; font-size: var(--zz-fs-14); color: var(--zz-text); background: #fff; border: 1px solid var(--zz-border); border-radius: 2px; cursor: pointer; touch-action: manipulation; }
 .zz-batch-btn:active { background: var(--zz-tap-active-bg); }
 .zz-card:focus-visible { outline: 2px solid var(--zz-primary); outline-offset: -2px; }
-.zz-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--zz-space-8); min-height: 28px; }
-.zz-card-title { flex: 1; min-width: 0; font-size: var(--zz-fs-16); font-weight: 600; color: var(--zz-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zz-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--zz-space-8); min-height: 24px; }
+.zz-card-title { flex: 1; min-width: 0; font-size: var(--zz-fs-14); font-weight: 600; color: var(--zz-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zz-card-subs { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--zz-space-4) var(--zz-space-16); }
 .zz-card-sub { display: flex; align-items: baseline; gap: var(--zz-space-8); min-width: 0; font-size: var(--zz-fs-14); }
-.zz-card-label { color: var(--zz-text-secondary); font-size: var(--zz-fs-13); white-space: nowrap; }
+.zz-card-label { color: var(--zz-text-secondary); font-size: var(--zz-fs-12); white-space: nowrap; }
 .zz-card-value { color: var(--zz-text); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zz-card-empty { padding: var(--zz-space-24); text-align: center; color: var(--zz-text-secondary); font-size: var(--zz-fs-14); }
 </style>

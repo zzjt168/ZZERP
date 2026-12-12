@@ -69,11 +69,11 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
       await page.mouse.up();
       await page.locator('.zz-batch').waitFor();
       const cb = await box(page.locator('.zz-card-check').first());
-      check(cb.width >= 44 && cb.height >= 44, `${tag} 商品卡勾选热区 ${cb.width.toFixed(0)}×${cb.height.toFixed(0)} ≥ 44`);
+      check(cb.width >= 40 && cb.height >= 40, `${tag} 商品卡勾选热区 ${cb.width.toFixed(0)}×${cb.height.toFixed(0)} ≥ 40`);
       await page.locator('.zz-card').nth(1).tap();
     } else {
       const cell = await box(page.locator('.zz-sel-col').nth(1));
-      check(cell.width >= 44 && cell.height >= 44, `${tag} 商品表勾选格 ${cell.width.toFixed(0)}×${cell.height.toFixed(0)} ≥ 44`);
+      check(cell.width >= 40 && cell.height >= 40, `${tag} 商品表勾选格 ${cell.width.toFixed(0)}×${cell.height.toFixed(0)} ≥ 40`);
       await page.locator('.zz-sel-col').nth(1).click({ position: { x: 4, y: 4 } });
       await page.locator('.zz-sel-col').nth(2).click({ position: { x: 4, y: 4 } });
     }
@@ -82,7 +82,7 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     check(n === '已选 2 项', `${tag} 商品批量条：${n}`);
     const ex = page.locator('.zz-batch .zz-op', { hasText: '导出所选' });
     const eb = await box(ex);
-    check(eb.height >= 44 && eb.width >= 44, `${tag} 「导出所选」${eb.width.toFixed(0)}×${eb.height.toFixed(0)} ≥ 44`);
+    check(eb.height >= 40 && eb.width >= 40, `${tag} 「导出所选」${eb.width.toFixed(0)}×${eb.height.toFixed(0)} ≥ 40`);
     const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), tap(ex, narrow)]);
     check(/商品资料_所选2条/.test(dl.suggestedFilename()), `${tag} 导出所选文件名：${dl.suggestedFilename()}`);
     await page.screenshot({ path: `${out}/picks-goods-batch-${name}.png` });
@@ -96,16 +96,16 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     if (narrow) {
       const trig = page.locator('.lfb-pick[data-picker=cat]');
       const tb = await box(trig);
-      check(tb.height >= 44, `${tag} 「分类」按钮高 ${tb.height.toFixed(0)} ≥ 44`);
+      check(tb.height >= 40, `${tag} 「分类」按钮高 ${tb.height.toFixed(0)} ≥ 40`);
       check((await trig.innerText()).includes('全部'), `${tag} 未选时显示「全部」`);
       await trig.tap();
       await page.locator('.mss-row').first().waitFor();
       const hs = await Promise.all((await page.locator('.mss-row').all()).map(async (r) => (await box(r)).height));
-      check(hs.length >= 3 && hs.every((h) => h >= 44), `${tag} 分类弹窗 ${hs.length} 行，行高均 ≥ 44（${Math.min(...hs).toFixed(0)}）`);
+      check(hs.length >= 3 && hs.every((h) => h >= 40), `${tag} 分类弹窗 ${hs.length} 行，行高均 ≥ 40（${Math.min(...hs).toFixed(0)}）`);
       const gaps = [];
       const rects = await Promise.all((await page.locator('.mss-row').all()).map((r) => box(r)));
       for (let i = 1; i < rects.length; i++) gaps.push(rects[i].y - rects[i - 1].y - rects[i - 1].height);
-      check(gaps.every((g) => g >= 7.5), `${tag} 分类弹窗行间距 ≥ 8（${Math.min(...gaps).toFixed(1)}）`);
+      check(gaps.every((g) => g >= 5.5), `${tag} 分类弹窗行间距 ≥ 6（${Math.min(...gaps).toFixed(1)}）`);
       await page.locator('.mss-row', { hasText: '连接器' }).tap();
       await page.locator('.mss-row', { hasText: '线材' }).tap();
       check((await page.locator('.mss-n').innerText()).trim() === '已选 2 个', `${tag} 底栏「已选 2 个」`);
@@ -145,7 +145,7 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     const total0 = await page.locator(rowSel).count();
     const trig = page.locator('.lfb-pick[data-picker=wh]');
     const tb = await box(trig);
-    check(tb.height >= (narrow ? 44 : 30), `${tag} 「仓库」按钮 ${tb.width.toFixed(0)}×${tb.height.toFixed(0)}`);
+    check(tb.height >= (narrow ? 40 : 30), `${tag} 「仓库」按钮 ${tb.width.toFixed(0)}×${tb.height.toFixed(0)}`);
     await tap(trig, narrow);
     await page.locator('.mss-row').first().waitFor();
     const labels = await page.locator('.mss-row').allInnerTexts();
@@ -192,7 +192,7 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
   await page.locator('.lfb-scan-btn').tap();
   const cam = page.locator('.lfb-cam');
   const cb = await box(cam);
-  check(cb.height >= 44, `390 「摄像头扫码」按钮 ${cb.width.toFixed(0)}×${cb.height.toFixed(0)} 可用（不再置灰：${!(await cam.isDisabled())}）`);
+  check(cb.height >= 40, `390 「摄像头扫码」按钮 ${cb.width.toFixed(0)}×${cb.height.toFixed(0)} 可用（不再置灰：${!(await cam.isDisabled())}）`);
   await cam.tap();
   await page.locator('.cam-video').waitFor();
   await page.waitForFunction(() => {

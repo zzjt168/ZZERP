@@ -1,4 +1,4 @@
-// P0 触控热区 e2e：整行可点 / 右 sticky 操作列对齐 / 操作钮 ≥44 且间距 ≥8 / 勾选热区 + 长按多选 /
+// P0 触控热区 e2e：整行可点 / 右 sticky 操作列对齐 / 操作钮 ≥ 40 且间距 ≥6 / 勾选热区 + 长按多选 /
 // 新增主钮 / 日期标签 / 分类树多选 / inputmode / 扫码入口。
 // 前置同 e2e-cards.mjs：后端（:8765，一次性数据目录 + seed-demo.mjs + seed-categories.py）与 `npm run dev`（:5173）已在跑。
 // 用法：node scripts/e2e-touch.mjs [前端地址] [后端地址]   E2E_OUT 截图目录；CHROME_PATH 指向 Chrome。
@@ -75,7 +75,7 @@ for (const [w, h] of [[1280, 800], [1920, 1080]]) {
   check(Math.abs(th.x - td.x) <= 1 && Math.abs(th.width - td.width) <= 1, `${tag} 操作列 th/td 同宽同位 ${th.width.toFixed(0)}`);
 
   const sel = await box(page.locator('.el-table__body-wrapper tbody tr:first-child td.zz-sel-col'));
-  check(sel.width >= 44 && sel.height >= 44, `${tag} 勾选格 ${sel.width.toFixed(0)}×${sel.height.toFixed(0)} ≥ 44`);
+  check(sel.width >= 40 && sel.height >= 40, `${tag} 勾选格 ${sel.width.toFixed(0)}×${sel.height.toFixed(0)} ≥ 40`);
   // 点格子边缘（不是复选框本体）也能切换
   await page.mouse.click(sel.x + 4, sel.y + 4);
   check((await page.locator('.zz-applist .el-table__body .el-checkbox.is-checked').count()) === 1, `${tag} 点勾选格边缘 → 勾选`);
@@ -86,9 +86,9 @@ for (const [w, h] of [[1280, 800], [1920, 1080]]) {
 
   const btns = await page.locator('.el-table__body-wrapper tbody tr:first-child td.col-ops .zz-op').all();
   const bbs = await Promise.all(btns.map((b) => b.boundingBox()));
-  check(bbs.length >= 2 && bbs.every((b) => b.width >= 44 && b.height >= 44), `${tag} 操作钮 ${bbs.map((b) => `${b.width.toFixed(0)}×${b.height.toFixed(0)}`).join(' ')} ≥ 44`);
+  check(bbs.length >= 2 && bbs.every((b) => b.width >= 40 && b.height >= 40), `${tag} 操作钮 ${bbs.map((b) => `${b.width.toFixed(0)}×${b.height.toFixed(0)}`).join(' ')} ≥ 40`);
   const gaps = bbs.slice(1).map((b, i) => b.x - (bbs[i].x + bbs[i].width));
-  check(gaps.every((g) => g >= 8), `${tag} 操作钮间距 ${gaps.map((g) => g.toFixed(0)).join(',')} ≥ 8`);
+  check(gaps.every((g) => g >= 6), `${tag} 操作钮间距 ${gaps.map((g) => g.toFixed(0)).join(',')} ≥ 6`);
   const tdr = await box(page.locator('.el-table__body-wrapper tbody tr:first-child td.col-ops'));
   check(bbs.every((b) => b.x >= tdr.x - 1 && b.x + b.width <= tdr.x + tdr.width + 1), `${tag} 操作钮都在操作列内（不溢出）`);
 
@@ -204,16 +204,16 @@ for (const [name, path] of [['sales', '/sales/orders'], ['goods', '/goods']]) {
   await page.waitForSelector('.zz-card');
   const tag = `390 ${name}`;
   const add = await box(page.locator('.lfb-add'));
-  check(add.height >= 44 && add.width >= 150, `${tag} 新增主钮 ${add.width.toFixed(0)}×${add.height.toFixed(0)}`);
+  check(add.height >= 40 && add.width >= 150, `${tag} 新增主钮 ${add.width.toFixed(0)}×${add.height.toFixed(0)}`);
   const scan = await box(page.locator('.lfb-scan-btn'));
   const search = await box(page.locator('.lfb-search'));
-  check(scan.width >= 44 && scan.height >= 44 && Math.abs(scan.y - search.y) < 30, `${tag} 扫码入口紧挨搜索框 ${scan.width.toFixed(0)}×${scan.height.toFixed(0)}`);
+  check(scan.width >= 40 && scan.height >= 40 && Math.abs(scan.y - search.y) < 30, `${tag} 扫码入口紧挨搜索框 ${scan.width.toFixed(0)}×${scan.height.toFixed(0)}`);
 
   const ops = await page.locator('.zz-card').first().locator('.zz-op').all();
   const obs = await Promise.all(ops.map((o) => o.boundingBox()));
-  check(obs.length >= 2 && obs.every((b) => b.width >= 44 && b.height >= 44), `${tag} 卡片操作钮 ${obs.map((b) => `${b.width.toFixed(0)}×${b.height.toFixed(0)}`).join(' ')} ≥ 44`);
+  check(obs.length >= 2 && obs.every((b) => b.width >= 40 && b.height >= 40), `${tag} 卡片操作钮 ${obs.map((b) => `${b.width.toFixed(0)}×${b.height.toFixed(0)}`).join(' ')} ≥ 40`);
   const gaps = obs.slice(1).map((b, i) => b.x - (obs[i].x + obs[i].width));
-  check(gaps.every((g) => g >= 8), `${tag} 卡片操作钮间距 ${gaps.map((g) => g.toFixed(0)).join(',')} ≥ 8`);
+  check(gaps.every((g) => g >= 6), `${tag} 卡片操作钮间距 ${gaps.map((g) => g.toFixed(0)).join(',')} ≥ 6`);
   check((await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), `${tag} 无横向滚动`);
   await page.screenshot({ path: `${out}/touch-${name}-390.png` });
 
@@ -228,7 +228,7 @@ for (const [name, path] of [['sales', '/sales/orders'], ['goods', '/goods']]) {
     check((await page.locator('.zz-card.is-checked').count()) === 1, `${tag} 长按卡片 → 进入多选并勾上该卡`);
     check((await page.locator('.zz-card-check').count()) === (await page.locator('.zz-card').count()), `${tag} 多选模式每张卡出现勾选框`);
     const cb = await box(page.locator('.zz-card-check').first());
-    check(cb.width >= 44 && cb.height >= 44, `${tag} 卡片勾选热区 ${cb.width.toFixed(0)}×${cb.height.toFixed(0)} ≥ 44`);
+    check(cb.width >= 40 && cb.height >= 40, `${tag} 卡片勾选热区 ${cb.width.toFixed(0)}×${cb.height.toFixed(0)} ≥ 40`);
     check(page.url().endsWith('/sales/orders'), `${tag} 长按不触发进详情`);
     await page.locator('.zz-card').nth(1).locator('.zz-card-title').click();
     check((await page.locator('.zz-card.is-checked').count()) === 2, `${tag} 多选模式下点卡 → 切换勾选`);

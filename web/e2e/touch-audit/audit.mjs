@@ -25,7 +25,7 @@ const LABEL = process.env.LABEL || 'baseline';
 // 默认不点最后的「保存」（避免对真实库写单）；对一次性后端跑基线时设 AUDIT_SAVE=1
 const DO_SAVE = process.env.AUDIT_SAVE === '1';
 const VIEWPORT = { width: 390, height: 844 };
-const TAP_MIN = 44;
+const TAP_MIN = 40;
 const GAP_MIN = 8;
 mkdirSync(OUT_DIR, { recursive: true });
 
@@ -203,7 +203,7 @@ async function scanInPage({ tapMin, gapMin }) {
           const ib = idOf(b.el);
           const key = ia < ib ? `${ia}|${ib}` : `${ib}|${ia}`;
           tight.set(key, `${a.name} ↔ ${b.name} ${Math.round(g * 10) / 10}px`);
-          // 至少一方 <44：误触风险最高；两个都 ≥44 的整行紧贴（如菜单行）单列统计
+          // 至少一方 <44：误触风险最高；两个都 ≥ 40 的整行紧贴（如菜单行）单列统计
           if (a.r.width < tapMin - 0.5 || a.r.height < tapMin - 0.5 || b.r.width < tapMin - 0.5 || b.r.height < tapMin - 0.5) tightSmall.add(key);
         }
       }

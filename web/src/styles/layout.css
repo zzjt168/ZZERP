@@ -1,3 +1,6 @@
+/* iOS Safari 横屏会自动放大文字（text-size-adjust: auto）；锁 100%，字号只听我们的 token */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
 /* 壳层 */
 .zz-layout { display: flex; height: 100%; min-width: 960px; }
 
@@ -38,6 +41,8 @@
   --el-menu-hover-bg-color: var(--zz-nav-hover);
   --el-menu-active-color: #fff;
   --el-menu-item-font-size: var(--zz-fs-14);
+  --el-menu-item-height: var(--zz-nav-item-h);
+  --el-menu-sub-item-height: var(--zz-tap-min);
   --el-menu-base-level-padding: var(--zz-space-16);
 }
 .zz-side .el-menu .el-sub-menu .el-menu { --el-menu-bg-color: var(--zz-nav-bg-deep); background: var(--zz-nav-bg-deep); }
@@ -249,7 +254,7 @@
   }
   .zz-side.is-drawer.is-open { transform: translateX(0); }
   .zz-side-mask { position: fixed; inset: 0; z-index: 2000; background: rgba(0, 0, 0, 0.35); }
-  .zz-fold { width: var(--zz-tap-min); height: var(--zz-tap-min); padding: 0; justify-content: center; align-items: center; font-size: 22px; touch-action: manipulation; }
+  .zz-fold { width: var(--zz-tap-min); height: var(--zz-tap-min); padding: 0; justify-content: center; align-items: center; font-size: 20px; touch-action: manipulation; }
   .zz-fold:active { background: var(--zz-tap-active-bg); }
   .zz-topbar { --zz-topbar-h: calc(var(--zz-tap-min) + var(--tap-gap)); gap: var(--tap-gap); padding: 0 var(--zz-space-8); }
   .zz-topbar .el-breadcrumb { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
