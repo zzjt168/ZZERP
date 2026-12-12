@@ -123,7 +123,7 @@ async function submit() {
         {{ err }}
         <a v-if="loadFailed" href="#" @click.prevent="loadChoices">点此重试</a>
       </div>
-      <div class="zz-login-legacy">新版试用中 · <a :href="LEGACY_URL">返回旧版</a></div>
+      <div class="zz-login-legacy">新版试用中 · <a :href="LEGACY_URL">回到旧版</a></div>
     </form>
   </div>
 </template>

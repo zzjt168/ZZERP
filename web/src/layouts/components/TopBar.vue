@@ -39,7 +39,7 @@ function logout() {
       </el-breadcrumb-item>
     </el-breadcrumb>
     <span class="spacer" />
-    <el-button size="small" type="warning" plain :icon="Back" tag="a" :href="LEGACY_URL" title="回到旧版网页端（登录状态通用）">返回旧版</el-button>
+    <el-button size="small" type="warning" plain :icon="Back" tag="a" :href="LEGACY_URL" title="回到旧版网页端（登录状态通用）">回到旧版</el-button>
     <FontSizeSwitch />
     <span class="zz-user">
       <el-icon><User /></el-icon>

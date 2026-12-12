@@ -55,7 +55,7 @@
 </script>
 <link rel="stylesheet" href="/static/tokens.css?v=20261212docnew1"/>
 <link rel="stylesheet" href="/static/erp_table.css?v=20261212docnew1"/>
-<link rel="stylesheet" href="/static/gjp_web.css?v=20261212docnew1"/>
+<link rel="stylesheet" href="/static/gjp_web.css?v=20261212switch1"/>
 <link rel="manifest" href="/static/manifest.webmanifest"/>
 <link rel="apple-touch-icon" href="/static/icon-192.png"/>
 <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png"/>
@@ -88,6 +88,7 @@
     </aside>
     <!-- 右侧：表单区 -->
     <section class="form-pane">
+      <a class="btn-switch-new btn-switch-new-login js-switch-new" href="/web/" title="进入新版网页端">✨ 切换新版 · 点这里进入</a>
       <div class="fp-head">
         <span class="fp-title">账户登录</span>
       </div>
@@ -125,6 +126,7 @@
     <button type="button" class="mobile-orient-btn is-auto" id="btnOrientLock" title="自动：跟手机横竖转" aria-label="自动：跟手机横竖转" hidden>自动<span class="ms-auto-dot" aria-hidden="true"></span></button>
     <div class="global-hits" id="globalHits" style="display:none"></div>
     <div class="spacer"></div>
+    <a class="btn-switch-new js-switch-new" id="btnSwitchNew" href="/web/" title="切换到新版网页端（登录状态通用）">切换新版</a>
     <!-- 原顶栏「消息/资金/帮助/吸收管家婆」已并入快捷入口 -->
     <div class="topbar-icons" id="topbarIconsLegacy" hidden aria-hidden="true" style="display:none !important">
       <button type="button" class="tb-ico" id="tbMsg" title="消息">消息</button>
@@ -1746,6 +1748,7 @@
             <div class="ms-me-co" id="mobileMeCo">—</div>
           </div>
         </div>
+        <a class="btn-switch-new btn-switch-new-me js-switch-new" href="/web/">✨ 切换新版（登录状态通用）</a>
         <div class="ms-menu-list" id="mobileMeMenu"></div>
         <button type="button" class="ms-logout" id="btnMobileLogout">切换账号</button>
       </section>
@@ -1791,6 +1794,6 @@
 </div>
 
 <script src="/static/erp_table.js?v=20261212docnew1"></script>
-<script src="/static/gjp_web.js?v=20261212loginfix1"></script>
+<script src="/static/gjp_web.js?v=20261212switch1"></script>
 </body>
 </html>
