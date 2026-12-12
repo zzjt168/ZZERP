@@ -788,10 +788,40 @@
   let requirePassword = false;
   let _loginBusy = false;
 
-  async function loadUsers() {
-    const j = await api('/api/users');
+  const LOGIN_CHOICES_KEY = 'zzerp.loginChoices.v1';
+  let _usersRetryTimer = null;
+  let _usersLoading = null;
+
+  function readCachedLoginChoices() {
+    try {
+      const raw = localStorage.getItem(LOGIN_CHOICES_KEY);
+      if (!raw) return null;
+      const j = JSON.parse(raw);
+      if (j && Array.isArray(j.choices) && j.choices.length) return j;
+    } catch (_) {}
+    return null;
+  }
+
+  async function fetchLoginChoicesOnce(timeoutMs) {
+    const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      const res = await fetch('/api/users', { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+      const j = await res.json();
+      const ok = res.ok && j && j.ok !== false
+        && ((Array.isArray(j.choices) && j.choices.length) || (Array.isArray(j.users) && j.users.length));
+      if (!ok) throw new Error('empty');
+      return j;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  function paintLoginChoices(j) {
     const sel = $('user');
+    const prev = sel.value;
     sel.innerHTML = '';
+    sel.disabled = false;
     const choices = j.choices || [];
     if (choices.length) {
       choices.forEach((c) => {
@@ -808,14 +838,70 @@
       });
     }
     if (user) {
-      // 会话存真名时，尽量选中对应账号项
       const hit = [...sel.options].find((o) => o.textContent.includes(user) || o.value === user);
       if (hit) sel.value = hit.value;
+    } else if (prev && [...sel.options].some((o) => o.value === prev)) {
+      sel.value = prev;
     }
     requirePassword = !!j.require_password;
     const pwdBox = $('pwdBox');
     if (pwdBox) pwdBox.style.display = requirePassword ? '' : 'none';
     syncLoginPwdBoxForPick();
+  }
+
+  function paintLoginUsersState(text, withRetry) {
+    const sel = $('user');
+    if (!sel) return;
+    sel.innerHTML = '';
+    const o = document.createElement('option');
+    o.value = '';
+    o.textContent = text;
+    sel.appendChild(o);
+    const err = $('loginErr');
+    if (err && withRetry) {
+      err.style.color = '';
+      err.innerHTML = '账号列表加载失败，请重试 <a href="#" id="btnUsersRetry" style="text-decoration:underline">点此重试</a>';
+      err.classList.add('show');
+      const a = $('btnUsersRetry');
+      if (a) a.onclick = (e) => { e.preventDefault(); loadUsers(true).catch(() => {}); };
+    }
+  }
+
+  async function loadUsers(userTriggered) {
+    if (_usersLoading) return _usersLoading;
+    _usersLoading = (async () => {
+      if (_usersRetryTimer) { clearTimeout(_usersRetryTimer); _usersRetryTimer = null; }
+      const sel = $('user');
+      const hadOptions = sel && sel.options.length > 0 && sel.options[0].value !== '';
+      const cached = readCachedLoginChoices();
+      if (!hadOptions) {
+        if (cached) paintLoginChoices(cached);
+        else paintLoginUsersState('正在加载账号…', false);
+      }
+      let lastErr = null;
+      for (let i = 0; i < 3; i++) {
+        try {
+          const j = await fetchLoginChoicesOnce(i === 0 ? 15000 : 25000);
+          try { localStorage.setItem(LOGIN_CHOICES_KEY, JSON.stringify({ choices: j.choices || [], users: j.users || [], require_password: !!j.require_password, at: Date.now() })); } catch (_) {}
+          paintLoginChoices(j);
+          const e = $('loginErr');
+          if (e && e.querySelector && e.querySelector('#btnUsersRetry')) { e.textContent = ''; e.classList.remove('show'); }
+          return;
+        } catch (e) {
+          lastErr = e;
+          await new Promise((r) => setTimeout(r, 400 * (i + 1)));
+        }
+      }
+      if (cached) {
+        paintLoginChoices(cached);
+        _usersRetryTimer = setTimeout(() => { loadUsers().catch(() => {}); }, 8000);
+        return;
+      }
+      paintLoginUsersState('加载失败请重试', true);
+      _usersRetryTimer = setTimeout(() => { loadUsers().catch(() => {}); }, 8000);
+      throw lastErr || new Error('加载失败');
+    })();
+    try { return await _usersLoading; } finally { _usersLoading = null; }
   }
 
   function setLoginBusy(on) {
@@ -17986,6 +18072,12 @@
   }
 
   // —— 事件 ——
+  ['mousedown', 'touchstart', 'focus'].forEach((evt) => {
+    $('user').addEventListener(evt, () => {
+      const s = $('user');
+      if (s.options.length && s.options[0].value === '' && !_usersLoading) loadUsers(true).catch(() => {});
+    }, { passive: true });
+  });
   $('user').addEventListener('change', () => {
     $('loginErr').textContent = '';
     syncLoginPwdBoxForPick();
@@ -18090,6 +18182,7 @@
       if (sel) {
         let hit = [...sel.options].find((o) => o.value === 'ceshi' || String(o.textContent).includes('体验'));
         if (!hit) {
+          if (sel.options.length && sel.options[0].value === '') sel.innerHTML = '';
           hit = document.createElement('option');
           hit.value = 'ceshi';
           hit.textContent = '体验演示（ceshi）';
@@ -19271,7 +19364,8 @@
 
   (async function boot() {
     applyStoreBrandChrome();
-    try { await loadUsers(); } catch (_) {}
+    const usersP = loadUsers().catch(() => {});
+    if (!(token && user)) await usersP;
     if (token && user) {
       // 先静默验票，避免坏 token 连环打 401 刷红控制台
       try {
