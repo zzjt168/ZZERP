@@ -5,6 +5,7 @@
 // 用法：node scripts/e2e-p1.mjs [前端地址] [后端地址]   E2E_OUT 截图目录；CHROME_PATH 指向 Chrome。
 import { chromium } from 'playwright-core';
 import { fmt, hitBox, hitOk } from './hit.mjs';
+import { advChip, advClose, advConfirm, openAdv, ADV_DRAWER } from './lfb.mjs';
 import { mkdirSync } from 'node:fs';
 
 const web = process.argv[2] || 'http://127.0.0.1:5173';
@@ -183,8 +184,16 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     const { ctx, page } = await open(opts, '/sales/orders');
     await page.waitForSelector(narrow ? '.zz-card' : '.zz-applist .el-table tbody tr');
     check((await page.locator('.lfb-tags').count()) === 0, `${tag} 无筛选时不显示回显标签行`);
-    await tap(page, page.locator('.lfb-group', { hasText: '日期' }).locator('.lfb-chip', { hasText: '本年' }), narrow);
-    await tap(page, page.locator('.lfb-group', { hasText: '状态' }).locator('.lfb-chip', { hasText: '草稿' }), narrow);
+    if (narrow) {
+      check((await page.locator('.lfb-chip').count()) === 0, `${tag} 窄屏筛选条上没有标签按钮（全收进「高级查询」）`);
+      await openAdv(page);
+      await advChip(page, '日期', '本年').tap();
+      await advChip(page, '状态', '草稿').tap();
+      await advConfirm(page);
+    } else {
+      await tap(page, page.locator('.lfb-group', { hasText: '日期' }).locator('.lfb-chip', { hasText: '本年' }), narrow);
+      await tap(page, page.locator('.lfb-group', { hasText: '状态' }).locator('.lfb-chip', { hasText: '草稿' }), narrow);
+    }
     await page.waitForTimeout(600);
     const texts = await page.locator('.lfb-tag:not(.lfb-tag-all)').allInnerTexts();
     check((await page.locator('.lfb-tag-all').count()) === 1, `${tag} 两个以上标签时出现「清空」`);
@@ -197,7 +206,13 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     await page.reload();
     await page.waitForSelector(narrow ? '.zz-card' : '.zz-applist .el-table tbody tr');
     const after = await page.locator('.lfb-tag:not(.lfb-tag-all)').allInnerTexts();
-    check(after.length === 2 && (await page.locator('.lfb-chip.is-on', { hasText: '本年' }).count()) === 1, `${tag} 刷新后自动套用并回显：${after.map((t) => t.replace(/\s+/g, '')).join(' / ')}`);
+    let onChip;
+    if (narrow) {
+      await openAdv(page);
+      onChip = await page.locator(`${ADV_DRAWER} .lfb-chip.is-on`, { hasText: '本年' }).count();
+      await advClose(page);
+    } else onChip = await page.locator('.lfb-chip.is-on', { hasText: '本年' }).count();
+    check(after.length === 2 && onChip === 1, `${tag} 刷新后自动套用并回显：${after.map((t) => t.replace(/\s+/g, '')).join(' / ')}`);
     const drafts = await page.locator(narrow ? '.zz-card .zz-status' : '.zz-applist .el-table__body .zz-status').allInnerTexts();
     check(drafts.length > 0 && drafts.every((t) => t.includes('草稿')), `${tag} 列表确实按「草稿」过滤（${drafts.length} 条）`);
     await page.waitForTimeout(600);
@@ -210,20 +225,24 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
 
     // 自定义：抽屉选区间（不跳二级页），取消不改筛选，确定后回显「起 ~ 止」
     const url0 = page.url();
-    await tap(page, page.locator('.lfb-group', { hasText: '日期' }).locator('.lfb-chip', { hasText: '自定义' }), narrow);
-    const drawer = page.locator('.lfb-drawer');
-    await drawer.locator('.lfb-date').first().waitFor();
+    const drawer = page.locator(narrow ? ADV_DRAWER : '.lfb-drawer');
+    const dateIn = narrow ? drawer.locator('.lfb-adv-range .lfb-date') : drawer.locator('.lfb-date');
+    if (narrow) {
+      await openAdv(page);
+      await advChip(page, '日期', '自定义').tap();
+    } else await tap(page, page.locator('.lfb-group', { hasText: '日期' }).locator('.lfb-chip', { hasText: '自定义' }), narrow);
+    await dateIn.first().waitFor();
     check(page.url() === url0, `${tag} 自定义时间用抽屉，不跳页`);
     const ok = drawer.locator('.lfb-range-foot .el-button', { hasText: '确定' });
     check(await ok.isDisabled(), `${tag} 未选满起止日期时「确定」置灰`);
-    const db = await box(drawer.locator('.lfb-date').first());
+    const db = await box(dateIn.first());
     check(db.height >= 40, `${tag} 日期输入高 ${db.height.toFixed(0)} ≥ 40`);
-    await drawer.locator('.lfb-date').nth(0).fill('2026-12-11');
-    await drawer.locator('.lfb-date').nth(1).fill('2026-12-10');
+    await dateIn.nth(0).fill('2026-12-11');
+    await dateIn.nth(1).fill('2026-12-10');
     check((await drawer.locator('.lfb-range-err').count()) === 1 && (await ok.isDisabled()), `${tag} 起 > 止时报错且「确定」置灰`);
     await page.screenshot({ path: `${out}/p1-range-drawer-${name}.png` });
-    await drawer.locator('.lfb-date').nth(0).fill('2026-12-10');
-    await drawer.locator('.lfb-date').nth(1).fill('2026-12-11');
+    await dateIn.nth(0).fill('2026-12-10');
+    await dateIn.nth(1).fill('2026-12-11');
     const reqs = [];
     page.on('request', (r) => r.url().includes('/api/erp/docs?') && reqs.push(new URL(r.url()).searchParams));
     await tap(page, ok, narrow);
@@ -240,11 +259,15 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     check(t3.some((t) => t.includes('2026-12-10~2026-12-11')), `${tag} 刷新后自定义区间仍在：${t3.join(' / ')}`);
 
     // 点自定义再取消 → 筛选不变
-    await tap(page, page.locator('.lfb-group', { hasText: '日期' }).locator('.lfb-chip', { hasText: '自定义' }), narrow);
-    await drawer.locator('.lfb-date').first().waitFor();
-    check((await drawer.locator('.lfb-date').first().inputValue()) === '2026-12-10', `${tag} 再点自定义，抽屉带出已选区间`);
-    await tap(page, drawer.locator('.lfb-range-foot .el-button', { hasText: '取消' }), narrow);
-    await drawer.waitFor({ state: 'hidden' });
+    if (narrow) await openAdv(page);
+    else await tap(page, page.locator('.lfb-group', { hasText: '日期' }).locator('.lfb-chip', { hasText: '自定义' }), narrow);
+    await dateIn.first().waitFor();
+    check((await dateIn.first().inputValue()) === '2026-12-10', `${tag} 再点自定义，抽屉带出已选区间`);
+    if (narrow) await advClose(page);
+    else {
+      await tap(page, drawer.locator('.lfb-range-foot .el-button', { hasText: '取消' }), narrow);
+      await drawer.waitFor({ state: 'hidden' });
+    }
     check((await page.locator('.lfb-tag').count()) === 1, `${tag} 取消后筛选不变`);
 
     await tap(page, page.locator('.lfb-tag', { hasText: '日期' }), narrow);
@@ -261,9 +284,12 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     const { ctx, page } = await open(opts, '/goods');
     await page.waitForSelector(narrow ? '.zz-card' : '.zz-applist .el-table tbody tr');
     if (narrow) {
+      await openAdv(page);
       await page.locator('.lfb-pick[data-picker=cat]').tap();
       await page.locator('.mss-row', { hasText: '线材' }).tap();
       await page.locator('.mss-foot .el-button--primary').tap();
+      await page.waitForTimeout(400);
+      await advConfirm(page);
     }
     else await page.locator('.pl-tree .el-tree-node__content', { hasText: '线材' }).locator('.el-checkbox').click();
     await page.waitForTimeout(700);

@@ -19,7 +19,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # 输出 web/dist
 npm test         # 纯函数单测（node --test）
-npm run e2e      # cards + touch + p1 + picks + narrow（需后端 :8765 + npm run dev；Chrome 路径用 CHROME_PATH）；p1 会往一次性库补灌 ≥30 条商品/订单，重跑前重置数据目录
+npm run e2e      # cards + touch + p1 + picks + narrow + filterbar（需后端 :8765 + npm run dev；Chrome 路径用 CHROME_PATH）；p1 会往一次性库补灌 ≥30 条商品/订单，重跑前重置数据目录
 ```
 
 先在本机启动旧后端：`python -m zezong.seal_mobile_server`（:8765）。
@@ -106,7 +106,7 @@ src/
 
 ## 筛选条 / 字号 / 开单窄屏
 
-- `components/list/ListFilterBar.vue`（纯逻辑 `filterBar.js` 有单测）：单搜索框防抖 300ms + 标签点选 + 新增/导出/扫码；商品、销售订单已接入，替换原工具栏（商品页原置灰的「导入」按钮随之去掉，后端本就没有导入接口）。
+- `components/list/ListFilterBar.vue`（纯逻辑 `filterBar.js` 有单测）：单搜索框防抖 300ms + 标签点选 + 新增/导出/扫码；商品、销售订单已接入，替换原工具栏（商品页原置灰的「导入」按钮随之去掉，后端本就没有导入接口）。**<1024 窄屏条上只留「搜索 + 新增主钮 + 高级查询」一行**，日期 / 状态 / 仓库（picker）/ 扫码 / 导出收进「高级查询」底部抽屉（草稿态，「确定」才生效、「重置」清空，按钮上徽标显示已筛项数）；手机横屏（高 ≤520）再把顶栏 / 标签条 / 合计栏压成一行，874×402 下表格露出 ≥5 行；≥1024 仍是标签条不变。销售订单加载失败时合计栏写「加载失败 + 重试」，加载中写「加载中…」，不再误显示「0 张」。**<1024 窄屏条上只留「搜索 + 新增主钮 + 高级查询」一行**，日期 / 状态 / 仓库（picker）/ 扫码 / 导出收进「高级查询」底部抽屉（草稿态，「确定」才生效、「重置」清空，按钮徽标显示已筛项数）；手机横屏（高 ≤520）再把顶栏 / 标签条 / 合计栏压成一行，874×402 下表格露出 ≥5 行；≥1024 仍是标签条不变。销售订单加载失败时合计栏写「加载失败 + 重试」、加载中写「加载中…」，不再误显示「0 张」。
 - 字体大小三档：`utils/fontScale.js` + `stores/settings.js` 写 `:root` 的 `--font-scale` / `--font-base`；设置页（`/settings`）与顶栏「Aa」可切；规则见 DESIGN.md。
 - `SaleOrderEdit` 窄屏：明细折叠卡片、底部合计与按钮固定栏；宽屏不变。
 - `npm run e2e` 覆盖：窄屏表格 / 左冻结 / 侧栏弹层 / 按钮热区（e2e-narrow）、窄屏筛选条/防抖/扫码、字号三档、开单窄屏；截图在 `E2E_OUT`（默认 `e2e/out`）。

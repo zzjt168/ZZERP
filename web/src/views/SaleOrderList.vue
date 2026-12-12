@@ -57,6 +57,7 @@ const NARROW_STEP = 20;
 const step = computed(() => (wide.value ? pageSize.value : NARROW_STEP));
 const rows = computed(() => (wide.value ? paginate(sorted.value, page.value, pageSize.value) : sliceUpTo(sorted.value, page.value, NARROW_STEP)));
 const totals = computed(() => summarize(shown.value));
+const emptyText = computed(() => (tags.value.length ? `当前筛选（${tags.value.length} 项）下没有订单，可点「高级查询」→「重置」` : '暂无销售订单'));
 const qty = (n) => Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
 
 // 列与旧壳 soDocsColumns 一致：选择 / 单据编号（左锁，最多两列）… 操作（右 sticky，th/td 同宽 240）
@@ -261,7 +262,7 @@ useHotkeys({
         status-field="statusLabel"
         :status-tone="statusTone"
         selection
-        empty-text="暂无销售订单"
+        :empty-text="emptyText"
         @row-click="onRowClick"
         @sort-change="onSort"
       >
@@ -292,7 +293,9 @@ useHotkeys({
     </div>
 
     <div class="so-pager">
-      <span class="so-total">
+      <span v-if="loadError" class="so-total"><em class="warn">加载失败，列表为空</em>　<el-link type="primary" underline="never" @click="load">重试</el-link></span>
+      <span v-else-if="loading && !all.length" class="so-total">加载中…</span>
+      <span v-else class="so-total">
         合计（当前筛选 {{ totals.count }} 张）　订货数量 {{ qty(totals.totalQty) }}　订货金额 {{ fmtMoney(totals.totalAmt) }}
         <template v-if="truncated">　<em class="warn">仅显示最近 {{ LIST_LIMIT }} 张，请缩小日期范围</em></template>
       </span>

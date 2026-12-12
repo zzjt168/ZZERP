@@ -261,6 +261,9 @@ function onTableRow(row, column, event) {
 .zz-batch-n { margin-right: auto; font-size: var(--zz-fs-14); font-weight: 600; color: var(--zz-info-text); }
 .zz-batch-btn { min-width: var(--zz-op-min); height: var(--zz-op-min); padding: 0 var(--zz-space-16); font: inherit; font-size: var(--zz-fs-14); color: var(--zz-text); background: #fff; border: 1px solid var(--zz-border); border-radius: 2px; cursor: pointer; touch-action: manipulation; }
 .zz-batch-btn:active { background: var(--zz-tap-active-bg); }
+@media (max-width: 1023.98px) and (max-height: 520px) {
+  .zz-viewbar { height: 26px; }
+}
 @media (max-width: 1023.98px) {
   .zz-batch-btn { min-width: 0; height: var(--zz-btn-h); padding: 0 var(--zz-space-12); }
 }
