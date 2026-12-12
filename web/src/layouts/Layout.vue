@@ -7,6 +7,7 @@ import SideMenu from './components/SideMenu.vue';
 import TopBar from './components/TopBar.vue';
 import TabsBar from './components/TabsBar.vue';
 import LegacyHost from './components/LegacyHost.vue';
+import BottomTabBar from './components/BottomTabBar.vue';
 import { useRoute } from 'vue-router';
 import { useMenuStore } from '@/stores/menu';
 
@@ -40,6 +41,7 @@ onBeforeUnmount(() => offHotkeys && offHotkeys());
         </RouterView>
         <LegacyHost />
       </main>
+      <BottomTabBar v-if="!wide" />
     </div>
   </div>
 </template>

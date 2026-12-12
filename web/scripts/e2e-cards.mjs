@@ -314,7 +314,7 @@ const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
   const foot = await page.locator('.soe-foot').boundingBox();
   check(Math.abs(foot.y + foot.height - 844) <= 2, `底部合计 + 按钮栏固定在视口底部（bottom=${(foot.y + foot.height).toFixed(0)}）`);
   const bh = await Promise.all((await page.locator('.soe-foot .el-button').all()).map((b) => hitBox(b)));
-  check(bh.length >= 3 && bh.every((b) => hitOk(b)), `底部按钮 ${bh.length} 个，视觉 ≈28、热区 ≥ 40`);
+  check(bh.length >= 3 && bh.every((b) => b.vis.h >= 44 && b.hit.h >= 44), `底部按钮 ${bh.length} 个，视觉 ≥44（12-13 保存栏钮 ≥44，间距 ≥8）`);
   const del = await hitBox(page.locator('.lc-del'));
   check(hitOk({ ...del, probeOk: true }), `展开区「删除此行」${fmt(del)}`);
   // 添加行：自动展开新行

@@ -72,7 +72,9 @@ for (const [name, vp] of [['竖屏 390×844', { width: 390, height: 844 }], ['�
   check(names.length === 2 && names.some((t) => t.includes('新增订单')) && names.some((t) => t.includes('高级查询')), `${name} 条上只有：${names.join(' / ')}`);
   const rowH = await page.locator('.zz-applist .el-table__body tr').first().evaluate((e) => e.getBoundingClientRect().height);
   const vis = await visibleRows(page);
-  check(vis >= 5 && Math.abs(rowH - 35) <= 1, `${name} 表格露出 ${vis} 行（行高 ${rowH.toFixed(0)}）≥ 5`);
+  // 竖屏：操作列有 ≥44 的块状钮，行高 ≥44；横屏矮视口（≤520）钮视觉回 28 + 伪元素热区 44，行高仍 35、≥5 行
+  const landscape = vp.height <= 520;
+  check(vis >= (landscape ? 5 : 8) && (landscape ? Math.abs(rowH - 35) <= 1 : rowH >= 44), `${name} 表格露出 ${vis} 行（行高 ${rowH.toFixed(0)}）`);
   const fs = await page.locator('.zz-applist .el-table__body td .cell').first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
   check(fs === 14, `${name} 表格正文字号 ${fs}px 不放大`);
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} 无横向滚动`);

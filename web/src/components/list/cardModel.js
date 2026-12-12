@@ -5,6 +5,17 @@
 export const CARD_FIELD_MAX = 3;
 export const NARROW_QUERY = '(max-width: 1023.98px)';
 export const WIDE_QUERY = '(min-width: 1024px)';
+/** 手机竖屏：窄屏表格的操作列收成一个「操作」钮 + 底部面板（≥768 平板仍内联块状钮） */
+export const PHONE_QUERY = '(max-width: 767.98px)';
+
+/** 窄屏表格里操作列怎么出：宽屏 / 无操作列 → 'inline'（原样）；手机 → 'sheet'；平板 → 'sticky'（内联钮 + 右 sticky） */
+export function opsMode({ wide, phone, hasOps }) {
+  if (wide || !hasOps) return 'inline';
+  return phone ? 'sheet' : 'sticky';
+}
+
+/** 手机「操作」钮列宽：8 + 44 钮 + 8（按钮 min-width 44，字 2 个 14px 约 52，留 72） */
+export const OPS_SHEET_COL_WIDTH = 72;
 
 /** 视口宽度 ≥1024 才算宽屏（表格）；其余一律卡片 */
 export const isWideWidth = (width) => Number(width) >= 1024;
