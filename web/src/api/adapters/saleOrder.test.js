@@ -496,9 +496,20 @@ test('第十批：盘点单配置 / 账面数 / 差异 / 导入全仓 / 校验',
   assert.equal(stocktakeDiff(7, 10), -3);
   assert.equal(stocktakeDiff(0.1 + 0.2, 0.3), 0);
 
-  const bad = validateOrder({ partner: '', lines: [{ sku: 'A', qty: 0 }] }, '', { noPartner: true, stocktake: true });
-  assert.equal(bad.ok, false);
-  assert.match(bad.messages[0], /库存调整单/);
+  // 实盘数量：必须填；0 合法（盘到没有了）；负数不行
+  const blank = validateOrder({ partner: '', lines: [{ sku: 'A', qty: null }] }, '', { noPartner: true, stocktake: true });
+  assert.equal(blank.ok, false);
+  assert.match(blank.messages[0], /请填写实盘数量/);
+  assert.equal(validateOrder({ partner: '', lines: [{ sku: 'A', qty: 0 }] }, '', { noPartner: true, stocktake: true }).ok, true);
+  assert.match(validateOrder({ partner: '', lines: [{ sku: 'A', qty: -1 }] }, '', { noPartner: true, stocktake: true }).messages[0], /不能为负/);
+  assert.equal(validateOrder({ partner: '', lines: [{ sku: 'A', qty: 3 }, { sku: '', qty: null }] }, '', { noPartner: true, stocktake: true }).ok, true);
+  // 盘点单明细：qty 0 的行会提交，没填（null）的行不提交
+  assert.deepEqual(toBackendLines([{ sku: 'A', qty: 0, price: 1, discount: 1 }, { sku: 'B', qty: null, price: 1, discount: 1 }], '默认仓', 'count').map((l) => [l.sku, l.qty]), [['A', 0]]);
+  assert.equal(toBackendLines([{ sku: 'A', qty: 0, price: 1, discount: 1 }], '默认仓').length, 0, '其它单据数量 0 仍不提交');
+  assert.equal(toSavePayload({ id: 0, partner: '', warehouse: '默认仓', docDate: '', lines: [{ sku: 'A', qty: 0, price: 0, discount: 1 }] }, 'stock_check').body.lines.length, 1);
+  assert.deepEqual(calcTotals([{ sku: 'A', qty: 0, price: 1 }, { sku: 'B', qty: null, price: 1 }, { sku: 'C', qty: 4, price: 1 }], 'count'), { count: 2, totalQty: 4, totalAmt: 4 });
+  assert.equal(applyProductToLine({ qty: null }, { sku: 'A', name: 'a', cost: 1 }, 'cost', { blankQty: true }).qty, null);
+  assert.equal(applyProductToLine({ qty: 0 }, { sku: 'A', name: 'a', cost: 1 }, 'cost').qty, 1);
   assert.equal(normalizeLine({ sku: 'A', qty: 4, book_qty: 6 }).bookQty, 6);
   assert.equal(normalizeLine({ sku: 'A', qty: 4 }).bookQty, null);
 });

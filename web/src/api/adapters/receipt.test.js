@@ -127,8 +127,9 @@ test('第十批：账户调整单（金额可负）/ 会计凭证（只能作废
   assert.equal(canStornoRow(cashKind('receipt'), posted()), true);
   assert.equal(canStornoRow(cashKind('receipt'), posted({ totalAmt: -5 })), false);
   assert.equal(canStornoRow(A, posted({ totalAmt: 5 })), true, '正数调整单可以红冲');
-  assert.equal(canStornoRow(A, posted({ totalAmt: -5 })), false, '负数调整单不给红冲（后端会生成同号对冲单）');
+  assert.equal(canStornoRow(A, posted({ totalAmt: -5 })), true, '负数调整单也可以红冲（后端第十一批已修：符号取反）');
   assert.equal(canStornoRow(A, posted({ totalAmt: -5, remark: '红冲原单：ZHTZ1' })), false, '红冲单本身不能再红冲');
+  assert.equal(canStornoRow(A, posted({ totalAmt: 5, remark: '红冲原单：ZHTZ1' })), false, '负数调整单的红冲单是正数，同样不能再红冲');
   assert.equal(canStornoRow(A, posted({ remark: '[已红冲 → ZHTZ2]' })), false, '已红冲过的不能重复红冲');
   assert.equal(canStornoRow(V, posted()), false);
   assert.equal(canVoidRow(V, posted()), true);

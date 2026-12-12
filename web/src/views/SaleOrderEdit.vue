@@ -83,10 +83,15 @@ const convertRef = ref(null);
 const ed = computed(() => editability(form, canWrite.value, props.kind));
 const readonly = computed(() => !ed.value.editable);
 const dirty = computed(() => !!baseline.value && snapshot(form) !== baseline.value);
-const totals = computed(() => calcTotals(form.lines, !!K.signedQty));
+const totals = computed(() => calcTotals(form.lines, K.stocktake ? 'count' : !!K.signedQty));
 const isNew = !orderId;
 
-const prep = (l) => Object.assign(l, { _opts: [], _loading: false, _q: '', _lq: null, _open: false, _exp: false, _t: 0, _seq: 0, _rev: 0 });
+// 盘点单：还没选商品的空行实盘数量留空（null = 还没盘；填 0 = 盘到没有了）
+const prep = (l) => {
+  Object.assign(l, { _opts: [], _loading: false, _q: '', _lq: null, _open: false, _exp: false, _t: 0, _seq: 0, _rev: 0 });
+  if (K.stocktake && !l.sku && !l.qty) l.qty = null;
+  return l;
+};
 const newLine = () => prep(blankLine());
 const lineAmount = (row) => calcLineAmount(row);
 
@@ -178,8 +183,8 @@ async function loadBook() {
   }
 }
 const bookOf = (row) => (form.phase === 'posted' && row.bookQty != null ? row.bookQty : (bookMap.value.get(row.sku) ?? 0));
-const diffOf = (row) => stocktakeDiff(row.qty, bookOf(row));
-const diffText = (n) => (n > 0 ? `+${n}` : String(n));
+const diffOf = (row) => (row.qty == null || row.qty === '' ? null : stocktakeDiff(row.qty, bookOf(row)));
+const diffText = (n) => (n == null ? '' : n > 0 ? `+${n}` : String(n));
 const diffClass = (n) => (n > 0 ? 'diff-up' : n < 0 ? 'diff-down' : '');
 const fmtQty = (n) => Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
 async function onImportAll() {
@@ -264,7 +269,7 @@ async function onProductKeydown(e, row, ri) {
 
 function onProductChange(row, ri, sku) {
   if (!sku) {
-    Object.assign(row, { productId: null, sku: '', name: '', unit: '', price: 0, qty: 0 });
+    Object.assign(row, { productId: null, sku: '', name: '', unit: '', price: 0, qty: K.stocktake ? null : 0 });
     return;
   }
   const hit = rowChoices(row).find((p) => p.sku === sku);
@@ -272,7 +277,7 @@ function onProductChange(row, ri, sku) {
 }
 
 function pickProduct(row, ri, p) {
-  applyProductToLine(row, p, K.priceKey);
+  applyProductToLine(row, p, K.priceKey, { blankQty: !!K.stocktake });
   // 扫码路径绕过了 el-select 自己的选中流程：换 key 重建下拉，收起弹层并清掉输入框里残留的条码
   row._rev += 1;
   row._open = false;
@@ -322,7 +327,7 @@ function removeLine(ri) {
 
 const lineTitle = (row) => row.name || '未选择商品';
 const lineSub = (row) =>
-  row.sku && K.stocktake ? `${row.sku} · 账面 ${fmtQty(bookOf(row))} → 实盘 ${fmtQty(row.qty)}（差异 ${diffText(diffOf(row))}）` : row.sku ? (K.noPrice ? `${row.sku} · ${row.qty || 0}${row.unit || ''}` : `${row.sku} · ${row.qty || 0}${row.unit || ''} × ${fmtMoney(row.price)}`) : '点开选择商品 / 扫码';
+  row.sku && K.stocktake ? (row.qty == null || row.qty === '' ? `${row.sku} · 账面 ${fmtQty(bookOf(row))} → 实盘还没填` : `${row.sku} · 账面 ${fmtQty(bookOf(row))} → 实盘 ${fmtQty(row.qty)}（差异 ${diffText(diffOf(row))}）`) : row.sku ? (K.noPrice ? `${row.sku} · ${row.qty || 0}${row.unit || ''}` : `${row.sku} · ${row.qty || 0}${row.unit || ''} × ${fmtMoney(row.price)}`) : '点开选择商品 / 扫码';
 
 function goNext(ri, col) {
   const ci = COLS.indexOf(col);
@@ -722,14 +727,14 @@ onBeforeUnmount(() => {
             <template #default="{ row, $index }">
               <div class="cell-wrap" :data-cell="`${$index}|qty`">
                 <el-input-number
-                  :model-value="row.qty || null"
+                  :model-value="K.stocktake ? row.qty : (row.qty || null)"
                   :controls="false"
                   :min="K.signedQty ? -999999 : 0"
                   :disabled="readonly"
                   placeholder="0"
                   inputmode="decimal"
                   style="width: 100%"
-                  @update:model-value="(v) => (row.qty = v == null ? 0 : v)"
+                  @update:model-value="(v) => (row.qty = v == null ? (K.stocktake ? null : 0) : v)"
                   @keydown="onCellKeydown($event, $index, 'qty')"
                 />
               </div>
@@ -739,7 +744,7 @@ onBeforeUnmount(() => {
             <template #default="{ row }"><span class="book">{{ row.sku ? fmtQty(bookOf(row)) : '' }}</span></template>
           </el-table-column>
           <el-table-column v-if="K.stocktake" label="差异" width="90" align="right">
-            <template #default="{ row }"><span v-if="row.sku" class="diff" :class="diffClass(diffOf(row))">{{ diffText(diffOf(row)) }}</span></template>
+            <template #default="{ row }"><span v-if="row.sku && diffOf(row) != null" class="diff" :class="diffClass(diffOf(row))">{{ diffText(diffOf(row)) }}</span></template>
           </el-table-column>
           <el-table-column v-if="!K.noPrice" label="单价" width="130" align="right">
             <template #default="{ row, $index }">
@@ -828,14 +833,14 @@ onBeforeUnmount(() => {
               <div class="stp" :data-cell="`${ri}|qty`">
                 <button type="button" class="stp-btn" aria-label="数量减一" :disabled="readonly || (!K.signedQty && !(row.qty > 0))" @click="stepQty(row, -1)">−</button>
                 <el-input-number
-                  :model-value="row.qty || null"
+                  :model-value="K.stocktake ? row.qty : (row.qty || null)"
                   :controls="false"
                   :min="K.signedQty ? -999999 : 0"
                   :disabled="readonly"
                   placeholder="0"
                   inputmode="decimal"
                   class="stp-input"
-                  @update:model-value="(v) => (row.qty = v == null ? 0 : v)"
+                  @update:model-value="(v) => (row.qty = v == null ? (K.stocktake ? null : 0) : v)"
                   @keydown="onCellKeydown($event, ri, 'qty')"
                 />
                 <button type="button" class="stp-btn" aria-label="数量加一" :disabled="readonly" @click="stepQty(row, 1)">+</button>

@@ -300,8 +300,8 @@ const addonRows = async (key) => ((await call(`/api/erp/addon?kind=${key}`)).row
     const adjRows2 = page.locator('.so-table .el-table__row', { hasText: `P10调整${stamp}` });
     check(await adjRows2.count() === 1, '审核后列表仍存在该行');
 
-    // 负数调整单不给红冲（后端红冲负数调整单会生成同号对冲单）
-    check((await adjRows2.first().locator('.el-button', { hasText: '红冲' }).count()) === 0, '负数调整单行没有「红冲」按钮');
+    // 负数调整单现在可以红冲（后端第十一批已修：符号取反；详见 e2e-batch11）
+    check((await adjRows2.first().locator('.el-button', { hasText: '红冲' }).count()) === 1, '负数调整单行有「红冲」按钮');
 
     // 新增一张正数调整单
     await page.locator('.lfb-add', { hasText: '新增账户调整单' }).click();

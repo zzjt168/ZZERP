@@ -25,10 +25,10 @@ const salesRows = [
 ];
 const salesData = { ok: true, kpis: { sales_amt: 32, sales_cost: 15, gross_profit: 17, margin_pct: 53.12, receipt_amt: 0 }, totals: { sales_amt: 99 }, rows: salesRows };
 
-test('REPORT_KINDS：55 种报表，路径 / 路由名 / 菜单 id 不重复，每种都有接口、列、默认维度合法', () => {
+test('REPORT_KINDS：56 种报表，路径 / 路由名 / 菜单 id 不重复，每种都有接口、列、默认维度合法', () => {
   const ks = Object.values(REPORT_KINDS);
-  assert.equal(ks.length, 55);
-  for (const p of ['listPath', 'routeName', 'menuId', 'key']) assert.equal(new Set(ks.map((x) => x[p])).size, 55, p);
+  assert.equal(ks.length, 56);
+  for (const p of ['listPath', 'routeName', 'menuId', 'key']) assert.equal(new Set(ks.map((x) => x[p])).size, 56, p);
   for (const K of ks) {
     assert.ok(K.api.startsWith('/api/erp/'), K.key);
     const dim = defaultDim(K.key);
@@ -318,4 +318,26 @@ test('第十批：地址管理（只读通讯录）类型转中文 + 类型标�
   assert.deepEqual(rows.map((r) => r.kind), ['客户', '供应商', '客户 / 供应商']);
   assert.deepEqual(applyChips(rows, 'address_book', { kind: '客户' }).map((r) => r.name), ['甲客户', '丙']);
   assert.equal(REPORT_KINDS.address_book.listPath, '/archives/address');
+});
+
+test('第十一批：进货走势按粒度取 purchase-report?kind=daily；价格跟踪「已隐藏」维度可恢复', () => {
+  assert.deepEqual(buildParams('purchase_trend', { period: 'month', dim: 'week' }), { kind: 'daily', period: 'month', granularity: 'week' });
+  assert.equal(defaultDim('purchase_trend'), 'day');
+  assert.deepEqual(reportTotals('purchase_trend', { totals: { purchase_amt: 24, in_amt: 30, ret_amt: 6, purchase_qty: 8 } }, []).map((x) => x.text), ['24.00', '30.00', '6.00', '8']);
+
+  const P = REPORT_KINDS.price_track;
+  assert.deepEqual(buildParams('price_track', { dim: 'sell', page: 2 }), { side: 'sell', page: 2, page_size: 200 });
+  assert.deepEqual(buildParams('price_track', { dim: 'buy_hidden' }), { side: 'buy', page: 1, page_size: 200, hidden: 1 });
+  assert.deepEqual(buildParams('price_track', { dim: 'sell_hidden', page: 3 }), { side: 'sell', page: 3, page_size: 200, hidden: 1 });
+  assert.equal(P.columns('sell_hidden')[0].label, '客户名称');
+  assert.equal(P.columns('buy_hidden')[0].label, '供应商名称');
+  // 正常维度 = 隐藏所选；已隐藏维度 = 恢复所选（hide:false，侧别跟着维度）
+  assert.equal(P.batchByDim('buy').key, 'hide');
+  assert.equal(P.batchByDim('sell_hidden').key, 'restore');
+  const rows = [{ hide_key: 'sell|甲|S', partner: '甲', sku: 'S', product_name: 'P' }];
+  assert.deepEqual(P.batchByDim('sell_hidden').body(rows, 'sell_hidden'), { side: 'sell', keys: [{ hide_key: 'sell|甲|S', partner: '甲', sku: 'S', product_name: 'P' }], hide: false });
+  assert.equal(P.batchByDim('buy').body(rows, 'sell').hide, true);
+  assert.equal(P.batchByDim('buy').body(rows, 'sell').side, 'sell');
+  assert.equal(P.restore.done({ changed: 2 }, 5), '已恢复 2 条');
+  assert.equal(REPORT_KINDS.sales_analysis.batchByDim, undefined);
 });

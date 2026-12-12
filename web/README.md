@@ -246,3 +246,16 @@ src/
   - **群发联动（e2e 核对）**：新增时后端按手机号拆成逐条明细，并累加短信套餐「已用」量、计入发送量统计；页面不真发短信。
 - **地址管理 `/archives/address`**：`REPORT_KINDS.address_book`，往来单位通讯录（`/api/erp/address-book`）只读，带「类型」标签。
 - 验证：`node scripts/e2e-batch10.mjs <前端> <后端>`（`SKIP_CHECK=1` 可跳过耗时最长的盘点单一段）。盘点单逐步用 API 回读：盘盈 10→12（`book_qty` 锁 10）→ 详情页账面数仍显示 10 → 删除后库存回 10；盘亏 20→15；数量为空报错不新增；导入全仓行数 = 仓库内账面 > 0 的行数，只改 PC 一行后只有 PC 库存变（8→6）；换二仓导入。脚本骨架由本机 Qwen3-Coder 起草（135 秒），人工修正了不少：臆造的 `[data-cell="0|book"]` 选择器、`memo` 字段（接口里是 `remark`）、`ws_orders` 写错 kind、主按钮点成「保存并审核」、导入后的覆盖确认框、短信设置 / 群发块、窄屏路径。
+
+## 迁移第十一批：先修后端问题（**含 Python 改动，上线需重启 zzerp 服务**）+ 迁商品分类 / 会计科目 / 进货走势
+
+后端改动都在泽众自己的 `zezong/`（不碰管家婆），每项配 pytest（`tests/test_batch11_backend.py`，16 个用例；`pip install pytest` 后在仓库根目录 `python -m pytest tests/test_batch11_backend.py`；整套 `tests/` 里原有的 7 个失败是本批之前就有的，与本批无关）和 e2e（`scripts/e2e-batch11.mjs`）。旧版调用方的行为都不变：
+
+1. **账户调整单红冲符号**（`erp_store.red_storno_document`）：原先对资金类单据一律 `-abs()`，负数调整单红冲会得到同号对冲单（等于再减一次）。现在账户调整单红冲 = 金额取反（`SIGNED_CASH_DOC_TYPES`），表头与明细金额一致；收款 / 付款 / 费用 / 收入的红冲仍是 `-abs()`。页面对负数调整单恢复「红冲」按钮。
+2. **addon 的 `kind` 冲突**（`addon_store`）：设备管理「类型」字段改名 `device_kind`（原名 `kind` 与请求体里的模块路由键重名，保存会返回「请指定 kind」）。读取时 `field_alias` 把旧数据里的 `kind` 映射成 `device_kind`，旧字段仍保留在行里，旧调用方照读。旧版前端按 `columns` 生成表单，自动用新字段名。
+3. **条码管理合并**（`addon_store.list_kind`）：商品档案里的条码（`from_product:true`，id `p<商品id>`，只读）+ 手工登记的条码（可增删改）合并显示，手工行在前；手工条码必填且全表不重复；商品行改 / 删返回「请到商品信息里修改」。页面恢复新增 / 编辑 / 删除，商品条码行锁定为只读（`locked`）。
+4. **盘点单实盘数量允许 0**（`create_document` / `update_draft_document` / `replace_document_lines`）：`stock_check` 数量 ≥ 0（负数仍拒绝），盘到 0 过账会把库存清零；其它单据 0 / 负数的规则不变。页面：盘点单新行实盘数量留空（`null` = 还没盘，填 `0` = 盘到没有了），选商品不再默认填 1；`isValidLine(line, 'count')`；没填的行保存报「请填写实盘数量」；卡片摘要显示「实盘还没填」。
+5. **价格跟踪已隐藏列表 / 恢复**：`GET /api/erp/price-track?hidden=1` 只列已隐藏行（返回 `hidden` 标记和 `hidden_total`），恢复用已有的 `POST /api/erp/price-track/hide {hide:false}`。页面「价格」维度新增「已隐藏·进货 / 已隐藏·销售」，批量栏在这两个维度里变成「恢复所选」（`batchByDim`）。
+6. **商品分类增删改**（`goods_store` + `POST /api/erp/product-categories[/delete|/move]`，权限 `erp.products.write` / `archives.write` / `operators`）：新增 / 改名 / 换父级 / 同级上下移 / 删除。同级不能重名、不能挂到自己的子孙下；改名会同步子孙 `name_path` 和商品档案里按名称文本记的分类；**删除不级联**——有子分类或有商品挂着都拒绝；「未分类」不可删。本地新增的分类 `source='local'`、id 从 900000 起，避开管家婆同步的小号 id。页面 `/goods/category` 复用树形 `CategoryList`（`CATEGORY_KINDS.goods`）。管家婆同步下来的分类也能改，但下次同步可能按 id 覆盖（页面提示）。
+7. **会计科目 `/archives/acct`、进货走势 `/reports/purchase-trend`**：评估时「接口不存在」是我看错了入口——两个接口本来就有（`/api/erp/archives/acct`、`/api/erp/purchase-report?kind=daily`），所以后端不用补，只用 pytest 锁住口径，页面直接迁（会计科目是 `ARCHIVE_KINDS.acct` 树形档案，带科目类别；进货走势是 `REPORT_KINDS.purchase_trend`，按日 / 周 / 月 / 季 / 年）。
+- 验证：`node scripts/e2e-batch11.mjs <前端> <后端>`（后端要是**本分支的代码**——e2e 脚本里的回读依赖上述后端修复）。脚本骨架由本机 Qwen3-Coder 起草（167 秒），人工修正了正则被转义成 `\\s`、设备名字段（接口里是 `name`）、全局错误提示不在弹窗里、备注是 textarea 等。

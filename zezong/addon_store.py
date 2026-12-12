@@ -201,9 +201,12 @@ ADDON_KINDS: dict[str, dict[str, Any]] = {
     "s_device": {
         "key": "addon_devices",
         "title": "设备管理",
-        "columns": ["name", "kind", "sn", "status", "note"],
-        "labels": {"name": "设备名", "kind": "类型", "sn": "序列号", "status": "状态", "note": "备注"},
-        "seed": [{"name": "本机浏览器", "kind": "网页端", "sn": "local", "status": "在线", "note": "默认"}],
+        # 「类型」字段原名 kind，与请求体里的模块路由键 kind 重名（保存时会冲掉路由键）→ 改名 device_kind，
+        # 旧数据里的 kind 在读取时映射过来（field_alias），不丢数据
+        "columns": ["name", "device_kind", "sn", "status", "note"],
+        "labels": {"name": "设备名", "device_kind": "类型", "sn": "序列号", "status": "状态", "note": "备注"},
+        "field_alias": {"kind": "device_kind"},
+        "seed": [{"name": "本机浏览器", "device_kind": "网页端", "sn": "local", "status": "在线", "note": "默认"}],
     },
     "s_migrate": {
         "key": "addon_print_templates",
@@ -511,7 +514,14 @@ class AddonStore:
             if out:
                 self.store.set_setting(key, out)
             return out
-        return [dict(r) for r in rows if isinstance(r, dict)]
+        out = [dict(r) for r in rows if isinstance(r, dict)]
+        alias = meta.get("field_alias") or {}
+        if alias:
+            for r in out:
+                for old, new in alias.items():
+                    if new not in r and old in r:
+                        r[new] = r[old]
+        return out
 
     def _save_rows(self, meta: dict[str, Any], rows: list[dict[str, Any]]) -> None:
         self.store.set_setting(meta["key"], rows)
@@ -541,7 +551,8 @@ class AddonStore:
                 "can_add": False,
                 "note": "按发送明细汇总；发送走本地台账。",
             }
-        # 条码：优先从商品档案同步（对齐管家婆条码管理列）
+        # 条码：商品档案里有条码的商品（只读，from_product）+ 手工登记的条码（可增删改）合并显示，
+        # 手工行排前面（新增后第一眼就能看到）；原先是「有商品条码就整体覆盖」，手工行存了也看不到
         if meta["kind"] == "barcode_mgr":
             try:
                 products = self.store.list_products()[:800]
@@ -561,11 +572,13 @@ class AddonStore:
                             "brand": p.get("brand") or "",
                             "status": p.get("status") or "启用",
                             "note": "来自商品档案",
+                            "from_product": True,
                             "created_at": _now(),
                         }
                     )
                 if seeded:
-                    rows = seeded
+                    manual = [r for r in rows if not str(r.get("id") or "").startswith("p")]
+                    rows = manual + seeded
             except Exception:  # noqa: BLE001
                 pass
         if meta["kind"] == "barcode_map" and not rows:
@@ -713,6 +726,10 @@ class AddonStore:
         rid = str(body.get("id") or "").strip()
         cols = list(meta["columns"])
         payload = {c: str(body.get(c) or "").strip() for c in cols}
+        if meta["kind"] == "barcode_mgr":
+            err = self._check_barcode_mgr(meta, rid, payload)
+            if err:
+                return {"ok": False, "error": err}
         if meta["kind"] == "sms_mass":
             # 群发：写 mass + 拆明细
             payload.setdefault("status", "已记账")
@@ -779,11 +796,25 @@ class AddonStore:
         self._save_rows(meta, rows)
         return self.list_kind(kind)
 
+    def _check_barcode_mgr(self, meta: dict[str, Any], rid: str, payload: dict[str, str]) -> str:
+        """条码管理：来自商品档案的行只读；手工条码必填且全表不重复。"""
+        if rid.startswith("p"):
+            return "这条条码来自商品档案，请到「商品信息」里修改商品的条码"
+        bc = payload.get("barcode", "")
+        if not bc:
+            return "请填写条码"
+        for r in self.list_kind(meta["kind"]).get("rows", []):
+            if str(r.get("barcode") or "").strip() == bc and str(r.get("id") or "") != rid:
+                return f"条码「{bc}」已存在"
+        return ""
+
     def delete(self, kind: str, row_id: str) -> dict[str, Any]:
         meta = self._meta(kind)
         if meta.get("aggregate"):
             return {"ok": False, "error": "统计页不可删"}
         rid = str(row_id or "").strip()
+        if meta["kind"] == "barcode_mgr" and rid.startswith("p"):
+            return {"ok": False, "error": "这条条码来自商品档案，请到「商品信息」里修改商品的条码"}
         rows = self._load_rows(meta)
         new_rows = [r for r in rows if str(r.get("id")) != rid]
         if len(new_rows) == len(rows):

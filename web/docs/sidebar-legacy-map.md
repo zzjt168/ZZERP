@@ -34,7 +34,7 @@
 |---|---|---|---|---|---|
 | — | 商品信息 | `goods_list` | `/goods` | Vue 页 | + → `/goods?add=1` |
 | — | 套餐商品 | `goods_combo` | `/goods/combo` | Vue 页 | + → `/goods/combo?add=1` |
-| 商品管理 | 商品分类 | `goods_category` | `/l/goods_category` | 内嵌旧版 |  |
+| 商品管理 | 商品分类 | `goods_category` | `/goods/category` | Vue 页 |  |
 | 商品管理 | 品牌管理 | `brand` | `/goods/brand` | Vue 页 |  |
 | 商品管理 | 价格等级 | `price_level` | `/goods/price-level` | Vue 页 |  |
 | 商品管理 | 调价单 | `price_adjust` | `/l/price_adjust` | 内嵌旧版 | + → `/l/price_adjust/new` |
@@ -42,7 +42,7 @@
 | 商品管理 | 商品规格 | `goods_spec` | `/goods/spec` | Vue 页 |  |
 | 商品管理 | 价格类型 | `price_type` | `/goods/price-type` | Vue 页 |  |
 | 商品管理 | 商品性质档案 | `goods_nature` | `/goods/nature` | Vue 页 |  |
-| 条码管理 | 条码管理 | `barcode_mgr` | `/goods/barcode` | Vue 页 | + → `/goods?add=1` |
+| 条码管理 | 条码管理 | `barcode_mgr` | `/goods/barcode` | Vue 页 | + → `/goods/barcode?add=1` |
 | 条码管理 | 条码对照表 | `barcode_map` | `/goods/barcode-map` | Vue 页 |  |
 | 条码管理 | 条码方案 | `barcode_plan` | `/goods/barcode-plan` | Vue 页 |  |
 | — | 商品协议价格管理 | `goods_agree` | `/goods/agree` | Vue 页 | + → `/goods/agree?add=1` |
@@ -130,7 +130,7 @@
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
 | 进货 | 供应商对账 | `supplier_recon` | `/reports/supplier-recon` | Vue 页 |  |
-| 进货 | 进货走势 | `r_purchase_trend` | `/l/r_purchase_trend` | 内嵌旧版 |  |
+| 进货 | 进货走势 | `r_purchase_trend` | `/reports/purchase-trend` | Vue 页 |  |
 | 进货 | 进货分析 | `purchase_analysis` | `/reports/purchase` | Vue 页 |  |
 | 进货 | 商品进货分析 | `product_purchase_analysis` | `/reports/purchase` | Vue 页 |  |
 | 进货 | 进货排行报表 | `r_purchase_rank` | `/reports/purchase-rank` | Vue 页 |  |
@@ -209,7 +209,7 @@
 | 科目档案 | 结算账户 | `a_settle` | `/archives/settle` | Vue 页 |  |
 | 科目档案 | 费用科目 | `a_expense` | `/archives/expense` | Vue 页 |  |
 | 科目档案 | 收入科目 | `a_income` | `/archives/income` | Vue 页 |  |
-| 科目档案 | 会计科目 | `a_acct` | `/l/a_acct` | 内嵌旧版 |  |
+| 科目档案 | 会计科目 | `a_acct` | `/archives/acct` | Vue 页 |  |
 | 其他档案 | 仓库档案 | `a_wh` | `/archives/warehouse` | Vue 页 |  |
 | 其他档案 | 物流商档案 | `a_logistics` | `/archives/logistics` | Vue 页 |  |
 | 其他档案 | 地址管理 | `a_addr` | `/archives/address` | Vue 页 |  |

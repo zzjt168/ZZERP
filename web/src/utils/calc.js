@@ -37,18 +37,22 @@ export function calcLineAmount({ qty, price, discount = 1, isGift = false } = {}
 }
 
 /** 单行是否算有效明细：选了商品且数量 > 0 */
-export function isValidLine(line, signed = false) {
+/**
+ * mode：false 数量 > 0；true（库存调整单）数量 ≠ 0（可负）；'count'（盘点单）实盘数量 ≥ 0 且**必须填了**（null / 空 = 还没盘，不算；填 0 = 盘到没有了）
+ */
+export function isValidLine(line, mode = false) {
   if (!line || !String(line.sku || '').trim()) return false;
-  return signed ? num(line.qty) !== 0 : num(line.qty) > 0;
+  if (mode === 'count') return line.qty != null && line.qty !== '' && Number.isFinite(Number(line.qty)) && Number(line.qty) >= 0;
+  return mode ? num(line.qty) !== 0 : num(line.qty) > 0;
 }
 
 /** 汇总：只统计有效明细行 */
-export function calcTotals(lines, signed = false) {
+export function calcTotals(lines, mode = false) {
   let qty = 0;
   let amt = 0;
   let count = 0;
   for (const l of lines || []) {
-    if (!isValidLine(l, signed)) continue;
+    if (!isValidLine(l, mode)) continue;
     count += 1;
     qty += num(l.qty);
     amt += calcLineAmount(l);

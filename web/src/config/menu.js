@@ -118,8 +118,6 @@ const QUICK = {
     ]),
   ),
   operator: { to: { path: '/operators', query: { add: '1' } }, perms: [OPERATOR_PERM], text: '新增操作员' },
-  // 条码管理是商品档案的条码只读视图：「+」直接去新增商品（条码在商品里填）
-  barcode_mgr: { to: { path: '/goods', query: { add: '1' } }, perms: ['erp.products.write', 'erp.archives.write'], text: '新增商品（条码在商品里维护）' },
   // 通用扩展档案（套餐 / 条码 / 协议价 / 会员 / 设备 / 自定义字段 / 短信模板 / 签名）：「+」进列表并弹出新增
   ...Object.fromEntries(
     Object.values(ARCHIVE_KINDS)

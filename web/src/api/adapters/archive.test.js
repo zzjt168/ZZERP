@@ -27,10 +27,10 @@ const wh = normalizeArchiveRows(
   'warehouse',
 );
 
-test('ARCHIVE_KINDS：三十九种档案，路径 / 路由名 / 菜单 id 不重复；可编辑的都有必填名称，只读的不能有写入口', () => {
+test('ARCHIVE_KINDS：四十种档案，路径 / 路由名 / 菜单 id 不重复；可编辑的都有必填名称，只读的不能有写入口', () => {
   const kinds = Object.values(ARCHIVE_KINDS);
-  assert.equal(kinds.length, 39);
-  for (const k of ['listPath', 'routeName', 'menuId', 'tableKey']) assert.equal(new Set(kinds.map((x) => x[k])).size, 39, k);
+  assert.equal(kinds.length, 40);
+  for (const k of ['listPath', 'routeName', 'menuId', 'tableKey']) assert.equal(new Set(kinds.map((x) => x[k])).size, 40, k);
   for (const K of kinds) {
     // 通用扩展档案（quick）的主键字段不一定叫 name（条码 / 字段名 / 签名），其余档案必须有必填 name
     const isAddon = K.listApi === '/api/erp/addon';
@@ -39,7 +39,7 @@ test('ARCHIVE_KINDS：三十九种档案，路径 / 路由名 / 菜单 id 不重
     if (!K.readonly && !isAddon) assert.ok(K.fields.find((f) => f.prop === 'name' && f.required), `${K.key} 缺必填名称`);
     assert.ok(K.fields.find((f) => f.card === 'title') || K.readonly, `${K.key} 没有卡片标题列`);
   }
-  assert.deepEqual(kinds.filter((k) => k.readonly).map((k) => k.key).sort(), ['barcode_mgr', 'brand', 'goods_nature', 'goods_spec', 'price_level', 'rfid', 'sms_detail', 'sms_vol', 'svc_buy', 'svc_mall']);
+  assert.deepEqual(kinds.filter((k) => k.readonly).map((k) => k.key).sort(), ['brand', 'goods_nature', 'goods_spec', 'price_level', 'rfid', 'sms_detail', 'sms_vol', 'svc_buy', 'svc_mall']);
   assert.equal(ARCHIVE_KINDS.salesperson.listApi, '/api/erp/salespeople');
   assert.equal(ARCHIVE_KINDS.salesperson.writePerm, 'erp.operators');
   assert.equal(ARCHIVE_KINDS.warehouse.deleteApi, '/api/erp/archives/warehouse/delete');
@@ -125,7 +125,7 @@ test('汇总报表行没有 id：品牌用序号、价格等级用货号做行�
   const brands = normalizeArchiveRows([{ brand: '未填品牌', cnt: 12 }, { brand: '品牌甲', cnt: '3' }], 'brand');
   assert.deepEqual(brands.map((r) => [r.id, r.name, r.cnt]), [['row0', '未填品牌', 12], ['row1', '品牌甲', 3]]);
   const pl = normalizeArchiveRows([{ sku: 'T-1', name: '端子', cost: 0.3, price: '0.5', trade_price: 0.4 }], 'price_level');
-  assert.deepEqual(pl[0], { id: 'T-1', depth: 0, disabled: false, sku: 'T-1', name: '端子', cost: 0.3, price: 0.5, trade_price: 0.4 });
+  assert.deepEqual(pl[0], { id: 'T-1', depth: 0, disabled: false, locked: false, sku: 'T-1', name: '端子', cost: 0.3, price: 0.5, trade_price: 0.4 });
   assert.deepEqual(summarizeArchives(pl, 'price_level'), { count: 1 });
   assert.deepEqual(filterArchives(brands, 'brand', { q: '品牌甲' }).map((r) => r.id), ['row1']);
   assert.equal(filterArchives(brands, 'brand', { q: '12' }).length, 0, 'int 列不参与关键字匹配');
@@ -156,8 +156,9 @@ test('第十批：剩余扩展档案配置（单例 / 创建后只读 / 只读�
   for (const k of ['sms_detail', 'sms_vol', 'svc_buy', 'svc_mall', 'rfid']) assert.equal(A[k].readonly, true, k);
   for (const k of ['ws_list', 'ws_map', 'ws_order', 'ws_after', 'ws_out', 'ws_in', 'sms_push', 'sms_mass', 's_migrate']) assert.equal(A[k].quick, true, `${k} 旧版带「+」`);
   for (const k of ['sms_set', 'sms_pkg', 'barcode_map', 'barcode_plan', 'r_paytong']) assert.equal(A[k].quick, false, `${k} 旧版没有「+」`);
-  // 表单只提交表单项；设备管理「类型」只读（与接口 kind 路由键重名）
-  assert.equal(A.s_device.fields.find((x) => x.prop === 'kind').form, false);
+  // 设备管理「类型」字段改名 device_kind（原名 kind 与接口路由键重名，保存会冲掉路由键）
+  assert.ok(A.s_device.fields.find((x) => x.prop === 'device_kind' && x.form !== false));
+  assert.equal(A.s_device.fields.find((x) => x.prop === 'kind'), undefined);
   const payload = toArchivePayload({ id: 'x1', phones: '13800000000, 13900000000', sign: '润邦', content: '你好', status: '已记账', created_at: '2026', note: '' }, 'sms_mass');
   assert.deepEqual(Object.keys(payload).sort(), ['content', 'id', 'note', 'phones', 'sign']);
   // 同名拦截只对按名称唯一的页
@@ -171,4 +172,17 @@ test('第十批：网店单据类的「状态」是自由文本，新增时不�
   assert.equal(blankArchive('ws_list').status, '启用');
   assert.equal(normalizeArchiveRow({ id: 'x', order_no: 'W1' }, 'ws_order', 0).status, '');
   assert.equal(normalizeArchiveRow({ id: 'x', name: '店' }, 'ws_list', 0).status, '启用');
+});
+
+test('第十一批：会计科目树 / 条码管理商品行锁定 / select 显示中文', () => {
+  const A = ARCHIVE_KINDS.acct;
+  assert.equal(A.listPath, '/archives/acct');
+  assert.equal(A.menuId, 'a_acct');
+  assert.equal(A.tree, true);
+  assert.equal(A.listApi, '/api/erp/archives/acct');
+  assert.deepEqual(A.fields.find((x) => x.prop === 'category').options.map((o) => o.value), ['asset', 'liability', 'equity', 'income', 'expense']);
+  assert.equal(ARCHIVE_KINDS.barcode_mgr.readonly, false);
+  const rows = normalizeArchiveRows([{ id: 'p3', barcode: '690', sku: 'A', from_product: true }, { id: 'abc', barcode: 'M-1' }], 'barcode_mgr');
+  assert.deepEqual(rows.map((r) => r.locked), [true, false]);
+  assert.equal(normalizeArchiveRow({ id: 'x', device_kind: '安卓', name: '平板' }, 's_device', 0).device_kind, '安卓');
 });
