@@ -4,6 +4,7 @@
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 import { fmt, hitBox, hitOk } from './hit.mjs';
+import { ADV_DRAWER, advChip, advClose, advConfirm, openAdv } from './lfb.mjs';
 
 const web = process.argv[2] || 'http://127.0.0.1:5173';
 const api = process.argv[3] || 'http://127.0.0.1:8765';
@@ -134,32 +135,43 @@ const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
   check((await page.locator('.so-toolbar, .pl-toolbar').count()) === 0, '无旧工具栏');
   const btns = await page.locator('.lfb-row .el-button').all();
   const names = await Promise.all(btns.map((b) => b.innerText()));
-  check(['新增订单', '导出', '扫码'].every((n) => names.some((x) => x.includes(n))), `右上三个快捷按钮：${names.join(' / ')}`);
+  check(names.length === 2 && ['新增订单', '高级查询'].every((n) => names.some((x) => x.includes(n))), `窄屏筛选条只剩主按钮 + 高级查询：${names.join(' / ')}`);
+  check((await page.locator('.lfb-chip').count()) === 0 && (await page.locator('.lfb-chips').count()) === 0, '窄屏筛选条上无日期 / 状态 / 仓库标签');
+  const lfbH = (await page.locator('.lfb').boundingBox()).height;
+  check(lfbH <= 64, `窄屏筛选条只占一行（${lfbH.toFixed(0)}px ≤ 64）`);
   const hs = await Promise.all(btns.map((b) => hitBox(b)));
   check(hs.every((b) => hitOk(b)), `快捷按钮视觉 ≈28、热区 ≥ 40：${hs.map(fmt).join(' | ')}`);
-  check((await page.locator('.lfb-row .el-button .el-icon').count()) === 3, '快捷按钮都带图标');
-  const chipHs = await Promise.all((await page.locator('.lfb-chip').all()).map((c) => hitBox(c)));
-  check(chipHs.length >= 8 && chipHs.every((b) => b.vis.h >= 26 && b.vis.h <= 30 && b.hit.h >= 40), `标签按钮 ${chipHs.length} 个，视觉 ≈28、热区高均 ≥ 40`);
-  check((await page.locator('.lfb-group').first().evaluate((e) => getComputedStyle(e).overflowX)) === 'auto', '筛选标签行可横向滑动');
+  check((await page.locator('.lfb-adv .el-icon').count()) === 1, '高级查询带漏斗图标');
+  await openAdv(page);
+  const chipHs = await Promise.all((await page.locator(`${ADV_DRAWER} .lfb-chip`).all()).map((c) => hitBox(c)));
+  check(chipHs.length >= 12 && chipHs.every((b) => b.vis.h >= 26 && b.vis.h <= 30 && b.hit.h >= 40), `抽屉内标签按钮 ${chipHs.length} 个，视觉 ≈28、热区高均 ≥ 40`);
+  check((await page.locator(`${ADV_DRAWER} .lfb-adv-group`).count()) >= 4, '抽屉分组：日期 / 状态 / 仓库 / 更多');
+  await page.screenshot({ path: `${out}/filterbar-adv-390x844.png` });
+  await advClose(page);
   check((await page.locator('.lfb select, .lfb .el-select').count()) === 0, '筛选条无下拉框');
   await page.screenshot({ path: `${out}/filterbar-sales-390x844.png` });
 
   // 标签点选：状态=草稿
   const before = await page.locator('.zz-card').count();
-  await page.locator('.lfb-group', { hasText: '状态' }).locator('.lfb-chip', { hasText: '草稿' }).tap();
+  await openAdv(page);
+  await advChip(page, '状态', '草稿').tap();
+  await advConfirm(page);
   await page.waitForFunction((n) => document.querySelectorAll('.zz-card').length < n, before);
   const drafts = await page.locator('.zz-card .zz-status', { hasText: '草稿' }).count();
   check(drafts === (await page.locator('.zz-card').count()) && drafts >= 1, `状态=草稿 后只剩草稿卡 ${drafts} 张`);
-  await page.locator('.lfb-group', { hasText: '状态' }).locator('.lfb-chip', { hasText: '草稿' }).tap();
+  await openAdv(page);
+  await advChip(page, '状态', '草稿').tap();
+  await advConfirm(page);
   await page.waitForFunction((n) => document.querySelectorAll('.zz-card').length === n, before);
   check(true, '再点一次标签取消筛选');
 
   // 日期：自定义 → 抽屉（P1），取消后筛选不变
-  await page.locator('.lfb-group', { hasText: '日期' }).locator('.lfb-chip', { hasText: '自定义' }).tap();
-  await page.locator('.lfb-drawer .lfb-date').first().waitFor();
-  check(true, '日期「自定义」弹出抽屉选起止日期');
-  await page.locator('.lfb-drawer .lfb-range-foot .el-button', { hasText: '取消' }).tap();
-  await page.locator('.lfb-drawer').waitFor({ state: 'hidden' });
+  await openAdv(page);
+  await advChip(page, '日期', '自定义').tap();
+  await page.locator(`${ADV_DRAWER} .lfb-adv-range .lfb-date`).first().waitFor();
+  check(true, '日期「自定义」在抽屉里露出起止日期');
+  await advClose(page);
+  check((await page.locator('.lfb-tags').count()) === 0, '关闭抽屉不确定 → 筛选不变');
 
   // 搜索防抖 300ms
   await page.waitForTimeout(600);
@@ -178,7 +190,8 @@ const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
   await page.locator('.lfb-search .el-input__clear').click({ trial: true }).catch(() => {});
 
   // 扫码：聚焦输入框 + 摄像头扫码入口可用
-  await page.locator('.lfb-row .el-button', { hasText: '扫码' }).tap();
+  await openAdv(page);
+  await advChip(page, '更多', '扫码').tap();
   await page.locator('.lfb-scan').waitFor();
   check(await page.evaluate(() => !!document.activeElement.closest('.lfb-scan')), '扫码：扫码枪输入框已聚焦');
   check(!(await page.locator('.lfb-cam').isDisabled()), '摄像头扫码入口可点（US-007）');
@@ -193,7 +206,7 @@ const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
   const { ctx, page } = await open({ width: 390, height: 844 }, '/goods', TOUCH);
   await page.waitForSelector('.zz-card');
   const names = await page.locator('.lfb-row .el-button').allInnerTexts();
-  check(['新增商品', '导出', '扫码'].every((n) => names.some((x) => x.includes(n))), `商品页快捷按钮：${names.join(' / ')}`);
+  check(['新增商品', '高级查询'].every((n) => names.some((x) => x.includes(n))), `商品页窄屏按钮：${names.join(' / ')}`);
   await page.locator('.lfb-search input').fill('端子');
   await page.waitForTimeout(700);
   check((await page.locator('.zz-card').count()) === 2, '商品搜索「端子」→ 2 张卡');
@@ -242,7 +255,9 @@ const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
   await page.locator('.el-dropdown-menu__item[data-font-option="xlarge"]').tap();
   await page.waitForTimeout(300);
   const t1 = await page.locator('.zz-card-title').first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
-  const chip = await page.locator('.lfb-chip').first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  await openAdv(page);
+  const chip = await page.locator(`${ADV_DRAWER} .lfb-chip`).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  await advClose(page);
   check(t1 > t0 * 1.25, `顶栏 Aa 切「特大」：卡片标题 ${t0.toFixed(1)} → ${t1.toFixed(1)}px`);
   check(chip > 14, `筛选标签字号跟随（${chip.toFixed(1)}px）`);
   const inp1 = (await page.locator('.lfb-search .el-input__wrapper').boundingBox()).height;

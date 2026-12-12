@@ -5,6 +5,7 @@
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 import { fmt, hitBox, hitOk } from './hit.mjs';
+import { openAdv } from './lfb.mjs';
 
 const web = process.argv[2] || 'http://127.0.0.1:5173';
 const api = process.argv[3] || 'http://127.0.0.1:8765';
@@ -206,10 +207,11 @@ for (const [name, path] of [['sales', '/sales/orders'], ['goods', '/goods']]) {
   await page.waitForSelector('.zz-card');
   const tag = `390 ${name}`;
   const add = await hitBox(page.locator('.lfb-add'));
-  check(hitOk(add, { minW: 150 }), `${tag} 新增主钮 ${fmt(add)}`);
-  const scan = await hitBox(page.locator('.lfb-scan-btn'));
+  check(hitOk(add, { minW: 60 }), `${tag} 新增主钮 ${fmt(add)}`);
+  const adv = await hitBox(page.locator('.lfb-adv'));
   const search = await box(page.locator('.lfb-search'));
-  check(hitOk(scan, { minW: 40 }) && Math.abs(scan.vis.h - search.height) < 20 && Math.abs((await box(page.locator('.lfb-scan-btn'))).y - search.y) < 30, `${tag} 扫码入口紧挨搜索框 ${fmt(scan)}`);
+  check(hitOk(adv, { minW: 60 }) && Math.abs((await box(page.locator('.lfb-adv'))).y - search.y) < 30 && Math.abs((await box(page.locator('.lfb-add'))).y - search.y) < 30, `${tag} 搜索 / 新增 / 高级查询同一行 ${fmt(adv)}`);
+  check((await page.locator('.lfb-scan-btn').count()) === 0 && (await page.locator('.lfb-chip').count()) === 0, `${tag} 扫码 / 日期 / 状态标签都收进高级查询`);
 
   const ops = await page.locator('.zz-card').first().locator('.zz-op').all();
   const obs = await Promise.all(ops.map((o) => o.boundingBox()));

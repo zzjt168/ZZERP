@@ -19,4 +19,8 @@ const emit = defineEmits(['more']);
 .zz-loadmore { width: 100%; }
 .zz-loadmore-btn.el-button { width: 100%; font-size: var(--zz-fs-14); }
 .zz-loadmore-end { display: block; text-align: center; line-height: var(--zz-op-min); font-size: var(--zz-fs-13); color: var(--zz-text-secondary); }
+@media (max-width: 1023.98px) and (max-height: 520px) {
+  .zz-loadmore { width: auto; }
+  .zz-loadmore-btn.el-button { width: auto; }
+}
 </style>

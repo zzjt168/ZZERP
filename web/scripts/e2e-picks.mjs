@@ -4,6 +4,7 @@
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 import { fmt, hitBox, hitOk } from './hit.mjs';
+import { advChip, advConfirm, openAdv } from './lfb.mjs';
 
 const web = process.argv[2] || 'http://127.0.0.1:5173';
 const api = process.argv[3] || 'http://127.0.0.1:8765';
@@ -99,6 +100,7 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     const { ctx, page } = await open(opts, '/goods');
     await page.waitForSelector(rowSel);
     if (narrow) {
+      await openAdv(page);
       const trig = page.locator('.lfb-pick[data-picker=cat]');
       const tb = await box(trig);
       const hb = await hitBox(trig);
@@ -124,6 +126,8 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
       await page.locator('.mss-foot .el-button--primary').tap();
       await page.waitForTimeout(700);
       check((await trig.innerText()).includes('已选 2 个'), `${tag} 确定后按钮显示「已选 2 个」`);
+      await advConfirm(page);
+      await page.waitForTimeout(700);
     } else {
       await page.locator('.pl-tree .el-tree-node__content', { hasText: '连接器' }).locator('.el-checkbox').click();
       await page.locator('.pl-tree .el-tree-node__content', { hasText: '线材' }).locator('.el-checkbox').click();
@@ -149,6 +153,7 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     const { ctx, page } = await open(opts, '/sales/orders');
     await page.waitForSelector(rowSel);
     const total0 = await page.locator(rowSel).count();
+    if (narrow) await openAdv(page);
     const trig = page.locator('.lfb-pick[data-picker=wh]');
     const tb = await box(trig);
     if (narrow) {
@@ -166,6 +171,10 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     await tap(page.locator('.mss-foot .el-button--primary'), narrow);
     await page.waitForTimeout(700);
     check((await trig.innerText()).includes('已选 2 个'), `${tag} 按钮显示「已选 2 个」`);
+    if (narrow) {
+      await advConfirm(page);
+      await page.waitForTimeout(700);
+    }
     const n = await page.locator(rowSel).count();
     check(n === 2, `${tag} 只剩东莞仓+深圳仓的订单（${n} / 原 ${total0}）`);
     const tg = (await page.locator('.lfb-tag').allInnerTexts()).map((t) => t.replace(/\s+/g, ''));
@@ -199,7 +208,8 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
   const page = await ctx.newPage();
   await page.goto(web + '/goods');
   await page.waitForSelector('.zz-card');
-  await page.locator('.lfb-scan-btn').tap();
+  await openAdv(page);
+  await advChip(page, '更多', '扫码').tap();
   const cam = page.locator('.lfb-cam');
   const cb = await box(cam);
   const cbh = await hitBox(cam);
@@ -235,7 +245,8 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
   const p2 = await ctx2.newPage();
   await p2.goto(web + '/goods');
   await p2.waitForSelector('.zz-card');
-  await p2.locator('.lfb-scan-btn').tap();
+  await openAdv(p2);
+  await advChip(p2, '更多', '扫码').tap();
   await p2.locator('.lfb-cam').tap();
   await p2.locator('.cam-err').waitFor();
   check((await p2.locator('.cam-err').innerText()).includes('不支持摄像头识别'), '390 不支持 BarcodeDetector 时提示改用扫码枪/手输');
