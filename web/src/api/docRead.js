@@ -1,0 +1,24 @@
+import http from './http';
+import { asArray } from '@/utils/safe';
+import { normalizeReadDetail, normalizeReadRow, readKind, readParams } from './adapters/docRead';
+
+function unwrap(j) {
+  if (!j || j.ok === false) throw new Error((j && j.error) || '请求失败');
+  return j;
+}
+
+export async function fetchReadDocs(kind, filters) {
+  const K = readKind(kind);
+  const params = readParams({ ...filters, type: K.type });
+  const j = unwrap(await http.get('/api/erp/docs', { params }));
+  const rows = asArray(j.rows).map(normalizeReadRow);
+  return { rows, truncated: rows.length >= params.limit };
+}
+
+export async function fetchReadDoc(id, kind) {
+  const K = readKind(kind);
+  const j = unwrap(await http.get(`/api/erp/docs/${id}`));
+  if (!j.doc || typeof j.doc !== 'object') throw new Error('单据不存在或已被删除');
+  if (j.doc.doc_type && j.doc.doc_type !== K.type) throw new Error(`该单据不是${K.title}`);
+  return normalizeReadDetail(j.doc);
+}

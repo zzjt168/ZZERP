@@ -63,7 +63,7 @@
 | 进货业务 | 进货订单 | `po` | `/purchase/orders` | Vue 页 | + → `/purchase/orders/new` |
 | 进货业务 | 进货单 | `inbound` | `/purchase/inbound` | Vue 页 | + → `/purchase/inbound/new` |
 | 进货业务 | 进货退货单 | `purchase_return` | `/purchase/returns` | Vue 页 | + → `/purchase/returns/new` |
-| 进货业务 | 付款单 | `payment` | `/l/payment` | 内嵌旧版 | + → `/l/payment/new` |
+| 进货业务 | 付款单 | `payment` | `/payments` | Vue 页 | + → `/payments?add=1` |
 | 进货报表 | 供应商对账 | `supplier_recon` | `/l/supplier_recon` | 内嵌旧版 |  |
 | 进货报表 | 进货分析 | `purchase_analysis` | `/l/purchase_analysis` | 内嵌旧版 |  |
 | 进货报表 | 进货订单执行表 | `po_exec` | `/l/po_exec` | 内嵌旧版 |  |
@@ -86,12 +86,12 @@
 
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
-| 库存业务 | 移仓单 | `stock_transfer` | `/l/stock_transfer` | 内嵌旧版 | + → `/l/stock_transfer/new` |
-| 库存业务 | 盘点单 | `stock_check` | `/l/stock_check` | 内嵌旧版 | + → `/l/stock_check/new` |
-| 库存业务 | 库存调整单 | `stock_adjust` | `/l/stock_adjust` | 内嵌旧版 | + → `/l/stock_adjust/new` |
+| 库存业务 | 移仓单 | `stock_transfer` | `/stock/transfer` | Vue 页 | + → `/stock/transfer/new` |
+| 库存业务 | 盘点单 | `stock_check` | `/stock/check` | Vue 页 | + → `/stock/check/new` |
+| 库存业务 | 库存调整单 | `stock_adjust` | `/stock/adjust` | Vue 页 | + → `/stock/adjust/new` |
 | 库存业务 | 成本调整单 | `cost_adjust` | `/l/cost_adjust` | 内嵌旧版 | + → `/l/cost_adjust/new` |
-| 库存业务 | 其他入库单 | `other_in` | `/l/other_in` | 内嵌旧版 | + → `/l/other_in/new` |
-| 库存业务 | 其他出库单 | `other_out` | `/l/other_out` | 内嵌旧版 | + → `/l/other_out/new` |
+| 库存业务 | 其他入库单 | `other_in` | `/stock/other-in` | Vue 页 | + → `/stock/other-in/new` |
+| 库存业务 | 其他出库单 | `other_out` | `/stock/other-out` | Vue 页 | + → `/stock/other-out/new` |
 | 库存业务 | 分量盘点单 | `batch_check` | `/l/batch_check` | 内嵌旧版 | + → `/l/batch_check/new` |
 | 库存报表 | 库存查询 | `stock_query` | `/stock` | Vue 页 |  |
 | 库存报表 | 库存预警 | `stock_warning` | `/l/stock_warning` | 内嵌旧版 |  |
@@ -115,7 +115,7 @@
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
 | 财务业务 | 收款单 | `receipt` | `/receipts` | Vue 页 | + → `/receipts?add=1` |
-| 财务业务 | 付款单 | `payment` | `/l/payment` | 内嵌旧版 | + → `/l/payment/new` |
+| 财务业务 | 付款单 | `payment` | `/payments` | Vue 页 | + → `/payments?add=1` |
 | 财务业务 | 其他费用单 | `other_expense` | `/l/other_expense` | 内嵌旧版 | + → `/l/other_expense/new` |
 | 财务业务 | 其他收入单 | `other_income` | `/l/other_income` | 内嵌旧版 | + → `/l/other_income/new` |
 | 财务业务 | 会计凭证 | `voucher` | `/l/voucher` | 内嵌旧版 | + → `/l/voucher/new` |

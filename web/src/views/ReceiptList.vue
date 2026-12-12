@@ -1,9 +1,5 @@
-<script>
-export default { name: 'Receipts' };
-</script>
-
 <script setup>
-// 收款单列表（简化版）：日期 / 状态标签 + 搜索，窄屏同销售订单收成一行筛选条 + 高级查询抽屉。
+// 收款单 / 付款单列表（简化版，kind 决定）：日期 / 状态标签 + 搜索，窄屏同销售订单收成一行筛选条 + 高级查询抽屉。
 // 数据 /api/erp/docs?type=receipt；新增 / 编辑走弹窗（客户 + 金额 + 备注），草稿可审核 / 删除；已过账的更正走「红冲」（后端收款类单据不支持弃审）。
 import { computed, nextTick, onActivated, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -15,7 +11,7 @@ import { DATE_OPTIONS, buildGroupTags, presetRange, sanitizeSelection } from '@/
 import { confirmOrder, deleteOrder, fetchOrders } from '@/api/saleOrders';
 import { redStornoReceipt } from '@/api/receipts';
 import { LIST_LIMIT, PHASE_TONE, STATUS_OPTIONS, summarize } from '@/api/adapters/saleOrder';
-import { RECEIPT_TYPE, RECEIPT_WRITE_PERM } from '@/api/adapters/receipt';
+import { cashKind } from '@/api/adapters/receipt';
 import { useClientPage } from '@/composables/useClientPage';
 import { useIsWide } from '@/composables/useIsWide';
 import { useHotkeys } from '@/composables/useHotkeys';
@@ -27,12 +23,14 @@ import { notifyError, notifySuccess } from '@/utils/notify';
 import { fmtMoney } from '@/utils';
 import ReceiptFormDialog from './receipt/ReceiptFormDialog.vue';
 
-const MEMORY_KEY = 'receipts';
+const props = defineProps({ kind: { type: String, default: 'receipt' } });
+const K = cashKind(props.kind);
+const MEMORY_KEY = K.tableKey;
 const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 const wide = useIsWide();
-const canWrite = computed(() => auth.can(RECEIPT_WRITE_PERM));
+const canWrite = computed(() => auth.can(K.writePerm));
 
 const filters = reactive({ range: [], status: '', q: '' });
 const all = ref([]);
@@ -45,7 +43,7 @@ const list = useClientPage(all, wide);
 const { rows, page, pageSize } = list;
 const totals = computed(() => summarize(all.value));
 const emptyText = computed(() =>
-  tags.value.length || filters.q ? `当前筛选下没有收款单，可点「高级查询」→「重置」` : '暂无收款单，点右上角「新增收款单」',
+  tags.value.length || filters.q ? `当前筛选下没有${K.title}，可点「高级查询」→「重置」` : `暂无${K.title}，点右上角「新增${K.title}」`,
 );
 
 const columns = [
@@ -53,8 +51,8 @@ const columns = [
   { prop: 'seq', label: '序号', width: 70, align: 'center', index: true },
   { prop: 'docDate', label: '业务日期', width: 116, sortable: 'custom' },
   { prop: 'statusLabel', label: '状态', width: 100, align: 'center', sortable: 'custom', noTooltip: true },
-  { prop: 'partner', label: '客户名称', minWidth: 220, sortable: 'custom', card: 'sub' },
-  { prop: 'totalAmt', label: '收款金额', width: 130, align: 'right', sortable: 'custom', card: 'sub', formatter: (r) => fmtMoney(r.totalAmt) },
+  { prop: 'partner', label: `${K.partnerLabel}名称`, minWidth: 220, sortable: 'custom', card: 'sub' },
+  { prop: 'totalAmt', label: K.amtLabel, width: 130, align: 'right', sortable: 'custom', card: 'sub', formatter: (r) => fmtMoney(r.totalAmt) },
   { prop: 'salesperson', label: '经手人', width: 110, sortable: 'custom' },
   { prop: 'remark', label: '单据备注', minWidth: 180 },
   { prop: 'ops', label: '操作', width: 240, locked: 'right', className: 'col-ops', noTooltip: true },
@@ -85,7 +83,7 @@ async function load() {
   loading.value = true;
   loadError.value = '';
   try {
-    const r = await fetchOrders({ ...filters, type: RECEIPT_TYPE, limit: LIST_LIMIT });
+    const r = await fetchOrders({ ...filters, type: K.type, limit: LIST_LIMIT });
     if (my !== seq) return;
     all.value = r.rows;
     truncated.value = r.truncated;
@@ -118,14 +116,14 @@ function clearTags() {
 
 const formRef = ref(null);
 const openNew = () => {
-  if (!canWrite.value) return notifyError(new Error('您的岗位无财务开单权限'));
+  if (!canWrite.value) return notifyError(new Error(K.deny));
   formRef.value.open();
 };
 const openRow = (row) => formRef.value.open(row.id);
 const statusTone = (row) => PHASE_TONE[row.phase];
 
 async function onConfirm(row) {
-  if (!(await confirmAction({ title: '审核收款单', message: `确认审核收款单「${row.docNo}」（${fmtMoney(row.totalAmt)}）？审核后记入现金流，不能直接修改（更正走「红冲」）。`, confirmText: '审核' }))) return;
+  if (!(await confirmAction({ title: `审核${K.title}`, message: `确认审核${K.title}「${row.docNo}」（${fmtMoney(row.totalAmt)}）？审核后记入现金流，不能直接修改（更正走「红冲」）。`, confirmText: '审核' }))) return;
   try {
     await confirmOrder(row.id, (tip) => confirmAction({ title: '审核确认', message: tip, confirmText: '继续审核' }));
     notifySuccess('已审核');
@@ -135,17 +133,17 @@ async function onConfirm(row) {
   load();
 }
 async function onStorno(row) {
-  if (!(await confirmAction({ title: '红冲收款单', message: `确认红冲收款单「${row.docNo}」（${fmtMoney(row.totalAmt)}）？将生成一张金额为负的对冲收款单，原单保留；这不是退款，只是把这笔收款在账上冲掉。`, confirmText: '红冲', danger: true }))) return;
+  if (!(await confirmAction({ title: `红冲${K.title}`, message: `确认红冲${K.title}「${row.docNo}」（${fmtMoney(row.totalAmt)}）？将生成一张金额为负的对冲${K.title}，原单保留；这不是退款，只是把这笔${K.type === 'receipt' ? '收款' : '付款'}在账上冲掉。`, confirmText: '红冲', danger: true }))) return;
   try {
     await redStornoReceipt(row.id);
-    notifySuccess('已红冲，已生成对冲收款单');
+    notifySuccess(`已红冲，已生成对冲${K.title}`);
   } catch (e) {
     notifyError(e);
   }
   load();
 }
 async function onDelete(row) {
-  if (!(await confirmAction({ title: '删除收款单', message: `确定删除收款单「${row.docNo}」？删除后不可恢复。`, danger: true }))) return;
+  if (!(await confirmAction({ title: `删除${K.title}`, message: `确定删除${K.title}「${row.docNo}」？删除后不可恢复。`, danger: true }))) return;
   try {
     await deleteOrder(row.id);
     notifySuccess('已删除');
@@ -155,22 +153,22 @@ async function onDelete(row) {
   load();
 }
 
-const CSV_HEAD = ['单据编号', '业务日期', '状态', '客户名称', '收款金额', '经手人', '单据备注'];
+const CSV_HEAD = ['单据编号', '业务日期', '状态', `${K.partnerLabel}名称`, K.amtLabel, '经手人', '单据备注'];
 const csvRow = (r) => [r.docNo, r.docDate, r.statusLabel, r.partner, r.totalAmt, r.salesperson, r.remark];
 function onExportPicked(picked) {
-  downloadCsv(`收款单_所选${picked.length}张_${new Date().toISOString().slice(0, 10)}.csv`, CSV_HEAD, picked.map(csvRow));
+  downloadCsv(`${K.title}_所选${picked.length}张_${new Date().toISOString().slice(0, 10)}.csv`, CSV_HEAD, picked.map(csvRow));
   notifySuccess(`已导出所选 ${picked.length} 张`);
 }
 function onExport() {
-  if (!all.value.length) return notifyError(new Error('当前没有可导出的收款单'));
-  downloadCsv(`收款单_${new Date().toISOString().slice(0, 10)}.csv`, CSV_HEAD, list.sorted.value.map(csvRow));
+  if (!all.value.length) return notifyError(new Error(`当前没有可导出的${K.title}`));
+  downloadCsv(`${K.title}_${new Date().toISOString().slice(0, 10)}.csv`, CSV_HEAD, list.sorted.value.map(csvRow));
   notifySuccess(`已导出 ${all.value.length} 张`);
 }
 
 // 侧栏「+」/ 首页卡片：带 ?add=1 进来，直接弹新增收款单
 function consumeQuickAdd() {
-  if (route.path !== '/receipts' || route.query.add !== '1') return;
-  router.replace({ path: '/receipts' });
+  if (route.path !== K.listPath || route.query.add !== '1') return;
+  router.replace({ path: K.listPath });
   nextTick(openNew);
 }
 watch(() => route.query.add, consumeQuickAdd);
@@ -192,11 +190,11 @@ useHotkeys({
       v-model:keyword="filters.q"
       v-model:filters="bar"
       v-model:range="customRange"
-      placeholder="搜索 单号 / 客户 / 备注"
+      :placeholder="`搜索 单号 / ${K.partnerLabel} / 备注`"
       :groups="barGroups"
-      add-text="新增收款单"
+      :add-text="`新增${K.title}`"
       :add-disabled="!canWrite"
-      :add-tip="canWrite ? '' : '您的岗位无财务开单权限'"
+      :add-tip="canWrite ? '' : K.deny"
       :show-scan="false"
       :tags="tags"
       @search="onSearch"
@@ -209,7 +207,7 @@ useHotkeys({
     <div class="so-table">
       <el-alert v-if="loadError" :title="loadError" type="error" show-icon :closable="false" />
       <AppList
-        table-key="receipts"
+        :table-key="K.tableKey"
         :columns="columns"
         :data="rows"
         :loading="loading"
@@ -248,7 +246,7 @@ useHotkeys({
       <span v-if="loadError" class="so-total"><em class="warn">加载失败，列表为空</em>　<el-link type="primary" underline="never" @click="load">重试</el-link></span>
       <span v-else-if="loading && !all.length" class="so-total">加载中…</span>
       <span v-else class="so-total">
-        合计（当前筛选 {{ totals.count }} 张）　收款金额 {{ fmtMoney(totals.totalAmt) }}
+        合计（当前筛选 {{ totals.count }} 张）　{{ K.amtLabel }} {{ fmtMoney(totals.totalAmt) }}
         <template v-if="truncated">　<em class="warn">仅显示最近 {{ LIST_LIMIT }} 张，请缩小日期范围</em></template>
       </span>
       <LoadMore v-if="!wide" :shown="rows.length" :total="totals.count" :loading="loading" @more="list.onMore" />
@@ -266,7 +264,7 @@ useHotkeys({
       />
     </div>
 
-    <ReceiptFormDialog ref="formRef" :can-write="canWrite" @saved="load" />
+    <ReceiptFormDialog ref="formRef" :kind="K.type" :can-write="canWrite" @saved="load" />
   </div>
 </template>
 

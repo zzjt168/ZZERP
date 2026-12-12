@@ -1,7 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { menuConfig, routeItems } from '@/config/menu';
 import { DOC_KINDS } from '@/api/adapters/saleOrder';
-import { docEditView, docListView, partnerListView } from '@/views/docViews';
+import { cashListView, docEditView, docListView, partnerListView, readListView } from '@/views/docViews';
+import { READ_KINDS } from '@/api/adapters/docRead';
 import LegacyStub from '@/views/legacyStub';
 import { useAuthStore } from '@/stores/auth';
 import { useTabsStore } from '@/stores/tabs';
@@ -13,7 +14,8 @@ const realViews = {
   SalesOrders: () => import('@/views/SaleOrderList.vue'),
   Customers: partnerListView('Customers', 'customer'),
   Suppliers: partnerListView('Suppliers', 'supplier'),
-  Receipts: () => import('@/views/ReceiptList.vue'),
+  Receipts: cashListView('Receipts', 'receipt'),
+  Payments: cashListView('Payments', 'payment'),
   Stock: () => import('@/views/StockList.vue'),
   Settings: () => import('@/views/SettingsView.vue'),
 };
@@ -21,6 +23,8 @@ const realViews = {
 // 进货订单 / 进货单 / 进货退货单 / 销售单 / 销售退货单：共用开单列表与开单页（kind 见 DOC_KINDS）
 const docKindIds = Object.keys(DOC_KINDS).filter((k) => k !== 'so');
 for (const k of docKindIds) realViews[DOC_KINDS[k].routeName] = docListView(DOC_KINDS[k].routeName, k);
+// 库存业务单据：只读列表是 Vue 页，「+ 新增」仍是旧版内嵌面板（见 childRoutes）
+for (const k of Object.keys(READ_KINDS)) realViews[READ_KINDS[k].routeName] = readListView(READ_KINDS[k].routeName, k);
 
 // 不在菜单里的详情/编辑页：每张单据一个标签（path 即标签 key），共用组件名 SaleOrderEdit 作 keep-alive 缓存
 const saleOrderEditRoutes = [
@@ -77,11 +81,13 @@ function childRoutes() {
     if (c.path === '/') continue;
     const path = c.path.slice(1);
     const crumbs = [c.crumb, c.title].filter(Boolean);
-    if (c.view && realViews[c.name]) {
+    const isView = c.view && realViews[c.name];
+    if (isView) {
       out.push({ path, name: c.name, component: realViews[c.name], meta: { title: c.title, cacheName: c.name, crumbs } });
-      continue;
+    } else {
+      out.push({ path, name: c.name, component: LegacyStub, meta: { title: c.title, legacy: { id: c.legacy }, crumbs } });
     }
-    out.push({ path, name: c.name, component: LegacyStub, meta: { title: c.title, legacy: { id: c.legacy }, crumbs } });
+    // 「+ 新增」仍是旧版内嵌面板的项（含只读列表已迁到 Vue、新建还留在旧版的库存业务单据）
     if (c.quick && c.quick.legacyNew) {
       out.push({
         path: `${path}/new`,

@@ -76,8 +76,13 @@ test('已重写的 Vue 页直达：商品 / 客户 / 销售订单 / 进货订单
   assert.equal(quickOf('Outbound').to, '/sales/outbound/new');
   assert.equal(quickOf('SalesReturns').perms[0], 'erp.sales.return');
   assert.equal(quickOf('Suppliers').to.path, '/suppliers');
-  assert.equal(all.find((c) => c.id === 'payment').view, false);
-  assert.equal(all.find((c) => c.id === 'payment').legacy, 'payment');
+  assert.deepEqual(pv('payment'), ['/payments|true']);
+  assert.deepEqual(pv('stock_transfer'), ['/stock/transfer|true']);
+  assert.deepEqual(pv('stock_check'), ['/stock/check|true']);
+  assert.deepEqual(pv('other_out'), ['/stock/other-out|true']);
+  assert.equal(all.find((c) => c.id === 'stock_transfer').quick.legacyNew, true, '库存业务单据：列表是 Vue 页，「+」仍进旧版内嵌新建');
+  assert.equal(all.find((c) => c.id === 'stock_transfer').quick.to, '/stock/transfer/new');
+  assert.equal(quickOf('Payments').to.path, '/payments');
   assert.equal(quickOf('SalesOrders').to, '/sales/orders/new');
   assert.equal(quickOf('PurchaseOrders').to, '/purchase/orders/new');
   assert.equal(quickOf('Customers').to.query.add, '1');
