@@ -148,6 +148,13 @@ async function onDelete(row) {
 
 const exporting = ref(false);
 
+const csvHead = () => ['商品编号', '名称', '分类', '单位', ...(auth.canViewCost ? ['采购价'] : []), '销售价', '库存'];
+const csvRow = (p) => [p.code, p.name, p.category, p.unit, ...(auth.canViewCost ? [p.costPrice] : []), p.salePrice, p.stock];
+function onExportPicked(picked) {
+  downloadCsv(`商品资料_所选${picked.length}条_${new Date().toISOString().slice(0, 10)}.csv`, csvHead(), picked.map(csvRow));
+  notifySuccess(`已导出所选 ${picked.length} 条`);
+}
+
 async function onExport() {
   exporting.value = true;
   try {
@@ -155,13 +162,7 @@ async function onExport() {
     const all = nodes.length > 1
       ? (await fetchProductsByNodes({ q: keyword.value, nodes, page: 1, pageSize: 1e9 })).rows
       : await fetchAllProducts({ q: keyword.value, node: nodes[0] });
-    const showCost = auth.canViewCost;
-    const head = ['商品编号', '名称', '分类', '单位', ...(showCost ? ['采购价'] : []), '销售价', '库存'];
-    downloadCsv(
-      `商品资料_${new Date().toISOString().slice(0, 10)}.csv`,
-      head,
-      all.map((p) => [p.code, p.name, p.category, p.unit, ...(showCost ? [p.costPrice] : []), p.salePrice, p.stock]),
-    );
+    downloadCsv(`商品资料_${new Date().toISOString().slice(0, 10)}.csv`, csvHead(), all.map(csvRow));
     notifySuccess(`已导出 ${all.length} 条`);
   } catch (e) {
     notifyError(e);
@@ -320,11 +321,15 @@ onMounted(async () => {
           :data="listRows"
           :loading="loading"
           row-key="id"
+          selection
           status-field="sourceLabel"
           :status-tone="sourceTone"
           empty-text="暂无商品"
           @row-click="(row) => detailRef.open(row.id)"
         >
+          <template #batch="{ rows: picked }">
+            <el-button class="zz-op" plain type="primary" @click="onExportPicked(picked)">导出所选</el-button>
+          </template>
           <template #col-name="{ row }">
             <span class="pl-name" :title="row.name">{{ row.name }}</span>
             <el-tag v-if="row.source === 'gjp'" size="small" type="info" class="src-tag">管家婆</el-tag>
