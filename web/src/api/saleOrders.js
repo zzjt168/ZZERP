@@ -1,4 +1,5 @@
 import http from './http';
+import { asArray } from '@/utils/safe';
 import {
   DOC_TYPE,
   listParams,
@@ -26,12 +27,13 @@ function unwrap(j) {
 export async function fetchOrders(filters) {
   const params = listParams(filters);
   const j = unwrap(await http.get('/api/erp/docs', { params }));
-  const rows = (j.rows || []).map(normalizeOrderRow);
+  const rows = asArray(j.rows).map(normalizeOrderRow);
   return { rows, truncated: rows.length >= params.limit };
 }
 
 export async function fetchOrder(id) {
   const j = unwrap(await http.get(`/api/erp/docs/${id}`));
+  if (!j.doc || typeof j.doc !== 'object') throw new Error('单据不存在或已被删除');
   if (j.doc && j.doc.doc_type && j.doc.doc_type !== DOC_TYPE) throw new Error('该单据不是销售订单');
   return normalizeOrderDetail(j.doc);
 }
@@ -61,34 +63,34 @@ export async function deleteOrder(id) {
 }
 
 export async function searchPartners(q = '') {
-  const j = unwrap(await http.get('/api/erp/partners', { params: { kind: 'customer', q } }));
-  return (j.rows || []).slice(0, 50).map(normalizePartner);
+  const j = unwrap(await http.get('/api/erp/partners', { params: { kind: 'customer', q }, silentLoading: true }));
+  return asArray(j.rows).slice(0, 50).map(normalizePartner);
 }
 
 export async function fetchWarehouses() {
   const j = unwrap(await http.get('/api/erp/warehouses'));
-  return (j.rows || []).map(normalizeWarehouse);
+  return asArray(j.rows).map(normalizeWarehouse);
 }
 
 /** 业务员档案需 erp.operators 权限，普通销售会被拒 —— 此时返回空，页面回落为「当前用户 + 可手填」 */
 export async function fetchSalespeople() {
   try {
-    const j = unwrap(await http.get('/api/erp/salespeople'));
-    return (j.rows || j.list || []).map(normalizeSalesperson).filter((s) => s.name);
+    const j = unwrap(await http.get('/api/erp/salespeople', { silent: true, silentLoading: true }));
+    return asArray(j.rows || j.list).map(normalizeSalesperson).filter((s) => s.name);
   } catch (_) {
     return [];
   }
 }
 
 export async function searchProducts(q = '', limit = 20) {
-  const j = unwrap(await http.get('/api/erp/products', { params: { q, limit, offset: 0 } }));
-  return (j.rows || []).map(normalizeProductHit);
+  const j = unwrap(await http.get('/api/erp/products', { params: { q, limit, offset: 0 }, silentLoading: true }));
+  return asArray(j.rows).map(normalizeProductHit);
 }
 
 /** 该客户最近一笔已过账销售单价；失败/未启用都当没有 */
 export async function fetchLastPrice(partner, sku) {
   try {
-    return unwrap(await http.get('/api/erp/last-price', { params: { side: 'sell', sku, partner } }));
+    return unwrap(await http.get('/api/erp/last-price', { params: { side: 'sell', sku, partner }, silent: true, silentLoading: true }));
   } catch (_) {
     return null;
   }

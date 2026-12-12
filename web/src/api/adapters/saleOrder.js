@@ -7,11 +7,7 @@ export const WRITE_PERM = 'erp.sales.write';
 /** 列表一次最多取多少张：后端 /api/erp/docs 只认 limit（无 offset/total），分页在前端做 */
 export const LIST_LIMIT = 2000;
 
-const num = (v) => {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : 0;
-};
-const str = (v) => (v == null ? '' : String(v));
+import { asObj, objList, toNum as num, toStr as str } from '../../utils/safe.js';
 
 /* ───────── 状态 ───────── */
 
@@ -54,10 +50,11 @@ export const PHASE_TONE = { draft: 'muted', posted: 'warn', partial: 'info', don
 
 /* ───────── 列表 ───────── */
 
-export function normalizeOrderRow(r) {
+export function normalizeOrderRow(raw) {
+  const r = asObj(raw);
   const label = orderStatusLabel(r.status, r.gjp_state);
   return {
-    id: r.id,
+    id: r.id == null ? null : r.id,
     docNo: str(r.doc_no),
     docDate: str(r.doc_date).slice(0, 10),
     remark: cleanRemark(r.remark),
@@ -79,9 +76,9 @@ export function listParams({ range, partner, status, q, limit = LIST_LIMIT } = {
   const p = { type: DOC_TYPE, limit };
   if (Array.isArray(range) && range[0]) p.d0 = range[0];
   if (Array.isArray(range) && range[1]) p.d1 = range[1];
-  if (partner && partner.trim()) p.partner = partner.trim();
-  if (status) p.status = status;
-  if (q && q.trim()) p.q = q.trim();
+  if (str(partner).trim()) p.partner = str(partner).trim();
+  if (status) p.status = str(status);
+  if (str(q).trim()) p.q = str(q).trim();
   return p;
 }
 
@@ -98,23 +95,24 @@ const SORT_GET = {
   paidAmt: (r) => r.paidAmt,
 };
 
-/** 前端排序（拿到的是整批数据，所以对全部行排而不是只排当前页）；order: 'asc'|'desc'|''。稳定排序 */
+const collator = new Intl.Collator('zh-CN');
+
+/**
+ * 前端排序（拿到的是整批数据，所以对全部行排而不是只排当前页）；order: 'asc'|'desc'|''。稳定排序。
+ * 先把排序键取出来再排：2000+ 行时避免比较函数里反复取值/建 Collator。
+ */
 export function sortRows(rows, prop, order) {
   const get = SORT_GET[prop];
-  if (!get || (order !== 'asc' && order !== 'desc')) return rows;
+  if (!get || (order !== 'asc' && order !== 'desc') || !Array.isArray(rows)) return rows;
   const dir = order === 'desc' ? -1 : 1;
-  return rows
-    .map((r, i) => [r, i])
-    .sort(([a, i], [b, j]) => {
-      const x = get(a);
-      const y = get(b);
-      const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'zh-CN');
-      return c * dir || i - j;
-    })
-    .map(([r]) => r);
+  const keyed = rows.map((r, i) => ({ r, i, k: get(r) }));
+  const numeric = keyed.length > 0 && keyed.every((x) => typeof x.k === 'number');
+  keyed.sort((a, b) => (numeric ? a.k - b.k : collator.compare(a.k, b.k)) * dir || a.i - b.i);
+  return keyed.map((x) => x.r);
 }
 
 export function paginate(rows, page, pageSize) {
+  if (!Array.isArray(rows)) return [];
   const size = Math.max(1, Number(pageSize) || 50);
   const p = Math.max(1, Number(page) || 1);
   return rows.slice((p - 1) * size, p * size);
@@ -122,6 +120,7 @@ export function paginate(rows, page, pageSize) {
 
 /** 列表合计（当前筛选的全部行，不只当前页；口径同旧壳「合计（当前筛选 N 张）」） */
 export function summarize(rows) {
+  rows = Array.isArray(rows) ? rows : [];
   let qty = 0;
   let amt = 0;
   let paid = 0;
@@ -130,7 +129,7 @@ export function summarize(rows) {
     amt += r.totalAmt;
     paid += r.paidAmt;
   }
-  return { count: (rows || []).length, totalQty: qty, totalAmt: round2(amt), paidAmt: round2(paid) };
+  return { count: rows.length, totalQty: qty, totalAmt: round2(amt), paidAmt: round2(paid) };
 }
 
 /* ───────── 详情 / 表单 ───────── */
@@ -157,18 +156,19 @@ export function blankLine() {
   };
 }
 
-export function normalizeLine(l) {
+export function normalizeLine(raw) {
+  const l = asObj(raw);
   seq += 1;
   return {
     key: `l${seq}`,
-    productId: l.product_id == null ? null : Number(l.product_id),
+    productId: l.product_id == null || !Number.isFinite(Number(l.product_id)) ? null : Number(l.product_id),
     sku: str(l.sku),
     name: str(l.product_name || l.name),
     unit: str(l.unit),
     qty: num(l.qty),
     price: num(l.price),
     discount: l.discount == null ? 1 : normDiscount(l.discount),
-    isGift: !!Number(l.is_gift || 0),
+    isGift: !!num(l.is_gift),
     note: str(l.note),
   };
 }
@@ -193,11 +193,12 @@ export function blankOrder({ user = '', today = '' } = {}) {
 }
 
 /** GET /api/erp/docs/{id} 的 doc → 表单对象 */
-export function normalizeOrderDetail(d) {
+export function normalizeOrderDetail(raw) {
+  const d = asObj(raw);
   const label = orderStatusLabel(d.status, d.gjp_state);
-  const lines = (d.lines || []).map(normalizeLine);
+  const lines = objList(d.lines).map(normalizeLine);
   return {
-    id: d.id,
+    id: d.id == null ? 0 : d.id,
     docNo: str(d.doc_no),
     status: str(d.status),
     statusLabel: label,
@@ -210,7 +211,7 @@ export function normalizeOrderDetail(d) {
     lines: lines.length ? lines : [blankLine()],
     canUnaudit: !!d.can_unaudit,
     canForceDelete: !!d.can_force_delete,
-    childBillNos: d.child_bill_nos || [],
+    childBillNos: Array.isArray(d.child_bill_nos) ? d.child_bill_nos.map(str) : [],
   };
 }
 
@@ -223,15 +224,18 @@ export function editability(order, canWrite) {
 
 /* ───────── 下拉数据 ───────── */
 
-export function normalizePartner(r) {
+export function normalizePartner(raw) {
+  const r = asObj(raw);
   return { id: r.id, name: str(r.name), contact: str(r.contact), phone: str(r.phone) };
 }
 
-export function normalizeWarehouse(r) {
+export function normalizeWarehouse(raw) {
+  const r = asObj(raw);
   return { name: str(r.name) };
 }
 
-export function normalizeSalesperson(r) {
+export function normalizeSalesperson(raw) {
+  const r = asObj(raw);
   return { name: str(r.name || r.salesperson) };
 }
 
@@ -242,9 +246,10 @@ export function withCurrent(options, current, make = (name) => ({ name })) {
   return list;
 }
 
-export function normalizeProductHit(p) {
+export function normalizeProductHit(raw) {
+  const p = asObj(raw);
   return {
-    id: p.id,
+    id: p.id == null ? null : p.id,
     sku: str(p.sku),
     name: str(p.name),
     unit: str(p.unit),

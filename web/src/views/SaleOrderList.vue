@@ -5,9 +5,12 @@ export default { name: 'SalesOrders' };
 <script setup>
 import { computed, onActivated, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import { Plus, Search } from '@element-plus/icons-vue';
+import BaseTable from '@/components/BaseTable.vue';
 import StatusTag from '@/components/StatusTag.vue';
+import { useHotkeys } from '@/composables/useHotkeys';
+import { confirmAction } from '@/utils/confirmAction';
+import { notifyError, notifySuccess } from '@/utils/notify';
 import { confirmOrder, deleteOrder, fetchOrders, recallOrder } from '@/api/saleOrders';
 import { LIST_LIMIT, PHASE_TONE, STATUS_OPTIONS, WRITE_PERM, paginate, sortRows, summarize } from '@/api/adapters/saleOrder';
 import { useAuthStore } from '@/stores/auth';
@@ -31,6 +34,22 @@ const sorted = computed(() => sortRows(all.value, sort.prop, sort.order));
 const rows = computed(() => paginate(sorted.value, page.value, pageSize.value));
 const totals = computed(() => summarize(all.value));
 const qty = (n) => Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
+
+// 列与旧壳 soDocsColumns 一致：选择 / 单据编号（左锁）… 操作（右锁，不 sticky）
+const columns = [
+  { prop: 'docNo', label: '单据编号', width: 190, locked: 'left', sortable: 'custom' },
+  { prop: 'seq', label: '序号', width: 70, align: 'center' },
+  { prop: 'docDate', label: '业务日期', width: 116, sortable: 'custom' },
+  { prop: 'remark', label: '单据备注', minWidth: 160, sortable: 'custom' },
+  { prop: 'statusLabel', label: '状态', width: 100, align: 'center', sortable: 'custom', noTooltip: true },
+  { prop: 'partner', label: '客户名称', minWidth: 220, sortable: 'custom' },
+  { prop: 'totalAmt', label: '订货金额', width: 130, align: 'right', sortable: 'custom' },
+  { prop: 'warehouse', label: '出库仓库', width: 120, sortable: 'custom' },
+  { prop: 'salesperson', label: '业务员', width: 110, sortable: 'custom' },
+  { prop: 'totalQty', label: '订货数量', width: 110, align: 'right', sortable: 'custom' },
+  { prop: 'paidAmt', label: '收款金额', width: 130, align: 'right', sortable: 'custom' },
+  { prop: 'ops', label: '操作', width: 200, locked: 'right', className: 'col-ops', noTooltip: true },
+];
 
 const shortcuts = [
   { text: '今天', value: () => rangeOf('today') },
@@ -92,68 +111,46 @@ function onRowClick(row, column, event) {
 }
 
 async function onConfirm(row) {
+  if (!(await confirmAction({ title: '审核订单', message: `确认审核订单「${row.docNo}」？审核后不能直接修改，需先弃审。`, confirmText: '审核' }))) return;
   try {
-    await ElMessageBox.confirm(`确认审核订单「${row.docNo}」？审核后不能直接修改，需先弃审。`, '审核订单', {
-      type: 'warning',
-      confirmButtonText: '审核',
-      cancelButtonText: '取消',
-    });
-  } catch (_) {
-    return;
-  }
-  try {
-    await confirmOrder(row.id, (tip) =>
-      ElMessageBox.confirm(tip, '审核确认', { type: 'warning', confirmButtonText: '继续审核', cancelButtonText: '取消' })
-        .then(() => true)
-        .catch(() => false),
-    );
-    ElMessage.success('已审核');
+    await confirmOrder(row.id, (tip) => confirmAction({ title: '审核确认', message: tip, confirmText: '继续审核' }));
+    notifySuccess('已审核');
   } catch (e) {
-    if (!e.cancelled) ElMessage.error(e.message);
+    notifyError(e);
   }
   load();
 }
 
 async function onRecall(row) {
-  try {
-    await ElMessageBox.confirm(`确认弃审订单「${row.docNo}」？订单将回到草稿，已转出销售单的订单不能弃审。`, '弃审订单', {
-      type: 'warning',
-      confirmButtonText: '弃审',
-      cancelButtonText: '取消',
-    });
-  } catch (_) {
-    return;
-  }
+  if (!(await confirmAction({ title: '弃审订单', message: `确认弃审订单「${row.docNo}」？订单将回到草稿，已转出销售单的订单不能弃审。`, confirmText: '弃审', danger: true }))) return;
   try {
     await recallOrder(row.id);
-    ElMessage.success('已弃审，订单回到草稿');
+    notifySuccess('已弃审，订单回到草稿');
   } catch (e) {
-    ElMessage.error(e.message);
+    notifyError(e);
   }
   load();
 }
 
 async function onDelete(row) {
-  try {
-    await ElMessageBox.confirm(`确定删除订单「${row.docNo}」？删除后不可恢复，已转出销售单的订单系统会拒绝。`, '删除订单', {
-      type: 'warning',
-      confirmButtonText: '删除',
-      cancelButtonText: '取消',
-    });
-  } catch (_) {
-    return;
-  }
+  if (!(await confirmAction({ title: '删除订单', message: `确定删除订单「${row.docNo}」？删除后不可恢复，已转出销售单的订单系统会拒绝。`, danger: true }))) return;
   try {
     await deleteOrder(row.id);
-    ElMessage.success('已删除');
+    notifySuccess('已删除');
   } catch (e) {
-    ElMessage.error(e.message);
+    notifyError(e);
   }
   load();
 }
 
 // 标签页 keep-alive：每次回到列表都刷新（别的标签里可能刚保存/审核过）
 onActivated(load);
+
+// F1 新增 / F5 只刷新本标签数据（不整页刷新）
+useHotkeys({
+  F1: () => (canWrite.value ? openNew() : false),
+  F5: () => load(),
+});
 </script>
 
 <template>
@@ -200,70 +197,40 @@ onActivated(load);
       </el-tooltip>
     </div>
 
-    <div class="so-table zz-table">
+    <div class="so-table">
       <el-alert v-if="loadError" :title="loadError" type="error" show-icon :closable="false" />
-      <el-table
-        v-loading="loading"
+      <BaseTable
+        table-key="sale-orders"
+        :columns="columns"
         :data="rows"
-        height="100%"
-        row-key="id"
-        :row-style="{ height: 'var(--row-h)', cursor: 'pointer' }"
-        :header-row-style="{ height: 'var(--head-h)' }"
+        :loading="loading"
+        selection
         empty-text="暂无销售订单"
+        :row-style="{ height: 'var(--row-h)', cursor: 'pointer' }"
         @row-click="onRowClick"
         @sort-change="onSort"
       >
-        <el-table-column type="selection" width="48" fixed="left" />
-        <el-table-column prop="docNo" label="单据编号" width="190" fixed="left" sortable="custom" show-overflow-tooltip>
-          <template #default="{ row }">
-            <el-link type="primary" underline="never" @click.stop="openOrder(row.id)">{{ row.docNo }}</el-link>
+        <template #col-docNo="{ row }">
+          <el-link type="primary" underline="never" @click.stop="openOrder(row.id)">{{ row.docNo }}</el-link>
+        </template>
+        <template #col-seq="{ $index }">{{ (page - 1) * pageSize + $index + 1 }}</template>
+        <template #col-statusLabel="{ row }"><StatusTag :label="row.statusLabel" :tone="PHASE_TONE[row.phase]" /></template>
+        <template #col-totalAmt="{ row }">{{ fmtMoney(row.totalAmt) }}</template>
+        <template #col-totalQty="{ row }">{{ qty(row.totalQty) }}</template>
+        <template #col-paidAmt="{ row }">{{ fmtMoney(row.paidAmt) }}</template>
+        <template #col-ops="{ row }">
+          <template v-if="row.phase === 'draft'">
+            <el-button link type="primary" @click="openOrder(row.id)">编辑</el-button>
+            <el-button link type="primary" :disabled="!canWrite" @click="onConfirm(row)">审核</el-button>
+            <el-button link type="danger" :disabled="!canWrite" @click="onDelete(row)">删除</el-button>
           </template>
-        </el-table-column>
-        <el-table-column label="序号" width="64" align="center">
-          <template #default="{ $index }">{{ (page - 1) * pageSize + $index + 1 }}</template>
-        </el-table-column>
-        <el-table-column prop="docDate" label="业务日期" width="116" sortable="custom" />
-        <el-table-column prop="remark" label="单据备注" min-width="160" sortable="custom" show-overflow-tooltip />
-        <el-table-column prop="statusLabel" label="状态" width="100" align="center" sortable="custom">
-          <template #default="{ row }"><StatusTag :label="row.statusLabel" :tone="PHASE_TONE[row.phase]" /></template>
-        </el-table-column>
-        <el-table-column prop="partner" label="客户名称" min-width="220" sortable="custom" show-overflow-tooltip />
-        <el-table-column prop="totalAmt" label="订货金额" width="130" align="right" sortable="custom">
-          <template #default="{ row }">{{ fmtMoney(row.totalAmt) }}</template>
-        </el-table-column>
-        <el-table-column prop="warehouse" label="出库仓库" width="120" sortable="custom" show-overflow-tooltip />
-        <el-table-column prop="salesperson" label="业务员" width="110" sortable="custom" show-overflow-tooltip />
-        <el-table-column prop="totalQty" label="订货数量" width="110" align="right" sortable="custom">
-          <template #default="{ row }">{{ qty(row.totalQty) }}</template>
-        </el-table-column>
-        <el-table-column prop="paidAmt" label="收款金额" width="130" align="right" sortable="custom">
-          <template #default="{ row }">{{ fmtMoney(row.paidAmt) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="200" class-name="col-ops">
-          <template #default="{ row }">
-            <template v-if="row.phase === 'draft'">
-              <el-button link type="primary" @click="openOrder(row.id)">编辑</el-button>
-              <el-button link type="primary" :disabled="!canWrite" @click="onConfirm(row)">审核</el-button>
-              <el-button link type="danger" :disabled="!canWrite" @click="onDelete(row)">删除</el-button>
-            </template>
-            <template v-else>
-              <el-button link type="primary" @click="openOrder(row.id)">详情</el-button>
-              <el-button v-if="row.phase === 'posted'" link type="primary" :disabled="!canWrite" @click="onRecall(row)">
-                弃审
-              </el-button>
-              <el-button
-                v-if="row.phase === 'posted'"
-                link
-                type="danger"
-                :disabled="!canWrite"
-                @click="onDelete(row)"
-              >
-                删除
-              </el-button>
-            </template>
+          <template v-else>
+            <el-button link type="primary" @click="openOrder(row.id)">详情</el-button>
+            <el-button v-if="row.phase === 'posted'" link type="primary" :disabled="!canWrite" @click="onRecall(row)">弃审</el-button>
+            <el-button v-if="row.phase === 'posted'" link type="danger" :disabled="!canWrite" @click="onDelete(row)">删除</el-button>
           </template>
-        </el-table-column>
-      </el-table>
+        </template>
+      </BaseTable>
     </div>
 
     <div class="so-pager">
@@ -289,7 +256,8 @@ onActivated(load);
 .so { display: flex; flex-direction: column; height: 100%; min-height: 0; margin: calc(-1 * var(--zz-page-pad-x)); background: #fff; }
 .so-toolbar { display: flex; align-items: center; gap: var(--zz-space-8); padding: var(--zz-space-8) var(--zz-page-pad-x); border-bottom: 1px solid var(--zz-border); }
 .so-toolbar .spacer { flex: 1; }
-.so-table { flex: 1; min-height: 0; }
+.so-table { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.so-table > .bt { flex: 1; }
 .so-pager { flex-shrink: 0; position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--zz-space-12); padding: var(--zz-space-8) var(--zz-page-pad-x); border-top: 1px solid var(--zz-border); background: #fff; }
 .so-total { font-size: var(--zz-fs-13); color: var(--zz-text-secondary); }
 .so-total .warn { color: var(--zz-warn-text); font-style: normal; }
