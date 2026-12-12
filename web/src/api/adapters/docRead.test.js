@@ -10,9 +10,9 @@ const row = {
 
 test('READ_KINDS：五种库存业务单据 + 经营历程，路径 / 路由名不重复，移仓有调入仓库，盘点有账面列', () => {
   const kinds = Object.values(READ_KINDS);
-  assert.equal(kinds.length, 6);
-  assert.equal(new Set(kinds.map((k) => k.listPath)).size, 6);
-  assert.equal(new Set(kinds.map((k) => k.routeName)).size, 6);
+  assert.equal(kinds.length, 7);
+  assert.equal(new Set(kinds.map((k) => k.listPath)).size, 7);
+  assert.equal(new Set(kinds.map((k) => k.routeName)).size, 7);
   assert.equal(READ_KINDS.stock_transfer.hasTo, true);
   assert.equal(READ_KINDS.stock_check.lineExtra, true);
   assert.equal(readKind('nope').type, 'stock_transfer');
