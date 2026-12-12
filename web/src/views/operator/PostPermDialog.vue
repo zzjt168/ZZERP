@@ -120,7 +120,7 @@ defineExpose({ open });
     <template #footer>
       <span v-if="matrix" class="pp-count">已放权 {{ heldCount }} 项权限</span>
       <el-button @click="visible = false">{{ canEdit ? '取消' : '关闭' }}</el-button>
-      <el-button v-if="canEdit" type="primary" :loading="saving" @click="submit">保存 (F2)</el-button>
+      <el-button v-if="canEdit" type="primary" :loading="saving" @click="submit">保存</el-button>
     </template>
   </el-dialog>
 </template>
