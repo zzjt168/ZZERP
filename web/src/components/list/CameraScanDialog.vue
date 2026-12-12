@@ -98,5 +98,5 @@ onBeforeUnmount(stop);
 .cam-video { width: 100%; max-height: 60vh; background: #000; border-radius: 4px; object-fit: cover; }
 .cam-tip { margin: 0; text-align: center; font-size: var(--zz-fs-14); color: var(--zz-text-secondary); }
 .cam-err { margin: 0; text-align: center; font-size: var(--zz-fs-14); color: var(--zz-danger); }
-.cam-btn { width: 100%; height: var(--tap-min); }
+.cam-btn { width: 100%; }
 </style>

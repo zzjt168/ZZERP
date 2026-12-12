@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CARD_FIELD_MAX, buildCard, cellText, isWideWidth, pickCardColumns, resolveMode } from './cardModel.js';
+import { CARD_FIELD_MAX, DEFAULT_LIST_VIEW, buildCard, cellText, isWideWidth, normalizeListView, pickCardColumns, resolveMode } from './cardModel.js';
 
 const cols = [
   { prop: 'docNo', label: '单据编号', card: 'title' },
@@ -10,10 +10,16 @@ const cols = [
   { prop: 'extra', label: '多余', card: 'sub' },
 ];
 
-test('1024 为宽屏分界，<1024 一律卡片', () => {
+test('1024 为宽屏分界；窄屏默认表格，可切卡片，宽屏恒表格', () => {
   assert.equal(isWideWidth(1023), false);
   assert.equal(isWideWidth(1024), true);
-  assert.equal(resolveMode('auto', false), 'card');
+  assert.equal(DEFAULT_LIST_VIEW, 'table');
+  assert.equal(resolveMode('auto', false), 'table');
+  assert.equal(resolveMode('auto', false, 'card'), 'card');
+  assert.equal(resolveMode('auto', false, 'bogus'), 'table');
+  assert.equal(resolveMode('auto', true, 'card'), 'table');
+  assert.equal(normalizeListView('card'), 'card');
+  assert.equal(normalizeListView(null), 'table');
   assert.equal(resolveMode('auto', true), 'table');
   assert.equal(resolveMode('card', true), 'card');
   assert.equal(resolveMode('table', false), 'table');

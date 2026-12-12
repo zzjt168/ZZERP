@@ -3,6 +3,7 @@
 // 用法：node scripts/e2e-cards.mjs [前端地址] [后端地址]   环境变量 CHROME_PATH 指向本机 Chrome。
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
+import { fmt, hitBox, hitOk } from './hit.mjs';
 
 const web = process.argv[2] || 'http://127.0.0.1:5173';
 const api = process.argv[3] || 'http://127.0.0.1:8765';
@@ -26,6 +27,7 @@ async function open(viewport, path, extra = {}) {
   await ctx.addInitScript(([t, u]) => {
     localStorage.setItem('zezong_token', t);
     localStorage.setItem('zezong_user', u);
+    localStorage.setItem('zz:list-view', 'card'); // 这些用例验卡片流；表格形态见 e2e-narrow.mjs
   }, [login.token, login.user]);
   const page = await ctx.newPage();
   await page.goto(web + path);
@@ -58,9 +60,10 @@ async function open(viewport, path, extra = {}) {
   await page.locator('.el-dialog__footer button', { hasText: '关闭' }).tap();
   await page.locator('.zz-fold').tap();
   await page.locator('.zz-side.is-open').waitFor();
-  await page.locator('.zz-side .el-menu-item', { hasText: '商品' }).waitFor();
+  await page.locator('.zz-nav-item', { hasText: '资料' }).tap();
+  await page.locator('.zz-fly .zz-fly-item', { hasText: '商品' }).waitFor();
   await page.screenshot({ path: `${out}/menu-drawer-390x844.png` });
-  check(true, '窄屏侧栏为抽屉，点菜单钮可展开');
+  check(true, '窄屏侧栏为抽屉，点菜单钮可展开，点一级项右侧弹出子菜单层');
   await ctx.close();
 }
 {
@@ -132,11 +135,11 @@ const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
   const btns = await page.locator('.lfb-row .el-button').all();
   const names = await Promise.all(btns.map((b) => b.innerText()));
   check(['新增订单', '导出', '扫码'].every((n) => names.some((x) => x.includes(n))), `右上三个快捷按钮：${names.join(' / ')}`);
-  const hs = await Promise.all(btns.map(async (b) => (await b.boundingBox()).height));
-  check(hs.every((h) => h >= 40), `快捷按钮高度 ≥ 40：${hs.map((h) => h.toFixed(0)).join(',')}`);
+  const hs = await Promise.all(btns.map((b) => hitBox(b)));
+  check(hs.every((b) => hitOk(b)), `快捷按钮视觉 ≈28、热区 ≥ 40：${hs.map(fmt).join(' | ')}`);
   check((await page.locator('.lfb-row .el-button .el-icon').count()) === 3, '快捷按钮都带图标');
-  const chipHs = await Promise.all((await page.locator('.lfb-chip').all()).map(async (c) => (await c.boundingBox()).height));
-  check(chipHs.length >= 8 && chipHs.every((h) => h >= 40), `标签按钮 ${chipHs.length} 个，高度均 ≥ 40`);
+  const chipHs = await Promise.all((await page.locator('.lfb-chip').all()).map((c) => hitBox(c)));
+  check(chipHs.length >= 8 && chipHs.every((b) => b.vis.h >= 26 && b.vis.h <= 30 && b.hit.h >= 40), `标签按钮 ${chipHs.length} 个，视觉 ≈28、热区高均 ≥ 40`);
   check((await page.locator('.lfb-group').first().evaluate((e) => getComputedStyle(e).overflowX)) === 'auto', '筛选标签行可横向滑动');
   check((await page.locator('.lfb select, .lfb .el-select').count()) === 0, '筛选条无下拉框');
   await page.screenshot({ path: `${out}/filterbar-sales-390x844.png` });
@@ -293,10 +296,10 @@ const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
   await page.locator('.soe').evaluate((e) => (e.scrollTop = 0));
   const foot = await page.locator('.soe-foot').boundingBox();
   check(Math.abs(foot.y + foot.height - 844) <= 2, `底部合计 + 按钮栏固定在视口底部（bottom=${(foot.y + foot.height).toFixed(0)}）`);
-  const bh = await Promise.all((await page.locator('.soe-foot .el-button').all()).map(async (b) => (await b.boundingBox()).height));
-  check(bh.length >= 3 && bh.every((h) => h >= 40), `底部按钮 ${bh.length} 个，高度均 ≥40`);
-  const delH = (await page.locator('.lc-del').boundingBox()).height;
-  check(delH >= 40, `展开区「删除此行」高度 ${delH.toFixed(0)} ≥40`);
+  const bh = await Promise.all((await page.locator('.soe-foot .el-button').all()).map((b) => hitBox(b)));
+  check(bh.length >= 3 && bh.every((b) => hitOk(b)), `底部按钮 ${bh.length} 个，视觉 ≈28、热区 ≥ 40`);
+  const del = await hitBox(page.locator('.lc-del'));
+  check(hitOk({ ...del, probeOk: true }), `展开区「删除此行」${fmt(del)}`);
   // 添加行：自动展开新行
   await page.locator('.soe-linebar .el-button', { hasText: '添加行' }).tap();
   await page.waitForFunction(() => document.querySelectorAll('.lc').length === 2 && document.querySelectorAll('.lc-body').length === 1);

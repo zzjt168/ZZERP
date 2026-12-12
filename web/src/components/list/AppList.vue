@@ -1,11 +1,13 @@
 <script setup>
-// 触控优先列表：视口 ≥1024 用表格（BaseTable，对标管家婆 B/S），<1024 用卡片流（按手指设计）。
-// 两种形态都只「展示 + 点进详情」，不做单元格内联编辑；编辑走路由详情页或弹窗。
+// 列表三种形态：≥1024 桌面表格（BaseTable，对标管家婆 B/S）；<1024 默认「触控表格」（管家婆手机同款：可横向左滑，
+// 首列组 齿轮序号 + 勾选 左冻结），也可切「卡片流」（按手指设计，偏好存本机）。
+// 都只「展示 + 点进详情」，不做单元格内联编辑；编辑走路由详情页或弹窗。
 // 表格形态原样透传 BaseTable 的 props / attrs / `col-<prop>` 插槽；卡片只取列上标了 card 的字段。
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import BaseTable from '@/components/BaseTable.vue';
 import StatusTag from '@/components/StatusTag.vue';
 import { useIsWide } from '@/composables/useIsWide';
+import { useListView } from '@/composables/useListView';
 import { buildCard, resolveMode } from './cardModel';
 import { LONG_PRESS_MOVE_PX, LONG_PRESS_MS, toggleKey } from './selection';
 
@@ -27,11 +29,15 @@ const props = defineProps({
   emptyText: { type: String, default: '暂无数据' },
   /** 表格形态单击整行触发 row-click；false 时只发 row-dblclick（沿用旧交互） */
   tableClick: { type: Boolean, default: true },
+  /** 窄屏表格冻结序号列的起始偏移（分页时由页面给；窄屏「加载更多」是累加的，通常 0） */
+  indexOffset: { type: Number, default: 0 },
 });
 const emit = defineEmits(['row-click', 'row-dblclick', 'sort-change', 'selection-change']);
 
 const wide = useIsWide();
-const current = computed(() => resolveMode(props.mode, wide.value));
+const { view: narrowView, set: setView } = useListView();
+const current = computed(() => resolveMode(props.mode, wide.value, narrowView.value));
+const switchable = computed(() => props.mode === 'auto' && !wide.value);
 const cards = computed(() =>
   props.data.map((row, index) => ({ row, index, key: row[props.rowKey], ...buildCard(props.columns, row, props) })),
 );
@@ -129,7 +135,14 @@ function onTableRow(row, column, event) {
 </script>
 
 <template>
-  <div class="zz-applist" :class="[`is-${current}`, { 'is-click': tableClick }]" :data-mode="current">
+  <div class="zz-applist" :class="[`is-${current}`, { 'is-click': tableClick, 'is-touch-table': current === 'table' && !wide }]" :data-mode="current">
+    <div v-if="switchable" class="zz-viewbar">
+      <span class="zz-viewbar-hint">{{ current === 'table' ? '左右滑动查看更多列' : '长按卡片可多选' }}</span>
+      <span class="zz-seg" role="group" aria-label="列表形态">
+        <button type="button" class="zz-seg-btn zz-hit" :class="{ 'is-on': current === 'table' }" :aria-pressed="current === 'table'" data-view="table" @click="setView('table')">表格</button>
+        <button type="button" class="zz-seg-btn zz-hit" :class="{ 'is-on': current === 'card' }" :aria-pressed="current === 'card'" data-view="card" @click="setView('card')">卡片</button>
+      </span>
+    </div>
     <div v-if="selectedRows.length" class="zz-batch" role="toolbar" aria-label="批量操作">
       <span class="zz-batch-n">已选 {{ selectedRows.length }} 项</span>
       <slot name="batch" :rows="selectedRows" />
@@ -147,6 +160,8 @@ function onTableRow(row, column, event) {
       :row-key="rowKey"
       :selection="selection"
       :empty-text="emptyText"
+      :frozen="!wide"
+      :index-offset="indexOffset"
       @row-click="onTableRow"
       @selection-change="(rows) => (tableSel = rows)"
       @row-dblclick="(row) => emit('row-dblclick', row)"
@@ -197,6 +212,13 @@ function onTableRow(row, column, event) {
 </template>
 
 <style scoped>
+.zz-viewbar { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--zz-space-8); height: 32px; padding: 0 var(--zz-space-8); background: #fff; border-bottom: 1px solid var(--zz-border); }
+.zz-viewbar-hint { font-size: var(--zz-fs-12); color: var(--zz-text-secondary); white-space: nowrap; }
+.zz-seg { display: inline-flex; margin-left: auto; }
+.zz-seg-btn { height: 24px; min-width: 44px; padding: 0 var(--zz-space-8); font: inherit; font-size: var(--zz-fs-12); color: var(--zz-text); background: #fff; border: 1px solid var(--zz-border); cursor: pointer; }
+.zz-seg-btn:first-child { border-radius: 2px 0 0 2px; }
+.zz-seg-btn:last-child { margin-left: -1px; border-radius: 0 2px 2px 0; }
+.zz-seg-btn.is-on { color: #fff; background: var(--zz-primary); border-color: var(--zz-primary); position: relative; z-index: 1; }
 .zz-applist.is-click :deep(.el-table__body tbody tr) { cursor: pointer; }
 .zz-applist { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
 .zz-applist-cards {
@@ -239,6 +261,9 @@ function onTableRow(row, column, event) {
 .zz-batch-n { margin-right: auto; font-size: var(--zz-fs-14); font-weight: 600; color: var(--zz-info-text); }
 .zz-batch-btn { min-width: var(--zz-op-min); height: var(--zz-op-min); padding: 0 var(--zz-space-16); font: inherit; font-size: var(--zz-fs-14); color: var(--zz-text); background: #fff; border: 1px solid var(--zz-border); border-radius: 2px; cursor: pointer; touch-action: manipulation; }
 .zz-batch-btn:active { background: var(--zz-tap-active-bg); }
+@media (max-width: 1023.98px) {
+  .zz-batch-btn { min-width: 0; height: var(--zz-btn-h); padding: 0 var(--zz-space-12); }
+}
 .zz-card:focus-visible { outline: 2px solid var(--zz-primary); outline-offset: -2px; }
 .zz-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--zz-space-8); min-height: 24px; }
 .zz-card-title { flex: 1; min-width: 0; font-size: var(--zz-fs-14); font-weight: 600; color: var(--zz-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

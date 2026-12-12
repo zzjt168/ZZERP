@@ -9,10 +9,17 @@ export const WIDE_QUERY = '(min-width: 1024px)';
 /** 视口宽度 ≥1024 才算宽屏（表格）；其余一律卡片 */
 export const isWideWidth = (width) => Number(width) >= 1024;
 
-/** mode=auto 跟视口走；table/card 强制 */
-export function resolveMode(mode, wide) {
+/** 窄屏列表形态：管家婆手机也是真表格，所以默认 table，用户可切 card（存本机） */
+export const LIST_VIEWS = ['table', 'card'];
+export const DEFAULT_LIST_VIEW = 'table';
+export const LIST_VIEW_KEY = 'zz:list-view';
+
+export const normalizeListView = (v) => (LIST_VIEWS.includes(v) ? v : DEFAULT_LIST_VIEW);
+
+/** mode=auto：宽屏恒为表格；窄屏取用户选的形态（缺省表格）。table/card 强制 */
+export function resolveMode(mode, wide, narrowView = DEFAULT_LIST_VIEW) {
   if (mode === 'table' || mode === 'card') return mode;
-  return wide ? 'table' : 'card';
+  return wide ? 'table' : normalizeListView(narrowView);
 }
 
 /**

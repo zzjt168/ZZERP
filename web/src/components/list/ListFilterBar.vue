@@ -322,24 +322,30 @@ function onScanEnter() {
 .lfb-date:focus { outline: 0; border-color: var(--zz-primary); }
 .lfb-range-err { margin: 0; font-size: var(--zz-fs-13); color: var(--zz-danger); }
 .lfb-range-foot { display: flex; gap: var(--zz-space-12); }
-.lfb-range-foot .el-button { flex: 1; height: var(--zz-tap-min); }
+.lfb-range-foot .el-button { flex: 1; }
 
 @media (max-width: 1023.98px) {
   .lfb-row { flex-wrap: wrap; padding: var(--zz-space-8); }
   .lfb-search { flex: 1; max-width: none; }
   .lfb-scan-wrap { flex: none; }
   .lfb-scan-wrap :deep(.el-button) { min-width: var(--zz-tap-min); }
+  .lfb-actions :deep(.el-button) { height: var(--zz-btn-h); }
   .lfb-actions { width: 100%; margin-left: 0; }
   .lfb-actions > * { flex: 1; }
   .lfb-actions > .lfb-add-wrap { flex: 2; }
   .lfb-actions :deep(.el-button),
   .lfb-actions > span { width: 100%; }
-  .lfb-add.el-button { height: var(--zz-tap-min); }
+  .lfb-add.el-button { height: var(--zz-btn-h); }
   .lfb-scan { position: fixed; left: var(--zz-space-8); right: var(--zz-space-8); top: auto; width: auto; max-width: none; }
   .lfb-chips { gap: var(--tap-gap); padding: 0 var(--zz-space-8) var(--zz-space-8); }
-  .lfb-chip { height: var(--zz-tap-min); padding: 0 var(--zz-space-16); font-size: var(--zz-fs-14); }
-  .lfb-tags { padding: 0 var(--zz-space-8) var(--zz-space-8); }
-  .lfb-tag { height: var(--zz-tap-min); padding: 0 var(--zz-space-8) 0 var(--zz-space-16); font-size: var(--zz-fs-14); }
+  /* 标签 / 筛选芯片：视觉 28、热区 40（::after 外扩）；横滑容器 overflow 会裁掉越界热区，所以上下各留 6 的内边距装下它 */
+  .lfb-group,
+  .lfb-tags { padding-block: calc((var(--tap-min) - var(--zz-btn-h)) / 2); }
+  .lfb-tags { padding-inline: var(--zz-space-8); }
+  .lfb-chip { position: relative; height: var(--zz-btn-h); padding: 0 var(--zz-space-16); font-size: var(--zz-fs-14); }
+  .lfb-tag { position: relative; height: var(--zz-btn-h); padding: 0 var(--zz-space-8) 0 var(--zz-space-16); font-size: var(--zz-fs-14); }
+  .lfb-chip::after,
+  .lfb-tag::after { content: ''; position: absolute; inset: calc(-1 * max(0px, (var(--tap-min) - 100%) / 2)); }
   .lfb-tag-all { padding: 0 var(--zz-space-16); }
 }
 </style>

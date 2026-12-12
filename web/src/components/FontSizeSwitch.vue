@@ -49,7 +49,8 @@ const current = computed(() => levelInfo(settings.fontLevel));
 .aa small { font-size: var(--zz-fs-12); }
 :global(.el-dropdown-menu__item.is-current) { color: var(--zz-primary); font-weight: 600; }
 @media (max-width: 1023.98px) {
-  .zz-fs-btn { min-width: var(--zz-tap-min); height: var(--zz-tap-min); }
+  .zz-fs-btn { position: relative; min-width: var(--zz-tap-min); height: var(--zz-btn-h); }
+  .zz-fs-btn::after { content: ''; position: absolute; inset: calc(-1 * max(0px, (var(--tap-min) - 100%) / 2)); }
   :global(.el-dropdown-menu__item) { min-height: var(--zz-tap-min); }
 }
 </style>
