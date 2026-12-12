@@ -168,7 +168,8 @@ const confirmBox = async (page) => {
   await page.waitForTimeout(600);
   const after = await bossCall('/api/erp/posts/sales_lead/permissions');
   check(after.ok && !after.held.includes(target.perm) && after.overridden === true, `岗位权限保存落库：held 不再含 ${target.perm}，已自定义覆盖`);
-  check(after.held.length === before.held.length - 1, `其余权限不变（${before.held.length} → ${after.held.length}）`);
+  // 不依赖种子里放权数量（取消一个勾选后端可能连带去掉依赖它的权限）：只要求没有凭空多出权限、且目标权限确实被去掉
+  check(after.held.every((p) => before.held.includes(p)) && after.held.length < before.held.length, `没有凭空多出权限，且至少去掉目标权限（${before.held.length} → ${after.held.length}）`);
   // 还原
   await page.locator('.op-posts [data-post="sales_lead"]').click();
   await dlg(page).locator('.pp-chip').first().waitFor();
