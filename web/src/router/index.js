@@ -8,6 +8,7 @@ import { useTabsStore } from '@/stores/tabs';
 const realViews = {
   Goods: () => import('@/views/ProductList.vue'),
   SalesOrders: () => import('@/views/SaleOrderList.vue'),
+  Settings: () => import('@/views/SettingsView.vue'),
 };
 
 // 不在菜单里的详情/编辑页：每张单据一个标签（path 即标签 key），共用组件名 SaleOrderEdit 作 keep-alive 缓存

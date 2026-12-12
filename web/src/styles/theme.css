@@ -1,15 +1,33 @@
 @import '../../../zezong/static/tokens.css';
 
+/* 字体大小三档（设置 / 顶栏「Aa」切换，JS 只写 :root 的 --font-scale 与 --font-base，见 utils/fontScale.js）。
+   字号 token、行高、表头高、控件高度、壳层高度全部由这两个变量派生；--zz-tap-min 触控热区不随字号缩小。 */
+:root {
+  --font-scale: 1;
+  --font-base: 14px;
+  /* 尺寸只跟字号走六成，避免特大档行高膨胀过度 */
+  --zz-size-k: calc(1 + (var(--font-scale) - 1) * 0.6);
+
+  --zz-fs-12: calc(var(--font-base) * 12 / 14);
+  --zz-fs-13: calc(var(--font-base) * 13 / 14);
+  --zz-fs-14: var(--font-base);
+  --zz-fs-16: calc(var(--font-base) * 16 / 14);
+
+  --row-h: calc(48px * var(--zz-size-k));
+  --head-h: calc(44px * var(--zz-size-k));
+  --zz-nav-item-h: calc(56px * var(--zz-size-k));
+}
+
 /* 壳层专用（DESIGN.md 未定义深色侧栏，取自旧壳 gjp_web.css 的 --gjp-nav 系） */
 :root {
   --zz-nav-bg: #2b333e;
   --zz-nav-bg-deep: #252933;
   --zz-nav-text: #d1d5db;
   --zz-nav-hover: #3b4350;
-  --zz-side-w: 200px;
+  --zz-side-w: calc(200px * var(--zz-size-k));
   --zz-side-w-collapsed: 64px;
-  --zz-topbar-h: 50px;
-  --zz-tabs-h: 36px;
+  --zz-topbar-h: calc(50px * var(--zz-size-k));
+  --zz-tabs-h: calc(36px * var(--zz-size-k));
 
   /* Element Plus 主题对齐 tokens：主色 #1890ff、直角 ≤4px、无渐变 */
   --el-color-primary: var(--zz-primary);
@@ -34,9 +52,15 @@
   --el-fill-color-lighter: var(--zz-head-bg);
   --el-border-radius-base: 2px;
   --el-border-radius-small: 2px;
-  --el-font-size-base: var(--zz-fs-14);
+  --el-font-size-extra-small: var(--zz-fs-12);
   --el-font-size-small: var(--zz-fs-13);
-  --el-component-size: 32px;
+  --el-font-size-base: var(--zz-fs-14);
+  --el-font-size-medium: var(--zz-fs-16);
+  --el-font-size-large: calc(var(--font-base) * 18 / 14);
+  --el-font-size-extra-large: calc(var(--font-base) * 20 / 14);
+  --el-component-size-small: calc(24px * var(--zz-size-k));
+  --el-component-size: calc(32px * var(--zz-size-k));
+  --el-component-size-large: calc(40px * var(--zz-size-k));
   --el-box-shadow-light: none;
   --el-menu-item-height: var(--zz-nav-item-h);
   --el-menu-sub-item-height: var(--zz-tap-min);

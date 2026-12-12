@@ -115,7 +115,7 @@ defineExpose({ open });
 <style scoped>
 .pd-sub {
   margin: 16px 0 8px;
-  font-size: 13px;
+  font-size: var(--zz-fs-13);
   font-weight: 600;
 }
 </style>

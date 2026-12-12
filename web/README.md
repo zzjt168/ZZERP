@@ -102,3 +102,10 @@ src/
 - `src/components/list/AppList.vue`：`mode=auto`，视口 ≥1024 表格、<1024 卡片流；列配置 `card: 'title' | 'sub'` 决定上卡片的字段（1 标题 + 2 副字段 + 状态 Tag）。纯函数在 `cardModel.js`（有单测）。
 - 已接入：商品 `ProductList`、销售订单 `SaleOrderList`；窄屏商品分类改为顶部下拉，编辑入口在商品详情弹窗里。客户/供应商/采购/库存/报表/设置仍是「即将上线」占位页。
 - `scripts/e2e-cards.mjs`（`playwright-core` + 本机 Chrome）：窄屏截图 390×844、宽屏 1920×1080。
+
+## 筛选条 / 字号 / 开单窄屏
+
+- `components/list/ListFilterBar.vue`（纯逻辑 `filterBar.js` 有单测）：单搜索框防抖 300ms + 标签点选 + 新增/导出/扫码；商品、销售订单已接入，替换原工具栏（商品页原置灰的「导入」按钮随之去掉，后端本就没有导入接口）。
+- 字体大小三档：`utils/fontScale.js` + `stores/settings.js` 写 `:root` 的 `--font-scale` / `--font-base`；设置页（`/settings`）与顶栏「Aa」可切；规则见 DESIGN.md。
+- `SaleOrderEdit` 窄屏：明细折叠卡片、底部合计与按钮固定栏；宽屏不变。
+- `npm run e2e` 覆盖：窄屏筛选条/防抖/扫码、字号三档、开单窄屏；截图在 `E2E_OUT`（默认 `e2e/out`）。

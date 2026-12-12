@@ -5,8 +5,10 @@ export default { name: 'SalesOrders' };
 <script setup>
 import { computed, onActivated, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { Plus, Search } from '@element-plus/icons-vue';
 import AppList from '@/components/list/AppList.vue';
+import ListFilterBar from '@/components/list/ListFilterBar.vue';
+import { DATE_OPTIONS, presetRange } from '@/components/list/filterBar';
+import { downloadCsv } from '@/utils/csv';
 import { useIsWide } from '@/composables/useIsWide';
 import StatusTag from '@/components/StatusTag.vue';
 import { useHotkeys } from '@/composables/useHotkeys';
@@ -15,7 +17,7 @@ import { notifyError, notifySuccess } from '@/utils/notify';
 import { confirmOrder, deleteOrder, fetchOrders, recallOrder } from '@/api/saleOrders';
 import { LIST_LIMIT, PHASE_TONE, STATUS_OPTIONS, WRITE_PERM, paginate, sortRows, summarize } from '@/api/adapters/saleOrder';
 import { useAuthStore } from '@/stores/auth';
-import { fmtMoney, getDateRange } from '@/utils';
+import { fmtMoney } from '@/utils';
 
 const router = useRouter();
 const auth = useAuthStore();
@@ -53,22 +55,32 @@ const columns = [
   { prop: 'ops', label: '操作', width: 200, locked: 'right', className: 'col-ops', noTooltip: true },
 ];
 
-const shortcuts = [
-  { text: '今天', value: () => rangeOf('today') },
-  { text: '本周', value: () => rangeOf('this_week') },
-  { text: '本月', value: () => rangeOf('this_month') },
-  { text: '本年', value: () => rangeOf('this_year') },
+// 筛选条：日期 / 状态用标签点选；日期「自定义」时起止由日期选择器给出
+const bar = ref({ date: '', status: '' });
+const barGroups = [
+  { key: 'date', label: '日期', options: DATE_OPTIONS, custom: true },
+  { key: 'status', label: '状态', options: STATUS_OPTIONS.filter((o) => o.value) },
 ];
-function rangeOf(name) {
-  const r = getDateRange(name, new Date());
-  return [new Date(`${r.from}T00:00:00`), new Date(`${r.to}T00:00:00`)];
+const customRange = ref([]);
+function syncFilters() {
+  filters.status = bar.value.status || '';
+  filters.range = bar.value.date === 'custom' ? customRange.value : presetRange(bar.value.date);
 }
-const rangeModel = computed({
-  get: () => (filters.range && filters.range.length ? filters.range : null),
-  set: (v) => {
-    filters.range = v ? [v[0], v[1]] : [];
-  },
-});
+
+function onScan(code) {
+  filters.q = code;
+  onSearch();
+}
+
+function onExport() {
+  if (!all.value.length) return notifyError(new Error('当前没有可导出的订单'));
+  downloadCsv(
+    `销售订单_${new Date().toISOString().slice(0, 10)}.csv`,
+    ['单据编号', '业务日期', '状态', '客户名称', '订货金额', '订货数量', '收款金额', '出库仓库', '业务员', '单据备注'],
+    sorted.value.map((r) => [r.docNo, r.docDate, r.statusLabel, r.partner, r.totalAmt, r.totalQty, r.paidAmt, r.warehouse, r.salesperson, r.remark]),
+  );
+  notifySuccess(`已导出 ${all.value.length} 张`);
+}
 
 async function load() {
   const my = ++seq;
@@ -92,6 +104,7 @@ async function load() {
 }
 
 function onSearch() {
+  syncFilters();
   page.value = 1;
   load();
 }
@@ -155,47 +168,20 @@ useHotkeys({
 
 <template>
   <div class="so">
-    <div class="so-toolbar">
-      <el-date-picker
-        v-model="rangeModel"
-        type="daterange"
-        range-separator="至"
-        start-placeholder="开始日期"
-        end-placeholder="结束日期"
-        value-format="YYYY-MM-DD"
-        :shortcuts="shortcuts"
-        style="width: 260px"
-        @change="onSearch"
-      />
-      <el-input
-        v-model="filters.partner"
-        clearable
-        placeholder="客户"
-        style="width: 160px"
-        @keyup.enter="onSearch"
-        @clear="onSearch"
-      />
-      <el-select v-model="filters.status" style="width: 120px" @change="onSearch">
-        <el-option v-for="o in STATUS_OPTIONS" :key="o.value" :label="o.label" :value="o.value" />
-      </el-select>
-      <el-input
-        v-model="filters.q"
-        clearable
-        type="search"
-        placeholder="单号 / 备注 / 商品"
-        style="width: 220px"
-        :prefix-icon="Search"
-        @keyup.enter="onSearch"
-        @clear="onSearch"
-      />
-      <el-button type="primary" @click="onSearch">查询</el-button>
-      <span class="spacer" />
-      <el-tooltip content="您的岗位无销售开单权限" :disabled="canWrite" placement="bottom">
-        <span>
-          <el-button type="danger" :icon="Plus" :disabled="!canWrite" @click="openNew">新增销售订单</el-button>
-        </span>
-      </el-tooltip>
-    </div>
+    <ListFilterBar
+      v-model:keyword="filters.q"
+      v-model:filters="bar"
+      v-model:range="customRange"
+      placeholder="搜索 单号 / 客户 / 备注 / 商品"
+      :groups="barGroups"
+      add-text="新增订单"
+      :add-disabled="!canWrite"
+      :add-tip="canWrite ? '' : '您的岗位无销售开单权限'"
+      @search="onSearch"
+      @add="openNew"
+      @export="onExport"
+      @scan="onScan"
+    />
 
     <div class="so-table">
       <el-alert v-if="loadError" :title="loadError" type="error" show-icon :closable="false" />
@@ -257,8 +243,6 @@ useHotkeys({
 
 <style scoped>
 .so { display: flex; flex-direction: column; height: 100%; min-height: 0; margin: calc(-1 * var(--zz-page-pad-x)); background: #fff; }
-.so-toolbar { display: flex; align-items: center; gap: var(--zz-space-8); padding: var(--zz-space-8) var(--zz-page-pad-x); border-bottom: 1px solid var(--zz-border); }
-.so-toolbar .spacer { flex: 1; }
 .so-table { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .so-table > .bt { flex: 1; }
 .so-pager { flex-shrink: 0; position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--zz-space-12); padding: var(--zz-space-8) var(--zz-page-pad-x); border-top: 1px solid var(--zz-border); background: #fff; }

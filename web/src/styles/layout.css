@@ -93,7 +93,7 @@
 }
 .zz-tab:hover { background: var(--zz-row-hover); color: var(--zz-text); }
 .zz-tab.is-active { color: var(--zz-primary); border-bottom-color: var(--zz-primary); font-weight: 600; background: #fff; }
-.zz-tab .x { font-size: 12px; border-radius: 2px; padding: 1px; }
+.zz-tab .x { font-size: var(--zz-fs-12); border-radius: 2px; padding: 1px; }
 .zz-tab .x:hover { background: var(--zz-border); color: var(--zz-danger); }
 
 .zz-content { flex: 1; min-height: 0; overflow: auto; padding: var(--zz-space-16); }
@@ -137,8 +137,6 @@
 .pl-tree .el-tree-node.is-current > .el-tree-node__content { background: var(--el-color-primary-light-9); color: var(--zz-primary); font-weight: 600; }
 .pl-tree-foot { padding: var(--zz-space-8) var(--zz-space-12); font-size: var(--zz-fs-12); color: var(--zz-text-secondary); border-top: 1px solid var(--zz-border); }
 .pl-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #fff; }
-.pl-toolbar { display: flex; align-items: center; gap: var(--zz-space-8); padding: var(--zz-space-8) var(--zz-page-pad-x); border-bottom: 1px solid var(--zz-border); }
-.pl-toolbar .spacer { flex: 1; }
 .pl-table { flex: 1; min-height: 0; }
 .pl-pager { flex-shrink: 0; display: flex; align-items: center; justify-content: flex-end; gap: var(--zz-space-12); padding: var(--zz-space-8) var(--zz-page-pad-x); border-top: 1px solid var(--zz-border); background: #fff; }
 .pl-total { font-size: var(--zz-fs-13); color: var(--zz-text-secondary); }
@@ -154,9 +152,12 @@
 
 .zz-soon-tag { display: inline-block; margin: 0 0 var(--zz-space-8); padding: 0 var(--zz-space-8); line-height: 22px; background: var(--zz-info-bg); color: var(--zz-info-text); border-radius: 2px; font-size: var(--zz-fs-12); }
 
+/* Element Plus 按钮高度写死 32px，需显式跟随 --el-component-size（字号档位 / 触控档位都靠它） */
+.el-button:not(.is-link) { --el-button-size: var(--el-component-size); }
+
 /* 触控优先：视口 <1024 时列表走卡片流，控件按手指放大（≥1024 保持管家婆 B/S 表格密度，一行不改） */
 @media (max-width: 1023.98px) {
-  html:root { --el-component-size: var(--zz-tap-min); }
+  html:root { --el-component-size: var(--zz-tap-min); --zz-page-pad-x: var(--zz-space-8); }
 
   .zz-layout { min-width: 0; position: relative; }
   .zz-side.is-drawer {
@@ -175,24 +176,16 @@
   .zz-topbar .el-breadcrumb { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
   .zz-topbar .el-breadcrumb__item:not(:last-child) { display: none; }
   .zz-topbar .spacer,
-  .zz-user .dept { display: none; }
+  .zz-user span { display: none; }
   .zz-tab { height: var(--zz-tap-min); padding: 0 var(--zz-space-16); }
   .zz-tabs { height: calc(var(--zz-tap-min) + 4px); }
   .zz-content { padding: var(--zz-space-8); }
+  /* 列表/开单页用负外边距贴边：补回上下两端，底部栏才能贴住视口底 */
+  .zz-content > .so,
+  .zz-content > .pl,
+  .zz-content > .soe { height: calc(100% + 2 * var(--zz-page-pad-x)) !important; }
 
   .pl { flex-direction: column; }
-  .so-toolbar,
-  .pl-toolbar { flex-wrap: wrap; padding: var(--zz-space-8); }
-  .so-toolbar .spacer,
-  .pl-toolbar .spacer { display: none; }
-  .so-toolbar > .el-input,
-  .so-toolbar > .el-select,
-  .so-toolbar > .el-date-editor,
-  .pl-toolbar > .el-input,
-  .pl-toolbar > .el-select { flex: 1 1 140px; width: auto !important; min-width: 0; }
-  .so-toolbar > .el-date-editor { flex-basis: 100%; }
-  .pl-toolbar .pl-cat,
-  .pl-toolbar > .el-input { flex-basis: 100%; }
   .so-pager,
   .pl-pager { flex-wrap: wrap; justify-content: center; padding: var(--zz-space-8); }
   .so-total { font-size: var(--zz-fs-12); }
@@ -203,6 +196,7 @@
   .el-dialog.zz-dlg { width: calc(100vw - var(--zz-space-16)) !important; max-width: none; }
   .el-dialog.zz-dlg .pf-grid { grid-template-columns: 1fr; }
 
+  .el-button:not(.is-link) { --el-button-size: var(--zz-tap-min); height: var(--zz-tap-min); }
   .el-button,
   .el-menu-item,
   .el-sub-menu__title { touch-action: manipulation; }

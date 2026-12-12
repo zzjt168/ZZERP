@@ -1,4 +1,4 @@
-// 列表卡片化 e2e：窄屏 390×844 看到卡片并点卡进详情；宽屏 1920×1080 仍是表格、列配置不退化。
+// 列表卡片化 / 筛选条 / 字号三档 / 开单窄屏 e2e：窄屏 390×844 看到卡片、筛选条、可展开明细；宽屏 1920×1080 仍是表格、列配置不退化。
 // 前置：后端（:8765，一次性数据目录 + seed-demo）与 `npm run dev`（:5173）已在跑。
 // 用法：node scripts/e2e-cards.mjs [前端地址] [后端地址]   环境变量 CHROME_PATH 指向本机 Chrome。
 import { chromium } from 'playwright-core';
@@ -119,6 +119,194 @@ async function open(viewport, path, extra = {}) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.waitForSelector('.zz-applist .el-table');
   check(true, '窗口放回 ≥1024：卡片即时切回表格');
+  await ctx.close();
+}
+
+// ───── 筛选条（窄屏） ─────
+const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
+{
+  const { ctx, page } = await open({ width: 390, height: 844 }, '/sales/orders', TOUCH);
+  await page.waitForSelector('.zz-card');
+  check((await page.locator('.lfb').count()) === 1, '销售订单顶部是 ListFilterBar（旧零散工具栏已去掉）');
+  check((await page.locator('.so-toolbar, .pl-toolbar').count()) === 0, '无旧工具栏');
+  const btns = await page.locator('.lfb-actions .el-button').all();
+  const names = await Promise.all(btns.map((b) => b.innerText()));
+  check(['新增订单', '导出', '扫码'].every((n) => names.some((x) => x.includes(n))), `右上三个快捷按钮：${names.join(' / ')}`);
+  const hs = await Promise.all(btns.map(async (b) => (await b.boundingBox()).height));
+  check(hs.every((h) => h >= 44), `快捷按钮高度 ≥44：${hs.map((h) => h.toFixed(0)).join(',')}`);
+  check((await page.locator('.lfb-actions .el-button .el-icon').count()) === 3, '快捷按钮都带图标');
+  const chipHs = await Promise.all((await page.locator('.lfb-chip').all()).map(async (c) => (await c.boundingBox()).height));
+  check(chipHs.length >= 8 && chipHs.every((h) => h >= 44), `标签按钮 ${chipHs.length} 个，高度均 ≥44`);
+  check((await page.locator('.lfb-group').first().evaluate((e) => getComputedStyle(e).overflowX)) === 'auto', '筛选标签行可横向滑动');
+  check((await page.locator('.lfb select, .lfb .el-select').count()) === 0, '筛选条无下拉框');
+  await page.screenshot({ path: `${out}/filterbar-sales-390x844.png` });
+
+  // 标签点选：状态=草稿
+  const before = await page.locator('.zz-card').count();
+  await page.locator('.lfb-group', { hasText: '状态' }).locator('.lfb-chip', { hasText: '草稿' }).tap();
+  await page.waitForFunction((n) => document.querySelectorAll('.zz-card').length < n, before);
+  const drafts = await page.locator('.zz-card .zz-status', { hasText: '草稿' }).count();
+  check(drafts === (await page.locator('.zz-card').count()) && drafts >= 1, `状态=草稿 后只剩草稿卡 ${drafts} 张`);
+  await page.locator('.lfb-group', { hasText: '状态' }).locator('.lfb-chip', { hasText: '草稿' }).tap();
+  await page.waitForFunction((n) => document.querySelectorAll('.zz-card').length === n, before);
+  check(true, '再点一次标签取消筛选');
+
+  // 日期：自定义露出日期选择器
+  await page.locator('.lfb-group', { hasText: '日期' }).locator('.lfb-chip', { hasText: '自定义' }).tap();
+  await page.locator('.lfb-range').waitFor();
+  check(true, '日期「自定义」露出起止日期选择器');
+  await page.locator('.lfb-group', { hasText: '日期' }).locator('.lfb-chip', { hasText: '全部' }).tap();
+
+  // 搜索防抖 300ms
+  await page.waitForTimeout(600);
+  let reqs = 0;
+  page.on('request', (r) => r.url().includes('/api/erp/docs?') && reqs++);
+  const input = page.locator('.lfb-search input');
+  await input.click();
+  await page.keyboard.type('联创五金', { delay: 40 });
+  await page.waitForTimeout(150);
+  check(reqs === 0, `输入后 300ms 内不发请求（${reqs}）`);
+  await page.waitForTimeout(500);
+  check(reqs === 1, `停止输入后只发 1 次请求（${reqs}）`);
+  await page.waitForFunction(() => document.querySelectorAll('.zz-card').length === 1);
+  check(true, '搜索「联创五金」→ 1 张卡（q 同时匹配客户名）');
+  await input.fill('');
+  await page.locator('.lfb-search .el-input__clear').click({ trial: true }).catch(() => {});
+
+  // 扫码：聚焦输入框 + 摄像头占位置灰
+  await page.locator('.lfb-actions .el-button', { hasText: '扫码' }).tap();
+  await page.locator('.lfb-scan').waitFor();
+  check(await page.evaluate(() => !!document.activeElement.closest('.lfb-scan')), '扫码：扫码枪输入框已聚焦');
+  check(await page.locator('.lfb-cam').isDisabled(), '摄像头扫码入口置灰（TODO 占位）');
+  await page.screenshot({ path: `${out}/filterbar-scan-390x844.png` });
+  await page.keyboard.type('XSDD2612100001');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelectorAll('.zz-card').length === 1);
+  check((await input.inputValue()) === 'XSDD2612100001', '扫码枪输入 + 回车 → 搜索框带入并筛选');
+  await ctx.close();
+}
+{
+  const { ctx, page } = await open({ width: 390, height: 844 }, '/goods', TOUCH);
+  await page.waitForSelector('.zz-card');
+  const names = await page.locator('.lfb-actions .el-button').allInnerTexts();
+  check(['新增商品', '导出', '扫码'].every((n) => names.some((x) => x.includes(n))), `商品页快捷按钮：${names.join(' / ')}`);
+  await page.locator('.lfb-search input').fill('端子');
+  await page.waitForTimeout(700);
+  check((await page.locator('.zz-card').count()) === 2, '商品搜索「端子」→ 2 张卡');
+  await page.screenshot({ path: `${out}/filterbar-goods-390x844.png` });
+  await ctx.close();
+}
+{
+  const { ctx, page } = await open({ width: 1920, height: 1080 }, '/goods');
+  await page.waitForSelector('.zz-applist .el-table');
+  check((await page.locator('.lfb-actions .el-button').count()) === 3, '宽屏筛选条同样有三个快捷按钮');
+  check((await page.locator('.lfb-chip').count()) === 0, '宽屏商品页分类走左侧树，不重复出标签');
+  await page.screenshot({ path: `${out}/filterbar-goods-1920x1080.png` });
+  await ctx.close();
+}
+
+// ───── 字体大小三档 ─────
+{
+  const { ctx, page } = await open({ width: 390, height: 844 }, '/settings', TOUCH);
+  await page.waitForSelector('.st-level');
+  const fs = () => page.evaluate(() => ({
+    base: getComputedStyle(document.documentElement).getPropertyValue('--font-base').trim(),
+    body: parseFloat(getComputedStyle(document.body).fontSize),
+    ls: localStorage.getItem('zezong_font_level'),
+  }));
+  let f = await fs();
+  check(f.base === '14px' && f.body === 14, `默认标准 --font-base=${f.base}`);
+  await page.locator('.st-level[data-font-option="large"]').tap();
+  f = await fs();
+  check(f.base === '16.1px' && Math.abs(f.body - 16.1) < 0.01 && f.ls === 'large', `设置页选「大」→ ${f.base}，已存 localStorage`);
+  await page.locator('.st-level[data-font-option="xlarge"]').tap();
+  f = await fs();
+  check(f.base === '18.2px' && f.ls === 'xlarge', `选「特大」→ ${f.base}`);
+  await page.screenshot({ path: `${out}/settings-font-390x844.png` });
+  await page.reload();
+  await page.waitForSelector('.st-level');
+  check((await fs()).base === '18.2px', '刷新后字号保持');
+  await ctx.close();
+}
+{
+  // 顶栏 Aa 快捷切换 + 卡片 / 表格 / 控件 跟随
+  const { ctx, page } = await open({ width: 390, height: 844 }, '/sales/orders', TOUCH);
+  await page.waitForSelector('.zz-card');
+  const t0 = await page.locator('.zz-card-title').first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  const inp0 = (await page.locator('.lfb-search .el-input__wrapper').boundingBox()).height;
+  await page.locator('[data-testid="font-switch"]').tap();
+  await page.locator('.el-dropdown-menu__item[data-font-option="xlarge"]').tap();
+  await page.waitForTimeout(300);
+  const t1 = await page.locator('.zz-card-title').first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  const chip = await page.locator('.lfb-chip').first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  check(t1 > t0 * 1.25, `顶栏 Aa 切「特大」：卡片标题 ${t0.toFixed(1)} → ${t1.toFixed(1)}px`);
+  check(chip > 14, `筛选标签字号跟随（${chip.toFixed(1)}px）`);
+  const inp1 = (await page.locator('.lfb-search .el-input__wrapper').boundingBox()).height;
+  check(inp1 >= inp0, `Element Plus 输入框高度不缩小（${inp0.toFixed(0)}→${inp1.toFixed(0)}）`);
+  await page.screenshot({ path: `${out}/sales-xlarge-390x844.png` });
+  await ctx.close();
+}
+{
+  const { ctx, page } = await open({ width: 1920, height: 1080 }, '/sales/orders');
+  await page.waitForSelector('.zz-applist .el-table');
+  const rowH = () => page.locator('.el-table__body tr').first().evaluate((e) => e.getBoundingClientRect().height);
+  const cellF = () => page.locator('.el-table__body td .cell').first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  const h0 = await rowH();
+  const f0 = await cellF();
+  await page.locator('[data-testid="font-switch"]').click();
+  await page.locator('.el-dropdown-menu__item[data-font-option="large"]').click();
+  await page.waitForTimeout(300);
+  const h1 = await rowH();
+  const f1 = await cellF();
+  check(f1 > f0 && h1 > h0, `宽屏表格跟随字号：字 ${f0.toFixed(1)}→${f1.toFixed(1)}px，行高 ${h0.toFixed(0)}→${h1.toFixed(0)}px`);
+  await page.screenshot({ path: `${out}/sales-large-1920x1080.png` });
+  await ctx.close();
+}
+
+// ───── 开单页窄屏适配 ─────
+{
+  const { ctx, page } = await open({ width: 390, height: 844 }, '/sales/orders', TOUCH);
+  await page.waitForSelector('.zz-card');
+  await page.locator('.zz-card', { hasText: '草稿' }).first().tap();
+  await page.waitForURL(/\/sales\/orders\/\d+$/);
+  await page.waitForSelector('.lc');
+  check((await page.locator('.soe-table').count()) === 0, '窄屏开单页无宽表格');
+  check((await page.locator('.lc-body').count()) === 0, '明细默认收起');
+  check((await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), '开单页无横向滚动');
+  const sumH = (await page.locator('.lc-sum').first().boundingBox()).height;
+  check(sumH >= 56, `明细行摘要高度 ${sumH.toFixed(0)}px ≥56`);
+  const totalBefore = await page.locator('.soe-foot .sum .money').innerText();
+  await page.screenshot({ path: `${out}/saleedit-collapsed-390x844.png` });
+  await page.locator('.lc-sum').first().tap();
+  await page.locator('.lc-body').waitFor();
+  check((await page.locator('.lc-body').count()) === 1, '点一行展开编辑（同时只展开一行）');
+  const qty = page.locator('.lc-body [data-cell$="|qty"] input');
+  await qty.fill('50');
+  await page.locator('.lc-body [data-cell$="|price"] input').fill('2');
+  await page.locator('.lc-body [data-cell$="|note"] input').click();
+  check((await page.locator('.lc-amt').first().innerText()) === '100.00', '改数量 50 × 单价 2 → 行金额 100.00');
+  const totalAfter = await page.locator('.soe-foot .sum .money').innerText();
+  check(totalAfter !== totalBefore, `底部合计随之变化 ${totalBefore} → ${totalAfter}`);
+  await page.screenshot({ path: `${out}/saleedit-expanded-390x844.png` });
+  // 底部固定栏：滚到页面最底部/顶部，合计栏都贴着视口底
+  await page.locator('.soe').evaluate((e) => (e.scrollTop = 0));
+  const foot = await page.locator('.soe-foot').boundingBox();
+  check(Math.abs(foot.y + foot.height - 844) <= 2, `底部合计 + 按钮栏固定在视口底部（bottom=${(foot.y + foot.height).toFixed(0)}）`);
+  const bh = await Promise.all((await page.locator('.soe-foot .el-button').all()).map(async (b) => (await b.boundingBox()).height));
+  check(bh.length >= 3 && bh.every((h) => h >= 48), `底部按钮 ${bh.length} 个，高度均 ≥48`);
+  const delH = (await page.locator('.lc-del').boundingBox()).height;
+  check(delH >= 48, `展开区「删除此行」高度 ${delH.toFixed(0)} ≥48`);
+  // 添加行：自动展开新行
+  await page.locator('.soe-linebar .el-button', { hasText: '添加行' }).tap();
+  await page.waitForFunction(() => document.querySelectorAll('.lc').length === 2 && document.querySelectorAll('.lc-body').length === 1);
+  check((await page.locator('.lc').nth(1).locator('.lc-body').count()) === 1, '添加行后新行自动展开、旧行收起');
+  await ctx.close();
+}
+{
+  const { ctx, page } = await open({ width: 1920, height: 1080 }, '/sales/orders/3');
+  await page.waitForSelector('.soe-table .el-table');
+  check((await page.locator('.lc').count()) === 0, '宽屏开单页仍是明细表格');
+  await page.screenshot({ path: `${out}/saleedit-1920x1080.png` });
   await ctx.close();
 }
 
