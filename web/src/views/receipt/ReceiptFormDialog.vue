@@ -1,0 +1,201 @@
+<script setup>
+// 收款单新增 / 编辑弹窗（简化版：客户 + 金额 + 备注）。草稿可改；已过账只读，更正走列表里的「红冲」。
+import { computed, reactive, ref } from 'vue';
+import { ElMessage } from 'element-plus';
+import StatusTag from '@/components/StatusTag.vue';
+import { useHotkeys } from '@/composables/useHotkeys';
+import { confirmAction } from '@/utils/confirmAction';
+import { notifyError, notifySuccess } from '@/utils/notify';
+import { fmtDate, fmtMoney } from '@/utils';
+import { confirmOrder, searchPartners } from '@/api/saleOrders';
+import { fetchReceipt, fetchReceivable, saveReceipt } from '@/api/receipts';
+import { PHASE_TONE, withCurrent } from '@/api/adapters/saleOrder';
+import { blankReceipt, receiptEditability, snapshotReceipt, validateReceipt } from '@/api/adapters/receipt';
+import { useAuthStore } from '@/stores/auth';
+
+const props = defineProps({ canWrite: Boolean });
+const emit = defineEmits(['saved']);
+const auth = useAuthStore();
+
+const visible = ref(false);
+const loading = ref(false);
+const busy = ref(false);
+const form = reactive(blankReceipt());
+const errors = reactive({ partner: '', amount: '' });
+const baseline = ref('');
+const receivable = ref(null);
+
+const ed = computed(() => receiptEditability(form, props.canWrite));
+const readonly = computed(() => !ed.value.editable);
+const dirty = computed(() => !!baseline.value && snapshotReceipt(form) !== baseline.value);
+
+const partnerOpts = ref([]);
+const partnerLoading = ref(false);
+const partnerChoices = computed(() => withCurrent(partnerOpts.value, form.partner));
+let timer = 0;
+function onPartnerQuery(q) {
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    partnerLoading.value = true;
+    try {
+      partnerOpts.value = await searchPartners(q.trim(), 'customer');
+    } catch (e) {
+      notifyError(e);
+    } finally {
+      partnerLoading.value = false;
+    }
+  }, 200);
+}
+
+async function onPartnerChange(name) {
+  receivable.value = null;
+  if (!name) return;
+  const owe = await fetchReceivable(name);
+  if (form.partner === name) receivable.value = owe;
+}
+const fillOwe = () => {
+  if (receivable.value > 0) form.amount = receivable.value;
+};
+
+async function open(id) {
+  Object.assign(form, blankReceipt({ user: auth.user, today: fmtDate(new Date()) }));
+  errors.partner = '';
+  errors.amount = '';
+  receivable.value = null;
+  visible.value = true;
+  baseline.value = '';
+  searchPartners('', 'customer').then((l) => (partnerOpts.value = l)).catch(() => {});
+  if (id) {
+    loading.value = true;
+    try {
+      Object.assign(form, await fetchReceipt(id));
+      if (form.phase === 'draft') onPartnerChange(form.partner);
+    } catch (e) {
+      notifyError(e);
+      visible.value = false;
+      return;
+    } finally {
+      loading.value = false;
+    }
+  }
+  baseline.value = snapshotReceipt(form);
+}
+
+function check() {
+  const v = validateReceipt(form);
+  errors.partner = v.errors.partner;
+  errors.amount = v.errors.amount;
+  if (!v.ok) ElMessage.error(v.messages[0]);
+  return v.ok;
+}
+
+async function onSave(andConfirm = false) {
+  if (busy.value || readonly.value || !check()) return;
+  if (andConfirm && !(await confirmAction({ title: '审核收款单', message: `保存并审核收款单（${form.partner}，${fmtMoney(form.amount)}）？审核后记入现金流，不能直接修改（更正走「红冲」）。`, confirmText: '保存并审核' }))) return;
+  busy.value = true;
+  let doc = null;
+  try {
+    doc = await saveReceipt(form);
+  } catch (e) {
+    notifyError(e);
+    busy.value = false;
+    return;
+  }
+  if (andConfirm) {
+    try {
+      await confirmOrder(doc.id, (tip) => confirmAction({ title: '审核确认', message: tip, confirmText: '继续审核' }));
+      notifySuccess(`已审核 ${doc.docNo}`);
+    } catch (e) {
+      if (e.cancelled) ElMessage.warning(`已保存为草稿 ${doc.docNo}，未审核`);
+      else ElMessage.error(`草稿 ${doc.docNo} 已保存，但审核失败：${e.message}`);
+    }
+  } else {
+    notifySuccess(`已保存 ${doc.docNo}`);
+  }
+  busy.value = false;
+  baseline.value = snapshotReceipt({ ...form });
+  visible.value = false;
+  emit('saved');
+}
+
+async function beforeClose(done) {
+  if (!dirty.value || (await confirmAction({ title: '放弃修改', message: '有未保存的修改，确定放弃并关闭？', confirmText: '放弃并关闭', cancelText: '继续编辑', danger: true }))) done();
+}
+
+useHotkeys({ F2: () => onSave(false) }, { modal: true, when: visible });
+
+defineExpose({ open });
+</script>
+
+<template>
+  <el-dialog
+    v-model="visible"
+    :title="form.id ? `收款单 ${form.docNo}` : '新增收款单'"
+    width="520px"
+    class="zz-dlg"
+    destroy-on-close
+    append-to-body
+    :before-close="beforeClose"
+  >
+    <el-alert v-if="readonly && ed.reason" :title="ed.reason" type="info" show-icon :closable="false" class="rf-alert" />
+    <el-form v-loading="loading" label-width="84px" @submit.prevent>
+      <el-form-item label="状态">
+        <StatusTag v-if="form.id" :label="form.statusLabel" :tone="PHASE_TONE[form.phase]" />
+        <span v-else class="rf-sub">新单（保存后为草稿）</span>
+      </el-form-item>
+      <el-form-item label="客户" required :error="errors.partner">
+        <el-select
+          v-model="form.partner"
+          filterable
+          remote
+          default-first-option
+          :remote-method="onPartnerQuery"
+          :loading="partnerLoading"
+          :disabled="readonly"
+          placeholder="输入客户名称搜索并选择"
+          style="width: 100%"
+          @change="onPartnerChange"
+        >
+          <el-option v-for="p in partnerChoices" :key="p.name" :label="p.name" :value="p.name">
+            <span>{{ p.name }}</span>
+            <span v-if="p.contact || p.phone" class="rf-sub rf-opt">{{ p.contact }} {{ p.phone }}</span>
+          </el-option>
+        </el-select>
+        <div v-if="receivable != null && !readonly" class="rf-owe">
+          当前应收 <b :class="{ 'is-owe': receivable > 0 }">{{ fmtMoney(receivable) }}</b>
+          <el-link v-if="receivable > 0" type="primary" underline="never" class="rf-fill" @click="fillOwe">按应收填入金额</el-link>
+        </div>
+      </el-form-item>
+      <el-form-item label="收款金额" required :error="errors.amount">
+        <el-input-number v-model="form.amount" :min="0" :precision="2" :controls="false" :disabled="readonly" inputmode="decimal" style="width: 100%" />
+      </el-form-item>
+      <el-form-item label="业务日期">
+        <el-date-picker v-if="form.id" v-model="form.docDate" type="date" value-format="YYYY-MM-DD" :clearable="false" :disabled="readonly" style="width: 100%" />
+        <span v-else class="rf-sub">{{ form.docDate }}（保存时按当天记账）</span>
+      </el-form-item>
+      <el-form-item label="经手人"><span>{{ form.salesperson || auth.user }}</span></el-form-item>
+      <el-form-item label="备注">
+        <el-input v-model="form.remark" type="textarea" :rows="2" maxlength="200" :disabled="readonly" placeholder="单据备注（如：转账 / 现金 / 微信）" />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <template v-if="readonly">
+        <el-button @click="visible = false">关闭</el-button>
+      </template>
+      <template v-else>
+        <el-button :disabled="busy" @click="beforeClose(() => (visible = false))">取消</el-button>
+        <el-button :loading="busy" @click="onSave(false)">保存 (F2)</el-button>
+        <el-button type="primary" :loading="busy" @click="onSave(true)">保存并审核</el-button>
+      </template>
+    </template>
+  </el-dialog>
+</template>
+
+<style scoped>
+.rf-alert { margin-bottom: var(--zz-space-12); }
+.rf-sub { font-size: var(--zz-fs-12); color: var(--zz-text-secondary); }
+.rf-opt { margin-left: var(--zz-space-12); }
+.rf-owe { width: 100%; margin-top: var(--zz-space-4); font-size: var(--zz-fs-12); color: var(--zz-text-secondary); }
+.rf-owe .is-owe { color: var(--zz-danger); }
+.rf-fill { margin-left: var(--zz-space-12); font-size: var(--zz-fs-12); }
+</style>

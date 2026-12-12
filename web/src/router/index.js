@@ -9,6 +9,10 @@ import { useMenuStore } from '@/stores/menu';
 const realViews = {
   Goods: () => import('@/views/ProductList.vue'),
   SalesOrders: () => import('@/views/SaleOrderList.vue'),
+  PurchaseOrders: () => import('@/views/PurchaseOrderList.vue'),
+  Customers: () => import('@/views/CustomerList.vue'),
+  Receipts: () => import('@/views/ReceiptList.vue'),
+  Stock: () => import('@/views/StockList.vue'),
   Settings: () => import('@/views/SettingsView.vue'),
 };
 
@@ -29,6 +33,26 @@ const saleOrderEditRoutes = [
       cacheName: 'SaleOrderEdit',
       activeMenu: '/sales/orders',
       crumbs: ['销售管理', '销售订单', '详情'],
+    },
+  },
+];
+
+const purchaseOrderEditRoutes = [
+  {
+    path: 'purchase/orders/new',
+    name: 'PurchaseOrderNew',
+    component: () => import('@/views/PurchaseOrderEdit.vue'),
+    meta: { title: '新增进货订单', cacheName: 'PurchaseOrderEdit', activeMenu: '/purchase/orders', crumbs: ['进货管理', '进货订单', '新增'] },
+  },
+  {
+    path: 'purchase/orders/:id(\\d+)',
+    name: 'PurchaseOrderEdit',
+    component: () => import('@/views/PurchaseOrderEdit.vue'),
+    meta: {
+      title: (r) => `进货订单 #${r.params.id}`,
+      cacheName: 'PurchaseOrderEdit',
+      activeMenu: '/purchase/orders',
+      crumbs: ['进货管理', '进货订单', '详情'],
     },
   },
 ];
@@ -60,7 +84,7 @@ function childRoutes() {
       });
     }
   }
-  return [...out, ...saleOrderEditRoutes];
+  return [...out, ...saleOrderEditRoutes, ...purchaseOrderEditRoutes];
 }
 
 const routes = [

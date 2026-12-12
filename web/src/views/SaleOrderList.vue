@@ -19,13 +19,17 @@ import { useHotkeys } from '@/composables/useHotkeys';
 import { confirmAction } from '@/utils/confirmAction';
 import { notifyError, notifySuccess } from '@/utils/notify';
 import { confirmOrder, deleteOrder, fetchOrders, fetchWarehouses, recallOrder } from '@/api/saleOrders';
-import { LIST_LIMIT, PHASE_TONE, STATUS_OPTIONS, WRITE_PERM, paginate, sortRows, summarize } from '@/api/adapters/saleOrder';
+import { LIST_LIMIT, PHASE_TONE, STATUS_OPTIONS, docKind, paginate, sortRows, summarize } from '@/api/adapters/saleOrder';
 import { useAuthStore } from '@/stores/auth';
 import { fmtMoney } from '@/utils';
 
+// 销售订单 / 进货订单共用本页：kind 决定单据类型、往来方文案、权限与路由
+const props = defineProps({ kind: { type: String, default: 'so' } });
+const K = docKind(props.kind);
+
 const router = useRouter();
 const auth = useAuthStore();
-const canWrite = computed(() => auth.can(WRITE_PERM));
+const canWrite = computed(() => auth.can(K.writePerm));
 const wide = useIsWide();
 
 const filters = reactive({ range: [], partner: '', status: '', q: '' });
@@ -48,7 +52,7 @@ const whOptions = computed(() => {
 fetchWarehouses()
   .then((list) => (whNames.value = list.map((w) => w.name).filter(Boolean)))
   .catch(() => {});
-const pickers = computed(() => [{ key: 'wh', label: '仓库', title: '选择出库仓库（可多选）', options: whOptions.value }]);
+const pickers = computed(() => [{ key: 'wh', label: '仓库', title: `选择${K.whLabel}（可多选）`, options: whOptions.value }]);
 const shown = computed(() => (picked.value.wh.length ? all.value.filter((r) => picked.value.wh.includes(r.warehouse)) : all.value));
 
 const sorted = computed(() => sortRows(shown.value, sort.prop, sort.order));
@@ -57,7 +61,7 @@ const NARROW_STEP = 20;
 const step = computed(() => (wide.value ? pageSize.value : NARROW_STEP));
 const rows = computed(() => (wide.value ? paginate(sorted.value, page.value, pageSize.value) : sliceUpTo(sorted.value, page.value, NARROW_STEP)));
 const totals = computed(() => summarize(shown.value));
-const emptyText = computed(() => (tags.value.length ? `当前筛选（${tags.value.length} 项）下没有订单，可点「高级查询」→「重置」` : '暂无销售订单'));
+const emptyText = computed(() => (tags.value.length ? `当前筛选（${tags.value.length} 项）下没有订单，可点「高级查询」→「重置」` : `暂无${K.title}`));
 const qty = (n) => Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
 
 // 列与旧壳 soDocsColumns 一致：选择 / 单据编号（左锁，最多两列）… 操作（右 sticky，th/td 同宽 240）
@@ -67,12 +71,12 @@ const columns = [
   { prop: 'docDate', label: '业务日期', width: 116, sortable: 'custom' },
   { prop: 'remark', label: '单据备注', minWidth: 160, sortable: 'custom' },
   { prop: 'statusLabel', label: '状态', width: 100, align: 'center', sortable: 'custom', noTooltip: true },
-  { prop: 'partner', label: '客户名称', minWidth: 220, sortable: 'custom', card: 'sub' },
-  { prop: 'totalAmt', label: '订货金额', width: 130, align: 'right', sortable: 'custom', card: 'sub', formatter: (r) => fmtMoney(r.totalAmt) },
-  { prop: 'warehouse', label: '出库仓库', width: 120, sortable: 'custom' },
-  { prop: 'salesperson', label: '业务员', width: 110, sortable: 'custom' },
+  { prop: 'partner', label: `${K.partnerLabel}名称`, minWidth: 220, sortable: 'custom', card: 'sub' },
+  { prop: 'totalAmt', label: K.amtLabel, width: 130, align: 'right', sortable: 'custom', card: 'sub', formatter: (r) => fmtMoney(r.totalAmt) },
+  { prop: 'warehouse', label: K.whLabel, width: 120, sortable: 'custom' },
+  { prop: 'salesperson', label: K.perLabel, width: 110, sortable: 'custom' },
   { prop: 'totalQty', label: '订货数量', width: 110, align: 'right', sortable: 'custom' },
-  { prop: 'paidAmt', label: '收款金额', width: 130, align: 'right', sortable: 'custom' },
+  { prop: 'paidAmt', label: K.paidLabel, width: 130, align: 'right', sortable: 'custom' },
   { prop: 'ops', label: '操作', width: 240, locked: 'right', className: 'col-ops', noTooltip: true },
 ];
 
@@ -85,7 +89,7 @@ const barGroups = [
 const customRange = ref([]);
 
 // 筛选记忆（按账号）：日期 / 状态 / 自定义区间；进页自动套用，顶部标签回显，点标签清除该项
-const MEMORY_KEY = 'sale-orders';
+const MEMORY_KEY = K.tableKey;
 {
   const saved = loadFilter(auth.user, MEMORY_KEY) || {};
   const restored = sanitizeSelection(barGroups, { filters: saved.bar, range: saved.range });
@@ -121,18 +125,18 @@ function onScan(code) {
   onSearch();
 }
 
-const CSV_HEAD = ['单据编号', '业务日期', '状态', '客户名称', '订货金额', '订货数量', '收款金额', '出库仓库', '业务员', '单据备注'];
+const CSV_HEAD = ['单据编号', '业务日期', '状态', `${K.partnerLabel}名称`, K.amtLabel, '订货数量', K.paidLabel, K.whLabel, K.perLabel, '单据备注'];
 const csvRow = (r) => [r.docNo, r.docDate, r.statusLabel, r.partner, r.totalAmt, r.totalQty, r.paidAmt, r.warehouse, r.salesperson, r.remark];
 
 function onExportPicked(picked) {
-  downloadCsv(`销售订单_所选${picked.length}张_${new Date().toISOString().slice(0, 10)}.csv`, CSV_HEAD, picked.map(csvRow));
+  downloadCsv(`${K.title}_所选${picked.length}张_${new Date().toISOString().slice(0, 10)}.csv`, CSV_HEAD, picked.map(csvRow));
   notifySuccess(`已导出所选 ${picked.length} 张`);
 }
 
 function onExport() {
   if (!shown.value.length) return notifyError(new Error('当前没有可导出的订单'));
   downloadCsv(
-    `销售订单_${new Date().toISOString().slice(0, 10)}.csv`,
+    `${K.title}_${new Date().toISOString().slice(0, 10)}.csv`,
     CSV_HEAD,
     sorted.value.map(csvRow),
   );
@@ -144,7 +148,7 @@ async function load() {
   loading.value = true;
   loadError.value = '';
   try {
-    const r = await fetchOrders({ ...filters, limit: LIST_LIMIT });
+    const r = await fetchOrders({ ...filters, type: K.type, limit: LIST_LIMIT });
     if (my !== seq) return;
     all.value = r.rows;
     truncated.value = r.truncated;
@@ -178,8 +182,8 @@ function onSize(n) {
   page.value = 1;
 }
 
-const openOrder = (id) => router.push(`/sales/orders/${id}`);
-const openNew = () => router.push('/sales/orders/new');
+const openOrder = (id) => router.push(`${K.listPath}/${id}`);
+const openNew = () => router.push(K.newPath);
 const statusTone = (row) => PHASE_TONE[row.phase];
 const onRowClick = (row) => openOrder(row.id);
 
@@ -195,7 +199,7 @@ async function onConfirm(row) {
 }
 
 async function onRecall(row) {
-  if (!(await confirmAction({ title: '弃审订单', message: `确认弃审订单「${row.docNo}」？订单将回到草稿，已转出销售单的订单不能弃审。`, confirmText: '弃审', danger: true }))) return;
+  if (!(await confirmAction({ title: '弃审订单', message: `确认弃审订单「${row.docNo}」？订单将回到草稿，已转出下游单据的订单不能弃审。`, confirmText: '弃审', danger: true }))) return;
   try {
     await recallOrder(row.id);
     notifySuccess('已弃审，订单回到草稿');
@@ -206,7 +210,7 @@ async function onRecall(row) {
 }
 
 async function onDelete(row) {
-  if (!(await confirmAction({ title: '删除订单', message: `确定删除订单「${row.docNo}」？删除后不可恢复，已转出销售单的订单系统会拒绝。`, danger: true }))) return;
+  if (!(await confirmAction({ title: '删除订单', message: `确定删除订单「${row.docNo}」？删除后不可恢复，已转出下游单据的订单系统会拒绝。`, danger: true }))) return;
   try {
     await deleteOrder(row.id);
     notifySuccess('已删除');
@@ -237,11 +241,11 @@ useHotkeys({
       v-model:range="customRange"
       v-model:picked="picked"
       :pickers="pickers"
-      placeholder="搜索 单号 / 客户 / 备注 / 商品"
+      :placeholder="`搜索 单号 / ${K.partnerLabel} / 备注 / 商品`"
       :groups="barGroups"
-      add-text="新增订单"
+      :add-text="K.addText"
       :add-disabled="!canWrite"
-      :add-tip="canWrite ? '' : '您的岗位无销售开单权限'"
+      :add-tip="canWrite ? '' : K.deny"
       :tags="tags"
       @search="onSearch"
       @clear-tag="clearTag"
@@ -254,7 +258,7 @@ useHotkeys({
     <div class="so-table">
       <el-alert v-if="loadError" :title="loadError" type="error" show-icon :closable="false" />
       <AppList
-        table-key="sale-orders"
+        :table-key="K.tableKey"
         :columns="columns"
         :data="rows"
         :loading="loading"

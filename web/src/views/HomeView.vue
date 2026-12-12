@@ -17,6 +17,10 @@ const cards = computed(() =>
   [
     { key: 'so', title: '销售订单', desc: '开单、审核、弃审', name: 'SalesOrders', list: '/sales/orders', addText: '新增销售订单', deny: '您的岗位无销售开单权限' },
     { key: 'goods', title: '商品', desc: '商品资料、分类、价格', name: 'Goods', list: '/goods', addText: '新增商品', deny: '无商品建档权限' },
+    { key: 'po', title: '进货订单', desc: '向供应商下单、审核、弃审', name: 'PurchaseOrders', list: '/purchase/orders', addText: '新增进货订单', deny: '您的岗位无进货开单权限' },
+    { key: 'customer', title: '客户', desc: '客户资料、联系人、应收', name: 'Customers', list: '/customers', addText: '新增客户', deny: '无客户建档权限' },
+    { key: 'receipt', title: '收款单', desc: '登记客户回款、审核', name: 'Receipts', list: '/receipts', addText: '新增收款单', deny: '您的岗位无财务开单权限' },
+    { key: 'stock', title: '库存查询', desc: '按仓库查实际库存与可用库存', name: 'Stock', list: '/stock', addText: '', deny: '' },
   ].map((c) => {
     const q = quickOf(c.name);
     return { ...c, to: q && q.to, allowed: quickAllowed(q, auth.can) };
@@ -34,7 +38,7 @@ const cards = computed(() =>
           <span class="home-card-desc">{{ c.desc }}</span>
         </div>
         <div class="home-card-ops">
-          <el-tooltip :content="c.deny" :disabled="c.allowed" placement="top">
+          <el-tooltip v-if="c.addText" :content="c.deny" :disabled="c.allowed" placement="top">
             <span class="home-card-add-wrap">
               <el-button class="home-add" type="danger" :icon="Plus" :disabled="!c.allowed" @click="router.push(c.to)">{{ c.addText }}</el-button>
             </span>

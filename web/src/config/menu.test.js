@@ -59,14 +59,23 @@ test('菜单项 key 在组内唯一；同一路径对应同一路由名（路由
   assert.equal(new Set(names).size, names.length, '路由名重复');
 });
 
-test('已重写的 Vue 页直达：商品 / 销售订单 / 界面设置；其余走旧版内嵌', () => {
+test('已重写的 Vue 页直达：商品 / 客户 / 销售订单 / 进货订单 / 收款单 / 库存查询 / 界面设置；其余走旧版内嵌', () => {
   const all = menuConfig.flatMap((m) => m.children || [m]);
+  const pv = (id) => [...new Set(all.filter((c) => c.id === id).map((c) => `${c.path}|${c.view}`))];
   assert.deepEqual(all.filter((c) => c.id === 'goods_list').map((c) => [c.path, c.view]), [['/goods', true], ['/goods', true]]);
-  assert.deepEqual(all.filter((c) => c.id === 'so').map((c) => [c.path, c.view]), [['/sales/orders', true]]);
-  assert.equal(all.find((c) => c.id === 'receipt').view, false);
-  assert.equal(all.find((c) => c.id === 'receipt').legacy, 'receipt');
+  assert.deepEqual(pv('so'), ['/sales/orders|true']);
+  assert.deepEqual(pv('po'), ['/purchase/orders|true']);
+  assert.deepEqual(pv('customer_list'), ['/customers|true']);
+  assert.deepEqual(pv('receipt'), ['/receipts|true']);
+  assert.deepEqual(pv('stock_query'), ['/stock|true']);
+  assert.equal(all.find((c) => c.id === 'payment').view, false);
+  assert.equal(all.find((c) => c.id === 'payment').legacy, 'payment');
   assert.equal(quickOf('SalesOrders').to, '/sales/orders/new');
+  assert.equal(quickOf('PurchaseOrders').to, '/purchase/orders/new');
+  assert.equal(quickOf('Customers').to.query.add, '1');
+  assert.equal(quickOf('Receipts').to.path, '/receipts');
   assert.equal(quickOf('Goods').to.query.add, '1');
+  assert.equal(quickOf('Stock'), null, '库存查询只读，没有「+」');
 });
 
 test('旧版别名合并成同一个标签（库存查询在「库存」与「报表」里是同一页）', () => {
@@ -89,7 +98,7 @@ test('filterMenuByBackend：按岗位裁剪；can_new 以后端为准；取不�
   const sales = out.find((g) => g.id === 'sales');
   assert.deepEqual(sales.children.map((c) => c.id), ['so', 'receipt']);
   assert.ok(sales.children.find((c) => c.id === 'so').quick, '销售订单 + 保留（Vue 页，权限走 perms）');
-  assert.equal(sales.children.find((c) => c.id === 'receipt').quick, undefined, 'can_new=false → 去掉 +');
+  assert.ok(sales.children.find((c) => c.id === 'receipt').quick, '收款单已是 Vue 页，+ 的权限走 perms，不再看旧版 can_new');
   const goods = out.find((g) => g.id === 'goods');
   assert.deepEqual(goods.children.map((c) => c.id), ['goods_list', 'goods_combo']);
   assert.equal(goods.children.find((c) => c.id === 'goods_combo').quick, undefined);
