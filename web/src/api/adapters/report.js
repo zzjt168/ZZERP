@@ -4,6 +4,8 @@
 // 都只认已过账单据（basis=confirmed_only），期间只有命名区间（今天 / 本周 / 本月 …），没有自定义日期。
 import { asObj, objList, toNum as num, toStr as str } from '../../utils/safe.js';
 import { matchKeyword } from '../../utils/tableSort.js';
+import { DOC_KINDS } from './saleOrder.js';
+import { DOC_SHORT } from './docRead.js';
 
 export const PERIOD_OPTIONS = [
   { value: 'today', label: '今天' },
@@ -524,6 +526,169 @@ Object.assign(REPORT_KINDS, {
   }),
 });
 
+
+// ===== 第七批：biz-report 通用报表（行是 {字段: 值}，列标题在配置里；没有日期参数，口径见各自 hint）=====
+const bizKind = (o) => base({ api: '/api/erp/biz-report', periodAware: false, truncatable: true, params: ({ limit }) => ({ kind: o.biz, limit }), ...o });
+const rankCol = () => int('rank', '排名', { width: 70, align: 'center' });
+const skuCols = (extra = []) => [c('name', '商品名称', { width: 220, card: 'title' }), c('sku', '商品编号', { width: 140, card: 'sub' }), ...extra];
+const retRankCols = () => [
+  rankCol(),
+  ...skuCols([c('brand', '品牌', { width: 110 }), c('unit', '单位', { width: 70 })]),
+  int('bill_cnt', '退货笔数'),
+  qty('qty', '退货数量', { card: 'sub' }),
+  money('amt', '退货金额', { card: 'sub' }),
+  c('last_date', '最近退货日', { width: 116, type: 'date' }),
+];
+
+Object.assign(REPORT_KINDS, {
+  gross_rank: bizKind({
+    key: 'gross_rank', menuId: 'r_gross_rank', biz: 'r_gross_rank', title: '毛利排行报表', group: '销售管理', listPath: '/reports/gross-rank', routeName: 'ReportGrossRank',
+    totals: [t('商品数', 'sku_cnt', 'int', { count: true }), t('净销售额', 'amt', 'money', { sum: true }), t('毛利', 'gross', 'money', { sum: true, cost: true })],
+    hint: '按商品的净销售（销售单 − 销售退货）毛利排行；成本 / 毛利受「成本查看」权限控制。',
+    columns: () => [
+      rankCol(),
+      ...skuCols([c('brand', '品牌', { width: 110 }), c('unit', '单位', { width: 70 })]),
+      int('bill_cnt', '销售笔数'),
+      qty('qty', '净销售数量'),
+      money('amt', '净销售额', { card: 'sub' }),
+      money('cost_amt', '成本', { cost: true }),
+      money('gross', '毛利', { cost: true, card: 'sub' }),
+      pct('gross_rate', '毛利率', { cost: true }),
+    ],
+  }),
+  customer_rank: bizKind({
+    key: 'customer_rank', menuId: 'r_customer_rank', biz: 'r_customer_rank', title: '客户排行报表', group: '销售管理', listPath: '/reports/customer-rank', routeName: 'ReportCustomerRank',
+    totals: [t('客户数', 'name', 'int', { count: true }), t('净销售金额', 'amt', 'money', { sum: true })],
+    hint: '按客户的净销售金额排行（销售单 − 销售退货）。',
+    columns: () => [rankCol(), c('name', '客户', { width: 240, card: 'title' }), int('bill_cnt', '销售笔数'), qty('qty', '净销售数量'), money('amt', '净销售金额', { card: 'sub' }), c('last_date', '最近成交日', { width: 116, type: 'date', card: 'sub' })],
+  }),
+  purchase_rank: bizKind({
+    key: 'purchase_rank', menuId: 'r_purchase_rank', biz: 'r_purchase_rank', title: '进货排行报表', group: '进货管理', listPath: '/reports/purchase-rank', routeName: 'ReportPurchaseRank',
+    totals: [t('商品数', 'sku', 'int', { count: true }), t('净进货金额', 'amt', 'money', { sum: true })],
+    hint: '按商品的净进货金额排行（进货单 − 进货退货）。',
+    columns: () => [rankCol(), ...skuCols([c('brand', '品牌', { width: 110 }), c('spec', '规格', { width: 110 }), c('unit', '单位', { width: 70 })]), int('bill_cnt', '进货笔数'), qty('qty', '净进货数量'), money('amt', '净进货金额', { card: 'sub' })],
+  }),
+  supplier_rank: bizKind({
+    key: 'supplier_rank', menuId: 'r_supplier_rank', biz: 'r_supplier_rank', title: '供应商排行报表', group: '进货管理', listPath: '/reports/supplier-rank', routeName: 'ReportSupplierRank',
+    totals: [t('供应商数', 'name', 'int', { count: true }), t('净进货金额', 'amt', 'money', { sum: true })],
+    hint: '按供应商的净进货金额排行（进货单 − 进货退货）。',
+    columns: () => [rankCol(), c('name', '供应商', { width: 240, card: 'title' }), int('bill_cnt', '进货笔数'), qty('qty', '净进货数量'), money('amt', '净进货金额', { card: 'sub' }), c('last_date', '最近进货日', { width: 116, type: 'date', card: 'sub' })],
+  }),
+  return_rank: bizKind({
+    key: 'return_rank', menuId: 'r_return_rank', biz: 'r_return_rank', title: '销售退货排行', group: '销售管理', listPath: '/reports/return-rank', routeName: 'ReportReturnRank',
+    totals: [t('商品数', 'sku', 'int', { count: true }), t('退货金额', 'amt', 'money', { sum: true })],
+    hint: '按商品的销售退货金额排行。',
+    columns: retRankCols,
+  }),
+  purchase_return_rank: bizKind({
+    key: 'purchase_return_rank', menuId: 'r_purchase_return_rank', biz: 'r_purchase_return_rank', title: '进货退货排行', group: '进货管理', listPath: '/reports/purchase-return-rank', routeName: 'ReportPurchaseReturnRank',
+    totals: [t('商品数', 'sku', 'int', { count: true }), t('退货金额', 'amt', 'money', { sum: true })],
+    hint: '按商品的进货退货金额排行。',
+    columns: retRankCols,
+  }),
+  psi: bizKind({
+    key: 'psi', menuId: 'r_psi', biz: 'r_psi', title: '进销存综合分析', group: '报表中心', listPath: '/reports/psi', routeName: 'ReportPsi',
+    totals: [t('入库合计', 'in_qty', 'qty', { sum: true }), t('出库合计', 'out_qty', 'qty', { sum: true }), t('期末数量', 'end_qty', 'qty', { sum: true }), t('期末金额', 'end_amt', 'money', { sum: true, cost: true })],
+    hint: '本期 = 本自然月已过账；期初 ≈ 期末 − 入库 + 出库（近似，含调整 / 盘点）。',
+    columns: () => [...skuCols([c('warehouse', '仓库', { width: 110 })]), qty('open_qty', '期初数量'), qty('in_qty', '本期入库'), qty('out_qty', '本期出库'), qty('end_qty', '期末数量', { card: 'sub' }), money('end_amt', '期末金额', { cost: true })],
+  }),
+  tier: bizKind({
+    key: 'tier', menuId: 'r_tier', biz: 'r_tier', title: '客户分层管理', group: '报表中心', listPath: '/reports/tier', routeName: 'ReportTier',
+    chips: [{ key: 'kind', label: '内容', options: [{ value: 'sum', label: '分层合计' }, { value: 'detail', label: '客户明细' }], test: (r, v) => (v === 'sum') === (r.name === '（分层合计）') }],
+    totals: [t('行数', 'name', 'int', { count: true }), t('应收余额', 'balance', 'money', { sum: true })],
+    hint: '按客户累计应收绝对值分层（高额 ≥ 1 万 / 中额 1 千 ~ 1 万 / 小额 < 1 千），「分层合计」行是各层客户数，其余是有余额的客户明细。',
+    columns: () => [c('tier', '分层', { width: 160, locked: 'left', card: 'sub' }), c('name', '客户', { width: 240, card: 'title' }), int('count', '户数', { nullable: true }), money('balance', '应收余额', { nullable: true, card: 'sub' }), c('contact', '联系人', { width: 110 }), c('phone', '电话', { width: 130 })],
+  }),
+  op_daily: bizKind({
+    key: 'op_daily', menuId: 'r_op_daily', biz: 'r_op_daily', title: '操作员日报', group: '报表中心', listPath: '/reports/op-daily', routeName: 'ReportOpDaily',
+    transform: (rows) => rows.map((r) => ({ ...r, doc_type: DOC_SHORT[str(r.doc_type)] || str(r.doc_type) })),
+    totals: [t('草稿', 'draft_n', 'int', { sum: true }), t('已过账', 'conf_n', 'int', { sum: true }), t('作废', 'void_n', 'int', { sum: true }), t('金额', 'amt', 'money', { sum: true })],
+    hint: '按今日业务日期汇总，每个操作员 × 单据类型一行；含草稿 / 已过账 / 作废分列。',
+    columns: () => [c('person', '操作员', { width: 120, locked: 'left', card: 'title' }), c('doc_type', '单据类型', { width: 130, card: 'sub' }), int('draft_n', '草稿'), int('conf_n', '已过账'), int('void_n', '作废'), int('cnt', '合计笔数'), qty('qty', '数量'), money('amt', '金额', { card: 'sub' })],
+  }),
+  sales_perf: bizKind({
+    key: 'sales_perf', menuId: 'r_sales_perf', biz: 'r_sales_perf', title: '业务员业绩分析', group: '销售管理', listPath: '/reports/sales-perf', routeName: 'ReportSalesPerf',
+    totals: [t('业务员', 'person', 'int', { count: true }), t('销售金额', 'amt', 'money', { sum: true }), t('销售毛利', 'gross', 'money', { sum: true, cost: true })],
+    hint: '按业务员汇总已过账销售（出库 − 退货），成本 / 毛利受「成本查看」权限控制。',
+    columns: () => [c('person', '业务员', { width: 140, locked: 'left', card: 'title' }), int('bill_cnt', '销售笔数'), qty('qty', '实际销售数量'), money('amt', '实际销售金额', { card: 'sub' }), money('cost_amt', '销售成本', { cost: true }), money('gross', '销售毛利', { cost: true, card: 'sub' }), money('discount_amt', '优惠 / 费用')],
+  }),
+  repurchase: bizKind({
+    key: 'repurchase', menuId: 'r_repurchase', biz: 'r_repurchase', title: '复购率统计', group: '销售管理', listPath: '/reports/repurchase', routeName: 'ReportRepurchase',
+    chips: [{ key: 'flag', label: '复购', options: [{ value: '异常', label: '异常' }, { value: '正常', label: '正常' }], test: (r, v) => r.exception_flag === v }],
+    totals: [t('客户数', 'name', 'int', { count: true }), t('成交金额', 'amt', 'money', { sum: true })],
+    hint: '复购率 ≈ (成交单数 − 1) / 成交单数；复购异常 = 超过设定天数未成交（基础设置·客户复购异常天数）。仅统计销售出库（不含作废）。',
+    columns: () => [c('name', '客户', { width: 220, locked: 'left', card: 'title' }), int('bill_cnt', '成交单数'), money('amt', '成交金额', { card: 'sub' }), c('first_date', '首次成交', { width: 116, type: 'date' }), c('last_date', '最近成交', { width: 116, type: 'date' }), int('span_days', '间隔天数'), int('idle_days', '未成交天数', { card: 'sub' }), pct('repurchase_rate', '复购率'), c('exception_flag', '复购异常', { width: 100 })],
+  }),
+  dist_analysis: bizKind({
+    key: 'dist_analysis', menuId: 'r_dist_analysis', biz: 'r_dist_analysis', title: '铺货分析', group: '销售管理', listPath: '/reports/dist-analysis', routeName: 'ReportDistAnalysis',
+    totals: [t('商品数', 'sku', 'int', { count: true }), t('库存数量', 'stock_qty', 'qty', { sum: true }), t('近 90 天销售额', 'sell_amt_90d', 'money', { sum: true })],
+    hint: '每个商品铺在几个仓库、近 90 天卖给了几个客户、卖了多少。',
+    columns: () => [...skuCols(), int('wh_cnt', '铺货仓库数'), qty('stock_qty', '库存数量'), int('partner_cnt', '近 90 天客户数'), qty('sell_qty_90d', '近 90 天销量'), money('sell_amt_90d', '近 90 天销售额', { card: 'sub' })],
+  }),
+  stock_dist: bizKind({
+    key: 'stock_dist', menuId: 'stock_dist', biz: 'stock_dist', title: '库存分布表', group: '库存管理', listPath: '/stock/dist', routeName: 'StockDist',
+    totals: [t('行数', 'row_cnt', 'int'), t('多仓商品', 'multi_wh_sku', 'int'), t('库存数量', 'qty', 'qty'), t('库存金额', 'cost_amt', 'money', { cost: true })],
+    hint: '每个商品在各仓库的库存分布；「占用仓数」> 1 表示分散在多个仓。',
+    columns: () => [...skuCols([c('brand', '品牌', { width: 110 })]), c('warehouse', '仓库', { width: 110 }), c('unit', '单位', { width: 70 }), qty('qty', '本仓库存', { card: 'sub' }), money('unit_cost', '成本均价', { cost: true }), money('cost_amt', '库存金额', { cost: true }), int('wh_cnt', '占用仓数'), qty('total_qty', '全仓合计')],
+  }),
+  turnover: bizKind({
+    key: 'turnover', menuId: 'turnover', biz: 'turnover', title: '库存周转率报表', group: '库存管理', listPath: '/stock/turnover', routeName: 'StockTurnover',
+    totals: [t('商品数', 'sku', 'int', { count: true }), t('实际库存', 'stock_qty', 'qty', { sum: true }), t('90 天出库量', 'out_90d', 'qty', { sum: true })],
+    hint: '周转次数 = 近 90 天出库量 / 现库存；周转天数 = 90 / 周转次数（没有出库的商品周转天数为 0）。',
+    columns: () => [...skuCols(), qty('stock_qty', '实际库存'), qty('out_90d', '90 天出库量'), qty('turns', '周转次数', { card: 'sub' }), qty('turn_days', '周转天数', { card: 'sub' })],
+  }),
+  stock_aging: bizKind({
+    key: 'stock_aging', menuId: 'stock_aging', biz: 'stock_aging', title: '库存库龄分析', group: '库存管理', listPath: '/stock/aging', routeName: 'StockAging',
+    chips: [{ key: 'bucket', label: '库龄', options: ['0-30天', '31-60天', '61-90天', '91-180天', '180天以上', '未追踪'].map((v) => ({ value: v, label: v })), test: (r, v) => r.age_bucket === v }],
+    totals: [t('行数', 'sku', 'int', { count: true }), t('库存数量', 'stock_qty', 'qty', { sum: true }), t('库存金额', 'stock_amt', 'money', { sum: true, cost: true })],
+    hint: '库龄 = 距该商品在该仓最近一次业务的天数；没有业务记录的归「未追踪」。',
+    columns: () => [...skuCols([c('warehouse', '仓库', { width: 110 })]), qty('stock_qty', '库存数量'), money('stock_amt', '库存金额', { cost: true }), c('last_biz_date', '最近业务日期', { width: 120, type: 'date' }), int('age_days', '库龄（天）', { nullable: true, card: 'sub' }), c('age_bucket', '库龄分段', { width: 110, card: 'sub' })],
+  }),
+  stock_abc: bizKind({
+    key: 'stock_abc', menuId: 'stock_abc', biz: 'stock_abc', title: '库存ABC分析', group: '库存管理', listPath: '/stock/abc', routeName: 'StockAbc',
+    chips: [{ key: 'abc', label: '等级', options: ['A', 'B', 'C'].map((v) => ({ value: v, label: v })), test: (r, v) => r.abc === v }],
+    totals: [t('商品数', 'sku_cnt', 'int'), t('库存金额', 'cost_amt', 'money', { cost: true }), t('A 类', 'a', 'int'), t('B 类', 'b', 'int'), t('C 类', 'c', 'int')],
+    hint: '按库存成本金额降序，累计占比 ≤ 70% 为 A，70% ~ 90% 为 B，其余为 C（帕累托）。库存金额受「成本查看」权限控制。',
+    columns: () => [...skuCols(), qty('qty', '库存数量'), money('cost_amt', '库存成本', { cost: true }), pct('share_pct', '占比', { cost: true }), pct('cum_pct', '累计占比', { cost: true }), c('abc', 'ABC', { width: 80, align: 'center', card: 'sub' })],
+  }),
+  slow_moving: bizKind({
+    key: 'slow_moving', menuId: 'slow_moving', biz: 'slow_moving', title: '滞销 / 未销售分析', group: '库存管理', listPath: '/stock/slow-moving', routeName: 'SlowMoving',
+    totals: [t('商品数', 'sku', 'int', { count: true }), t('库存数量', 'stock_qty', 'qty', { sum: true }), t('库存金额', 'stock_amt', 'money', { sum: true, cost: true })],
+    hint: '未销售天数 = 距最近一次销售的天数，从未销售的显示为空；越久没卖、库存越多的越靠前（可点表头排序）。',
+    columns: () => [...skuCols(), c('last_sell_date', '最近销售日期', { width: 120, type: 'date' }), int('days_unsold', '未销售天数', { nullable: true, card: 'sub' }), qty('stock_qty', '库存数量'), money('stock_amt', '库存金额', { cost: true, card: 'sub' }), int('bill_cnt', '销售笔数'), qty('sell_qty', '销售数量'), money('sell_amt', '销售金额'), int('ret_cnt', '退货笔数'), qty('ret_qty', '退货数量'), money('ret_amt', '退货金额'), qty('qty_total', '合计数量'), money('net_amt', '合计金额'), money('profit', '利润', { cost: true })],
+  }),
+  doc_stats: base({
+    key: 'doc_stats', menuId: 'doc_stats', title: '单据综合统计', group: '报表中心', listPath: '/reports/doc-stats', routeName: 'ReportDocStats',
+    api: '/api/erp/doc-stats', periodAware: false, params: () => ({}),
+    totals: [t('草稿', 'draft_n', 'int', { sum: true }), t('已过账', 'conf_n', 'int', { sum: true }), t('作废', 'void_n', 'int', { sum: true }), t('过账金额', 'conf_amt', 'money', { sum: true })],
+    hint: '各类单据的草稿 / 已过账 / 作废张数和金额一览。',
+    columns: () => [c('label', '单据', { width: 200, locked: 'left', card: 'title' }), int('draft_n', '草稿'), int('conf_n', '已过账', { card: 'sub' }), int('void_n', '作废'), money('draft_amt', '草稿金额'), qty('conf_qty', '过账数量'), money('conf_amt', '过账金额', { card: 'sub' }), c('last_date', '最近过账日', { width: 116, type: 'date' })],
+  }),
+  price_track: base({
+    key: 'price_track', menuId: 'r_price_track', title: '价格跟踪报表', group: '报表中心', listPath: '/reports/price-track', routeName: 'ReportPriceTrack',
+    api: '/api/erp/price-track', periodAware: false, limit: 2000, truncatable: true,
+    paged: { maxPages: 10 },
+    dim: { param: 'side', label: '价格', options: [{ value: 'buy', label: '进货价' }, { value: 'sell', label: '销售价' }], default: 'buy' },
+    params: ({ dim, page }) => ({ side: dim === 'sell' ? 'sell' : 'buy', page: page || 1, page_size: 200 }),
+    extraProps: ['doc_id', 'side'],
+    rowPath: (r) => (r.doc_id ? `${(r.side === 'sell' ? DOC_KINDS.outbound : DOC_KINDS.inbound).listPath}/${r.doc_id}` : ''),
+    totals: [t('往来 × 商品', 'sku', 'int', { count: true })],
+    hint: '每个往来单位 × 商品最近一笔已过账单价；点行打开那一笔单据。「隐藏」功能暂未迁入，仍在旧版。',
+    columns: (dim) => [
+      c('partner', dim === 'sell' ? '客户名称' : '供应商名称', { width: 200, locked: 'left', card: 'sub' }),
+      c('product_name', '品名', { width: 220, card: 'title' }),
+      c('sku', '商品编号', { width: 140 }),
+      c('brand', '品牌', { width: 100 }),
+      c('spec', '规格', { width: 100 }),
+      c('model', '型号', { width: 100 }),
+      c('batch', '批次', { width: 140 }),
+      c('last_price', '最近单价', { type: 'price', width: 110, align: 'right', card: 'sub' }),
+      c('last_date', dim === 'sell' ? '最近销售时间' : '最近进货时间', { width: 130, type: 'date' }),
+      c('last_doc_no', '单据编号', { width: 170 }),
+    ],
+  }),
+});
+
 export const reportKind = (k) => REPORT_KINDS[k] || REPORT_KINDS.sales_analysis;
 
 /** 没有「成本查看」权限时去掉成本类列 / 合计项 */
@@ -536,9 +701,9 @@ export function defaultDim(kind) {
 }
 
 /** 页面状态 → 接口 query；dim 缺省用配置默认；period 缺省本月 */
-export function buildParams(kind, { period = '', dim = '' } = {}) {
+export function buildParams(kind, { period = '', dim = '', page = 1 } = {}) {
   const K = reportKind(kind);
-  return K.params({ period: period || DEFAULT_PERIOD, dim: dim || defaultDim(kind), limit: K.limit });
+  return K.params({ period: period || DEFAULT_PERIOD, dim: dim || defaultDim(kind), limit: K.limit, page });
 }
 
 /** 后端行 → 前端行：只取列里声明的字段（from 取别名），数字类转数字，文本转字符串；行键用序号 */
@@ -551,7 +716,8 @@ export function normalizeReportRows(rows, kind, dim) {
     const out = { id: `r${i}` };
     for (const col of cols) {
       const v = r[col.from || col.prop];
-      out[col.prop] = ['money', 'qty', 'int', 'pct'].includes(col.type) ? num(v) : str(v);
+      if (col.nullable && (v == null || v === '')) out[col.prop] = null;
+      else out[col.prop] = ['money', 'qty', 'int', 'pct', 'price'].includes(col.type) ? num(v) : str(v);
     }
     // 额外字段（行点击跳转要用）：原始 id 另存成 rawId，免得盖掉行键 id
     for (const p of K.extraProps) out[p === 'id' ? 'rawId' : p] = r[p];
@@ -572,6 +738,7 @@ export function applyChips(rows, kind, chipState = {}) {
 /** 单元格显示（纯函数，页面 formatter / CSV 共用口径）：money 两位小数、qty 最多 4 位、pct 带 %、date 取前 10 位 */
 export function formatCell(type, v) {
   if (type === 'money') return num(v).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (type === 'price') return num(v).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
   if (type === 'qty') return num(v).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
   if (type === 'int') return String(Math.round(num(v)));
   if (type === 'pct') return `${num(v).toFixed(2)}%`;

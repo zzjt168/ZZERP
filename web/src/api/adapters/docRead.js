@@ -78,6 +78,22 @@ READ_KINDS.history = base({
   allTypes: true,
 });
 
+// 业务草稿：全部类型里还没过账的（status=draft），点行进对应单据
+READ_KINDS.drafts = base({
+  type: '',
+  tableKey: 'drafts',
+  title: '业务草稿',
+  listPath: '/drafts',
+  routeName: 'DocDrafts',
+  whLabel: '仓库',
+  qtyLabel: '数量',
+  amtLabel: '金额',
+  group: '报表中心',
+  allTypes: true,
+  forceStatus: 'draft',
+  statusOptions: [],
+});
+
 export const readKind = (k) => READ_KINDS[k] || READ_KINDS.stock_transfer;
 
 /** 经营历程里的单据类型短名（后端 type_label 带括号说明，列表里太长） */

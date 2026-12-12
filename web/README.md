@@ -196,3 +196,17 @@ src/
 - **历史库存查询 `/stock/history`**（`views/StockHistory.vue`，`adapters/stockHistory.js`）：搜索框输入商品编号 / 名称 / 条码，回车（或防抖）后：编号 / 条码完全相等或唯一候选直接查，多个候选在表头下列出按钮点选；日期（含自定义）+ 仓库标签筛选；显示期初 / 入库 / 出库 / 期末 + 逐笔流水（变动前 / 后库存），可导出。后端 `/api/erp/sku-stock-history` 必须带 sku，只含已过账单据，最多 2000 笔。
 - 骨架：`e2e-batch6.mjs` 由本机 Qwen3-Coder 起草（落盘路径不对、销售 / 进货订单没审核导致未完成订单表为空、候选按钮文本含商品名、空态选择器、窄屏抽屉断言只测了一个页），人工修正；页面 / 适配层本批直接手写（改动都是在已有骨架上加配置）。
 - 验证：`node scripts/e2e-batch6.mjs <前端> <后端>`。
+
+## 迁移第七批：A 档剩余 + B 档高频报表（只读，20 页）
+
+全部复用 `ReportList` + `REPORT_KINDS`（`adapters/report.js`），路由 / 菜单 id 自动派生，没有新增页面组件。
+
+- **排行类**：毛利排行 `/reports/gross-rank`、客户排行 `/reports/customer-rank`、进货排行 `/reports/purchase-rank`、供应商排行 `/reports/supplier-rank`、销售退货排行 `/reports/return-rank`、进货退货排行 `/reports/purchase-return-rank`。
+- **分析类**：进销存综合分析 `/reports/psi`、业务员业绩 `/reports/sales-perf`、复购率统计 `/reports/repurchase`、铺货分析 `/reports/dist-analysis`、客户分层管理 `/reports/tier`、操作员日报 `/reports/op-daily`、单据综合统计 `/reports/doc-stats`。
+- **库存报表（B 档）**：库存分布表 `/stock/dist`、库存周转率 `/stock/turnover`、库存库龄分析 `/stock/aging`、库存 ABC 分析 `/stock/abc`、滞销 / 未销售分析 `/stock/slow-moving`（旧版别名 `r_dist` / `r_turn` 合并到这些页）。
+- **价格跟踪报表 `/reports/price-track`**：「进货价 / 销售价」两个维度，接口（`/api/erp/price-track`）自己分页（每页最多 200），前端连续取最多 10 页；点行打开那一笔单据。旧版的「隐藏」操作（写 `price_track_hide`）本批**没迁**，仍在旧版。
+- **业务草稿 `/drafts`**：`DocReadList` 的第七种 kind（`READ_KINDS.drafts`，全部类型 + `status=draft` 固定，去掉状态筛选组），点行进对应单据。
+- 配置层新增：`bizKind()`（`/api/erp/biz-report` 通用，行是 `{字段: 值}`、列标题在配置里）、`paged`（多页连取）、`nullable` 列（`null` 显示空而不是 0，如「未销售天数」「库龄」）、`price` 列类型（单价最多 4 位小数）。
+- **后端接口缺口 / 口径提示**：`biz-report` 没有日期参数（各报表口径写在页面提示里，如进销存综合分析固定本自然月、操作员日报固定今天）、明细最多 500 行；**复购率统计把草稿也算成交**（成交单数 / 金额含未审核单，与「仅统计已过账」的其他报表口径不一致）；`r_sale_profit` / `r_sale_multi` / `r_customer_analysis` 后端 `biz-report` 返回「未知报表」，这三页本批没迁（旧版也打不开）。
+- 骨架：`e2e-batch7.mjs` 由本机 Qwen3-Coder 起草（98 秒），人工修正：标签点击要用 `.lfb-chip`（不是 `.el-button`）、复购率口径（草稿计入）、导出前要回到毛利排行页；报表配置本身是我照后端实际返回字段手写的。
+- 验证：`node scripts/e2e-batch7.mjs <前端> <后端>`。

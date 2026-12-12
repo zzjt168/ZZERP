@@ -25,10 +25,10 @@ const salesRows = [
 ];
 const salesData = { ok: true, kpis: { sales_amt: 32, sales_cost: 15, gross_profit: 17, margin_pct: 53.12, receipt_amt: 0 }, totals: { sales_amt: 99 }, rows: salesRows };
 
-test('REPORT_KINDS：15 种报表，路径 / 路由名 / 菜单 id 不重复，每种都有接口、列、默认维度合法', () => {
+test('REPORT_KINDS：34 种报表，路径 / 路由名 / 菜单 id 不重复，每种都有接口、列、默认维度合法', () => {
   const ks = Object.values(REPORT_KINDS);
-  assert.equal(ks.length, 15);
-  for (const p of ['listPath', 'routeName', 'menuId', 'key']) assert.equal(new Set(ks.map((x) => x[p])).size, 15, p);
+  assert.equal(ks.length, 34);
+  for (const p of ['listPath', 'routeName', 'menuId', 'key']) assert.equal(new Set(ks.map((x) => x[p])).size, 34, p);
   for (const K of ks) {
     assert.ok(K.api.startsWith('/api/erp/'), K.key);
     const dim = defaultDim(K.key);
@@ -196,4 +196,54 @@ test('未完成订单表：biz-report，行点击按单据类型进销售 / 进�
   assert.deepEqual(rows.map((r) => r.id), ['r0', 'r1']);
   assert.deepEqual(rows.map((r) => reportKind('open_orders').rowPath(r)), ['/purchase/orders/41', '/sales/orders/7']);
   assert.deepEqual(reportTotals('open_orders', {}, rows, true).map((x) => [x.label, x.value]), [['订单数', 2], ['金额', 12]]);
+});
+
+test('第七批 biz-report 报表：参数 / 行 / 空值 / 筛选标签', () => {
+  assert.deepEqual(buildParams('gross_rank'), { kind: 'r_gross_rank', limit: 500 });
+  assert.deepEqual(buildParams('stock_aging'), { kind: 'stock_aging', limit: 500 });
+  assert.deepEqual(buildParams('doc_stats'), {});
+
+  // 空值：未销售天数 / 库龄为 null 时保持 null（页面显示空，不是 0）
+  const slow = normalizeReportRows([{ sku: 'A', name: 'a', stock_qty: 3, days_unsold: null, last_sell_date: null }, { sku: 'B', name: 'b', days_unsold: 40 }], 'slow_moving');
+  assert.equal(slow[0].days_unsold, null);
+  assert.equal(slow[1].days_unsold, 40);
+
+  // 操作员日报：单据类型转中文
+  const op = normalizeReportRows([{ person: '陈犇', doc_type: 'outbound', draft_n: 1, conf_n: 2, void_n: 0, cnt: 3, qty: 5, amt: 9 }], 'op_daily');
+  assert.equal(op[0].doc_type, '销售单');
+
+  // 客户分层：分层合计 / 客户明细 两个标签
+  const tier = normalizeReportRows([{ tier: '小额(<1千)', name: '（分层合计）', balance: null, count: 5 }, { tier: '小额(<1千)', name: '甲客户', balance: 12, count: null, contact: '', phone: '' }], 'tier');
+  assert.equal(applyChips(tier, 'tier', { kind: 'sum' }).length, 1);
+  assert.equal(applyChips(tier, 'tier', { kind: 'detail' })[0].name, '甲客户');
+  assert.equal(tier[1].count, null);
+
+  // 复购 / 库龄 / ABC 标签
+  const rep = normalizeReportRows([{ name: 'a', exception_flag: '异常' }, { name: 'b', exception_flag: '正常' }], 'repurchase');
+  assert.deepEqual(applyChips(rep, 'repurchase', { flag: '异常' }).map((r) => r.name), ['a']);
+  const ag = normalizeReportRows([{ sku: 'a', age_bucket: '0-30天' }, { sku: 'b', age_bucket: '180天以上' }], 'stock_aging');
+  assert.deepEqual(applyChips(ag, 'stock_aging', { bucket: '180天以上' }).map((r) => r.sku), ['b']);
+  const abc = normalizeReportRows([{ sku: 'a', abc: 'A' }, { sku: 'b', abc: 'C' }], 'stock_abc');
+  assert.equal(applyChips(abc, 'stock_abc', { abc: 'C' }).length, 1);
+
+  // 合计栏取 biz-report 返回的 totals
+  const dist = reportTotals('stock_dist', { totals: { row_cnt: 10, multi_wh_sku: 1, qty: 548, cost_amt: 225.8 } }, []);
+  assert.deepEqual(dist.map((x) => x.label), ['行数', '多仓商品', '库存数量', '库存金额']);
+  assert.equal(dist[3].text, '225.80');
+  assert.deepEqual(reportTotals('stock_dist', { totals: { cost_amt: 1 } }, [], false).map((x) => x.label).includes('库存金额'), false);
+});
+
+test('价格跟踪：进货 / 销售两个维度，分页参数，行跳转，单价最多 4 位小数', () => {
+  const K = REPORT_KINDS.price_track;
+  assert.deepEqual(buildParams('price_track', { dim: 'sell', page: 3 }), { side: 'sell', page: 3, page_size: 200 });
+  assert.deepEqual(buildParams('price_track'), { side: 'buy', page: 1, page_size: 200 });
+  assert.equal(K.columns('buy')[0].label, '供应商名称');
+  assert.equal(K.columns('sell')[0].label, '客户名称');
+  assert.equal(K.columns('sell').find((x) => x.prop === 'last_date').label, '最近销售时间');
+  const rows = normalizeReportRows([{ partner: '甲', product_name: 'P', sku: 'S', last_price: 0.4, last_date: '2026-12-12', last_doc_no: 'JHD1', doc_id: 40, side: 'buy' }], 'price_track', 'buy');
+  assert.equal(K.rowPath(rows[0]), '/purchase/inbound/40');
+  assert.equal(K.rowPath({ doc_id: 7, side: 'sell' }), '/sales/outbound/7');
+  assert.equal(K.rowPath({ side: 'buy' }), '');
+  assert.equal(formatCell('price', 0.4), '0.40');
+  assert.equal(formatCell('price', 0.12345), '0.1235');
 });

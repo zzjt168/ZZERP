@@ -9,7 +9,7 @@ function unwrap(j) {
 
 export async function fetchReadDocs(kind, filters) {
   const K = readKind(kind);
-  const params = readParams({ ...filters, type: K.type });
+  const params = readParams({ ...filters, type: K.type, ...(K.forceStatus ? { status: K.forceStatus } : {}) });
   const j = unwrap(await http.get('/api/erp/docs', { params }));
   const rows = asArray(j.rows).map(normalizeReadRow);
   return { rows, truncated: rows.length >= params.limit };

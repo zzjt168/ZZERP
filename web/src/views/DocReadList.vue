@@ -42,7 +42,7 @@ let seq = 0;
 const bar = ref({ date: '', status: '', cat: '' });
 const barGroups = [
   { key: 'date', label: '日期', options: DATE_OPTIONS, custom: true },
-  { key: 'status', label: '状态', options: K.statusOptions },
+  ...(K.statusOptions.length ? [{ key: 'status', label: '状态', options: K.statusOptions }] : []),
   // 经营历程（全部单据类型混排）才有的「类别」筛选，前端过滤
   ...(K.allTypes ? [{ key: 'cat', label: '类别', options: HISTORY_CATS.map((c) => ({ value: c.value, label: c.label })) }] : []),
 ];

@@ -148,7 +148,7 @@ const columns = computed(() => [
     locked: col.locked,
     card: col.card,
     sortable: 'custom',
-    formatter: (r) => formatCell(col.type, r[col.prop]),
+    formatter: (r) => (r[col.prop] == null ? '' : formatCell(col.type, r[col.prop])),
   })),
 ]);
 
@@ -162,7 +162,7 @@ const head = () => {
 };
 const csvRow = (r) => {
   const cols = visibleColumns(K.key, bar.value.dim, canCost);
-  return cols.map((c) => formatCell(c.type, r[c.prop]));
+  return cols.map((c) => (r[c.prop] == null ? '' : formatCell(c.type, r[c.prop])));
 };
 const fileTag = () => {
   const base = `${K.title}`;
