@@ -114,7 +114,7 @@ src/
 ## 侧栏 = 管家婆全量菜单 + 内嵌旧版面板
 
 - 骨架对齐旧版 `zezong/erp_menu.py` 的 `FULL_MENU`（常用 / 概况 / 商品 / 客户 / 进货 / 销售 / 库存 / 财务 / 报表 / 档案 / 员工 / 设置 / 服务 / 会员 / 网店 / 组装 / 短信 / 信息 / AI智管），分「列」（业务 / 报表 / 数据处理…）；桌面手风琴里列标题是小标题，窄屏右侧弹层同样分段。完整对照表：[`docs/sidebar-legacy-map.md`](docs/sidebar-legacy-map.md)（`node scripts/gen-sidebar-map.mjs` 重新生成）。
-- 菜单项 `id` 就是旧版菜单项 id。已重写的 Vue 页（商品信息 `/goods`、客户 `/customers`、供应商 `/suppliers`、销售订单 / 销售单 / 销售退货单 `/sales/{orders,outbound,returns}`、进货订单 / 进货单 / 进货退货单 `/purchase/{orders,inbound,returns}`、收款单 `/receipts`、库存查询 `/stock`、界面设置 `/settings`）直达；其余全部**新版壳内嵌旧版对应面板**：`/l/<id>` → `layouts/components/LegacyHost.vue` 里的 iframe，地址 `/?embed=1#open=<id>`（同源，`zezong_token` 共用，免登录）。每个旧版标签一个常驻 iframe（切标签不重载，右键「刷新」才重载，关标签卸载）。
+- 菜单项 `id` 就是旧版菜单项 id。已重写的 Vue 页（商品信息 `/goods`、客户 `/customers`、供应商 `/suppliers`、销售订单 / 销售单 / 销售退货单 `/sales/{orders,outbound,returns}`、进货订单 / 进货单 / 进货退货单 `/purchase/{orders,inbound,returns}`、收款单 `/receipts`、付款单 `/payments`、库存查询 `/stock`、移仓单 / 盘点单 / 库存调整单 / 其他入库单 / 其他出库单只读列表 `/stock/{transfer,check,adjust,other-in,other-out}`、界面设置 `/settings`）直达；其余全部**新版壳内嵌旧版对应面板**：`/l/<id>` → `layouts/components/LegacyHost.vue` 里的 iframe，地址 `/?embed=1#open=<id>`（同源，`zezong_token` 共用，免登录）。每个旧版标签一个常驻 iframe（切标签不重载，右键「刷新」才重载，关标签卸载）。
 - 「+ 新增」：Vue 页走原来的直达；内嵌项开 `…/new` 标签（`#open=<id>&new=1`，旧版直接进开单 / 新建）。是否显示以旧版后端 `/api/erp/menu` 按岗位裁剪的 `can_new` 为准。
 - 权限同旧版：`stores/menu.js` 取 `/api/erp/menu`，旧版没给的组 / 项（如无操作员权限的「员工」）新版不显示；取不到时退回完整静态菜单。
 - 旧版端 embed 约定（`zezong/static/gjp_web.js` 的 `embedReq` / `openEmbedReq` / `openItemNew`、`gjp_web.css` 的 `html.zz-embed`）：只留内容区，隐藏顶栏 / 侧栏 / 标签 / 手机底栏；窄屏也走桌面布局；不请求全屏。旧版菜单增减后跑 `python3 web/scripts/dump-legacy-menu.py` 更新快照，`npm test` 会校验新版没有漏项。
@@ -141,3 +141,9 @@ src/
 - 与订单的差别：**没有弃审**（后端只有订单支持）；草稿可改 / 审 / 删，**已过账走「红冲」**（`/api/erp/docs/red-storno`：生成数量金额取反的红字单，原单标「已红冲」，库存 / 往来同步冲回；红字单和已红冲的单不再给红冲）。状态筛选是 草稿 / 已过账 / 已红冲（后端 `status=red`），「已结算」也算完成态。默认单价：进货类取采购价、销售类取销售价，再换成该往来最近成交价。
 - 权限：进货单 / 进货退货单 `erp.purchase.receive`，销售单 `erp.sales.ship`，销售退货单 `erp.sales.return`（同后端 `DOC_WRITE_PERM`）。
 - 验证：`node scripts/e2e-batch2.mjs <前端> <后端>`（供应商新增 / 同名拦截、四种单据开单审核并核对库存增减、红冲、草稿删除、窄屏一行筛选条；只写一次性库）。
+
+## 迁移第二批 B：付款单 / 库存业务单据只读列表
+
+- **付款单 `/payments`**：与收款单共用 `ReceiptList` / `ReceiptFormDialog`（`kind=payment`，配置 `adapters/receipt.js` 的 `CASH_KINDS`）：往来方是供应商，选中后提示「当前应付」（`partner-balances?kind=supplier`），可保存草稿 / 保存并审核，已过账走「红冲」。权限同收款单 `erp.finance.write`。
+- **移仓单 / 盘点单 / 库存调整单 / 其他入库单 / 其他出库单**：`DocReadList` + `docread/DocReadDialog`（配置 `adapters/docRead.js` 的 `READ_KINDS`），**只读**：日期 / 状态 / 仓库多选 / 搜索，点行看明细（盘点单多「账面数量 / 盈亏」，移仓单多「调入仓库」）。列表页没有新增钮；侧栏「+」仍进旧版内嵌的新建面板（`router` 里对 `view` 项保留 `legacyNew` 的 `/…/new` 路由）。
+- 验证：`node scripts/e2e-batch2b.mjs <前端> <后端>`（付款单开单 / 审核 / 红冲 / 草稿，五种只读列表看明细，侧栏「+」仍进内嵌新建，窄屏一行筛选条）。

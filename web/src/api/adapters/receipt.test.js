@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blankReceipt, normalizeReceipt, receiptEditability, snapshotReceipt, toReceiptPayload, validateReceipt } from './receipt.js';
+import { CASH_KINDS, blankReceipt, cashKind, normalizeReceipt, receiptEditability, snapshotReceipt, toReceiptPayload, validateReceipt } from './receipt.js';
 
 const doc = {
   id: 9, doc_type: 'receipt', doc_no: 'SKD2612120001', doc_date: '2026-12-12', partner_name: '深圳市宏达电子有限公司',
@@ -51,4 +51,22 @@ test('snapshotReceipt：金额 / 往来 / 备注变化才算脏', () => {
   const a = { ...blankReceipt(), partner: '甲', amount: 1 };
   assert.equal(snapshotReceipt(a), snapshotReceipt({ ...a }));
   assert.notEqual(snapshotReceipt(a), snapshotReceipt({ ...a, amount: 2 }));
+});
+
+test('付款单：同一套适配，往来方是供应商，type=payment', () => {
+  const K = cashKind('payment');
+  assert.equal(K.type, 'payment');
+  assert.equal(K.partnerKind, 'supplier');
+  assert.equal(K.listPath, '/payments');
+  assert.equal(cashKind('nope').type, 'receipt');
+  assert.deepEqual(Object.keys(CASH_KINDS), ['receipt', 'payment']);
+  const f = { ...blankReceipt({ user: '陈犇', today: '2026-12-12' }), partner: '东莞胶壳厂', amount: 80, remark: '货款' };
+  assert.deepEqual(toReceiptPayload(f, 'payment'), {
+    path: '/api/erp/docs',
+    body: { type: 'payment', salesperson: '陈犇', partner: '东莞胶壳厂', amount: 80, note: '货款' },
+  });
+  assert.equal(validateReceipt({ ...f, partner: '' }, 'payment').errors.partner, '请选择供应商');
+  assert.equal(validateReceipt({ ...f, amount: 0 }, 'payment').errors.amount, '请填写大于 0 的付款金额');
+  const posted = normalizeReceipt({ id: 3, status: 'confirmed', gjp_state: '已过账', total_amt: 80 });
+  assert.match(receiptEditability(posted, true, 'payment').reason, /付款单不能直接修改.*红冲/);
 });

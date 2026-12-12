@@ -17,3 +17,15 @@ export const partnerListView = (name, kind) => () =>
   import('./PartnerList.vue').then((m) => ({
     default: defineComponent({ name, render: () => h(m.default, { kind }) }),
   }));
+
+/** 收款单 / 付款单共用 ReceiptList */
+export const cashListView = (name, kind) => () =>
+  import('./ReceiptList.vue').then((m) => ({
+    default: defineComponent({ name, render: () => h(m.default, { kind }) }),
+  }));
+
+/** 库存业务单据只读列表共用 DocReadList */
+export const readListView = (name, kind) => () =>
+  import('./DocReadList.vue').then((m) => ({
+    default: defineComponent({ name, render: () => h(m.default, { kind }) }),
+  }));

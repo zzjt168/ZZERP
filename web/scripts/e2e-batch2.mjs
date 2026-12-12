@@ -25,7 +25,7 @@ const SUP = `E2E供应商${stamp}`;
 const SKU = `E2E-${stamp}`;
 
 await call('/api/erp/partners', { name: '东莞胶壳厂B2', kind: 'supplier', contact: '周', phone: '13900000009' });
-await call('/api/erp/products', { sku: SKU, name: 'E2E 第二批端子', unit: 'PCS', cost: 0.4, price: 0.9 });
+await call('/api/erp/products', { sku: SKU, name: `E2E 第二批端子${stamp}`, unit: 'PCS', cost: 0.4, price: 0.9 });
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--no-sandbox'] });
 async function open(viewport, { touch = false } = {}) {
@@ -47,7 +47,8 @@ const goto = async (page, path) => {
   await page.locator('.so, .soe, .home').first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(500);
 };
-const docs = async (type) => (await call(`/api/erp/docs?type=${type}&limit=50`)).rows || [];
+// 只看本次灌的商品涉及的单据，重复跑也不受上一轮数据影响
+const docs = async (type) => ((await call(`/api/erp/docs?type=${type}&limit=500`)).rows || []).filter((r) => String(r.product_hint || '').includes(SKU));
 
 /** 开一张单：选往来方 → 选商品（单价取默认）→ 填数量 → 保存并审核（必要时连点二次确认） */
 async function makeDoc(page, listPath, partnerKeyword, partnerName, sku, qty, { confirm = true } = {}) {

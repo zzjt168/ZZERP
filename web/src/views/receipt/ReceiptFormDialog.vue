@@ -1,5 +1,5 @@
 <script setup>
-// 收款单新增 / 编辑弹窗（简化版：客户 + 金额 + 备注）。草稿可改；已过账只读，更正走列表里的「红冲」。
+// 收款单 / 付款单新增 / 编辑弹窗（简化版：往来方 + 金额 + 备注，kind 决定）。草稿可改；已过账只读，更正走列表里的「红冲」。
 import { computed, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import StatusTag from '@/components/StatusTag.vue';
@@ -10,10 +10,11 @@ import { fmtDate, fmtMoney } from '@/utils';
 import { confirmOrder, searchPartners } from '@/api/saleOrders';
 import { fetchReceipt, fetchReceivable, saveReceipt } from '@/api/receipts';
 import { PHASE_TONE, withCurrent } from '@/api/adapters/saleOrder';
-import { blankReceipt, receiptEditability, snapshotReceipt, validateReceipt } from '@/api/adapters/receipt';
+import { blankReceipt, cashKind, receiptEditability, snapshotReceipt, validateReceipt } from '@/api/adapters/receipt';
 import { useAuthStore } from '@/stores/auth';
 
-const props = defineProps({ canWrite: Boolean });
+const props = defineProps({ canWrite: Boolean, kind: { type: String, default: 'receipt' } });
+const K = cashKind(props.kind);
 const emit = defineEmits(['saved']);
 const auth = useAuthStore();
 
@@ -25,7 +26,7 @@ const errors = reactive({ partner: '', amount: '' });
 const baseline = ref('');
 const receivable = ref(null);
 
-const ed = computed(() => receiptEditability(form, props.canWrite));
+const ed = computed(() => receiptEditability(form, props.canWrite, props.kind));
 const readonly = computed(() => !ed.value.editable);
 const dirty = computed(() => !!baseline.value && snapshotReceipt(form) !== baseline.value);
 
@@ -38,7 +39,7 @@ function onPartnerQuery(q) {
   timer = setTimeout(async () => {
     partnerLoading.value = true;
     try {
-      partnerOpts.value = await searchPartners(q.trim(), 'customer');
+      partnerOpts.value = await searchPartners(q.trim(), K.partnerKind);
     } catch (e) {
       notifyError(e);
     } finally {
@@ -50,7 +51,7 @@ function onPartnerQuery(q) {
 async function onPartnerChange(name) {
   receivable.value = null;
   if (!name) return;
-  const owe = await fetchReceivable(name);
+  const owe = await fetchReceivable(name, K.partnerKind);
   if (form.partner === name) receivable.value = owe;
 }
 const fillOwe = () => {
@@ -64,11 +65,11 @@ async function open(id) {
   receivable.value = null;
   visible.value = true;
   baseline.value = '';
-  searchPartners('', 'customer').then((l) => (partnerOpts.value = l)).catch(() => {});
+  searchPartners('', K.partnerKind).then((l) => (partnerOpts.value = l)).catch(() => {});
   if (id) {
     loading.value = true;
     try {
-      Object.assign(form, await fetchReceipt(id));
+      Object.assign(form, await fetchReceipt(id, props.kind));
       if (form.phase === 'draft') onPartnerChange(form.partner);
     } catch (e) {
       notifyError(e);
@@ -82,7 +83,7 @@ async function open(id) {
 }
 
 function check() {
-  const v = validateReceipt(form);
+  const v = validateReceipt(form, props.kind);
   errors.partner = v.errors.partner;
   errors.amount = v.errors.amount;
   if (!v.ok) ElMessage.error(v.messages[0]);
@@ -91,11 +92,11 @@ function check() {
 
 async function onSave(andConfirm = false) {
   if (busy.value || readonly.value || !check()) return;
-  if (andConfirm && !(await confirmAction({ title: '审核收款单', message: `保存并审核收款单（${form.partner}，${fmtMoney(form.amount)}）？审核后记入现金流，不能直接修改（更正走「红冲」）。`, confirmText: '保存并审核' }))) return;
+  if (andConfirm && !(await confirmAction({ title: `审核${K.title}`, message: `保存并审核${K.title}（${form.partner}，${fmtMoney(form.amount)}）？审核后记入现金流，不能直接修改（更正走「红冲」）。`, confirmText: '保存并审核' }))) return;
   busy.value = true;
   let doc = null;
   try {
-    doc = await saveReceipt(form);
+    doc = await saveReceipt(form, props.kind);
   } catch (e) {
     notifyError(e);
     busy.value = false;
@@ -130,7 +131,7 @@ defineExpose({ open });
 <template>
   <el-dialog
     v-model="visible"
-    :title="form.id ? `收款单 ${form.docNo}` : '新增收款单'"
+    :title="form.id ? `${K.title} ${form.docNo}` : `新增${K.title}`"
     width="520px"
     class="zz-dlg"
     destroy-on-close
@@ -143,7 +144,7 @@ defineExpose({ open });
         <StatusTag v-if="form.id" :label="form.statusLabel" :tone="PHASE_TONE[form.phase]" />
         <span v-else class="rf-sub">新单（保存后为草稿）</span>
       </el-form-item>
-      <el-form-item label="客户" required :error="errors.partner">
+      <el-form-item :label="K.partnerLabel" required :error="errors.partner">
         <el-select
           v-model="form.partner"
           filterable
@@ -152,7 +153,7 @@ defineExpose({ open });
           :remote-method="onPartnerQuery"
           :loading="partnerLoading"
           :disabled="readonly"
-          placeholder="输入客户名称搜索并选择"
+          :placeholder="`输入${K.partnerLabel}名称搜索并选择`"
           style="width: 100%"
           @change="onPartnerChange"
         >
@@ -162,11 +163,11 @@ defineExpose({ open });
           </el-option>
         </el-select>
         <div v-if="receivable != null && !readonly" class="rf-owe">
-          当前应收 <b :class="{ 'is-owe': receivable > 0 }">{{ fmtMoney(receivable) }}</b>
-          <el-link v-if="receivable > 0" type="primary" underline="never" class="rf-fill" @click="fillOwe">按应收填入金额</el-link>
+          当前{{ K.owedLabel }} <b :class="{ 'is-owe': receivable > 0 }">{{ fmtMoney(receivable) }}</b>
+          <el-link v-if="receivable > 0" type="primary" underline="never" class="rf-fill" @click="fillOwe">按{{ K.owedLabel }}填入金额</el-link>
         </div>
       </el-form-item>
-      <el-form-item label="收款金额" required :error="errors.amount">
+      <el-form-item :label="K.amtLabel" required :error="errors.amount">
         <el-input-number v-model="form.amount" :min="0" :precision="2" :controls="false" :disabled="readonly" inputmode="decimal" style="width: 100%" />
       </el-form-item>
       <el-form-item label="业务日期">
@@ -175,7 +176,7 @@ defineExpose({ open });
       </el-form-item>
       <el-form-item label="经手人"><span>{{ form.salesperson || auth.user }}</span></el-form-item>
       <el-form-item label="备注">
-        <el-input v-model="form.remark" type="textarea" :rows="2" maxlength="200" :disabled="readonly" placeholder="单据备注（如：转账 / 现金 / 微信）" />
+        <el-input v-model="form.remark" type="textarea" :rows="2" maxlength="200" :disabled="readonly" :placeholder="K.noteHint" />
       </el-form-item>
     </el-form>
     <template #footer>
