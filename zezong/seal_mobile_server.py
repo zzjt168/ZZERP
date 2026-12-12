@@ -37,6 +37,7 @@ from .seal_stamp import (
     stamp_pdf_file,
     stamp_pdf_with_placements,
 )
+from .web_mount import resolve_web_request
 
 HOST = "0.0.0.0"
 PORT = 8765
@@ -158,6 +159,32 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             return None
         return path
 
+    def _serve_web(self, path: str, *, head: bool = False) -> bool:
+        """新版网页端 /web/…（web/dist）。没构建产物或不是 /web/ 路径返回 False，走原有逻辑。"""
+        res = resolve_web_request(path)
+        if res is None:
+            return False
+        if res.status != 200 or res.file is None:
+            self._json(404, {"ok": False, "error": "not found"})
+            return True
+        try:
+            data = res.file.read_bytes()
+        except OSError:
+            self._json(404, {"ok": False, "error": "not found"})
+            return True
+        self.send_response(200)
+        self.send_header("Content-Type", res.content_type)
+        if res.compressible and self._should_gzip():
+            data = gzip.compress(data, compresslevel=6)
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", res.cache_control)
+        self.end_headers()
+        if not head:
+            self.wfile.write(data)
+        return True
+
     def do_OPTIONS(self) -> None:  # noqa: N802
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -169,6 +196,8 @@ class SealMobileHandler(BaseHTTPRequestHandler):
         """Uptime / tunnel probes often use HEAD; default BaseHTTP handler returns 501."""
         u = urlparse(self.path)
         path = u.path or "/"
+        if self._serve_web(path, head=True):
+            return
         if path in {"/", "/index.html", "/web", "/web/", "/ai", "/ai/", "/zh", "/zh/"} or path.startswith(
             "/api/"
         ) or path.startswith("/static/"):
@@ -190,6 +219,8 @@ class SealMobileHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         u = urlparse(self.path)
+        if self._serve_web(u.path):
+            return
         if u.path in {"/", "/index.html", "/web", "/web/", "/ai", "/ai/", "/zh", "/zh/"}:
             self._html(load_index_html())
             return

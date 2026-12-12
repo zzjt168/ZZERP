@@ -118,6 +118,8 @@
 .zz-login-card { width: 360px; padding: var(--zz-space-24); background: #fff; border: 1px solid var(--zz-border); border-radius: 4px; }
 .zz-login-brand { display: flex; align-items: center; gap: var(--zz-space-12); margin-bottom: var(--zz-space-24); font-size: var(--zz-fs-16); font-weight: 600; }
 .zz-login-brand img { width: 36px; height: 36px; border-radius: 2px; }
+.zz-login-legacy { margin-top: var(--zz-space-12); text-align: center; font-size: var(--zz-fs-13); color: var(--zz-text-secondary); }
+.zz-login-legacy a { color: var(--zz-primary); }
 .zz-login-err { margin-top: var(--zz-space-12); color: var(--zz-danger); font-size: var(--zz-fs-13); min-height: 18px; }
 
 /* 商品资料页：左树 + 右表（DESIGN.md 密度：行 48 / 表头 44，表体 13、表头 12） */
@@ -147,3 +149,5 @@
 .zz-table .el-table td.el-table__cell { height: var(--row-h); padding: 0; }
 .zz-table .el-table .cell { padding: var(--cell-pad); }
 .zz-table .el-table .el-button.is-link { padding: 0 var(--zz-space-4); height: auto; }
+
+.zz-topbar a.el-button { text-decoration: none; }
