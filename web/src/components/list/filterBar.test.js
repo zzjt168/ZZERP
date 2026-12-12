@@ -52,6 +52,9 @@ test('presetRange：今天 / 本周 / 本月；全部与自定义为空', () => 
   assert.deepEqual(presetRange('today', now), ['2026-12-12', '2026-12-12']);
   assert.deepEqual(presetRange('this_week', now), ['2026-12-07', '2026-12-13']);
   assert.deepEqual(presetRange('this_month', now), ['2026-12-01', '2026-12-12']);
+  assert.deepEqual(presetRange('last_7_days', now), ['2026-12-06', '2026-12-12']);
+  assert.deepEqual(presetRange('this_quarter', now), ['2026-10-01', '2026-12-12']);
+  assert.deepEqual(presetRange('this_year', now), ['2026-01-01', '2026-12-12']);
   assert.deepEqual(presetRange('', now), []);
   assert.deepEqual(presetRange('custom', now), []);
 });
@@ -59,5 +62,5 @@ test('presetRange：今天 / 本周 / 本月；全部与自定义为空', () => 
 test('toggleChip：再点取消；DATE_OPTIONS 含自定义', () => {
   assert.equal(toggleChip('today', 'today'), '');
   assert.equal(toggleChip('today', 'this_week'), 'this_week');
-  assert.deepEqual(DATE_OPTIONS.map((o) => o.label), ['今天', '本周', '本月', '自定义']);
+  assert.deepEqual(DATE_OPTIONS.map((o) => o.label), ['今天', '近7天', '本周', '本月', '本季', '本年', '自定义']);
 });

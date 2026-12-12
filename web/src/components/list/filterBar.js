@@ -3,11 +3,14 @@ import { getDateRange } from '../../utils/date.js';
 
 export const SEARCH_DEBOUNCE_MS = 300;
 
-/** 日期标签：全部 / 今天 / 本周 / 本月 / 自定义（自定义由日期选择器给出起止） */
+/** 日期标签：全部 / 今天 / 近7天 / 本周 / 本月 / 本季 / 本年 / 自定义（自定义才露出日期选择器） */
 export const DATE_OPTIONS = [
   { value: 'today', label: '今天' },
+  { value: 'last_7_days', label: '近7天' },
   { value: 'this_week', label: '本周' },
   { value: 'this_month', label: '本月' },
+  { value: 'this_quarter', label: '本季' },
+  { value: 'this_year', label: '本年' },
   { value: 'custom', label: '自定义' },
 ];
 

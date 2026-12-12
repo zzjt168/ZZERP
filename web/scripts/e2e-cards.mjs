@@ -50,7 +50,7 @@ async function open(viewport, path, extra = {}) {
   const fold = await page.locator('.zz-fold').boundingBox();
   check(fold.width >= 44 && fold.height >= 44, `菜单钮热区 ${fold.width}×${fold.height} ≥ 44`);
   await page.screenshot({ path: `${out}/goods-390x844.png` });
-  await page.locator('.zz-card').first().tap();
+  await page.locator('.zz-card').first().locator('.zz-card-title').tap();
   await page.waitForSelector('.el-dialog');
   check((await page.locator('.el-dialog__title').innerText()) === '商品详情', '点商品卡 → 打开商品详情');
   await page.screenshot({ path: `${out}/goods-detail-390x844.png` });
@@ -69,7 +69,7 @@ async function open(viewport, path, extra = {}) {
   check((await page.locator('.zz-applist').getAttribute('data-mode')) === 'card', '窄屏 销售订单为卡片模式');
   await page.screenshot({ path: `${out}/sales-390x844.png` });
   const title = await page.locator('.zz-card').first().locator('.zz-card-title').innerText();
-  await page.locator('.zz-card').first().tap();
+  await page.locator('.zz-card').first().locator('.zz-card-title').tap();
   await page.waitForURL(/\/sales\/orders\/\d+$/);
   check(true, `点销售订单卡「${title}」→ 进入详情 ${new URL(page.url()).pathname}`);
   await page.waitForTimeout(600);
@@ -129,12 +129,12 @@ const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
   await page.waitForSelector('.zz-card');
   check((await page.locator('.lfb').count()) === 1, '销售订单顶部是 ListFilterBar（旧零散工具栏已去掉）');
   check((await page.locator('.so-toolbar, .pl-toolbar').count()) === 0, '无旧工具栏');
-  const btns = await page.locator('.lfb-actions .el-button').all();
+  const btns = await page.locator('.lfb-row .el-button').all();
   const names = await Promise.all(btns.map((b) => b.innerText()));
   check(['新增订单', '导出', '扫码'].every((n) => names.some((x) => x.includes(n))), `右上三个快捷按钮：${names.join(' / ')}`);
   const hs = await Promise.all(btns.map(async (b) => (await b.boundingBox()).height));
   check(hs.every((h) => h >= 44), `快捷按钮高度 ≥44：${hs.map((h) => h.toFixed(0)).join(',')}`);
-  check((await page.locator('.lfb-actions .el-button .el-icon').count()) === 3, '快捷按钮都带图标');
+  check((await page.locator('.lfb-row .el-button .el-icon').count()) === 3, '快捷按钮都带图标');
   const chipHs = await Promise.all((await page.locator('.lfb-chip').all()).map(async (c) => (await c.boundingBox()).height));
   check(chipHs.length >= 8 && chipHs.every((h) => h >= 44), `标签按钮 ${chipHs.length} 个，高度均 ≥44`);
   check((await page.locator('.lfb-group').first().evaluate((e) => getComputedStyle(e).overflowX)) === 'auto', '筛选标签行可横向滑动');
@@ -174,7 +174,7 @@ const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
   await page.locator('.lfb-search .el-input__clear').click({ trial: true }).catch(() => {});
 
   // 扫码：聚焦输入框 + 摄像头占位置灰
-  await page.locator('.lfb-actions .el-button', { hasText: '扫码' }).tap();
+  await page.locator('.lfb-row .el-button', { hasText: '扫码' }).tap();
   await page.locator('.lfb-scan').waitFor();
   check(await page.evaluate(() => !!document.activeElement.closest('.lfb-scan')), '扫码：扫码枪输入框已聚焦');
   check(await page.locator('.lfb-cam').isDisabled(), '摄像头扫码入口置灰（TODO 占位）');
@@ -188,7 +188,7 @@ const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 {
   const { ctx, page } = await open({ width: 390, height: 844 }, '/goods', TOUCH);
   await page.waitForSelector('.zz-card');
-  const names = await page.locator('.lfb-actions .el-button').allInnerTexts();
+  const names = await page.locator('.lfb-row .el-button').allInnerTexts();
   check(['新增商品', '导出', '扫码'].every((n) => names.some((x) => x.includes(n))), `商品页快捷按钮：${names.join(' / ')}`);
   await page.locator('.lfb-search input').fill('端子');
   await page.waitForTimeout(700);
@@ -199,7 +199,7 @@ const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 {
   const { ctx, page } = await open({ width: 1920, height: 1080 }, '/goods');
   await page.waitForSelector('.zz-applist .el-table');
-  check((await page.locator('.lfb-actions .el-button').count()) === 3, '宽屏筛选条同样有三个快捷按钮');
+  check((await page.locator('.lfb-row .el-button').count()) === 3, '宽屏筛选条同样有三个快捷按钮');
   check((await page.locator('.lfb-chip').count()) === 0, '宽屏商品页分类走左侧树，不重复出标签');
   await page.screenshot({ path: `${out}/filterbar-goods-1920x1080.png` });
   await ctx.close();
@@ -267,9 +267,9 @@ const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 {
   const { ctx, page } = await open({ width: 390, height: 844 }, '/sales/orders', TOUCH);
   await page.waitForSelector('.zz-card');
-  await page.locator('.zz-card', { hasText: '草稿' }).first().tap();
+  await page.locator('.zz-card', { hasText: '草稿' }).first().locator('.zz-card-title').tap();
   await page.waitForURL(/\/sales\/orders\/\d+$/);
-  await page.waitForSelector('.lc');
+  await page.waitForSelector('.lc-sum');
   check((await page.locator('.soe-table').count()) === 0, '窄屏开单页无宽表格');
   check((await page.locator('.lc-body').count()) === 0, '明细默认收起');
   check((await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), '开单页无横向滚动');

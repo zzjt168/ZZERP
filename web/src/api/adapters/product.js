@@ -149,3 +149,32 @@ export function listQuery({ q, node, page, pageSize } = {}) {
   if (kw) params.q = kw;
   return params;
 }
+
+/**
+ * 分类多选：后端 /api/erp/products 只认单个 category_id（含子树）。
+ * 前端对每个勾选的分类各取全量，再按商品 id 求并集（父子同时勾选 / 子树重叠会重复，靠 id 去重，保留首次出现顺序）。
+ */
+export function unionProducts(lists) {
+  const seen = new Set();
+  const out = [];
+  for (const list of lists || []) {
+    for (const p of list || []) {
+      const key = p && p.id != null ? p.id : null;
+      if (key == null) {
+        out.push(p);
+        continue;
+      }
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(p);
+    }
+  }
+  return out;
+}
+
+/** 本地分页（并集结果用） */
+export function pageSlice(rows, page, pageSize) {
+  const size = Math.max(1, Math.floor(num(pageSize)) || 20);
+  const p = Math.max(1, Math.floor(num(page)) || 1);
+  return (rows || []).slice((p - 1) * size, p * size);
+}

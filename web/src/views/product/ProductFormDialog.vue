@@ -120,13 +120,13 @@ defineExpose({ open });
         </el-form-item>
         <el-form-item label="单位" prop="unit"><el-input v-model="form.unit" maxlength="20" /></el-form-item>
         <el-form-item label="采购价" prop="costPrice">
-          <el-input-number v-model="form.costPrice" :min="0" :precision="4" :controls="false" style="width: 100%" />
+          <el-input-number v-model="form.costPrice" :min="0" :precision="4" :controls="false" inputmode="decimal" style="width: 100%" />
         </el-form-item>
         <el-form-item label="销售价" prop="salePrice">
-          <el-input-number v-model="form.salePrice" :min="0" :precision="4" :controls="false" style="width: 100%" />
+          <el-input-number v-model="form.salePrice" :min="0" :precision="4" :controls="false" inputmode="decimal" style="width: 100%" />
         </el-form-item>
         <el-form-item label="批发价" prop="tradePrice">
-          <el-input-number v-model="form.tradePrice" :min="0" :precision="4" :controls="false" style="width: 100%" />
+          <el-input-number v-model="form.tradePrice" :min="0" :precision="4" :controls="false" inputmode="decimal" style="width: 100%" />
         </el-form-item>
         <el-form-item label="条码"><el-input v-model="form.barcode" /></el-form-item>
         <el-form-item label="品牌"><el-input v-model="form.brand" /></el-form-item>

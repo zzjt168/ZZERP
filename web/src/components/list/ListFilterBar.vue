@@ -85,10 +85,26 @@ function onScanEnter() {
         @keyup.enter="onEnter"
         @clear="onClear"
       />
+      <span v-if="showScan" class="lfb-scan-wrap">
+        <el-button class="lfb-btn lfb-scan-btn" :class="{ 'is-on': scanOpen }" :icon="Camera" title="扫码（扫码枪 / 摄像头）" @click="toggleScan">扫码</el-button>
+        <div v-if="scanOpen" class="lfb-scan" role="dialog" aria-label="扫码">
+          <el-input
+            ref="scanEl"
+            v-model="scanCode"
+            clearable
+            :placeholder="scanPlaceholder"
+            @keyup.enter="onScanEnter"
+            @keyup.esc="scanOpen = false"
+          />
+          <el-tooltip content="TODO：摄像头扫码即将上线，目前请用 USB / 蓝牙扫码枪" placement="bottom">
+            <span><el-button class="lfb-btn lfb-cam" disabled>摄像头扫码（即将上线）</el-button></span>
+          </el-tooltip>
+        </div>
+      </span>
       <div class="lfb-actions">
         <el-tooltip v-if="showAdd" :content="addTip" :disabled="!addTip" placement="bottom">
-          <span>
-            <el-button class="lfb-btn" type="danger" :icon="Plus" :disabled="addDisabled" @click="emit('add')">{{ addText }}</el-button>
+          <span class="lfb-add-wrap">
+            <el-button class="lfb-btn lfb-add" type="danger" :icon="Plus" :disabled="addDisabled" @click="emit('add')">{{ addText }}</el-button>
           </span>
         </el-tooltip>
         <el-tooltip v-if="showExport" :content="exportTip" :disabled="!exportTip" placement="bottom">
@@ -96,22 +112,6 @@ function onScanEnter() {
             <el-button class="lfb-btn" :icon="Download" :loading="exporting" @click="emit('export')">导出</el-button>
           </span>
         </el-tooltip>
-        <span v-if="showScan" class="lfb-scan-wrap">
-          <el-button class="lfb-btn" :class="{ 'is-on': scanOpen }" :icon="Camera" @click="toggleScan">扫码</el-button>
-          <div v-if="scanOpen" class="lfb-scan" role="dialog" aria-label="扫码">
-            <el-input
-              ref="scanEl"
-              v-model="scanCode"
-              clearable
-              :placeholder="scanPlaceholder"
-              @keyup.enter="onScanEnter"
-              @keyup.esc="scanOpen = false"
-            />
-            <el-tooltip content="TODO：摄像头扫码即将上线，目前请用 USB / 蓝牙扫码枪" placement="bottom">
-              <span><el-button class="lfb-btn lfb-cam" disabled>摄像头扫码（即将上线）</el-button></span>
-            </el-tooltip>
-          </div>
-        </span>
       </div>
     </div>
 
@@ -151,6 +151,9 @@ function onScanEnter() {
 .lfb-search { flex: 1; min-width: 0; max-width: 420px; }
 .lfb-actions { margin-left: auto; display: flex; align-items: center; gap: var(--zz-space-8); }
 .lfb-btn { touch-action: manipulation; }
+/* 「新增」主钮：DESIGN.md 新增主钮红（--zz-danger）实心白字，比其它钮高一档、加粗，列表顶部第一眼可见 */
+.lfb-add.el-button { min-width: 120px; height: var(--el-component-size-large, 40px); padding: 0 var(--zz-space-24, 24px); font-size: var(--zz-fs-14); font-weight: 600; }
+.lfb-add.el-button:not(.is-disabled):active { filter: brightness(0.92); }
 .lfb-btn.is-on { border-color: var(--zz-primary); color: var(--zz-primary); }
 .lfb-scan-wrap { position: relative; }
 .lfb-scan {
@@ -196,13 +199,16 @@ function onScanEnter() {
 
 @media (max-width: 1023.98px) {
   .lfb-row { flex-wrap: wrap; padding: var(--zz-space-8); }
-  .lfb-search { flex-basis: 100%; max-width: none; }
+  .lfb-search { flex: 1; max-width: none; }
+  .lfb-scan-wrap { flex: none; }
+  .lfb-scan-wrap :deep(.el-button) { min-width: var(--zz-tap-min); }
   .lfb-actions { width: 100%; margin-left: 0; }
-  .lfb-actions > *,
-  .lfb-scan-wrap { flex: 1; }
+  .lfb-actions > * { flex: 1; }
+  .lfb-actions > .lfb-add-wrap { flex: 2; }
   .lfb-actions :deep(.el-button),
   .lfb-actions > span { width: 100%; }
-  .lfb-scan { left: 0; right: 0; width: auto; max-width: none; }
+  .lfb-add.el-button { height: var(--zz-tap-min); }
+  .lfb-scan { position: fixed; left: var(--zz-space-8); right: var(--zz-space-8); top: auto; width: auto; max-width: none; }
   .lfb-chips { padding: 0 var(--zz-space-8) var(--zz-space-8); }
   .lfb-chip { height: var(--zz-tap-min); padding: 0 var(--zz-space-16); font-size: var(--zz-fs-14); }
   .lfb-range { width: 280px; }
