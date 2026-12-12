@@ -80,7 +80,7 @@
 | 一键包装（AI/人） | `bash scripts/sync-guanjiapo.sh` | FORCE 补跑 + 打印三校验数 |
 | 安装定时 | `bash scripts/install_gjp_auto_sync.sh install` | LaunchAgent 北京时间约 17:30 |
 | 网页客户端直拉 | `python -m zezong.gjp_web_client --live --kinds …` | 调试用；日常优先 auto_sync |
-| 推生产水位库 | `bash scripts/push_zzerp_db_vps.sh`（auto_sync 成功后默认调用） | 三件套增量推 `vps-new`，忌盲目全量 SSH |
+| 推生产水位库 | `bash scripts/push_zzerp_db_vps.sh`（auto_sync 成功后默认调用） | 三件套打包 → 先上传到 VPS /tmp 并校验 sha256 + 预解压 integrity_check，**通过后才** stop → mv 换库 → start → 等 health（停机秒级；传不过去根本不停服务，退出码 2/5）；`ZZERP_PUSH_DRY_RUN=1` 只演练传输段；本机演练 `bash scripts/test_push_zzerp_db_vps.sh` |
 
 增量语义（`zezong.gjp_one_click.incremental_sync`）：
 
