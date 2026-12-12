@@ -1,11 +1,11 @@
 <script setup>
 // 列表页顶部固定筛选条：一个搜索框（防抖 300ms）+ 标签按钮点选的常用筛选 + 右上「新增 / 导出 / 扫码」。
 // 不用下拉框堆叠；窄屏筛选标签一行内横向滑动，所有按钮 ≥ --zz-tap-min（宽屏 32px 控件高度）。
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
-import { Camera, Close, Download, Plus, Search } from '@element-plus/icons-vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { Camera, Close, Download, Filter, Plus, Search } from '@element-plus/icons-vue';
 import { useIsWide } from '@/composables/useIsWide';
 import { SEARCH_DEBOUNCE_MS, createDebouncer, toggleChip, validRange } from './filterBar';
-import { pickSummary } from './pickSheet';
+import FilterChips from './FilterChips.vue';
 import MultiSelectSheet from './MultiSelectSheet.vue';
 import CameraScanDialog from './CameraScanDialog.vue';
 
@@ -36,6 +36,22 @@ const props = defineProps({
 });
 const emit = defineEmits(['update:keyword', 'update:filters', 'update:range', 'update:picked', 'search', 'add', 'export', 'scan', 'clear-tag', 'clear-tags']);
 const wide = useIsWide();
+
+// 窄屏：默认只一行工具栏（搜索 / 筛选 / 扫码 / 新增），日期·状态·仓库等收进「高级查询」抽屉；横屏矮屏（高 ≤500）用右侧抽屉，免得被挤得没处放
+const advOpen = ref(false);
+const hasAdvanced = computed(() => props.groups.length > 0 || props.pickers.length > 0);
+const shortScreen = ref(typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(max-height: 500px)').matches : false);
+const advDirection = computed(() => (wide.value || shortScreen.value ? 'rtl' : 'btt'));
+const advSize = computed(() => (wide.value ? '360px' : shortScreen.value ? '60%' : '70%'));
+let mqShort = null;
+const syncShort = (e) => (shortScreen.value = e.matches);
+onMounted(() => {
+  if (typeof window === 'undefined' || !window.matchMedia) return;
+  mqShort = window.matchMedia('(max-height: 500px)');
+  shortScreen.value = mqShort.matches;
+  mqShort.addEventListener('change', syncShort);
+});
+onBeforeUnmount(() => mqShort && mqShort.removeEventListener('change', syncShort));
 
 const debouncer = createDebouncer(() => emit('search'), SEARCH_DEBOUNCE_MS);
 onBeforeUnmount(() => debouncer.cancel());
@@ -132,8 +148,11 @@ function onScanEnter() {
         @keyup.enter="onEnter"
         @clear="onClear"
       />
+      <el-button v-if="!wide && hasAdvanced" class="lfb-btn lfb-adv" :class="{ 'is-on': tags.length }" :icon="Filter" aria-label="高级查询" @click="advOpen = true">
+        <span class="lfb-txt">筛选</span><em v-if="tags.length" class="lfb-badge">{{ tags.length }}</em>
+      </el-button>
       <span v-if="showScan" class="lfb-scan-wrap">
-        <el-button class="lfb-btn lfb-scan-btn" :class="{ 'is-on': scanOpen }" :icon="Camera" title="扫码（扫码枪 / 摄像头）" @click="toggleScan">扫码</el-button>
+        <el-button class="lfb-btn lfb-scan-btn" :class="{ 'is-on': scanOpen }" :icon="Camera" title="扫码（扫码枪 / 摄像头）" aria-label="扫码" @click="toggleScan"><span class="lfb-txt">扫码</span></el-button>
         <div v-if="scanOpen" class="lfb-scan" role="dialog" aria-label="扫码">
           <el-input
             ref="scanEl"
@@ -152,7 +171,7 @@ function onScanEnter() {
             <el-button class="lfb-btn lfb-add" type="danger" :icon="Plus" :disabled="addDisabled" @click="emit('add')">{{ addText }}</el-button>
           </span>
         </el-tooltip>
-        <el-tooltip v-if="showExport" :content="exportTip" :disabled="!exportTip" placement="bottom">
+        <el-tooltip v-if="showExport && (wide || !hasAdvanced)" :content="exportTip" :disabled="!exportTip" placement="bottom">
           <span>
             <el-button class="lfb-btn" :icon="Download" :loading="exporting" @click="emit('export')">导出</el-button>
           </span>
@@ -169,28 +188,26 @@ function onScanEnter() {
       <button v-if="tags.length > 1" type="button" class="lfb-tag lfb-tag-all" @click="emit('clear-tags')">清空</button>
     </div>
 
-    <div v-if="groups.length || pickers.length" class="lfb-chips">
-      <div v-for="g in groups" :key="g.key" class="lfb-group">
-        <span class="lfb-label">{{ g.label }}</span>
-        <button type="button" class="lfb-chip" :class="{ 'is-on': !filters[g.key] }" @click="pick(g, '')">全部</button>
-        <button
-          v-for="o in g.options"
-          :key="o.value"
-          type="button"
-          class="lfb-chip"
-          :class="{ 'is-on': filters[g.key] === o.value }"
-          @click="pick(g, o.value)"
-        >
-          {{ o.label }}
-        </button>
-      </div>
-      <div v-for="p in pickers" :key="p.key" class="lfb-group">
-        <span class="lfb-label">{{ p.label }}</span>
-        <button type="button" class="lfb-chip lfb-pick" :class="{ 'is-on': (picked[p.key] || []).length }" :data-picker="p.key" @click="openPicker(p)">
-          {{ pickSummary(p.options, picked[p.key] || []) }}<span class="lfb-pick-caret" aria-hidden="true">▾</span>
-        </button>
-      </div>
-    </div>
+    <FilterChips v-if="wide && hasAdvanced" :groups="groups" :filters="filters" :pickers="pickers" :picked="picked" @pick="pick" @open-picker="openPicker" />
+
+    <el-drawer
+      v-if="!wide && hasAdvanced"
+      v-model="advOpen"
+      class="lfb-drawer lfb-adv-drawer"
+      :direction="advDirection"
+      :size="advSize"
+      title="高级查询"
+      append-to-body
+    >
+      <FilterChips wrap :groups="groups" :filters="filters" :pickers="pickers" :picked="picked" @pick="pick" @open-picker="openPicker" />
+      <template #footer>
+        <div class="lfb-range-foot">
+          <el-button class="lfb-btn" :disabled="!tags.length" @click="emit('clear-tags')">清空</el-button>
+          <el-button v-if="showExport" class="lfb-btn" :icon="Download" :loading="exporting" @click="emit('export')">导出</el-button>
+          <el-button class="lfb-btn" type="primary" @click="advOpen = false">完成</el-button>
+        </div>
+      </template>
+    </el-drawer>
 
     <MultiSelectSheet
       v-model="pickOpen"
@@ -259,29 +276,6 @@ function onScanEnter() {
 }
 .lfb-cam { width: 100%; }
 
-.lfb-chips { display: flex; flex-direction: column; gap: var(--zz-space-4); padding: 0 var(--zz-page-pad-x) var(--zz-space-8); }
-.lfb-group { display: flex; align-items: center; gap: var(--zz-space-8); min-width: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-.lfb-group::-webkit-scrollbar { display: none; }
-.lfb-label { flex-shrink: 0; min-width: 32px; font-size: var(--zz-fs-13); color: var(--zz-text-secondary); }
-.lfb-chip {
-  flex-shrink: 0;
-  height: calc(var(--el-component-size, 32px));
-  padding: 0 var(--zz-space-12);
-  font: inherit;
-  font-size: var(--zz-fs-13);
-  color: var(--zz-text);
-  background: #fff;
-  border: 1px solid var(--zz-border);
-  border-radius: 2px;
-  cursor: pointer;
-  white-space: nowrap;
-  touch-action: manipulation;
-  transition: background var(--zz-tap-feedback-ms) ease;
-}
-.lfb-pick-caret { margin-left: var(--zz-space-4); font-size: var(--zz-fs-12); }
-.lfb-chip:active { background: var(--zz-tap-active-bg); }
-.lfb-chip.is-on { color: var(--zz-primary); border-color: var(--zz-primary); background: var(--zz-info-bg); font-weight: 600; }
-
 .lfb-tags { display: flex; align-items: center; gap: var(--zz-space-8); padding: 0 var(--zz-page-pad-x) var(--zz-space-8); overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .lfb-tags::-webkit-scrollbar { display: none; }
 .lfb-tag {
@@ -324,28 +318,37 @@ function onScanEnter() {
 .lfb-range-foot { display: flex; gap: var(--zz-space-12); }
 .lfb-range-foot .el-button { flex: 1; }
 
+.lfb-badge { margin-left: var(--zz-space-4); min-width: 16px; padding: 0 4px; font-style: normal; font-size: var(--zz-fs-12); line-height: 16px; text-align: center; color: #fff; background: var(--zz-primary); border-radius: 8px; }
+
 @media (max-width: 1023.98px) {
-  .lfb-row { flex-wrap: wrap; padding: var(--zz-space-8); }
-  .lfb-search { flex: 1; max-width: none; }
+  /* 一行工具栏：搜索（弹性）+ 筛选 + 扫码(图标) + 新增(红)；按钮视觉 28、热区 40 */
+  .lfb-row { flex-wrap: nowrap; gap: var(--zz-space-4); padding: var(--zz-space-4) var(--zz-space-8); }
+  .lfb-search { flex: 1; min-width: 0; max-width: none; }
+  .lfb-actions { margin-left: 0; width: auto; flex: none; }
+  .lfb-row > .lfb-btn,
+  .lfb-scan-wrap :deep(.el-button),
+  .lfb-actions :deep(.el-button) { position: relative; height: var(--zz-btn-h); min-width: 0; padding: 0 var(--zz-space-12); font-size: var(--zz-fs-14); }
+  .lfb-row > .lfb-btn::after,
+  .lfb-scan-wrap :deep(.el-button)::after,
+  .lfb-actions :deep(.el-button)::after { content: ''; position: absolute; inset: calc(-1 * max(0px, (var(--tap-min) - 100%) / 2)); }
   .lfb-scan-wrap { flex: none; }
-  .lfb-scan-wrap :deep(.el-button) { min-width: var(--zz-tap-min); }
-  .lfb-actions :deep(.el-button) { height: var(--zz-btn-h); }
-  .lfb-actions { width: 100%; margin-left: 0; }
-  .lfb-actions > * { flex: 1; }
-  .lfb-actions > .lfb-add-wrap { flex: 2; }
-  .lfb-actions :deep(.el-button),
-  .lfb-actions > span { width: 100%; }
-  .lfb-add.el-button { height: var(--zz-btn-h); }
+  .lfb-scan-wrap .lfb-txt { display: none; }
+  .lfb-adv { padding: 0 var(--zz-space-8); }
+  .lfb-scan-wrap :deep(.el-button .el-icon) { margin: 0; }
+  .lfb-scan-wrap :deep(.el-button > span) { margin: 0; }
+  .lfb-add.el-button { min-width: 0; padding: 0 var(--zz-space-12); font-weight: 600; }
   .lfb-scan { position: fixed; left: var(--zz-space-8); right: var(--zz-space-8); top: auto; width: auto; max-width: none; }
-  .lfb-chips { gap: var(--tap-gap); padding: 0 var(--zz-space-8) var(--zz-space-8); }
-  /* 标签 / 筛选芯片：视觉 28、热区 40（::after 外扩）；横滑容器 overflow 会裁掉越界热区，所以上下各留 6 的内边距装下它 */
-  .lfb-group,
-  .lfb-tags { padding-block: calc((var(--tap-min) - var(--zz-btn-h)) / 2); }
-  .lfb-tags { padding-inline: var(--zz-space-8); }
-  .lfb-chip { position: relative; height: var(--zz-btn-h); padding: 0 var(--zz-space-16); font-size: var(--zz-fs-14); }
-  .lfb-tag { position: relative; height: var(--zz-btn-h); padding: 0 var(--zz-space-8) 0 var(--zz-space-16); font-size: var(--zz-fs-14); }
-  .lfb-chip::after,
+  /* 已生效筛选回显：单行横滑，视觉 28、热区 40 */
+  .lfb-tags { padding: calc((var(--tap-min) - var(--zz-btn-h)) / 2 - var(--zz-space-4)) var(--zz-space-8); gap: var(--tap-gap); }
+  .lfb-label { font-size: var(--zz-fs-12); }
+  .lfb-tag { position: relative; height: var(--zz-btn-h); padding: 0 var(--zz-space-8) 0 var(--zz-space-12); font-size: var(--zz-fs-14); }
   .lfb-tag::after { content: ''; position: absolute; inset: calc(-1 * max(0px, (var(--tap-min) - 100%) / 2)); }
-  .lfb-tag-all { padding: 0 var(--zz-space-16); }
+  .lfb-tag-all { padding: 0 var(--zz-space-12); }
+}
+/* 竖屏手机：「筛选」只留图标（+ 条件数徽标），把宽度让给搜索框 */
+@media (max-width: 599.98px) {
+  .lfb-adv .lfb-txt { display: none; }
+  .lfb-adv :deep(.el-icon) { margin: 0; }
+  .lfb-badge { margin-left: var(--zz-space-4); }
 }
 </style>

@@ -293,7 +293,8 @@ useHotkeys({
 
     <div class="so-pager">
       <span class="so-total">
-        合计（当前筛选 {{ totals.count }} 张）　订货数量 {{ qty(totals.totalQty) }}　订货金额 {{ fmtMoney(totals.totalAmt) }}
+        <template v-if="loading && !all.length">合计：加载中…（一次取最近 {{ LIST_LIMIT }} 张，网络慢时请稍候）</template>
+        <template v-else>合计（当前筛选 {{ totals.count }} 张）　订货数量 {{ qty(totals.totalQty) }}　订货金额 {{ fmtMoney(totals.totalAmt) }}</template>
         <template v-if="truncated">　<em class="warn">仅显示最近 {{ LIST_LIMIT }} 张，请缩小日期范围</em></template>
       </span>
       <LoadMore v-if="!wide" :shown="rows.length" :total="totals.count" :loading="loading" @more="onMore" />
@@ -321,4 +322,11 @@ useHotkeys({
 .so-total { font-size: var(--zz-fs-13); color: var(--zz-text-secondary); }
 .so-total .warn { color: var(--zz-warn-text); font-style: normal; }
 .so-table :deep(.el-table__body td.el-table__cell) { font-variant-numeric: tabular-nums; }
+/* 窄屏分页条压成一行：合计文字省略，「加载更多」按内容宽度；不再占掉 75px 把表格挤没 */
+@media (max-width: 1023.98px) {
+  .so-pager { gap: var(--zz-space-8); padding: var(--zz-space-4) var(--zz-space-8); }
+  .so-total { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--zz-fs-12); }
+  .so-pager :deep(.zz-loadmore) { width: auto; flex: none; }
+  .so-pager :deep(.zz-loadmore-btn.el-button) { width: auto; }
+}
 </style>

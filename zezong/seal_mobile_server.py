@@ -91,6 +91,11 @@ class SealMobileHandler(BaseHTTPRequestHandler):
         raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        # 大列表（如销售订单 2000 行 ≈2.2MB）压缩后 ≈1/9，慢网（手机 / 隧道）首屏不再卡在「合计 0 张」
+        if len(raw) >= 4096 and self._should_gzip():
+            raw = gzip.compress(raw, compresslevel=5)
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Zezong-Token")
