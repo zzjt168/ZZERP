@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { menuConfig, routeItems } from '@/config/menu';
 import { DOC_KINDS } from '@/api/adapters/saleOrder';
-import { cashListView, docEditView, docListView, partnerListView, readListView } from '@/views/docViews';
+import { cashListView, docEditView, docListView, partnerListView, readListView, reconListView } from '@/views/docViews';
 import { READ_KINDS } from '@/api/adapters/docRead';
 import LegacyStub from '@/views/legacyStub';
 import { useAuthStore } from '@/stores/auth';
@@ -12,6 +12,9 @@ import { useMenuStore } from '@/stores/menu';
 const realViews = {
   Goods: () => import('@/views/ProductList.vue'),
   SalesOrders: () => import('@/views/SaleOrderList.vue'),
+  CustomerRecon: reconListView('CustomerRecon', 'customer'),
+  SupplierRecon: reconListView('SupplierRecon', 'supplier'),
+  OverdueArap: () => import('@/views/OverdueList.vue'),
   Customers: partnerListView('Customers', 'customer'),
   Suppliers: partnerListView('Suppliers', 'supplier'),
   Receipts: cashListView('Receipts', 'receipt'),

@@ -29,3 +29,9 @@ export const readListView = (name, kind) => () =>
   import('./DocReadList.vue').then((m) => ({
     default: defineComponent({ name, render: () => h(m.default, { kind }) }),
   }));
+
+/** 客户对账 / 供应商对账共用 ReconList */
+export const reconListView = (name, kind) => () =>
+  import('./ReconList.vue').then((m) => ({
+    default: defineComponent({ name, render: () => h(m.default, { kind }) }),
+  }));

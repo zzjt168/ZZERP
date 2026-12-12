@@ -77,6 +77,9 @@ test('已重写的 Vue 页直达：商品 / 客户 / 销售订单 / 进货订单
   assert.equal(quickOf('SalesReturns').perms[0], 'erp.sales.return');
   assert.equal(quickOf('Suppliers').to.path, '/suppliers');
   assert.deepEqual(pv('payment'), ['/payments|true']);
+  assert.deepEqual(pv('customer_recon'), ['/reports/customer-recon|true']);
+  assert.deepEqual(pv('supplier_recon'), ['/reports/supplier-recon|true']);
+  assert.deepEqual([...new Set(all.filter((c) => c.title === '超期应收应付查询').map((c) => `${c.path}|${c.view}`))], ['/reports/overdue|true'], '常用 / 报表里的超期应收应付是同一页');
   assert.deepEqual(pv('stock_transfer'), ['/stock/transfer|true']);
   assert.deepEqual(pv('stock_check'), ['/stock/check|true']);
   assert.deepEqual(pv('other_out'), ['/stock/other-out|true']);
