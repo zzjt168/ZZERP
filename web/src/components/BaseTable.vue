@@ -3,7 +3,7 @@
 // 在 el-table 上加：列宽可拖拽、列排序透传、列显隐/顺序配置（localStorage）、首次加载骨架屏。
 // 列定义见 utils/tableConfig.js；单元格用具名插槽 `col-<prop>` 自定义，否则显示 row[prop]（或 formatter）。
 import { computed, reactive, ref } from 'vue';
-import { Setting, ArrowUp, ArrowDown } from '@element-plus/icons-vue';
+import BaseTableConfig from '@/components/BaseTableConfig.vue';
 import {
   clearTableConfig,
   configurableList,
@@ -27,6 +27,10 @@ const props = defineProps({
   rowKey: { type: String, default: 'id' },
   emptyText: { type: String, default: '暂无数据' },
   skeletonRows: { type: Number, default: 10 },
+  /** 窄屏触控表（管家婆手机形态）：左冻结「齿轮序号 + 勾选」，编号/操作列不再钉住，随中间列横向滚动 */
+  frozen: { type: Boolean, default: false },
+  /** 冻结序号列的起始偏移（分页时 = (page-1)*pageSize） */
+  indexOffset: { type: Number, default: 0 },
 });
 
 const cfg = reactive(loadTableConfig(props.tableKey));
@@ -37,9 +41,12 @@ const replaceCfg = (next) => {
   saveTableConfig(props.tableKey, { order: cfg.order, hidden: cfg.hidden, widths: cfg.widths });
 };
 
-const cols = computed(() => resolveColumns(props.columns, cfg));
-const list = computed(() => configurableList(props.columns, cfg));
+// frozen 时序号由冻结组自己出，带 index 标记的列（如销售订单的「序号」）不再重复渲染
+const defs = computed(() => (props.frozen ? props.columns.filter((c) => !c.index) : props.columns));
+const cols = computed(() => resolveColumns(defs.value, cfg));
+const list = computed(() => configurableList(defs.value, cfg));
 const lastProp = computed(() => (cols.value.length ? cols.value[cols.value.length - 1].prop : ''));
+const fixedOf = (c) => (props.frozen ? undefined : c.locked === 'left' ? 'left' : c.locked === 'right' ? 'right' : undefined);
 
 // el-table-column 不支持就地重排：中间列的 key 带上位置，顺序/显隐变化时这些列重建；
 // 锁定列（含放配置按钮的最后一列）key 不变，避免配置面板正打开时被销毁
@@ -47,8 +54,8 @@ const colKey = (c, i) => (c.locked ? c.prop : `${c.prop}@${i}`);
 
 const tbl = ref(null);
 const onDragEnd = (w, _old, column) => replaceCfg(setColumnWidth(cfg, column.property, w));
-const onMove = (prop, d) => replaceCfg(moveColumn(props.columns, cfg, prop, d));
-const onToggle = (prop, v) => replaceCfg(toggleColumn(props.columns, cfg, prop, v));
+const onMove = (prop, d) => replaceCfg(moveColumn(defs.value, cfg, prop, d));
+const onToggle = (prop, v) => replaceCfg(toggleColumn(defs.value, cfg, prop, v));
 const onReset = () => {
   clearTableConfig(props.tableKey);
   replaceCfg({ order: [], hidden: [], widths: {} });
@@ -69,7 +76,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="bt zz-table">
+  <div class="bt zz-table" :class="{ 'is-frozen': frozen }">
     <el-table
       ref="tbl"
       v-bind="$attrs"
@@ -82,7 +89,13 @@ defineExpose({
       :header-row-style="{ height: 'var(--head-h)' }"
       @header-dragend="onDragEnd"
     >
-      <el-table-column v-if="selection" type="selection" width="44" fixed="left" :resizable="false" class-name="zz-sel-col" />
+      <el-table-column v-if="frozen" width="40" fixed="left" align="center" header-align="center" :resizable="false" class-name="zz-idx-col">
+        <template #header>
+          <BaseTableConfig :list="list" placement="bottom-start" @toggle="onToggle" @move="onMove" @reset="onReset" />
+        </template>
+        <template #default="{ $index }">{{ indexOffset + $index + 1 }}</template>
+      </el-table-column>
+      <el-table-column v-if="selection" type="selection" :width="frozen ? 40 : 44" fixed="left" :resizable="false" class-name="zz-sel-col" />
       <el-table-column
         v-for="(c, i) in cols"
         :key="colKey(c, i)"
@@ -92,7 +105,7 @@ defineExpose({
         :min-width="c.minWidth"
         :align="c.align"
         :header-align="c.align"
-        :fixed="c.locked === 'left' ? 'left' : c.locked === 'right' ? 'right' : undefined"
+        :fixed="fixedOf(c)"
         :sortable="c.sortable || false"
         :show-overflow-tooltip="c.tooltip !== false && !c.noTooltip"
         :resizable="c.resizable !== false"
@@ -100,25 +113,9 @@ defineExpose({
       >
         <template #header>
           <span class="bt-h">{{ c.label }}</span>
-          <el-popover v-if="c.prop === lastProp" placement="bottom-end" :width="260" trigger="click">
-            <template #reference>
-              <el-icon class="bt-gear" title="列配置（显隐 / 顺序）" @click.stop><Setting /></el-icon>
-            </template>
-            <div class="bt-cfg">
-              <div class="bt-cfg-head">
-                <strong>列配置</strong>
-                <el-button link type="primary" @click="onReset">恢复默认</el-button>
-              </div>
-              <div v-for="(it, i) in list" :key="it.prop" class="bt-cfg-row">
-                <el-checkbox :model-value="it.visible" @change="(v) => onToggle(it.prop, v)">{{ it.label }}</el-checkbox>
-                <span class="bt-cfg-mv">
-                  <el-button link :icon="ArrowUp" :disabled="i === 0" @click="onMove(it.prop, -1)" />
-                  <el-button link :icon="ArrowDown" :disabled="i === list.length - 1" @click="onMove(it.prop, 1)" />
-                </span>
-              </div>
-              <div class="bt-cfg-foot">选择、编号、操作列固定；设置保存在本机浏览器</div>
-            </div>
-          </el-popover>
+          <span v-if="!frozen && c.prop === lastProp" class="bt-gear-gap">
+            <BaseTableConfig :list="list" @toggle="onToggle" @move="onMove" @reset="onReset" />
+          </span>
         </template>
         <template #default="scope">
           <slot :name="`col-${c.prop}`" v-bind="scope">{{ cell(c, scope.row) }}</slot>
@@ -140,12 +137,7 @@ defineExpose({
 <style scoped>
 .bt { height: 100%; min-height: 0; }
 .bt-h { vertical-align: middle; }
-.bt-gear { margin-left: var(--zz-space-8); vertical-align: middle; cursor: pointer; font-size: 14px; color: var(--zz-text-secondary); }
-.bt-gear:hover { color: var(--zz-primary); }
-.bt-cfg-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: var(--zz-space-4); }
-.bt-cfg-row { display: flex; align-items: center; justify-content: space-between; height: 32px; }
-.bt-cfg-mv .el-button + .el-button { margin-left: 0; }
-.bt-cfg-foot { margin-top: var(--zz-space-8); font-size: var(--zz-fs-12); color: var(--zz-text-secondary); }
+.bt-gear-gap { margin-left: var(--zz-space-8); vertical-align: middle; }
 
 .bt-skel { padding: 0; width: 100%; }
 .bt :deep(.el-table__empty-block) { align-items: flex-start; }

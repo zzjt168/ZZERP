@@ -4,6 +4,7 @@
 // 用法：node scripts/e2e-touch.mjs [前端地址] [后端地址]   E2E_OUT 截图目录；CHROME_PATH 指向 Chrome。
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
+import { fmt, hitBox, hitOk } from './hit.mjs';
 
 const web = process.argv[2] || 'http://127.0.0.1:5173';
 const api = process.argv[3] || 'http://127.0.0.1:8765';
@@ -28,6 +29,7 @@ async function open(viewport, path, extra = {}) {
   await ctx.addInitScript(([t, u]) => {
     localStorage.setItem('zezong_token', t);
     localStorage.setItem('zezong_user', u);
+    localStorage.setItem('zz:list-view', 'card'); // 这些用例验卡片流；表格形态见 e2e-narrow.mjs
   }, [login.token, login.user]);
   const page = await ctx.newPage();
   await page.goto(web + path);
@@ -203,15 +205,16 @@ for (const [name, path] of [['sales', '/sales/orders'], ['goods', '/goods']]) {
   const { ctx, page } = await open({ width: 390, height: 844 }, path, { hasTouch: false, deviceScaleFactor: 2 });
   await page.waitForSelector('.zz-card');
   const tag = `390 ${name}`;
-  const add = await box(page.locator('.lfb-add'));
-  check(add.height >= 40 && add.width >= 150, `${tag} 新增主钮 ${add.width.toFixed(0)}×${add.height.toFixed(0)}`);
-  const scan = await box(page.locator('.lfb-scan-btn'));
+  const add = await hitBox(page.locator('.lfb-add'));
+  check(hitOk(add, { minW: 150 }), `${tag} 新增主钮 ${fmt(add)}`);
+  const scan = await hitBox(page.locator('.lfb-scan-btn'));
   const search = await box(page.locator('.lfb-search'));
-  check(scan.width >= 40 && scan.height >= 40 && Math.abs(scan.y - search.y) < 30, `${tag} 扫码入口紧挨搜索框 ${scan.width.toFixed(0)}×${scan.height.toFixed(0)}`);
+  check(hitOk(scan, { minW: 40 }) && Math.abs(scan.vis.h - search.height) < 20 && Math.abs((await box(page.locator('.lfb-scan-btn'))).y - search.y) < 30, `${tag} 扫码入口紧挨搜索框 ${fmt(scan)}`);
 
   const ops = await page.locator('.zz-card').first().locator('.zz-op').all();
   const obs = await Promise.all(ops.map((o) => o.boundingBox()));
-  check(obs.length >= 2 && obs.every((b) => b.width >= 40 && b.height >= 40), `${tag} 卡片操作钮 ${obs.map((b) => `${b.width.toFixed(0)}×${b.height.toFixed(0)}`).join(' ')} ≥ 40`);
+  const ohs = await Promise.all(ops.map((o) => hitBox(o)));
+  check(ohs.length >= 2 && ohs.every((b) => hitOk(b)), `${tag} 卡片操作钮 视觉 ≈28、热区 ≥ 40：${ohs.map(fmt).join(' | ')}`);
   const gaps = obs.slice(1).map((b, i) => b.x - (obs[i].x + obs[i].width));
   check(gaps.every((g) => g >= 6), `${tag} 卡片操作钮间距 ${gaps.map((g) => g.toFixed(0)).join(',')} ≥ 6`);
   check((await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), `${tag} 无横向滚动`);

@@ -62,7 +62,7 @@ const qty = (n) => Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigit
 // 列与旧壳 soDocsColumns 一致：选择 / 单据编号（左锁，最多两列）… 操作（右 sticky，th/td 同宽 240）
 const columns = [
   { prop: 'docNo', label: '单据编号', width: 190, locked: 'left', sortable: 'custom', card: 'title' },
-  { prop: 'seq', label: '序号', width: 70, align: 'center' },
+  { prop: 'seq', label: '序号', width: 70, align: 'center', index: true },
   { prop: 'docDate', label: '业务日期', width: 116, sortable: 'custom' },
   { prop: 'remark', label: '单据备注', minWidth: 160, sortable: 'custom' },
   { prop: 'statusLabel', label: '状态', width: 100, align: 'center', sortable: 'custom', noTooltip: true },

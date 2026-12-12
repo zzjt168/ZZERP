@@ -309,7 +309,23 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .el-dialog.zz-dlg { width: calc(100vw - var(--zz-space-16)) !important; max-width: none; }
   .el-dialog.zz-dlg .pf-grid { grid-template-columns: 1fr; }
 
-  .el-button:not(.is-link) { --el-button-size: var(--zz-tap-min); height: var(--zz-tap-min); }
+  /* 按钮视觉 ≈28（管家婆手机实测），热区靠 ::after 外扩到 ≥ --tap-min（40）：视觉不撑大、手指照样好点。
+     外扩公式同 .zz-hit：只在小于 --tap-min 的那一维外扩，邻钮间距 ≥ --tap-gap 时热区不会盖住对方本体 */
+  .el-button:not(.is-link),
+  .zz-batch-btn { --el-button-size: var(--zz-btn-h); height: var(--zz-btn-h); position: relative; }
+  .el-button:not(.is-link)::after,
+  .zz-batch-btn::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * max(0px, (var(--tap-min) - 100%) / 2));
+  }
+  .el-button.zz-op { --el-button-size: var(--zz-btn-h); min-width: 0; height: var(--zz-btn-h); padding: 0 var(--zz-space-12); }
+
+  /* 窄屏触控表（管家婆手机同款）：左冻结「齿轮序号 + 勾选」，横向左滑，冻结组右缘留阴影；操作列不再右钉，随中间列滚动 */
+  .zz-table.is-frozen .el-table .zz-idx-col .cell { padding: 0; text-align: center; font-variant-numeric: tabular-nums; }
+  .zz-table.is-frozen .el-table .zz-idx-col .bt-gear { font-size: 16px; }
+  .zz-table.is-frozen .el-table .zz-sel-col { border-right-color: var(--zz-border); }
+  .zz-table.is-frozen .el-table .col-ops .cell { overflow: visible; }
   /* 表单控件：Element Plus 的 select / 日期 / 数字框 / 开关自带 32px，窄屏统一抬到 --tap-min */
   html:root .el-select__wrapper,
   html:root .el-input__wrapper,
@@ -335,3 +351,52 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   left: calc(-1 * max(0px, (var(--tap-min) - 100%) / 2));
   right: calc(-1 * max(0px, (var(--tap-min) - 100%) / 2));
 }
+
+/* 窄屏侧栏（抽屉）：一级项 40 高，选中项底色加深 + 左侧红条（管家婆手机同款）；子菜单见 .zz-fly */
+.zz-nav { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+.zz-nav-item {
+  position: relative;
+  width: 100%;
+  height: var(--zz-nav-item-h);
+  display: flex;
+  align-items: center;
+  gap: var(--zz-space-8);
+  padding: 0 var(--zz-space-12) 0 var(--zz-space-16);
+  font: inherit;
+  font-size: var(--zz-fs-14);
+  color: var(--zz-nav-text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.zz-nav-item:active,
+.zz-nav-item.is-open { background: var(--zz-nav-hover); color: #fff; }
+.zz-nav-item.is-active { background: var(--zz-nav-bg-deep); color: #fff; box-shadow: inset 3px 0 0 var(--zz-danger); }
+.zz-nav-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zz-nav-caret { font-size: var(--zz-fs-12); opacity: 0.6; }
+
+/* 右侧弹层：白卡片贴在侧栏右缘，标题红字，子项为浅灰行（视觉 28、热区 40），右侧红色加粗「+ 新增」；挂在 body 上，要盖过抽屉（2100） */
+.zz-fly {
+  position: fixed;
+  z-index: 2200;
+  padding: var(--zz-space-12) var(--zz-space-12) var(--zz-space-8);
+  overflow-y: auto;
+  background: #fff;
+  border-top: 2px solid var(--zz-danger);
+  border-radius: 0 0 2px 2px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
+.zz-fly-title { display: flex; align-items: center; gap: var(--zz-space-8); margin-bottom: var(--zz-space-12); font-size: var(--zz-fs-14); font-weight: 600; color: var(--zz-danger); }
+.zz-fly-row { display: flex; align-items: stretch; height: var(--zz-btn-h); margin-bottom: var(--tap-gap); background: var(--zz-muted-bg); border-radius: 2px; }
+.zz-fly-row.is-active { background: var(--zz-info-bg); }
+.zz-fly-row.is-active .zz-fly-item { color: var(--zz-info-text); font-weight: 600; }
+.zz-fly-item,
+.zz-fly-add { font: inherit; font-size: var(--zz-fs-14); background: transparent; border: 0; cursor: pointer; touch-action: manipulation; }
+.zz-fly-item { flex: 1; min-width: 0; padding: 0 var(--zz-space-8); color: var(--zz-text); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zz-fly-add { flex-shrink: 0; display: inline-flex; align-items: center; gap: 2px; padding: 0 var(--zz-space-8); color: var(--zz-danger); font-weight: 600; border-left: 1px solid var(--zz-border); margin: 6px 0; }
+.zz-fly-item:active,
+.zz-fly-add:active { background: var(--zz-tap-active-bg); }

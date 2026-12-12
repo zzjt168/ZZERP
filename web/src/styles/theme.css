@@ -23,6 +23,8 @@
   --tap-gap: 6px;
   --row-min: 44px;
   --zz-tap-min: var(--tap-min);
+  /* 管家婆手机按钮视觉高 ≈28（工具栏 / 标签 / 操作钮）；热区仍 ≥ --tap-min，靠 ::after 伪元素外扩，见 layout.css */
+  --zz-btn-h: calc(28px * var(--zz-size-k));
   /* P0 触控：行内操作钮 / 批量条按钮最小边 = --tap-min，钮间距 = --tap-gap（旧名保留） */
   --zz-op-min: var(--tap-min);
   --zz-op-gap: var(--tap-gap);

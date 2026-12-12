@@ -138,5 +138,5 @@ function confirm() {
 .mss-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mss-foot { display: flex; align-items: center; gap: var(--tap-gap); }
 .mss-n { margin-right: auto; font-size: var(--zz-fs-14); font-weight: 600; color: var(--zz-info-text); }
-.mss-btn { min-width: 88px; height: var(--tap-min); }
+.mss-btn { min-width: 88px; }
 </style>

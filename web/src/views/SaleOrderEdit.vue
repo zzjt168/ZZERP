@@ -771,7 +771,7 @@ onBeforeUnmount(() => {
 .lc-f { display: flex; flex-direction: column; gap: var(--zz-space-4); min-width: 0; }
 .lc-f label { font-size: var(--zz-fs-12); color: var(--zz-text-secondary); }
 .lc-f2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--zz-space-12); }
-.lc-del { align-self: flex-end; min-height: var(--zz-tap-min); }
+.lc-del { align-self: flex-end; }
 
 @media (max-width: 1023.98px) {
   .soe { overflow-y: auto; -webkit-overflow-scrolling: touch; }
@@ -785,7 +785,7 @@ onBeforeUnmount(() => {
   .soe-foot { position: sticky; bottom: 0; z-index: 5; flex-wrap: wrap; box-shadow: 0 -1px 0 var(--zz-border); }
   .soe-foot .sum { width: 100%; justify-content: space-between; gap: var(--zz-space-8); font-size: var(--zz-fs-13); }
   .soe-foot .spacer { display: none; }
-  .soe-foot .el-button { flex: 1; min-width: 0; min-height: var(--zz-tap-min); margin: 0; }
+  .soe-foot .el-button { flex: 1; min-width: 0; margin: 0; }
   :global(.soe-product-pop) { min-width: 0 !important; width: calc(100vw - var(--zz-space-16)) !important; }
 }
 </style>

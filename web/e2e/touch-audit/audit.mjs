@@ -46,6 +46,7 @@ const browser = await chromium.launch({ ...(executablePath ? { executablePath } 
 const ctx = await browser.newContext({ viewport: VIEWPORT, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 await ctx.addInitScript(
   ([t, u]) => {
+    localStorage.setItem('zz:list-view', 'card'); // 审计口径按卡片流（表格形态见 scripts/e2e-narrow.mjs）
     localStorage.setItem('zezong_token', t);
     localStorage.setItem('zezong_user', u);
   },
@@ -299,7 +300,7 @@ await page.locator('.zz-side.is-open').waitFor();
 await page.waitForTimeout(500);
 {
   // 展开「销售」子菜单后再扫（二级菜单留白也要入审计）
-  await page.locator('.zz-side .el-sub-menu__title', { hasText: '销售' }).tap();
+  await page.locator('.zz-nav-item', { hasText: '销售' }).tap();
   await page.waitForTimeout(400);
   pages.push(await scan('side-drawer-sales-expanded', '/（抽屉）'));
 }
@@ -340,9 +341,9 @@ try {
   await page.evaluate(() => (window.__kb.length = 0));
 
   await step('打开侧栏（☰）', () => tap(page.locator('.zz-fold')));
-  await step('展开「销售」', () => tap(page.locator('.zz-side .el-sub-menu__title', { hasText: '销售' })));
+  await step('展开「销售」', () => tap(page.locator('.zz-nav-item', { hasText: '销售' })));
   await step('进入「销售订单」', async () => {
-    await tap(page.locator('.zz-side .el-menu-item', { hasText: '销售订单' }));
+    await tap(page.locator('.zz-fly .zz-fly-item', { hasText: '销售订单' }));
     await page.waitForSelector('.zz-applist');
   });
   await step('点「新增订单」', async () => {

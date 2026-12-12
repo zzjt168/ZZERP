@@ -3,6 +3,7 @@
 // 用法：node scripts/e2e-picks.mjs [前端地址] [后端地址]   E2E_OUT 截图目录；CHROME_PATH 指向 Chrome。
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
+import { fmt, hitBox, hitOk } from './hit.mjs';
 
 const web = process.argv[2] || 'http://127.0.0.1:5173';
 const api = process.argv[3] || 'http://127.0.0.1:8765';
@@ -46,6 +47,7 @@ async function open(opts, path) {
   await ctx.addInitScript(([t, u]) => {
     localStorage.setItem('zezong_token', t);
     localStorage.setItem('zezong_user', u);
+    localStorage.setItem('zz:list-view', 'card'); // 这些用例验卡片流；表格形态见 e2e-narrow.mjs
   }, [login.token, login.user]);
   const page = await ctx.newPage();
   await page.goto(web + path);
@@ -82,7 +84,10 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     check(n === '已选 2 项', `${tag} 商品批量条：${n}`);
     const ex = page.locator('.zz-batch .zz-op', { hasText: '导出所选' });
     const eb = await box(ex);
-    check(eb.height >= 40 && eb.width >= 40, `${tag} 「导出所选」${eb.width.toFixed(0)}×${eb.height.toFixed(0)} ≥ 40`);
+    if (narrow) {
+      const hb = await hitBox(ex);
+      check(hitOk(hb), `${tag} 「导出所选」${fmt(hb)}`);
+    } else check(eb.height >= 24 && eb.width >= 40, `${tag} 「导出所选」${eb.width.toFixed(0)}×${eb.height.toFixed(0)} ≥ 40×24（桌面紧凑钮）`);
     const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), tap(ex, narrow)]);
     check(/商品资料_所选2条/.test(dl.suggestedFilename()), `${tag} 导出所选文件名：${dl.suggestedFilename()}`);
     await page.screenshot({ path: `${out}/picks-goods-batch-${name}.png` });
@@ -96,7 +101,8 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     if (narrow) {
       const trig = page.locator('.lfb-pick[data-picker=cat]');
       const tb = await box(trig);
-      check(tb.height >= 40, `${tag} 「分类」按钮高 ${tb.height.toFixed(0)} ≥ 40`);
+      const hb = await hitBox(trig);
+      check(hb.vis.h >= 26 && hb.vis.h <= 30 && hb.hit.h >= 40, `${tag} 「分类」按钮 ${fmt(hb)}`);
       check((await trig.innerText()).includes('全部'), `${tag} 未选时显示「全部」`);
       await trig.tap();
       await page.locator('.mss-row').first().waitFor();
@@ -145,7 +151,10 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     const total0 = await page.locator(rowSel).count();
     const trig = page.locator('.lfb-pick[data-picker=wh]');
     const tb = await box(trig);
-    check(tb.height >= (narrow ? 40 : 30), `${tag} 「仓库」按钮 ${tb.width.toFixed(0)}×${tb.height.toFixed(0)}`);
+    if (narrow) {
+      const hb = await hitBox(trig);
+      check(hb.vis.h >= 26 && hb.vis.h <= 30 && hb.hit.h >= 40, `${tag} 「仓库」按钮 ${fmt(hb)}`);
+    } else check(tb.height >= 30, `${tag} 「仓库」按钮 ${tb.width.toFixed(0)}×${tb.height.toFixed(0)}`);
     await tap(trig, narrow);
     await page.locator('.mss-row').first().waitFor();
     const labels = await page.locator('.mss-row').allInnerTexts();
@@ -180,6 +189,7 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
   await ctx.addInitScript(([t, u]) => {
     localStorage.setItem('zezong_token', t);
     localStorage.setItem('zezong_user', u);
+    localStorage.setItem('zz:list-view', 'card'); // 这些用例验卡片流；表格形态见 e2e-narrow.mjs
     window.BarcodeDetector = class {
       async detect() {
         return window.__hit ? [{ rawValue: 'W-0004' }] : [];
@@ -192,7 +202,8 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
   await page.locator('.lfb-scan-btn').tap();
   const cam = page.locator('.lfb-cam');
   const cb = await box(cam);
-  check(cb.height >= 40, `390 「摄像头扫码」按钮 ${cb.width.toFixed(0)}×${cb.height.toFixed(0)} 可用（不再置灰：${!(await cam.isDisabled())}）`);
+  const cbh = await hitBox(cam);
+  check(cbh.vis.h >= 26 && cbh.vis.h <= 30 && cbh.hit.h >= 40, `390 「摄像头扫码」按钮 ${fmt(cbh)} 可用（不再置灰：${!(await cam.isDisabled())}）`);
   await cam.tap();
   await page.locator('.cam-video').waitFor();
   await page.waitForFunction(() => {
@@ -218,6 +229,7 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
   await ctx2.addInitScript(([t, u]) => {
     localStorage.setItem('zezong_token', t);
     localStorage.setItem('zezong_user', u);
+    localStorage.setItem('zz:list-view', 'card'); // 这些用例验卡片流；表格形态见 e2e-narrow.mjs
     delete window.BarcodeDetector;
   }, [login.token, login.user]);
   const p2 = await ctx2.newPage();
