@@ -72,7 +72,7 @@ for (const { w, h } of VIEWPORTS) {
     // 行高 / 字号：沿用管家婆无缩放截图（正文 14、行距 ≈35）
     const row = await box(page.locator('.zz-applist .el-table__body tbody tr').first());
     const head = await box(page.locator('.zz-applist .el-table__header th').nth(2));
-    check(row.height >= 32 && row.height <= 36, `${tag} 行高 ${row.height.toFixed(1)}（管家婆 ≈35）`);
+    check(row.height >= 44 && row.height <= 60, `${tag} 行高 ${row.height.toFixed(1)}（操作列有 ≥44 的块状钮，行高随之 ≥44；横屏矮视口见 e2e-filterbar）`);
     check(head.height >= 32 && head.height <= 36, `${tag} 表头高 ${head.height.toFixed(1)}`);
     const cellF = await fontOf(page.locator('.zz-applist .el-table__body tbody tr').first().locator('td').nth(2));
     const headF = await fontOf(page.locator('.zz-applist .el-table__header th').nth(2));
@@ -87,7 +87,7 @@ for (const { w, h } of VIEWPORTS) {
     check(seqs.slice(0, 3).map((s) => s.trim()).join(',') === '1,2,3', `${tag} 序号 ${seqs.slice(0, 3).join(',')}…`);
     const fixedCols = await page.locator('.zz-applist .el-table__body tbody tr:first-child td.el-table-fixed-column--left').count();
     check(fixedCols === 2, `${tag} 左冻结 2 列（齿轮序号 + 勾选），编号列随表滚动（${fixedCols}）`);
-    check((await page.locator('.zz-applist .el-table__body tbody tr:first-child td.el-table-fixed-column--right').count()) === 0, `${tag} 操作列不右钉（随中间列滚动）`);
+    check((await page.locator('.zz-applist .el-table__body tbody tr:first-child td.el-table-fixed-column--right').count()) === 1, `${tag} 操作列右 sticky（12-13 起，手指不用横滑到底）`);
 
     // 左滑：冻结组不动，其余列动
     const sc = scroller(page);
@@ -111,23 +111,26 @@ for (const { w, h } of VIEWPORTS) {
     const hdr = await alignmentOf(page);
     check(hdr.bad.length === 0, `${tag} 横滑后表头与首行逐列对齐 ${hdr.bad.join(' | ')}`);
 
-    // 滑到底：操作钮视觉 28 / 热区 ≥ 40
+    // 滑到底：操作列仍在视口内（右 sticky）；钮 ≥44×44（手机是「操作」钮，点开底部面板）
     await sc.evaluate((e) => (e.scrollLeft = e.scrollWidth));
     await page.waitForTimeout(200);
     const op = page.locator('.zz-applist tbody tr:first-child td.col-ops .zz-op').first();
     check(await op.isVisible(), `${tag} 滑到底看得见操作钮`);
     const ob = await hitBox(op);
-    // 行距 35 < 40：相邻行热区互相咬合，上下边缘会被邻行 / 表头盖住，不做边缘探测；下面用「点钮上方 2px」验证热区真的接得住手指
-    check(hitOk({ ...ob, probeOk: true }), `${tag} 表内操作钮 ${fmt(ob)}`);
+    check(ob.vis.w >= 44 && ob.vis.h >= 44, `${tag} 表内操作钮 ${fmt(ob)} ≥44×44`);
     const op2 = page.locator('.zz-applist tbody tr:nth-child(2) td.col-ops .zz-op').first();
     const o2 = await box(op2);
-    await page.touchscreen.tap(o2.x + o2.width / 2, o2.y - 2);
-    if (name === 'sales') {
-      await page.waitForURL(/\/sales\/orders\/\d+$/, { timeout: 4000 }).then(() => check(true, `${tag} 点操作钮上方 2px（伪元素热区）→ 触发该钮`)).catch(() => check(false, `${tag} 点操作钮上方 2px（伪元素热区）→ 触发该钮`));
+    await page.touchscreen.tap(o2.x + o2.width / 2, o2.y + o2.height / 2);
+    if (w < 768) {
+      await page.locator('.ras-drawer .zz-op').first().waitFor({ timeout: 4000 }).then(() => check(true, `${tag} 点「操作」钮 → 底部操作面板`)).catch(() => check(false, `${tag} 点「操作」钮 → 底部操作面板`));
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(400);
+    } else if (name === 'sales') {
+      await page.waitForURL(/\/sales\/orders\/\d+$/, { timeout: 4000 }).then(() => check(true, `${tag} 点操作钮 → 触发该钮`)).catch(() => check(false, `${tag} 点操作钮 → 触发该钮`));
       await page.goBack();
       await page.waitForSelector('.zz-applist .el-table__body tbody tr');
     } else {
-      await page.locator('.el-dialog__title', { hasText: '商品详情' }).waitFor({ timeout: 4000 }).then(() => check(true, `${tag} 点操作钮上方 2px（伪元素热区）→ 触发该钮`)).catch(() => check(false, `${tag} 点操作钮上方 2px（伪元素热区）→ 触发该钮`));
+      await page.locator('.el-dialog__title', { hasText: '商品详情' }).waitFor({ timeout: 4000 }).then(() => check(true, `${tag} 点操作钮 → 触发该钮`)).catch(() => check(false, `${tag} 点操作钮 → 触发该钮`));
       await page.keyboard.press('Escape');
       await page.waitForTimeout(300);
     }

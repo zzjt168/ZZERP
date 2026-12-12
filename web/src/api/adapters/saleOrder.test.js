@@ -402,3 +402,36 @@ test('移仓单：没有往来方 / 单价，要调入仓库（≠调出仓库�
   assert.equal(m.normalizeOrderDetail({ id: 3, status: 'draft', warehouse: '默认仓', warehouse_to: '二仓', lines: [] }).warehouseTo, '二仓');
   assert.notEqual(m.snapshot({ ...form, warehouseTo: 'a' }), m.snapshot({ ...form, warehouseTo: 'b' }));
 });
+
+import { PRICE_STEP, QUICK_QTYS, QTY_STEP, boxQtyOf, stepValue } from './saleOrder.js';
+
+test('stepValue：±步长，不低于 0，4 位小数收口无浮点尾巴', () => {
+  assert.equal(stepValue(0, 1), 1);
+  assert.equal(stepValue(3, -1), 2);
+  assert.equal(stepValue(0, -1), 0);
+  assert.equal(stepValue(0.1, PRICE_STEP), 0.2);
+  assert.equal(stepValue(0.2, PRICE_STEP) , 0.3);
+  assert.equal(stepValue('2.5', QTY_STEP), 3.5);
+  assert.equal(stepValue(null, 1), 1);
+});
+
+test('快捷数量 1 / 5 / 10', () => {
+  assert.deepEqual(QUICK_QTYS, [1, 5, 10]);
+});
+
+test('boxQtyOf：取名字带「箱」且换算率 > 1 的最大值；没有 → 0', () => {
+  assert.equal(boxQtyOf([{ unit_name: '个', rate: 1, is_base: 1 }, { unit_name: '盘', rate: 13000 }, { unit_name: '箱', rate: 52000 }]), 52000);
+  assert.equal(boxQtyOf([{ unit_name: 'PCS', rate: 1 }]), 0);
+  assert.equal(boxQtyOf([{ unit_name: '箱', rate: 1 }]), 0);
+  assert.equal(boxQtyOf(undefined), 0);
+});
+
+test('normalizeProductHit / applyProductToLine 带上整箱规格；没有多单位时为 0', () => {
+  const hit = normalizeProductHit({ id: 1, sku: 'T', name: 'n', unit: '个', price: 1, units: [{ unit_name: '箱', rate: 100 }] });
+  assert.equal(hit.boxQty, 100);
+  const line = { qty: 0 };
+  applyProductToLine(line, hit, 'price');
+  assert.equal(line.boxQty, 100);
+  assert.equal(line.qty, 1);
+  assert.equal(normalizeProductHit({ sku: 'x' }).boxQty, 0);
+});

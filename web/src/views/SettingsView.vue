@@ -3,15 +3,28 @@ export default { name: 'Settings' };
 </script>
 
 <script setup>
+import A2hsGuide from '@/components/A2hsGuide.vue';
+import { useIsWide } from '@/composables/useIsWide';
+import { useAuthStore } from '@/stores/auth';
+import { isStandalone } from '@/utils/a2hs';
 import { useSettingsStore } from '@/stores/settings';
 import { FONT_LEVELS } from '@/utils/fontScale';
 
 const settings = useSettingsStore();
+const auth = useAuthStore();
+const wide = useIsWide();
+const standalone = isStandalone();
 </script>
 
 <template>
   <div class="zz-page st">
-    <h2 class="zz-page-title">基础设置</h2>
+    <h2 class="zz-page-title">我的 · 基础设置</h2>
+    <p class="zz-page-hint">当前账号：{{ auth.user }}<template v-if="auth.dept">（{{ auth.dept }}）</template></p>
+
+    <section v-if="!wide && !standalone" class="st-sec">
+      <h3 class="st-h">添加到主屏幕</h3>
+      <A2hsGuide always />
+    </section>
 
     <section class="st-sec">
       <h3 class="st-h">字体大小</h3>

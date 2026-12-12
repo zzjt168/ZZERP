@@ -441,9 +441,21 @@ export function withCurrent(options, current, make = (name) => ({ name })) {
   return list;
 }
 
+/**
+ * 整箱数量（按基本单位计）：取商品多单位里名字带「箱」且换算率 > 1 的那条；没有就是 0（快捷值里「整箱」置灰）。
+ * 只做开单时的快捷数量，不改单位 / 换算 / 金额口径（后端仍按行上的 unit 与数量算）。
+ */
+export function boxQtyOf(units) {
+  const hit = objList(units)
+    .filter((u) => /箱|CTN/i.test(str(u.unit_name || u.name)) && num(u.rate) > 1)
+    .sort((a, b) => num(b.rate) - num(a.rate))[0];
+  return hit ? num(hit.rate) : 0;
+}
+
 export function normalizeProductHit(raw) {
   const p = asObj(raw);
   return {
+    boxQty: boxQtyOf(p.units),
     id: p.id == null ? null : p.id,
     sku: str(p.sku),
     name: str(p.name),
@@ -473,6 +485,7 @@ export function applyProductToLine(line, p, priceKey = 'price') {
   line.name = p.name;
   line.unit = p.unit || line.unit || 'PCS';
   line.price = num(p[priceKey]);
+  line.boxQty = num(p.boxQty);
   if (!(num(line.qty) > 0)) line.qty = 1;
   return line;
 }
@@ -485,6 +498,19 @@ export function pickLastPrice(currentPrice, catalogPrice, last) {
   const cat = num(catalogPrice);
   if (cur <= 0 || (cat > 0 && Math.abs(cur - cat) < 1e-6)) return lastPrice;
   return null;
+}
+
+/* ───────── 数量 / 单价步进与快捷值（窄屏开单） ───────── */
+
+/** 数量快捷值：1 / 5 / 10 + 整箱（boxQty>0 才可用） */
+export const QUICK_QTYS = [1, 5, 10];
+export const QTY_STEP = 1;
+export const PRICE_STEP = 0.1;
+
+/** 当前值 ± 步长，不低于 min，按 4 位小数收口（避免 0.1+0.2 这类浮点尾巴） */
+export function stepValue(current, delta, min = 0) {
+  const next = Math.round((num(current) + num(delta)) * 10000) / 10000;
+  return next < min ? min : next;
 }
 
 /* ───────── 校验 / 保存 ───────── */

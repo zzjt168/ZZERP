@@ -216,9 +216,9 @@ for (const [name, path] of [['sales', '/sales/orders'], ['goods', '/goods']]) {
   const ops = await page.locator('.zz-card').first().locator('.zz-op').all();
   const obs = await Promise.all(ops.map((o) => o.boundingBox()));
   const ohs = await Promise.all(ops.map((o) => hitBox(o)));
-  check(ohs.length >= 2 && ohs.every((b) => hitOk(b)), `${tag} 卡片操作钮 视觉 ≈28、热区 ≥ 40：${ohs.map(fmt).join(' | ')}`);
+  check(ohs.length >= 2 && ohs.every((b) => b.vis.h >= 44 && b.vis.w >= 44 && b.hit.h >= 44), `${tag} 卡片操作钮 视觉 ≥44×44（12-13 起）：${ohs.map(fmt).join(' | ')}`);
   const gaps = obs.slice(1).map((b, i) => b.x - (obs[i].x + obs[i].width));
-  check(gaps.every((g) => g >= 6), `${tag} 卡片操作钮间距 ${gaps.map((g) => g.toFixed(0)).join(',')} ≥ 6`);
+  check(gaps.every((g) => g >= 8), `${tag} 卡片操作钮间距 ${gaps.map((g) => g.toFixed(0)).join(',')} ≥ 8`);
   check((await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), `${tag} 无横向滚动`);
   await page.screenshot({ path: `${out}/touch-${name}-390.png` });
 
