@@ -10,7 +10,8 @@ const tabs = useTabsStore();
 
 const ctx = reactive({ show: false, x: 0, y: 0, path: '' });
 
-function onClose(path) {
+async function onClose(path) {
+  if (!(await tabs.canClose(path))) return;
   const next = tabs.close(path, route.path);
   if (next) router.push(next);
 }

@@ -5,6 +5,9 @@ import router from './router';
 import { setUnauthorizedHandler } from './api/http';
 import { useAuthStore } from './stores/auth';
 import { useTabsStore } from './stores/tabs';
+// ElMessage / ElMessageBox 是命令式调用，unplugin 的按需样式不会替它们引样式，需手动引
+import 'element-plus/es/components/message/style/css';
+import 'element-plus/es/components/message-box/style/css';
 import './styles/theme.css';
 import './styles/layout.css';
 

@@ -1,0 +1,694 @@
+<script>
+export default { name: 'SaleOrderEdit' };
+</script>
+
+<script setup>
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { Delete, Plus } from '@element-plus/icons-vue';
+import StatusTag from '@/components/StatusTag.vue';
+import {
+  confirmOrder,
+  deleteOrder,
+  fetchLastPrice,
+  fetchOrder,
+  fetchSalespeople,
+  fetchWarehouses,
+  recallOrder,
+  saveOrder,
+  searchPartners,
+  searchProducts,
+} from '@/api/saleOrders';
+import {
+  PHASE_TONE,
+  WRITE_PERM,
+  applyProductToLine,
+  blankLine,
+  blankOrder,
+  editability,
+  matchScanCode,
+  pickLastPrice,
+  snapshot,
+  validateOrder,
+  withCurrent,
+} from '@/api/adapters/saleOrder';
+import { useAuthStore } from '@/stores/auth';
+import { useTabsStore } from '@/stores/tabs';
+import { calcLineAmount, calcTotals, fmtDate, fmtMoney } from '@/utils';
+
+const route = useRoute();
+const router = useRouter();
+const tabs = useTabsStore();
+const auth = useAuthStore();
+
+// keep-alive 下 useRoute() 会跟着当前激活的标签变，所以进来时就把自己的路径/单号定下来
+const tabPath = route.path;
+const orderId = Number(route.params.id || 0);
+const LIST_PATH = '/sales/orders';
+const COLS = ['product', 'qty', 'price', 'note'];
+
+const root = ref(null);
+const form = reactive(blankOrder({ user: auth.user, today: fmtDate(new Date()) }));
+const baseline = ref('');
+const loading = ref(false);
+const loadError = ref('');
+const busy = ref(false);
+const errors = reactive({ partner: '', lines: {}, general: '' });
+
+const canWrite = computed(() => auth.can(WRITE_PERM));
+const ed = computed(() => editability(form, canWrite.value));
+const readonly = computed(() => !ed.value.editable);
+const dirty = computed(() => !!baseline.value && snapshot(form) !== baseline.value);
+const totals = computed(() => calcTotals(form.lines));
+const isNew = !orderId;
+
+const prep = (l) => Object.assign(l, { _opts: [], _loading: false, _q: '', _lq: null, _open: false, _t: 0, _seq: 0, _rev: 0 });
+const newLine = () => prep(blankLine());
+const lineAmount = (row) => calcLineAmount(row);
+
+/* ───────── 下拉：客户 / 仓库 / 经手人 ───────── */
+
+const partnerOpts = ref([]);
+const partnerLoading = ref(false);
+const whOpts = ref([]);
+const spOpts = ref([]);
+const partnerChoices = computed(() => withCurrent(partnerOpts.value, form.partner));
+const whChoices = computed(() => withCurrent(whOpts.value, form.warehouse));
+const spChoices = computed(() => withCurrent(withCurrent(spOpts.value, auth.user), form.salesperson));
+
+let partnerTimer = 0;
+function onPartnerQuery(q) {
+  clearTimeout(partnerTimer);
+  partnerTimer = setTimeout(async () => {
+    partnerLoading.value = true;
+    try {
+      partnerOpts.value = await searchPartners(q.trim());
+    } catch (e) {
+      ElMessage.error('客户加载失败：' + e.message);
+    } finally {
+      partnerLoading.value = false;
+    }
+  }, 200);
+}
+
+async function loadDropdowns() {
+  const [p, w, s] = await Promise.allSettled([searchPartners(''), fetchWarehouses(), fetchSalespeople()]);
+  if (p.status === 'fulfilled') partnerOpts.value = p.value;
+  else ElMessage.error('客户加载失败：' + p.reason.message);
+  if (w.status === 'fulfilled') whOpts.value = w.value;
+  if (s.status === 'fulfilled') spOpts.value = s.value;
+}
+
+/* ───────── 弹层状态（ESC 时避免和下拉/对话框抢） ───────── */
+
+const popups = new Set();
+const trackPopup = (id, open) => (open ? popups.add(id) : popups.delete(id));
+
+/* ───────── 明细：商品搜索 / 扫码 ───────── */
+
+const rowChoices = (row) => {
+  if (row.sku && !row._opts.some((p) => p.sku === row.sku)) {
+    return [{ id: row.productId, sku: row.sku, name: row.name, unit: row.unit, price: row.price, stock: null }, ...row._opts];
+  }
+  return row._opts;
+};
+
+async function runProductSearch(row, q) {
+  const my = ++row._seq;
+  row._loading = true;
+  try {
+    const list = await searchProducts(q);
+    if (my !== row._seq) return null;
+    row._opts = list;
+    row._lq = q;
+    return list;
+  } catch (e) {
+    if (my === row._seq) ElMessage.error('商品查询失败：' + e.message);
+    return null;
+  } finally {
+    if (my === row._seq) row._loading = false;
+  }
+}
+
+function onProductQuery(row, q) {
+  row._q = q.trim();
+  clearTimeout(row._t);
+  row._t = setTimeout(() => {
+    row._t = 0;
+    runProductSearch(row, row._q);
+  }, 150);
+}
+
+function onProductVisible(row, open) {
+  row._open = open;
+  trackPopup(row.key, open);
+  if (open && !row._opts.length) runProductSearch(row, '');
+}
+
+/**
+ * 扫码枪：条码快速敲入后紧跟 Enter，此时防抖查询还没发出，下拉里还是旧结果。
+ * 这里拦在 el-select 之前，按输入框里的实际文本立即查一次，条码/货号精确命中（或唯一结果）直接带入。
+ */
+async function onProductKeydown(e, row, ri) {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  const text = String((e.target && e.target.value) || '').trim();
+  if (!text) {
+    if (!row._open && row.sku) {
+      e.preventDefault();
+      e.stopPropagation();
+      focusCell(ri, 'qty');
+    }
+    return;
+  }
+  if (row._lq === text) return;
+  e.preventDefault();
+  e.stopPropagation();
+  clearTimeout(row._t);
+  row._t = 0;
+  row._q = text;
+  const list = await runProductSearch(row, text);
+  const hit = matchScanCode(list || [], text);
+  if (hit) pickProduct(row, ri, hit);
+  else if (list && !list.length) ElMessage.warning(`未找到商品「${text}」`);
+}
+
+function onProductChange(row, ri, sku) {
+  if (!sku) {
+    Object.assign(row, { productId: null, sku: '', name: '', unit: '', price: 0, qty: 0 });
+    return;
+  }
+  const hit = rowChoices(row).find((p) => p.sku === sku);
+  if (hit) pickProduct(row, ri, hit);
+}
+
+function pickProduct(row, ri, p) {
+  applyProductToLine(row, p);
+  // 扫码路径绕过了 el-select 自己的选中流程：换 key 重建下拉，收起弹层并清掉输入框里残留的条码
+  row._rev += 1;
+  row._open = false;
+  popups.delete(row.key);
+  row._opts = [p, ...row._opts.filter((x) => x.sku !== p.sku)];
+  row._lq = row._q;
+  // 自动带单价：先放档案销售价，再异步换成该客户最近成交价（不覆盖手改价）
+  const catalog = p.price;
+  if (form.partner) {
+    fetchLastPrice(form.partner, p.sku).then((last) => {
+      const price = pickLastPrice(row.price, catalog, last);
+      if (price != null && row.sku === p.sku) row.price = price;
+    });
+  }
+  nextTick(() => focusCell(ri, 'qty'));
+}
+
+/* ───────── 明细：跳格 / 增删行 ───────── */
+
+function focusCell(ri, col) {
+  const el = root.value && root.value.querySelector(`[data-cell="${ri}|${col}"] input`);
+  if (el) {
+    el.focus();
+    if (el.select && col !== 'product') el.select();
+  }
+}
+
+function addLine(focus = true) {
+  form.lines.push(newLine());
+  if (focus) nextTick(() => focusCell(form.lines.length - 1, 'product'));
+}
+
+function removeLine(ri) {
+  if (form.lines.length === 1) form.lines.splice(0, 1, newLine());
+  else form.lines.splice(ri, 1);
+}
+
+function goNext(ri, col) {
+  const ci = COLS.indexOf(col);
+  if (ci < COLS.length - 1) return focusCell(ri, COLS[ci + 1]);
+  const last = ri === form.lines.length - 1;
+  if (!last) return focusCell(ri + 1, 'product');
+  if (!form.lines[ri].sku) return focusCell(ri, 'product');
+  addLine();
+}
+
+function onCellKeydown(e, ri, col) {
+  if (e.isComposing || readonly.value) return;
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    goNext(ri, col);
+  } else if (e.key === 'Tab' && !e.shiftKey && col === 'note' && ri === form.lines.length - 1 && form.lines[ri].sku) {
+    e.preventDefault();
+    goNext(ri, col);
+  }
+}
+
+const rowClass = ({ rowIndex }) => (errors.lines[rowIndex] ? 'row-err' : '');
+
+/* ───────── 加载 / 脏检查 / 关闭 ───────── */
+
+async function load() {
+  if (orderId) {
+    loading.value = true;
+    loadError.value = '';
+    try {
+      Object.assign(form, await fetchOrder(orderId));
+      tabs.setTitle(tabPath, `销售订单 ${form.docNo}`);
+    } catch (e) {
+      loadError.value = e.message;
+    } finally {
+      loading.value = false;
+    }
+  }
+  form.lines.forEach(prep);
+  baseline.value = snapshot(form);
+}
+
+async function confirmDiscard() {
+  if (!dirty.value) return true;
+  try {
+    await ElMessageBox.confirm('有未保存的修改，确定放弃并关闭？', '放弃修改', {
+      type: 'warning',
+      confirmButtonText: '放弃并关闭',
+      cancelButtonText: '继续编辑',
+    });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function closeSelf(next = LIST_PATH) {
+  tabs.close(tabPath, route.path);
+  router.push(next);
+}
+
+async function onCancel() {
+  if (busy.value) return;
+  if (!(await confirmDiscard())) return;
+  closeSelf();
+}
+
+/** 保存/审核成功后：新单换成「单据 id」标签（关掉 new 标签），老单就地刷新 */
+function afterSaved(doc) {
+  if (isNew) {
+    baseline.value = snapshot({ ...form, id: doc.id });
+    closeSelf(`${LIST_PATH}/${doc.id}`);
+    return;
+  }
+  Object.assign(form, doc);
+  form.lines.forEach(prep);
+  baseline.value = snapshot(form);
+  tabs.setTitle(tabPath, `销售订单 ${form.docNo}`);
+}
+
+/* ───────── 校验 / 保存 / 审核 / 弃审 / 删除 ───────── */
+
+function check() {
+  const v = validateOrder(form);
+  errors.partner = v.errors.partner;
+  errors.lines = v.errors.lines;
+  errors.general = v.errors.general;
+  if (v.ok) return true;
+  ElMessage.error(v.messages[0]);
+  const firstBad = Object.keys(v.errors.lines)[0];
+  if (v.errors.partner) nextTick(() => root.value && root.value.querySelector('[data-field="partner"] input')?.focus());
+  else if (firstBad != null) nextTick(() => focusCell(Number(firstBad), form.lines[firstBad].sku ? 'qty' : 'product'));
+  else nextTick(() => focusCell(0, 'product'));
+  return false;
+}
+
+watch(
+  () => snapshot(form),
+  () => {
+    errors.partner = '';
+    errors.lines = {};
+    errors.general = '';
+  },
+);
+
+async function onSave() {
+  if (busy.value || readonly.value || !check()) return;
+  busy.value = true;
+  try {
+    const doc = await saveOrder(form);
+    ElMessage.success(`已保存 ${doc.docNo}`);
+    afterSaved(doc);
+  } catch (e) {
+    ElMessage.error(e.message);
+  } finally {
+    busy.value = false;
+  }
+}
+
+const askForce = (tip) =>
+  ElMessageBox.confirm(tip, '审核确认', { type: 'warning', confirmButtonText: '继续审核', cancelButtonText: '取消' })
+    .then(() => true)
+    .catch(() => false);
+
+async function onSaveAndConfirm() {
+  if (busy.value || readonly.value || !check()) return;
+  try {
+    await ElMessageBox.confirm('保存并审核该订单？审核后不能直接修改，需先弃审。', '审核订单', {
+      type: 'warning',
+      confirmButtonText: '保存并审核',
+      cancelButtonText: '取消',
+    });
+  } catch (_) {
+    return;
+  }
+  busy.value = true;
+  let doc = null;
+  try {
+    doc = await saveOrder(form);
+  } catch (e) {
+    ElMessage.error(e.message);
+    busy.value = false;
+    return;
+  }
+  try {
+    doc = await confirmOrder(doc.id, askForce);
+    ElMessage.success(`已审核 ${doc.docNo}`);
+  } catch (e) {
+    if (e.cancelled) ElMessage.warning(`已保存为草稿 ${doc.docNo}，未审核`);
+    else ElMessage.error(`草稿 ${doc.docNo} 已保存，但审核失败：${e.message}`);
+  }
+  busy.value = false;
+  afterSaved(doc);
+}
+
+async function onRecall() {
+  try {
+    await ElMessageBox.confirm(`确认弃审订单「${form.docNo}」？订单将回到草稿；已转出销售单的订单不能弃审。`, '弃审订单', {
+      type: 'warning',
+      confirmButtonText: '弃审',
+      cancelButtonText: '取消',
+    });
+  } catch (_) {
+    return;
+  }
+  busy.value = true;
+  try {
+    afterSaved(await recallOrder(form.id));
+    ElMessage.success('已弃审，订单回到草稿');
+  } catch (e) {
+    ElMessage.error(e.message);
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function onDelete() {
+  try {
+    await ElMessageBox.confirm(`确定删除订单「${form.docNo}」？删除后不可恢复。`, '删除订单', {
+      type: 'warning',
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+    });
+  } catch (_) {
+    return;
+  }
+  busy.value = true;
+  try {
+    await deleteOrder(form.id);
+    ElMessage.success('已删除');
+    baseline.value = snapshot(form);
+    closeSelf();
+  } catch (e) {
+    ElMessage.error(e.message);
+  } finally {
+    busy.value = false;
+  }
+}
+
+/* ───────── 快捷键：F2 保存、ESC 取消 ───────── */
+
+function onKey(e) {
+  if (route.path !== tabPath) return;
+  if (e.key === 'F2') {
+    e.preventDefault();
+    onSave();
+  } else if (e.key === 'Escape') {
+    if (popups.size || document.querySelector('.el-message-box, .el-overlay-dialog')) return;
+    e.preventDefault();
+    // 让出本次按键：否则确认框刚挂载就会被同一个 Esc 关掉
+    setTimeout(onCancel, 0);
+  }
+}
+const onBeforeUnload = (e) => {
+  if (dirty.value) e.preventDefault();
+};
+
+onMounted(async () => {
+  tabs.setGuard(tabPath, confirmDiscard);
+  window.addEventListener('beforeunload', onBeforeUnload);
+  await Promise.all([load(), loadDropdowns()]);
+  if (isNew) nextTick(() => root.value && root.value.querySelector('[data-field="partner"] input')?.focus());
+});
+// 捕获阶段监听：el-select 等组件会在冒泡前吞掉 Esc，只靠 popups 判断是否有弹层
+onActivated(() => window.addEventListener('keydown', onKey, true));
+onDeactivated(() => window.removeEventListener('keydown', onKey, true));
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey, true);
+  window.removeEventListener('beforeunload', onBeforeUnload);
+  tabs.setGuard(tabPath, null);
+});
+</script>
+
+<template>
+  <div ref="root" v-loading="loading" class="soe">
+    <el-alert v-if="loadError" :title="loadError" type="error" show-icon :closable="false" />
+    <el-alert v-else-if="readonly && ed.reason" :title="ed.reason" type="info" show-icon :closable="false" />
+
+    <section class="soe-head">
+      <el-form label-position="left" label-width="82px" class="soe-form" @submit.prevent>
+        <el-form-item label="单据编号">
+          <span class="docno">{{ form.docNo || '保存后自动生成' }}</span>
+          <StatusTag v-if="form.id" :label="form.statusLabel" :tone="PHASE_TONE[form.phase]" class="docst" />
+        </el-form-item>
+        <el-form-item label="业务日期">
+          <el-date-picker
+            v-model="form.docDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            :clearable="false"
+            :disabled="readonly"
+            style="width: 100%"
+            @visible-change="(v) => trackPopup('date', v)"
+          />
+        </el-form-item>
+        <el-form-item label="经手人">
+          <el-select
+            v-model="form.salesperson"
+            filterable
+            allow-create
+            default-first-option
+            :disabled="readonly || !isNew"
+            placeholder="默认当前用户"
+            style="width: 100%"
+            @visible-change="(v) => trackPopup('sp', v)"
+          >
+            <el-option v-for="s in spChoices" :key="s.name" :label="s.name" :value="s.name" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="仓库">
+          <el-select
+            v-model="form.warehouse"
+            filterable
+            :disabled="readonly"
+            style="width: 100%"
+            @visible-change="(v) => trackPopup('wh', v)"
+          >
+            <el-option v-for="w in whChoices" :key="w.name" :label="w.name" :value="w.name" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="客户" required :error="errors.partner" class="span2" data-field="partner">
+          <el-select
+            v-model="form.partner"
+            filterable
+            remote
+            default-first-option
+            :remote-method="onPartnerQuery"
+            :loading="partnerLoading"
+            :disabled="readonly"
+            placeholder="输入客户名称搜索并选择"
+            style="width: 100%"
+            @change="() => nextTick(() => focusCell(0, 'product'))"
+            @visible-change="(v) => trackPopup('partner', v)"
+          >
+            <el-option v-for="p in partnerChoices" :key="p.name" :label="p.name" :value="p.name">
+              <span>{{ p.name }}</span>
+              <span v-if="p.contact || p.phone" class="opt-sub">{{ p.contact }} {{ p.phone }}</span>
+            </el-option>
+          </el-select>
+        </el-form-item>
+        <el-form-item label="备注" class="span2">
+          <el-input v-model="form.remark" maxlength="200" :disabled="readonly" placeholder="单据备注" />
+        </el-form-item>
+      </el-form>
+    </section>
+
+    <section class="soe-lines">
+      <div class="soe-linebar">
+        <strong>商品明细</strong>
+        <span class="hint">回车 / Tab 跳到下一格；备注格回车自动新增一行；扫码枪扫条码后回车直接带入商品</span>
+        <span class="spacer" />
+        <el-button :icon="Plus" :disabled="readonly" @click="addLine()">添加行</el-button>
+      </div>
+      <el-alert v-if="errors.general" :title="errors.general" type="error" show-icon :closable="false" />
+      <div class="soe-table zz-table">
+        <el-table
+          :data="form.lines"
+          row-key="key"
+          height="100%"
+          :row-style="{ height: 'var(--row-h)' }"
+          :header-row-style="{ height: 'var(--head-h)' }"
+          :row-class-name="rowClass"
+          empty-text="暂无明细"
+        >
+          <el-table-column label="序号" width="60" align="center">
+            <template #default="{ $index }">{{ $index + 1 }}</template>
+          </el-table-column>
+          <el-table-column label="商品" min-width="340">
+            <template #default="{ row, $index }">
+              <div
+                class="cell-wrap"
+                :data-cell="`${$index}|product`"
+                @keydown.capture="onProductKeydown($event, row, $index)"
+              >
+                <el-select
+                  :model-value="row.sku"
+                  filterable
+                  :key="`${row.key}-${row._rev}`"
+                  remote
+                  default-first-option
+                  clearable
+                  :disabled="readonly"
+                  :loading="row._loading"
+                  :remote-method="(q) => onProductQuery(row, q)"
+                  placeholder="输入名称 / 货号 / 条码，或扫码后回车"
+                  popper-class="soe-product-pop"
+                  style="width: 100%"
+                  @change="(v) => onProductChange(row, $index, v)"
+                  @visible-change="(v) => onProductVisible(row, v)"
+                >
+                  <el-option v-for="p in rowChoices(row)" :key="p.sku" :label="`${p.sku}  ${p.name}`" :value="p.sku">
+                    <span class="opt-sku">{{ p.sku }}</span>
+                    <span class="opt-name">{{ p.name }}</span>
+                    <span v-if="p.stock != null" class="opt-sub">库存 {{ p.stock }}</span>
+                    <span class="opt-price">{{ fmtMoney(p.price) }}</span>
+                  </el-option>
+                </el-select>
+                <div v-if="errors.lines[$index]" class="row-msg">{{ errors.lines[$index] }}</div>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column prop="unit" label="单位" width="80" show-overflow-tooltip />
+          <el-table-column label="数量" width="130" align="right">
+            <template #default="{ row, $index }">
+              <div class="cell-wrap" :data-cell="`${$index}|qty`">
+                <el-input-number
+                  :model-value="row.qty || null"
+                  :controls="false"
+                  :min="0"
+                  :disabled="readonly"
+                  placeholder="0"
+                  style="width: 100%"
+                  @update:model-value="(v) => (row.qty = v == null ? 0 : v)"
+                  @keydown="onCellKeydown($event, $index, 'qty')"
+                />
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="单价" width="130" align="right">
+            <template #default="{ row, $index }">
+              <div class="cell-wrap" :data-cell="`${$index}|price`">
+                <el-input-number
+                  :model-value="row.price || null"
+                  :controls="false"
+                  :min="0"
+                  :disabled="readonly"
+                  placeholder="0.00"
+                  style="width: 100%"
+                  @update:model-value="(v) => (row.price = v == null ? 0 : v)"
+                  @keydown="onCellKeydown($event, $index, 'price')"
+                />
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="金额" width="140" align="right">
+            <template #default="{ row }"><span class="amt">{{ fmtMoney(lineAmount(row)) }}</span></template>
+          </el-table-column>
+          <el-table-column label="备注" min-width="200">
+            <template #default="{ row, $index }">
+              <div class="cell-wrap" :data-cell="`${$index}|note`">
+                <el-input
+                  v-model="row.note"
+                  maxlength="100"
+                  :disabled="readonly"
+                  placeholder="商品备注"
+                  @keydown="onCellKeydown($event, $index, 'note')"
+                />
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="72" align="center">
+            <template #default="{ $index }">
+              <el-button link type="danger" :icon="Delete" tabindex="-1" :disabled="readonly" title="删除此行" @click="removeLine($index)" />
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+    </section>
+
+    <footer class="soe-foot">
+      <div class="sum">
+        <span>有效明细 <b>{{ totals.count }}</b> 行</span>
+        <span>合计数量 <b>{{ totals.totalQty.toLocaleString('zh-CN', { maximumFractionDigits: 4 }) }}</b></span>
+        <span>合计金额 <b class="money">{{ fmtMoney(totals.totalAmt) }}</b></span>
+      </div>
+      <span class="spacer" />
+      <template v-if="readonly">
+        <el-button v-if="form.id && form.phase === 'posted' && form.canUnaudit" :disabled="!canWrite || busy" @click="onRecall">弃审</el-button>
+        <el-button v-if="form.id && form.canForceDelete" type="danger" plain :disabled="!canWrite || busy" @click="onDelete">删除</el-button>
+        <el-button @click="onCancel">关闭 (Esc)</el-button>
+      </template>
+      <template v-else>
+        <el-button v-if="form.id" type="danger" plain :disabled="busy" @click="onDelete">删除</el-button>
+        <el-button :disabled="busy" @click="onCancel">取消 (Esc)</el-button>
+        <el-button :loading="busy" @click="onSave">保存 (F2)</el-button>
+        <el-button type="primary" :loading="busy" @click="onSaveAndConfirm">保存并审核</el-button>
+      </template>
+    </footer>
+  </div>
+</template>
+
+<style scoped>
+.soe { display: flex; flex-direction: column; height: 100%; min-height: 0; margin: calc(-1 * var(--zz-page-pad-x)); background: #fff; }
+.soe-head { flex-shrink: 0; padding: var(--zz-space-12) var(--zz-page-pad-x) var(--zz-space-4); border-bottom: 1px solid var(--zz-border); }
+.soe-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 var(--zz-space-24); }
+.soe-form :deep(.el-form-item) { margin-bottom: var(--zz-space-12); }
+.soe-form .span2 { grid-column: span 2; }
+.docno { font-weight: 600; font-variant-numeric: tabular-nums; }
+.docst { margin-left: var(--zz-space-8); }
+
+.soe-lines { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.soe-linebar { display: flex; align-items: center; gap: var(--zz-space-12); padding: var(--zz-space-8) var(--zz-page-pad-x); }
+.soe-linebar .hint { font-size: var(--zz-fs-12); color: var(--zz-text-secondary); }
+.spacer { flex: 1; }
+.soe-table { flex: 1; min-height: 0; }
+.soe-table :deep(.el-table__body td.el-table__cell) { font-variant-numeric: tabular-nums; }
+.soe-table :deep(.row-err td.el-table__cell:first-child) { box-shadow: inset 3px 0 0 var(--zz-danger); }
+.soe-table :deep(.row-err) { background: #fff2f0; }
+.cell-wrap { width: 100%; }
+.row-msg { color: var(--zz-danger); font-size: var(--zz-fs-12); line-height: 14px; }
+.amt { font-weight: 600; }
+.opt-sku { display: inline-block; min-width: 110px; color: var(--zz-text-secondary); }
+.opt-name { margin-right: var(--zz-space-12); }
+.opt-sub { margin-left: var(--zz-space-12); color: var(--zz-text-secondary); font-size: var(--zz-fs-12); }
+.opt-price { float: right; color: var(--zz-text-secondary); }
+:global(.soe-product-pop) { min-width: 520px !important; }
+
+.soe-foot { flex-shrink: 0; display: flex; align-items: center; gap: var(--zz-space-8); padding: var(--zz-space-8) var(--zz-page-pad-x); border-top: 1px solid var(--zz-border); background: #fff; }
+.soe-foot .sum { display: flex; gap: var(--zz-space-24); font-size: var(--zz-fs-14); color: var(--zz-text-secondary); }
+.soe-foot .sum b { color: var(--zz-text); font-variant-numeric: tabular-nums; }
+.soe-foot .sum .money { color: var(--zz-danger); font-size: var(--zz-fs-16); }
+</style>

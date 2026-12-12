@@ -49,6 +49,13 @@ npm test         # utils 纯函数单测（node --test）
 - 来源判定：`gjp_id` 有值 = 管家婆同步，只读（编辑/删除置灰并提示「来自管家婆，只读」）；无值 = 泽众自有，需 `erp.products.write` 或 `erp.archives.write`。
 - 分类后端无增删改接口（只有管家婆同步 upsert），树为只读。导入后端无接口，按钮置灰。导出为前端按当前过滤条件生成 CSV。
 
+## 销售订单（Phase 4）
+
+- 路由：列表 `/sales/orders`（`views/SaleOrderList.vue`，组件名 `SalesOrders`）；新增 `/sales/orders/new`、详情/编辑 `/sales/orders/:id`（`views/SaleOrderEdit.vue`）——都是标签页，每张单据一个标签，未保存修改关标签/ESC 会确认。快捷键本步只有 F2 保存、ESC 取消。
+- 适配层 `api/adapters/saleOrder.js`（纯函数，有单测）+ `utils/calc.js`（金额：行金额=数量×折后单价，取整到分）+ `api/saleOrders.js`（请求）。
+- 真实接口（`zezong/erp_api.py`，type=so）：`GET /api/erp/docs?type=so&d0&d1&partner&status&q&limit`（**无 offset/total，分页在前端**，一次最多取 2000 张）、`GET /api/erp/docs/{id}`、`POST /api/erp/docs`（新建草稿）、`POST /api/erp/docs/update`（仅草稿，**不处理 salesperson**）、`POST /api/erp/docs/confirm`（审核=过账，可能要二次确认 need_confirm）、`POST /api/erp/docs/recall`（弃审）、`POST /api/erp/docs/force-delete`（删除）。下拉：`/api/erp/partners?kind=customer`、`/api/erp/warehouses`、`/api/erp/salespeople`（需 erp.operators，无权限回落为当前用户）、`/api/erp/products?q`、`/api/erp/last-price`。
+- 没有真实库时联调：`config.json`（已 gitignore）里把 `data_hub` / `database_path` 指到 `/tmp` 下的空目录，起 `python -m zezong.seal_mobile_server`，再 `node scripts/seed-demo.mjs` 灌演示客户/商品/订单。**只对一次性目录运行，别对真实库。**
+
 ## 目录
 
 ```

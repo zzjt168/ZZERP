@@ -1,6 +1,9 @@
 import { defineStore } from 'pinia';
 import { nextTick } from 'vue';
 
+/** 非响应式：函数不进 pinia state */
+const guards = new Map();
+
 export const useTabsStore = defineStore('tabs', {
   state: () => ({
     tabs: [],
@@ -24,15 +27,30 @@ export const useTabsStore = defineStore('tabs', {
       if (!this.tabs.some((t) => t.path === route.path)) {
         this.tabs.push({
           path: route.path,
-          title: meta.title,
+          title: typeof meta.title === 'function' ? meta.title(route) : meta.title,
           name: meta.cacheName,
           affix: !!meta.affix,
         });
       }
       if (meta.cacheName && !this.cached.includes(meta.cacheName)) this.cached.push(meta.cacheName);
     },
+    /** 同一组件（如销售订单编辑）可开多个标签；只要还有标签在用该组件名，就不能把名字从 keep-alive include 里摘掉，否则其它标签的缓存会被一并销毁 */
     _uncache(tab) {
+      if (this.tabs.some((t) => t !== tab && t.name === tab.name)) return;
       this.cached = this.cached.filter((n) => n !== tab.name);
+    },
+    setTitle(path, title) {
+      const tab = this.tabs.find((t) => t.path === path);
+      if (tab && title) tab.title = title;
+    },
+    /** 页面登记「关闭前确认」（如有未保存修改）；fn 返回 true/false 或 Promise */
+    setGuard(path, fn) {
+      if (fn) guards.set(path, fn);
+      else guards.delete(path);
+    },
+    async canClose(path) {
+      const fn = guards.get(path);
+      return fn ? !!(await fn()) : true;
     },
     /** 关闭一个标签；返回应跳转的 path（关闭的是当前页时），否则 null */
     close(path, activePath) {
@@ -40,19 +58,21 @@ export const useTabsStore = defineStore('tabs', {
       if (idx < 0 || this.tabs[idx].affix) return null;
       const [tab] = this.tabs.splice(idx, 1);
       this._uncache(tab);
-      delete this.keys[path];
+      // 递增而非删除：同名组件仍在缓存时，重开同一路径必须拿到全新实例而不是旧状态
+      this.keys[path] = (this.keys[path] || 0) + 1;
+      guards.delete(path);
       if (path !== activePath) return null;
       const next = this.tabs[idx] || this.tabs[idx - 1];
       return next ? next.path : '/';
     },
     closeOthers(path) {
-      const keep = [];
-      for (const t of this.tabs) {
-        if (t.affix || t.path === path) keep.push(t);
-        else this._uncache(t);
+      const dropped = this.tabs.filter((t) => !t.affix && t.path !== path);
+      this.tabs = this.tabs.filter((t) => t.affix || t.path === path);
+      this.cached = this.cached.filter((n) => this.tabs.some((t) => t.name === n));
+      for (const t of dropped) {
+        this.keys[t.path] = (this.keys[t.path] || 0) + 1;
+        guards.delete(t.path);
       }
-      this.tabs = keep;
-      this.keys = {};
     },
     async refresh(path) {
       const tab = this.tabs.find((t) => t.path === path);

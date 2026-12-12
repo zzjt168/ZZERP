@@ -1,0 +1,396 @@
+// 销售订单：后端字段 <-> 前端字段 的纯函数适配层（无依赖，可 node --test）。
+// 后端：zezong/erp_api.py `/api/erp/docs*`（type=so），存储 zezong/erp_store.py documents / document_lines。
+import { calcLineAmount, calcNetPrice, calcTotals, isValidLine, normDiscount, round2 } from '../../utils/calc.js';
+
+export const DOC_TYPE = 'so';
+export const WRITE_PERM = 'erp.sales.write';
+/** 列表一次最多取多少张：后端 /api/erp/docs 只认 limit（无 offset/total），分页在前端做 */
+export const LIST_LIMIT = 2000;
+
+const num = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+const str = (v) => (v == null ? '' : String(v));
+
+/* ───────── 状态 ───────── */
+
+export const STATUS_OPTIONS = [
+  { value: '', label: '全部状态' },
+  { value: 'draft', label: '草稿' },
+  { value: 'posted', label: '已过账' },
+  { value: 'partial', label: '部分调用' },
+  { value: 'done', label: '已完成' },
+];
+
+/**
+ * 订单状态文案，口径同旧 gjp_web.js statusText（订单分支）：
+ * 作废 → 已红冲；gjp_state 优先；否则按 status 映射。
+ * 例外：status=draft 一律「草稿」——后端只允许草稿改单，不能被残留的 gjp_state 带偏。
+ */
+export function orderStatusLabel(status, gjpState) {
+  const s = str(status).trim();
+  const gs = str(gjpState).trim();
+  if (s === 'draft') return '草稿';
+  if (gs === '已作废' || s === 'void') return '已红冲';
+  if (gs === '已红冲' || gs === '红冲单') return gs === '红冲单' ? '红冲单' : '已红冲';
+  if (gs) return gs;
+  const map = { confirmed: '已过账', posted: '已过账', partial: '部分调用', done: '已完成', completed: '已完成' };
+  return map[s] || s || '草稿';
+}
+
+/** 状态 → 阶段（决定能做什么、用哪种 Tag） */
+export function orderPhase(label) {
+  if (label === '草稿') return 'draft';
+  if (label === '已过账') return 'posted';
+  if (label === '部分调用') return 'partial';
+  if (label === '已完成' || label === '全部调用') return 'done';
+  if (label === '已红冲' || label === '红冲单') return 'void';
+  return 'other';
+}
+
+/** 阶段 → DESIGN.md 状态语义色：草稿灰 / 已过账橙 / 部分调用蓝 / 已完成绿 */
+export const PHASE_TONE = { draft: 'muted', posted: 'warn', partial: 'info', done: 'success', void: 'muted', other: 'muted' };
+
+/* ───────── 列表 ───────── */
+
+export function normalizeOrderRow(r) {
+  const label = orderStatusLabel(r.status, r.gjp_state);
+  return {
+    id: r.id,
+    docNo: str(r.doc_no),
+    docDate: str(r.doc_date).slice(0, 10),
+    remark: cleanRemark(r.remark),
+    status: str(r.status),
+    statusLabel: label,
+    phase: orderPhase(label),
+    partner: str(r.partner_name),
+    totalAmt: num(r.total_amt),
+    totalQty: num(r.total_qty),
+    warehouse: str(r.warehouse),
+    salesperson: str(r.salesperson) || str(r.created_by),
+    paidAmt: num(r.paid_amt != null ? r.paid_amt : r.deposit_amt),
+    createdBy: str(r.created_by),
+  };
+}
+
+/** 列表查询参数：日期区间 / 客户 / 状态 / 关键字；status 值见 STATUS_OPTIONS */
+export function listParams({ range, partner, status, q, limit = LIST_LIMIT } = {}) {
+  const p = { type: DOC_TYPE, limit };
+  if (Array.isArray(range) && range[0]) p.d0 = range[0];
+  if (Array.isArray(range) && range[1]) p.d1 = range[1];
+  if (partner && partner.trim()) p.partner = partner.trim();
+  if (status) p.status = status;
+  if (q && q.trim()) p.q = q.trim();
+  return p;
+}
+
+const SORT_GET = {
+  docNo: (r) => r.docNo,
+  docDate: (r) => r.docDate,
+  remark: (r) => r.remark,
+  statusLabel: (r) => r.statusLabel,
+  partner: (r) => r.partner,
+  totalAmt: (r) => r.totalAmt,
+  warehouse: (r) => r.warehouse,
+  salesperson: (r) => r.salesperson,
+  totalQty: (r) => r.totalQty,
+  paidAmt: (r) => r.paidAmt,
+};
+
+/** 前端排序（拿到的是整批数据，所以对全部行排而不是只排当前页）；order: 'asc'|'desc'|''。稳定排序 */
+export function sortRows(rows, prop, order) {
+  const get = SORT_GET[prop];
+  if (!get || (order !== 'asc' && order !== 'desc')) return rows;
+  const dir = order === 'desc' ? -1 : 1;
+  return rows
+    .map((r, i) => [r, i])
+    .sort(([a, i], [b, j]) => {
+      const x = get(a);
+      const y = get(b);
+      const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'zh-CN');
+      return c * dir || i - j;
+    })
+    .map(([r]) => r);
+}
+
+export function paginate(rows, page, pageSize) {
+  const size = Math.max(1, Number(pageSize) || 50);
+  const p = Math.max(1, Number(page) || 1);
+  return rows.slice((p - 1) * size, p * size);
+}
+
+/** 列表合计（当前筛选的全部行，不只当前页；口径同旧壳「合计（当前筛选 N 张）」） */
+export function summarize(rows) {
+  let qty = 0;
+  let amt = 0;
+  let paid = 0;
+  for (const r of rows || []) {
+    qty += r.totalQty;
+    amt += r.totalAmt;
+    paid += r.paidAmt;
+  }
+  return { count: (rows || []).length, totalQty: qty, totalAmt: round2(amt), paidAmt: round2(paid) };
+}
+
+/* ───────── 详情 / 表单 ───────── */
+
+/** update_draft_document 每次会往备注里追加 "[改单 by …]"，旧壳读回时剔除，这里同口径 */
+export function cleanRemark(v) {
+  return str(v).replace(/\n?\[改单 by[^\]]*\]/g, '').replace(/\n?\[弃审 @[^\]]*\]/g, '').trim();
+}
+
+let seq = 0;
+export function blankLine() {
+  seq += 1;
+  return {
+    key: `l${seq}`,
+    productId: null,
+    sku: '',
+    name: '',
+    unit: '',
+    qty: 0,
+    price: 0,
+    discount: 1,
+    isGift: false,
+    note: '',
+  };
+}
+
+export function normalizeLine(l) {
+  seq += 1;
+  return {
+    key: `l${seq}`,
+    productId: l.product_id == null ? null : Number(l.product_id),
+    sku: str(l.sku),
+    name: str(l.product_name || l.name),
+    unit: str(l.unit),
+    qty: num(l.qty),
+    price: num(l.price),
+    discount: l.discount == null ? 1 : normDiscount(l.discount),
+    isGift: !!Number(l.is_gift || 0),
+    note: str(l.note),
+  };
+}
+
+export function blankOrder({ user = '', today = '' } = {}) {
+  return {
+    id: 0,
+    docNo: '',
+    status: '',
+    statusLabel: '',
+    phase: 'draft',
+    partner: '',
+    docDate: today,
+    salesperson: user,
+    warehouse: '默认仓',
+    remark: '',
+    lines: [blankLine()],
+    canUnaudit: false,
+    canForceDelete: false,
+    childBillNos: [],
+  };
+}
+
+/** GET /api/erp/docs/{id} 的 doc → 表单对象 */
+export function normalizeOrderDetail(d) {
+  const label = orderStatusLabel(d.status, d.gjp_state);
+  const lines = (d.lines || []).map(normalizeLine);
+  return {
+    id: d.id,
+    docNo: str(d.doc_no),
+    status: str(d.status),
+    statusLabel: label,
+    phase: orderPhase(label),
+    partner: str(d.partner_name),
+    docDate: str(d.doc_date).slice(0, 10),
+    salesperson: str(d.salesperson) || str(d.salesman) || str(d.created_by),
+    warehouse: str(d.warehouse) || '默认仓',
+    remark: cleanRemark(d.remark),
+    lines: lines.length ? lines : [blankLine()],
+    canUnaudit: !!d.can_unaudit,
+    canForceDelete: !!d.can_force_delete,
+    childBillNos: d.child_bill_nos || [],
+  };
+}
+
+/** 表单是否可编辑：仅草稿（后端 update_draft_document 只认 draft）且有开单权限 */
+export function editability(order, canWrite) {
+  if (order.id && order.phase !== 'draft') return { editable: false, reason: `「${order.statusLabel}」订单不能直接修改，请先弃审` };
+  if (!canWrite) return { editable: false, reason: '您的岗位无销售开单权限' };
+  return { editable: true, reason: '' };
+}
+
+/* ───────── 下拉数据 ───────── */
+
+export function normalizePartner(r) {
+  return { id: r.id, name: str(r.name), contact: str(r.contact), phone: str(r.phone) };
+}
+
+export function normalizeWarehouse(r) {
+  return { name: str(r.name) };
+}
+
+export function normalizeSalesperson(r) {
+  return { name: str(r.name || r.salesperson) };
+}
+
+/** 下拉里需含「当前已选值」，否则编辑历史单据（客户/仓库/经手人已不在档案里）时下拉会显示成空白 */
+export function withCurrent(options, current, make = (name) => ({ name })) {
+  const list = (options || []).filter((o) => o.name);
+  if (current && !list.some((o) => o.name === current)) return [make(current), ...list];
+  return list;
+}
+
+export function normalizeProductHit(p) {
+  return {
+    id: p.id,
+    sku: str(p.sku),
+    name: str(p.name),
+    unit: str(p.unit),
+    price: num(p.price),
+    stock: num(p.stock_qty),
+    barcode: str(p.barcode),
+    memCode: str(p.mem_code),
+    spec: str(p.spec),
+  };
+}
+
+/** 扫码/回车直达：条码/货号/助记码完全相等优先；否则仅 1 条结果时取它；其余 null（让用户从下拉里选） */
+export function matchScanCode(products, code) {
+  const c = str(code).trim().toLowerCase();
+  if (!c || !products || !products.length) return null;
+  const hit = products.find((p) => [p.barcode, p.sku, p.memCode].some((x) => x && x.toLowerCase() === c));
+  if (hit) return hit;
+  return products.length === 1 ? products[0] : null;
+}
+
+/** 选中商品 → 回填行：货号/品名/单位/单价（销售价），数量为 0 时置 1（同旧壳 dnAddLine qty:1） */
+export function applyProductToLine(line, p) {
+  line.productId = p.id == null ? null : Number(p.id);
+  line.sku = p.sku;
+  line.name = p.name;
+  line.unit = p.unit || line.unit || 'PCS';
+  line.price = p.price;
+  if (!(num(line.qty) > 0)) line.qty = 1;
+  return line;
+}
+
+/** 最近成交价：仅当行价为空或仍是档案价时覆盖（口径同旧壳 applyLastTradePrice），不覆盖手改价 */
+export function pickLastPrice(currentPrice, catalogPrice, last) {
+  const lastPrice = num(last && last.found ? last.price : 0);
+  if (!(lastPrice > 0)) return null;
+  const cur = num(currentPrice);
+  const cat = num(catalogPrice);
+  if (cur <= 0 || (cat > 0 && Math.abs(cur - cat) < 1e-6)) return lastPrice;
+  return null;
+}
+
+/* ───────── 校验 / 保存 ───────── */
+
+/**
+ * 开单校验：客户必选；至少一行有效明细（选了商品且数量>0）。
+ * 完全空白的行忽略；有数量没选商品、选了商品数量≤0、单价为负都报错并指明行号。
+ */
+export function validateOrder(form) {
+  const errors = { partner: '', lines: {}, general: '' };
+  const messages = [];
+  if (!str(form.partner).trim()) {
+    errors.partner = '请选择客户';
+    messages.push('请选择客户');
+  }
+  let valid = 0;
+  (form.lines || []).forEach((l, i) => {
+    const hasSku = !!str(l.sku).trim();
+    const q = num(l.qty);
+    let msg = '';
+    if (!hasSku && q > 0) msg = '未选择商品';
+    else if (hasSku && !(q > 0)) msg = '数量必须大于 0';
+    else if (hasSku && num(l.price) < 0) msg = '单价不能为负数';
+    if (msg) {
+      errors.lines[i] = msg;
+      messages.push(`第 ${i + 1} 行${msg}`);
+    } else if (isValidLine(l)) {
+      valid += 1;
+    }
+  });
+  if (!valid && !Object.keys(errors.lines).length) {
+    errors.general = '请至少填写一行有效明细（选择商品并填写数量）';
+    messages.push(errors.general);
+  }
+  return { ok: messages.length === 0, errors, messages };
+}
+
+/** 表单行 → 后端 lines：金额由前端按 数量×折后单价 算好后一并提交 */
+export function toBackendLines(lines, warehouse) {
+  return (lines || []).filter(isValidLine).map((l) => ({
+    sku: l.sku,
+    product_name: l.name || l.sku,
+    unit: l.unit || 'PCS',
+    qty: num(l.qty),
+    price: num(l.price),
+    discount: normDiscount(l.discount),
+    discount_price: calcNetPrice(l.price, l.discount),
+    amount: calcLineAmount(l),
+    is_gift: l.isGift ? 1 : 0,
+    warehouse: warehouse || '默认仓',
+    note: str(l.note).trim(),
+  }));
+}
+
+/**
+ * 保存入参。新单 → POST /api/erp/docs（type=so，可带 salesperson）；
+ * 已有草稿 → POST /api/erp/docs/update（后端 update 不处理 salesperson，故不发送）。
+ */
+export function toSavePayload(form) {
+  const body = {
+    partner: str(form.partner).trim(),
+    warehouse: str(form.warehouse).trim() || '默认仓',
+    doc_date: str(form.docDate).slice(0, 10),
+    note: str(form.remark).trim(),
+    lines: toBackendLines(form.lines, str(form.warehouse).trim()),
+  };
+  if (form.id) return { path: '/api/erp/docs/update', body: { id: form.id, ...body } };
+  return { path: '/api/erp/docs', body: { type: DOC_TYPE, salesperson: str(form.salesperson).trim(), ...body } };
+}
+
+/** 表单快照（脏检查用）：只取会提交的字段，忽略行 key、下拉缓存等 */
+export function snapshot(form) {
+  return JSON.stringify({
+    id: form.id,
+    partner: form.partner,
+    docDate: form.docDate,
+    salesperson: form.salesperson,
+    warehouse: form.warehouse,
+    remark: form.remark,
+    lines: (form.lines || [])
+      .filter((l) => l.sku || num(l.qty) > 0 || str(l.note).trim())
+      .map((l) => [l.sku, num(l.qty), num(l.price), str(l.note), num(l.discount)]),
+  });
+}
+
+/* ───────── 审核（过账）确认链 ───────── */
+
+/**
+ * 后端 confirm 可能返回 {ok:false, need_confirm:kind, error:提示}（金额为 0 / 低于成本 / 负库存…），
+ * 须用户确认后带 force_<kind>:true 重试。口径同旧壳 confirmDocWithOsGates。
+ * confirmFn(flags) → 后端 JSON；ask(tip, kind) → Promise<boolean>。
+ */
+export async function runConfirmFlow(confirmFn, ask, maxRounds = 4) {
+  const flags = {};
+  for (let i = 0; i < maxRounds; i++) {
+    const j = await confirmFn(flags);
+    if (j && j.ok !== false) return j;
+    const kind = j && j.need_confirm;
+    if (!kind) throw new Error((j && j.error) || '审核失败');
+    if (!(await ask((j && j.error) || '确认继续？', kind))) {
+      const e = new Error('已取消审核');
+      e.cancelled = true;
+      throw e;
+    }
+    flags[`force_${kind}`] = true;
+  }
+  throw new Error('审核确认次数过多');
+}
+
+export { calcLineAmount, calcTotals };
