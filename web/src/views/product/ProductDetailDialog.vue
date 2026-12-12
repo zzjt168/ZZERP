@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue';
-import { ElMessage } from 'element-plus';
+import { notifyError } from '@/utils/notify';
 import { fetchProduct } from '@/api/products';
 import { READONLY_REASON } from '@/api/adapters/product';
 import { useAuthStore } from '@/stores/auth';
@@ -18,7 +18,7 @@ async function open(id) {
   try {
     p.value = await fetchProduct(id);
   } catch (e) {
-    ElMessage.error(e.message);
+    notifyError(e);
     visible.value = false;
   } finally {
     loading.value = false;
