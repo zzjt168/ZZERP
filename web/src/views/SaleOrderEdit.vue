@@ -8,6 +8,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { ArrowDown, ArrowUp, Delete, Plus } from '@element-plus/icons-vue';
 import StatusTag from '@/components/StatusTag.vue';
+import ConvertDialog from './ConvertDialog.vue';
 import { useIsWide } from '@/composables/useIsWide';
 import { useHotkeys } from '@/composables/useHotkeys';
 import { confirmAction } from '@/utils/confirmAction';
@@ -26,6 +27,7 @@ import {
   searchProducts,
 } from '@/api/saleOrders';
 import {
+  DOC_KINDS,
   PHASE_TONE,
   applyProductToLine,
   blankLine,
@@ -67,6 +69,8 @@ const busy = ref(false);
 const errors = reactive({ partner: '', lines: {}, general: '' });
 
 const canWrite = computed(() => auth.can(K.writePerm));
+const canConvert = computed(() => !!K.convertTo && auth.can(DOC_KINDS[K.convertTo].writePerm));
+const convertRef = ref(null);
 const ed = computed(() => editability(form, canWrite.value, props.kind));
 const readonly = computed(() => !ed.value.editable);
 const dirty = computed(() => !!baseline.value && snapshot(form) !== baseline.value);
@@ -744,6 +748,7 @@ onBeforeUnmount(() => {
       </div>
       <span class="spacer" />
       <template v-if="readonly">
+        <el-button v-if="form.id && K.convertTo && form.canConvert" type="primary" plain :disabled="!canConvert || busy" @click="convertRef.open(form.id)">{{ K.convertText }}</el-button>
         <el-button v-if="form.id && form.phase === 'posted' && form.canUnaudit" :disabled="!canWrite || busy" @click="onRecall">弃审</el-button>
         <el-button v-if="form.id && form.phase === 'posted' && !K.order" type="danger" plain :disabled="!canWrite || busy" @click="onStorno">红冲</el-button>
         <el-button v-if="form.id && form.canForceDelete && K.order" type="danger" plain :disabled="!canWrite || busy" @click="onDelete">删除</el-button>
@@ -756,6 +761,8 @@ onBeforeUnmount(() => {
         <el-button type="primary" :loading="busy" @click="onSaveAndConfirm">保存并审核</el-button>
       </template>
     </footer>
+
+    <ConvertDialog v-if="K.convertTo" ref="convertRef" :kind="props.kind" @done="load" />
   </div>
 </template>
 

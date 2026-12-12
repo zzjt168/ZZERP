@@ -35,3 +35,15 @@ export const reconListView = (name, kind) => () =>
   import('./ReconList.vue').then((m) => ({
     default: defineComponent({ name, render: () => h(m.default, { kind }) }),
   }));
+
+/** 档案类（仓库 / 结算账户 / 物流商 / 费用科目 / 收入科目 / 业务员）共用 ArchiveList */
+export const archiveListView = (name, kind) => () =>
+  import('./ArchiveList.vue').then((m) => ({
+    default: defineComponent({ name, render: () => h(m.default, { kind }) }),
+  }));
+
+/** 客户分类 / 供应商分类共用 CategoryList */
+export const categoryListView = (name, kind) => () =>
+  import('./CategoryList.vue').then((m) => ({
+    default: defineComponent({ name, render: () => h(m.default, { kind }) }),
+  }));

@@ -19,7 +19,8 @@ import { useHotkeys } from '@/composables/useHotkeys';
 import { confirmAction } from '@/utils/confirmAction';
 import { notifyError, notifySuccess } from '@/utils/notify';
 import { confirmOrder, deleteOrder, fetchOrders, fetchWarehouses, recallOrder, redStornoOrder } from '@/api/saleOrders';
-import { LIST_LIMIT, PHASE_TONE, docKind, paginate, sortRows, summarize } from '@/api/adapters/saleOrder';
+import ConvertDialog from './ConvertDialog.vue';
+import { DOC_KINDS, LIST_LIMIT, PHASE_TONE, docKind, paginate, sortRows, summarize } from '@/api/adapters/saleOrder';
 import { useAuthStore } from '@/stores/auth';
 import { fmtMoney } from '@/utils';
 
@@ -30,6 +31,9 @@ const K = docKind(props.kind);
 const router = useRouter();
 const auth = useAuthStore();
 const canWrite = computed(() => auth.can(K.writePerm));
+// 订单转单（销售订单→销售单 / 进货订单→进货单）要有目标单据的开单权限
+const canConvert = computed(() => !!K.convertTo && auth.can(DOC_KINDS[K.convertTo].writePerm));
+const convertRef = ref(null);
 const wide = useIsWide();
 
 const filters = reactive({ range: [], partner: '', status: '', q: '' });
@@ -300,6 +304,7 @@ useHotkeys({
           </template>
           <template v-else>
             <el-button class="zz-op" plain type="primary" @click.stop="openOrder(row.id)">详情</el-button>
+            <el-button v-if="K.convertTo && row.canConvert" class="zz-op" plain type="primary" :disabled="!canConvert" @click.stop="convertRef.open(row.id)">{{ K.convertText }}</el-button>
             <el-button v-if="row.phase === 'posted' && K.recall" class="zz-op" plain type="primary" :disabled="!canWrite" @click.stop="onRecall(row)">弃审</el-button>
             <el-button v-if="row.phase === 'posted' && K.recall" class="zz-op" plain type="danger" :disabled="!canWrite" @click.stop="onDelete(row)">删除</el-button>
             <el-button v-if="row.phase === 'posted' && !K.order" class="zz-op" plain type="danger" :disabled="!canWrite" @click.stop="onStorno(row)">红冲</el-button>
@@ -329,6 +334,8 @@ useHotkeys({
         @size-change="onSize"
       />
     </div>
+
+    <ConvertDialog v-if="K.convertTo" ref="convertRef" :kind="props.kind" @done="load" />
   </div>
 </template>
 

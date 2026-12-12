@@ -59,6 +59,15 @@ export async function recallOrder(id) {
   return normalizeOrderDetail(j.doc);
 }
 
+/**
+ * 订单转单：销售订单→销售单 / 进货订单→进货单。后端会直接生成并过账正式单（动库存），订单状态变「部分调用 / 已完成」。
+ * convertQtys：{ 货号或品名: 本次数量 }，超过剩余按剩余转。
+ */
+export async function convertOrder(id, convertQtys) {
+  const j = unwrap(await http.post('/api/erp/docs/convert', { id, convert_qtys: convertQtys }));
+  return { doc: j.doc, orderState: j.source_order_state || '' };
+}
+
 /** 红冲（正式单已过账后的更正）：生成一张数量金额取反的红字单，原单保留并标「已红冲」；订单不支持 */
 export async function redStornoOrder(id) {
   return unwrap(await http.post('/api/erp/docs/red-storno', { id }));

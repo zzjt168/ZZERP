@@ -347,3 +347,30 @@ test('正式单（进货单 / 销售单 / 两种退货单）：同一套适配�
   assert.equal(m.orderPhase('已结算'), 'done');
   assert.equal(m.orderPhase('红冲单'), 'void');
 });
+
+test('订单转单：行键取货号（没有就用品名）、本次数量默认=订货数量、同货号合并、≤0 不转', async () => {
+  const m = await import('./saleOrder.js');
+  assert.equal(m.docKind('so').convertTo, 'outbound');
+  assert.equal(m.docKind('po').convertTo, 'inbound');
+  assert.equal(m.docKind('so').convertText, '转销售单');
+  assert.equal(m.docKind('inbound').convertTo, undefined, '正式单不能再转单');
+  assert.equal(m.convertKey({ sku: ' T-1 ', name: 'x' }), 'T-1');
+  assert.equal(m.convertKey({ sku: '', name: ' 品名 ' }), '品名');
+  const lines = m.convertLines([
+    { sku: 'T-1', name: '端子', unit: 'PCS', qty: 10, price: 0.5 },
+    { sku: '', name: '无货号商品', qty: 3, price: 2 },
+    { sku: '', name: '', qty: 5 },
+    { sku: 'T-2', name: '零数量', qty: 0 },
+  ]);
+  assert.deepEqual(lines.map((l) => [l.key, l.ordered, l.qty]), [['T-1', 10, 10], ['无货号商品', 3, 3]]);
+  lines[0].qty = 4;
+  assert.deepEqual(m.toConvertQtys(lines), { 'T-1': 4, 无货号商品: 3 });
+  lines[1].qty = 0;
+  assert.deepEqual(m.toConvertQtys(lines), { 'T-1': 4 });
+  assert.deepEqual(m.toConvertQtys([{ key: 'A', qty: 1 }, { key: 'A', qty: 2 }]), { A: 3 }, '同货号多行合并');
+  assert.equal(m.toConvertQtys([{ key: 'A', qty: 0 }]), null);
+  assert.equal(m.toConvertQtys([]), null);
+  assert.equal(m.normalizeOrderRow({ can_convert: 1 }).canConvert, true);
+  assert.equal(m.normalizeOrderRow({}).canConvert, false);
+  assert.equal(m.normalizeOrderDetail({ can_convert: true, convert_remaining_qty: 7 }).convertRemaining, 7);
+});

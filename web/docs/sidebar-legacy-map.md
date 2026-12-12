@@ -52,9 +52,9 @@
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
 | 客户 | 客户 | `customer_list` | `/customers` | Vue 页 | + → `/customers?add=1` |
-| 客户 | 客户分类 | `customer_category` | `/l/customer_category` | 内嵌旧版 |  |
+| 客户 | 客户分类 | `customer_category` | `/archives/customer-category` | Vue 页 |  |
 | 供应商 | 供应商 | `supplier_list` | `/suppliers` | Vue 页 | + → `/suppliers?add=1` |
-| 供应商 | 供应商分类 | `supplier_category` | `/l/supplier_category` | 内嵌旧版 |  |
+| 供应商 | 供应商分类 | `supplier_category` | `/archives/supplier-category` | Vue 页 |  |
 
 ## 进货（`purchase`）
 
@@ -206,12 +206,12 @@
 
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
-| 科目档案 | 结算账户 | `a_settle` | `/l/a_settle` | 内嵌旧版 |  |
-| 科目档案 | 费用科目 | `a_expense` | `/l/a_expense` | 内嵌旧版 |  |
-| 科目档案 | 收入科目 | `a_income` | `/l/a_income` | 内嵌旧版 |  |
+| 科目档案 | 结算账户 | `a_settle` | `/archives/settle` | Vue 页 |  |
+| 科目档案 | 费用科目 | `a_expense` | `/archives/expense` | Vue 页 |  |
+| 科目档案 | 收入科目 | `a_income` | `/archives/income` | Vue 页 |  |
 | 科目档案 | 会计科目 | `a_acct` | `/l/a_acct` | 内嵌旧版 |  |
-| 其他档案 | 仓库档案 | `a_wh` | `/l/a_wh` | 内嵌旧版 |  |
-| 其他档案 | 物流商档案 | `a_logistics` | `/l/a_logistics` | 内嵌旧版 |  |
+| 其他档案 | 仓库档案 | `a_wh` | `/archives/warehouse` | Vue 页 |  |
+| 其他档案 | 物流商档案 | `a_logistics` | `/archives/logistics` | Vue 页 |  |
 | 其他档案 | 地址管理 | `a_addr` | `/l/a_addr` | 内嵌旧版 |  |
 
 ## 员工（`staff`）
@@ -219,7 +219,7 @@
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
 | 员工管理 | 操作员 | `operator` | `/operators` | Vue 页 | + → `/operators?add=1` |
-| 员工管理 | 业务员 | `salesperson` | `/l/salesperson` | 内嵌旧版 |  |
+| 员工管理 | 业务员 | `salesperson` | `/archives/salesperson` | Vue 页 |  |
 
 ## 设置（`settings`）
 
