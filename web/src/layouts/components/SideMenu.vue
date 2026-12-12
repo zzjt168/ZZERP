@@ -4,15 +4,19 @@ import { useRoute, useRouter } from 'vue-router';
 import { menuConfig } from '@/config/menu';
 import logo from '../../../../zezong/static/brand/zezong-logo.png';
 
-defineProps({ collapsed: Boolean });
+defineProps({ collapsed: Boolean, narrow: Boolean, open: Boolean });
+const emit = defineEmits(['navigate']);
 const route = useRoute();
 const router = useRouter();
 const active = computed(() => route.meta.activeMenu || route.path);
-const go = (p) => router.push(p);
+const go = (p) => {
+  router.push(p);
+  emit('navigate');
+};
 </script>
 
 <template>
-  <aside class="zz-side" :class="{ 'is-collapsed': collapsed }">
+  <aside class="zz-side" :class="{ 'is-collapsed': collapsed, 'is-drawer': narrow, 'is-open': narrow && open }">
     <div class="zz-logo">
       <img :src="logo" alt="泽众" />
       <span v-show="!collapsed">泽众智管</span>

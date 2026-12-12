@@ -18,7 +18,8 @@ cd web
 npm install
 npm run dev      # http://localhost:5173
 npm run build    # 输出 web/dist
-npm test         # utils 纯函数单测（node --test）
+npm test         # 纯函数单测（node --test）
+npm run e2e      # 列表卡片化 e2e（需后端 :8765 + npm run dev；Chrome 路径用 CHROME_PATH）
 ```
 
 先在本机启动旧后端：`python -m zezong.seal_mobile_server`（:8765）。
@@ -95,3 +96,9 @@ src/
 ```
 
 抽取是复制而非替换：旧文件原样保留。
+
+## 列表卡片化（触控优先）
+
+- `src/components/list/AppList.vue`：`mode=auto`，视口 ≥1024 表格、<1024 卡片流；列配置 `card: 'title' | 'sub'` 决定上卡片的字段（1 标题 + 2 副字段 + 状态 Tag）。纯函数在 `cardModel.js`（有单测）。
+- 已接入：商品 `ProductList`、销售订单 `SaleOrderList`；窄屏商品分类改为顶部下拉，编辑入口在商品详情弹窗里。客户/供应商/采购/库存/报表/设置仍是「即将上线」占位页。
+- `scripts/e2e-cards.mjs`（`playwright-core` + 本机 Chrome）：窄屏截图 390×844、宽屏 1920×1080。

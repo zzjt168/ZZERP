@@ -74,6 +74,18 @@
 
 已接密度表：`docsType === 'so'`（销售订单）、`docsType === 'po'`（进货订单）。其它单据列表逐页迁入，一次只改一页。
 
+## 响应式：触控优先（Vue `web/`）
+
+**视口 `<1024px` 列表一律卡片流，`≥1024px` 保持表格（对标管家婆 B/S，列配置不动）；一切控件按手指设计（热区 ≥ `--zz-tap-min`、`:active` 反馈、无 hover 依赖），移动端不得推翻宽屏布局。**
+
+| 项 | 规则 |
+|---|---|
+| 组件 | `web/src/components/list/AppList.vue`（`mode=auto` 用 `matchMedia('(min-width: 1024px)')`）；列配置标 `card: 'title' \| 'sub'`，卡片 = 1 标题 + 2 副字段 + 1 状态 Tag（`StatusTag`） |
+| 卡片 | 每行一张，高 ≥ 56px（≥ `--zz-tap-min`），间距 `--zz-space-12`，直角 ≤ 4px、1px 边框、无阴影；整卡可点进详情/编辑 |
+| 编辑 | 表格与卡片都**禁止单元格内联编辑**；编辑走路由详情（标签页）或弹窗/底部抽屉 |
+| 壳层 | `<1024`：侧栏变抽屉（点顶栏菜单钮），控件高度 `--el-component-size` = `--zz-tap-min`，分页钮 ≥ `--zz-tap-min`，弹窗近满屏 |
+| 触控 CSS | `touch-action: manipulation`；卡片 `:active` 底 `--zz-tap-active-bg`（`--zz-tap-feedback-ms`）；滚动后 `--zz-scroll-guard-ms` 内忽略点击 |
+
 ## 触感 / HIG（只补可点性与反馈，不抄营销风）
 
 来源：数字大脑 `zzjt168/zreodanao` 的苹果设计归档 + 郑总定案。**只取触感/可点性硬条款**；ERP 视觉仍以管家婆密度 + 本文其余章节 + `tokens.css` 为准。禁止把壳改成苹果营销页（大圆角、大阴影、渐变 hero、`max-width` 卡片回潮）。

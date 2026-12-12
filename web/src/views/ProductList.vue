@@ -8,7 +8,8 @@ import { Plus, Search, Upload, Download } from '@element-plus/icons-vue';
 import { fetchCategoryTree, fetchProducts, fetchAllProducts, deleteProduct } from '@/api/products';
 import { editState } from '@/api/adapters/product';
 import { useAuthStore } from '@/stores/auth';
-import BaseTable from '@/components/BaseTable.vue';
+import AppList from '@/components/list/AppList.vue';
+import { useIsWide } from '@/composables/useIsWide';
 import { useHotkeys } from '@/composables/useHotkeys';
 import { confirmAction } from '@/utils/confirmAction';
 import { notifyError, notifySuccess } from '@/utils/notify';
@@ -18,6 +19,7 @@ import ProductDetailDialog from './product/ProductDetailDialog.vue';
 
 const PAGE_SIZE = 20;
 const auth = useAuthStore();
+const wide = useIsWide();
 
 const treeRef = ref(null);
 const categories = ref([]);
@@ -121,12 +123,12 @@ async function onExport() {
 // 表格列：编号左锁、操作右锁；本页内排序（后端商品列表无排序参数，排序只作用于当前页）
 const columns = computed(() => [
   { prop: 'code', label: '商品编号', width: 180, locked: 'left', sortable: true },
-  { prop: 'name', label: '名称', minWidth: 260, sortable: true, noTooltip: true },
+  { prop: 'name', label: '名称', minWidth: 260, sortable: true, noTooltip: true, card: 'title' },
   { prop: 'category', label: '分类', width: 140, sortable: true },
   { prop: 'unit', label: '单位', width: 90, sortable: true },
   { prop: 'costPrice', label: '采购价', width: 110, align: 'right', sortable: auth.canViewCost },
-  { prop: 'salePrice', label: '销售价', width: 110, align: 'right', sortable: true },
-  { prop: 'stock', label: '库存', width: 110, align: 'right', sortable: true },
+  { prop: 'salePrice', label: '销售价', width: 110, align: 'right', sortable: true, card: 'sub', formatter: (r) => fmtMoney(r.salePrice) },
+  { prop: 'stock', label: '库存', width: 110, align: 'right', sortable: true, card: 'sub', formatter: (r) => qty(r.stock) },
   { prop: 'ops', label: '操作', width: 170, locked: 'right', noTooltip: true },
 ]);
 
@@ -135,6 +137,27 @@ useHotkeys({
   F1: () => (addState.value.disabled ? false : formRef.value.open()),
   F5: () => load(),
 });
+
+const listRows = computed(() =>
+  rows.value.map((r) => ({ ...r, sourceLabel: r.source === 'gjp' ? '管家婆' : '泽众自有' })),
+);
+const sourceTone = (row) => (row.source === 'gjp' ? 'info' : 'success');
+
+const nodeId = computed({
+  get: () => currentNode.value.id,
+  set: (id) => {
+    const hit = findNode(treeData.value, id);
+    if (hit) onNodeClick(hit);
+  },
+});
+function findNode(list, id) {
+  for (const n of list) {
+    if (n.id === id) return n;
+    const sub = n.children && findNode(n.children, id);
+    if (sub) return sub;
+  }
+  return null;
+}
 
 const qty = (n) => Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
 
@@ -150,7 +173,7 @@ onMounted(async () => {
 
 <template>
   <div class="pl">
-    <aside class="pl-tree">
+    <aside v-if="wide" class="pl-tree">
       <div class="pl-tree-head">商品分类</div>
       <el-tree
         ref="treeRef"
@@ -168,6 +191,17 @@ onMounted(async () => {
 
     <section class="pl-main">
       <div class="pl-toolbar">
+        <el-tree-select
+          v-if="!wide"
+          v-model="nodeId"
+          class="pl-cat"
+          :data="treeData"
+          node-key="id"
+          :props="{ label: 'label', children: 'children' }"
+          :render-after-expand="false"
+          check-on-click-node
+          default-expand-all
+        />
         <el-input
           v-model="keyword"
           clearable
@@ -192,13 +226,18 @@ onMounted(async () => {
 
       <div class="pl-table">
         <el-alert v-if="loadError" :title="loadError" type="error" show-icon :closable="false" />
-        <BaseTable
+        <AppList
           table-key="products"
           :columns="columns"
-          :data="rows"
+          :data="listRows"
           :loading="loading"
+          row-key="id"
+          status-field="sourceLabel"
+          :status-tone="sourceTone"
           empty-text="暂无商品"
-          @row-dblclick="detailRef.open($event.id)"
+          :table-click="false"
+          @row-click="(row) => detailRef.open(row.id)"
+          @row-dblclick="(row) => detailRef.open(row.id)"
         >
           <template #col-name="{ row }">
             <span class="pl-name" :title="row.name">{{ row.name }}</span>
@@ -220,14 +259,15 @@ onMounted(async () => {
               </span>
             </el-tooltip>
           </template>
-        </BaseTable>
+        </AppList>
       </div>
 
       <div class="pl-pager">
         <span class="pl-total">共 {{ total }} 条</span>
         <el-pagination
           background
-          layout="prev, pager, next, jumper"
+          :pager-count="wide ? 7 : 5"
+          :layout="wide ? 'prev, pager, next, jumper' : 'prev, pager, next'"
           :page-size="PAGE_SIZE"
           :total="total"
           :current-page="page"
@@ -237,7 +277,7 @@ onMounted(async () => {
     </section>
 
     <ProductFormDialog ref="formRef" :categories="categories" @saved="load" />
-    <ProductDetailDialog ref="detailRef" />
+    <ProductDetailDialog ref="detailRef" @edit="(id) => formRef.open(id)" />
   </div>
 </template>
 

@@ -6,7 +6,8 @@ export default { name: 'SalesOrders' };
 import { computed, onActivated, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { Plus, Search } from '@element-plus/icons-vue';
-import BaseTable from '@/components/BaseTable.vue';
+import AppList from '@/components/list/AppList.vue';
+import { useIsWide } from '@/composables/useIsWide';
 import StatusTag from '@/components/StatusTag.vue';
 import { useHotkeys } from '@/composables/useHotkeys';
 import { confirmAction } from '@/utils/confirmAction';
@@ -19,6 +20,7 @@ import { fmtMoney, getDateRange } from '@/utils';
 const router = useRouter();
 const auth = useAuthStore();
 const canWrite = computed(() => auth.can(WRITE_PERM));
+const wide = useIsWide();
 
 const filters = reactive({ range: [], partner: '', status: '', q: '' });
 const sort = reactive({ prop: '', order: '' });
@@ -37,13 +39,13 @@ const qty = (n) => Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigit
 
 // 列与旧壳 soDocsColumns 一致：选择 / 单据编号（左锁）… 操作（右锁，不 sticky）
 const columns = [
-  { prop: 'docNo', label: '单据编号', width: 190, locked: 'left', sortable: 'custom' },
+  { prop: 'docNo', label: '单据编号', width: 190, locked: 'left', sortable: 'custom', card: 'title' },
   { prop: 'seq', label: '序号', width: 70, align: 'center' },
   { prop: 'docDate', label: '业务日期', width: 116, sortable: 'custom' },
   { prop: 'remark', label: '单据备注', minWidth: 160, sortable: 'custom' },
   { prop: 'statusLabel', label: '状态', width: 100, align: 'center', sortable: 'custom', noTooltip: true },
-  { prop: 'partner', label: '客户名称', minWidth: 220, sortable: 'custom' },
-  { prop: 'totalAmt', label: '订货金额', width: 130, align: 'right', sortable: 'custom' },
+  { prop: 'partner', label: '客户名称', minWidth: 220, sortable: 'custom', card: 'sub' },
+  { prop: 'totalAmt', label: '订货金额', width: 130, align: 'right', sortable: 'custom', card: 'sub', formatter: (r) => fmtMoney(r.totalAmt) },
   { prop: 'warehouse', label: '出库仓库', width: 120, sortable: 'custom' },
   { prop: 'salesperson', label: '业务员', width: 110, sortable: 'custom' },
   { prop: 'totalQty', label: '订货数量', width: 110, align: 'right', sortable: 'custom' },
@@ -105,10 +107,8 @@ function onSize(n) {
 
 const openOrder = (id) => router.push(`/sales/orders/${id}`);
 const openNew = () => router.push('/sales/orders/new');
-function onRowClick(row, column, event) {
-  if (column.type === 'selection' || (event && event.target.closest('.col-ops'))) return;
-  openOrder(row.id);
-}
+const statusTone = (row) => PHASE_TONE[row.phase];
+const onRowClick = (row) => openOrder(row.id);
 
 async function onConfirm(row) {
   if (!(await confirmAction({ title: '审核订单', message: `确认审核订单「${row.docNo}」？审核后不能直接修改，需先弃审。`, confirmText: '审核' }))) return;
@@ -199,14 +199,16 @@ useHotkeys({
 
     <div class="so-table">
       <el-alert v-if="loadError" :title="loadError" type="error" show-icon :closable="false" />
-      <BaseTable
+      <AppList
         table-key="sale-orders"
         :columns="columns"
         :data="rows"
         :loading="loading"
+        row-key="id"
+        status-field="statusLabel"
+        :status-tone="statusTone"
         selection
         empty-text="暂无销售订单"
-        :row-style="{ height: 'var(--row-h)', cursor: 'pointer' }"
         @row-click="onRowClick"
         @sort-change="onSort"
       >
@@ -230,7 +232,7 @@ useHotkeys({
             <el-button v-if="row.phase === 'posted'" link type="danger" :disabled="!canWrite" @click="onDelete(row)">删除</el-button>
           </template>
         </template>
-      </BaseTable>
+      </AppList>
     </div>
 
     <div class="so-pager">
@@ -240,7 +242,8 @@ useHotkeys({
       </span>
       <el-pagination
         background
-        layout="total, sizes, prev, pager, next, jumper"
+        :pager-count="wide ? 7 : 5"
+        :layout="wide ? 'total, sizes, prev, pager, next, jumper' : 'prev, pager, next'"
         :page-sizes="[20, 50, 100]"
         :page-size="pageSize"
         :total="totals.count"
