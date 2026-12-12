@@ -12,7 +12,7 @@
 | 常用功能 | 经营历程 | `history` | `/l/history` | 内嵌旧版 |  |
 | 常用功能 | 价格跟踪报表 | `r_price_track` | `/l/r_price_track` | 内嵌旧版 |  |
 | 常用功能 | 库存查询 | `stock_query` | `/stock` | Vue 页 |  |
-| 常用功能 | 超期应收应付查询 | `r_overdue` | `/l/overdue_arap` | 内嵌旧版 |  |
+| 常用功能 | 超期应收应付查询 | `r_overdue` | `/reports/overdue` | Vue 页 |  |
 | 常用功能 | 毛利排行报表 | `r_gross_rank` | `/l/r_gross_rank` | 内嵌旧版 |  |
 | 常用功能 | 未完成订单表 | `r_open_orders` | `/l/r_open_orders` | 内嵌旧版 |  |
 | 常用功能 | 销售订单跟踪表 | `r_so_track` | `/l/r_so_track` | 内嵌旧版 |  |
@@ -64,7 +64,7 @@
 | 进货业务 | 进货单 | `inbound` | `/purchase/inbound` | Vue 页 | + → `/purchase/inbound/new` |
 | 进货业务 | 进货退货单 | `purchase_return` | `/purchase/returns` | Vue 页 | + → `/purchase/returns/new` |
 | 进货业务 | 付款单 | `payment` | `/payments` | Vue 页 | + → `/payments?add=1` |
-| 进货报表 | 供应商对账 | `supplier_recon` | `/l/supplier_recon` | 内嵌旧版 |  |
+| 进货报表 | 供应商对账 | `supplier_recon` | `/reports/supplier-recon` | Vue 页 |  |
 | 进货报表 | 进货分析 | `purchase_analysis` | `/l/purchase_analysis` | 内嵌旧版 |  |
 | 进货报表 | 进货订单执行表 | `po_exec` | `/l/po_exec` | 内嵌旧版 |  |
 
@@ -78,7 +78,7 @@
 | 销售业务 | 收款单 | `receipt` | `/receipts` | Vue 页 | + → `/receipts?add=1` |
 | 销售业务 | 退换货率设置 | `return_rate` | `/l/return_rate` | 内嵌旧版 |  |
 | 销售业务 | 合同盖章new | `contract_seal_new` | `/l/contract_seal_new` | 内嵌旧版 |  |
-| 销售报表 | 客户对账 | `customer_recon` | `/l/customer_recon` | 内嵌旧版 |  |
+| 销售报表 | 客户对账 | `customer_recon` | `/reports/customer-recon` | Vue 页 |  |
 | 销售报表 | 销售分析 | `sales_analysis` | `/reports/sales` | 内嵌旧版 |  |
 | 销售报表 | 销售订单执行表 | `so_exec` | `/l/so_exec` | 内嵌旧版 |  |
 
@@ -129,7 +129,7 @@
 
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
-| 进货 | 供应商对账 | `supplier_recon` | `/l/supplier_recon` | 内嵌旧版 |  |
+| 进货 | 供应商对账 | `supplier_recon` | `/reports/supplier-recon` | Vue 页 |  |
 | 进货 | 进货走势 | `r_purchase_trend` | `/l/r_purchase_trend` | 内嵌旧版 |  |
 | 进货 | 进货分析 | `purchase_analysis` | `/l/purchase_analysis` | 内嵌旧版 |  |
 | 进货 | 商品进货分析 | `product_purchase_analysis` | `/l/product_purchase_analysis` | 内嵌旧版 |  |
@@ -141,7 +141,7 @@
 | 进货 | 未完成订单表 | `r_open_orders` | `/l/r_open_orders` | 内嵌旧版 |  |
 | 进货 | 进货单统计 | `r_inbound_stats` | `/l/r_inbound_stats` | 内嵌旧版 |  |
 | 进货 | 进货订单跟踪表 | `r_po_track` | `/l/r_po_track` | 内嵌旧版 |  |
-| 销售 | 客户对账 | `customer_recon` | `/l/customer_recon` | 内嵌旧版 |  |
+| 销售 | 客户对账 | `customer_recon` | `/reports/customer-recon` | Vue 页 |  |
 | 销售 | 销售日报 | `r_sales_daily` | `/l/r_sales_daily` | 内嵌旧版 |  |
 | 销售 | 销售分析 | `sales_analysis` | `/reports/sales` | 内嵌旧版 |  |
 | 销售 | 商品销售分析 | `product_sales_analysis` | `/l/product_sales_analysis` | 内嵌旧版 |  |
@@ -184,7 +184,7 @@
 | 财务 | 利润分析 | `r_profit_analysis` | `/l/r_profit_analysis` | 内嵌旧版 |  |
 | 财务 | 销售利润分析 | `r_sale_profit` | `/l/r_sale_profit` | 内嵌旧版 |  |
 | 财务 | 账户收支分析(旧) | `r_acct_io_old` | `/l/r_acct_io_old` | 内嵌旧版 |  |
-| 财务 | 超期应收应付查询 | `r_overdue` | `/l/overdue_arap` | 内嵌旧版 |  |
+| 财务 | 超期应收应付查询 | `r_overdue` | `/reports/overdue` | Vue 页 |  |
 | 财务 | 收款统计 | `r_receipt_stats` | `/l/r_receipt_stats` | 内嵌旧版 |  |
 | 财务 | 付款统计 | `r_payment_stats` | `/l/r_payment_stats` | 内嵌旧版 |  |
 | 财务 | 费用报表 | `r_expense` | `/l/r_expense` | 内嵌旧版 |  |

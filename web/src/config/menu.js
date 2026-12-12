@@ -33,6 +33,9 @@ const FIXED = {
   receipt: { path: '/receipts', name: 'Receipts', view: true },
   payment: { path: '/payments', name: 'Payments', view: true },
   stock_query: { path: '/stock', name: 'Stock', view: true },
+  customer_recon: { path: '/reports/customer-recon', name: 'CustomerRecon', view: true },
+  supplier_recon: { path: '/reports/supplier-recon', name: 'SupplierRecon', view: true },
+  overdue_arap: { path: '/reports/overdue', name: 'OverdueArap', view: true },
   sales_analysis: { path: '/reports/sales', name: 'ReportSales' },
 };
 
