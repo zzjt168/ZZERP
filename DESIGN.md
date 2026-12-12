@@ -26,7 +26,7 @@
 | 左侧冻结 | 最多 **2** 列：复选框 + 单据编号；`position: sticky` + 白底；最右左冻列 `--zz-left-sticky-shadow` |
 | 右侧操作列 | **不冻结**：跟表一起横滑（一列一列显示）；禁止 `sticky right` / `--zz-ops-shadow` 叠层以免表头与单元格错位 |
 | 横滑容器 | `.table-wrap` / `.ms-docs-table-wrap`：`overflow-x: auto`、`-webkit-overflow-scrolling: touch`、隐藏滚动条；左冻列钉住，操作列随中间列一起滚 |
-| 触感 | 见下节「触感 / HIG」；行高 ≥ `--row-h`；操作列触控热区仍 ≥ `--zz-tap-min`，但不右钉 |
+| 触感 | 见下节「触感（可选参考 HIG）」；行高 ≥ `--row-h`；操作列触控热区仍 ≥ `--zz-tap-min`，但不右钉 |
 | 首屏 | 桌面可视区 **≥ 8 行** 数据行 |
 | 长文案 | `ellipsis` + `title` 悬停全文 |
 | 数字 | 右对齐；金额用 `fmtMoney`（千分位、2 位小数） |
@@ -118,13 +118,13 @@
 
 表头字段单列；商品明细折叠成**可展开卡片**（摘要 ≥ 64px：序号 / 品名 / 数量×单价 / 行金额），默认收起、点一行展开编辑（同时只展开一行，新增行自动展开）；底部**固定栏**放合计 + 按钮，按钮 ≥ `--zz-tap-min`。≥1024 仍是原明细表格与键盘跳格。
 
-## 触感 / HIG（只补可点性与反馈，不抄营销风）
+## 触感（可选参考 HIG；只补可点性与反馈，不抄营销风）
 
-来源：数字大脑 `zzjt168/zreodanao` 的苹果设计归档 + 郑总定案。**只取触感/可点性硬条款**；ERP 视觉仍以管家婆密度 + 本文其余章节 + `tokens.css` 为准。禁止把壳改成苹果营销页（大圆角、大阴影、渐变 hero、`max-width` 卡片回潮）。
+**泽众智管以本仓 DESIGN 密度与自家产品决策为先**：不强制套用苹果标准。下表是郑总已定案的触感条款（热区、反馈等），Apple HIG 仅作可选参考。ERP 视觉以本文其余章节 + `tokens.css` 为准；管家婆是其他公司产品，仅作外部对标参考。禁止把壳改成苹果营销页（大圆角、大阴影、渐变 hero、`max-width` 卡片回潮）。
 
 | 硬条款 | Token / 落地 |
 |---|---|
-| 可点热区 | ≥ `--zz-tap-min`（**48×48**；苹果 HIG 44 再抬一档） |
+| 可点热区 | ≥ `--zz-tap-min`（**48×48**；已定案，无需再对照 HIG 44） |
 | 侧栏菜单项 | 高度 ≥ `--zz-nav-item-h`（48～60，默认 56） |
 | 无廉价灰闪 | 全局 `-webkit-tap-highlight-color: transparent` |
 | 按下反馈 | 可点控件 `:active` 在 `--zz-tap-feedback-ms`（100ms）内变底色；操作钮可 `scale(0.97)` |
@@ -192,10 +192,10 @@
 
 本仓库落地时以本文表格密度表与 `tokens.css` 为准；参考仅解释「为何 48px / sticky / 无卡片」。
 
-## 数字大脑 / Apple HIG 对齐
+## 数字大脑 / Apple HIG（可选参考，非强制）
 
-全局规则见根目录 [`DIGITAL_BRAIN_RULES.md`](DIGITAL_BRAIN_RULES.md)（人格镜像 + apple-design-skill）。
+全局规则见根目录 [`DIGITAL_BRAIN_RULES.md`](DIGITAL_BRAIN_RULES.md)。对泽众智管（自家产品；`web/` 新壳与 `gjp_web` / `ErpTable` 旧壳均为内部壳）：**本文密度与自家产品决策优先；Apple HIG 可选参考、非强制；管家婆仅作外部对标参考，不可写成强制规范**；字体、配色、深色模式等待郑总另行指示，未指示前不自动按 apple-design-skill 改。
 
 - **不推翻本文已定决策**：全宽列表、48/44 密度、左冻最多 2 列、操作列不右钉、`ErpTable.renderTable` / `fmtMoney` / `statusTag`、圆角 ≤4px、无默认斑马纹。
-- **HIG 叠加校验**（新 UI / 后续专门 PR）：正文 ≥14px、辅助 ≥12px、WCAG AA、8px 间距网格、亮/暗变量、软阴影。
-- 与现有 token（如表体 13px、仅亮色）有差距时，单开对齐 PR，勿在业务改动里顺手改表样式。
+- **HIG 仅可选参考**（郑总明确要求时才做）：正文/辅助字号、WCAG AA、8px 网格、亮/暗变量、软阴影等，不作为验收或改 UI 的前置条件。
+- 与现有 token（如表体 13px、仅亮色）有差距时不视为缺陷；如需调整，须郑总点头后单开 PR，勿在业务改动里顺手改表样式。
