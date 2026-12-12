@@ -25,12 +25,12 @@ await shot('mount-02-home');
 
 // 3. 切菜单
 await page.locator('.zz-side .el-sub-menu__title', { hasText: '销售' }).click();
-await page.locator('.zz-side .el-menu-item', { hasText: '销售订单' }).click();
+await page.locator('.zz-side .el-menu-item:visible', { hasText: /^\s*销售订单\s*$/ }).click();
 await page.waitForURL(/\/web\/sales\/orders$/);
 await page.waitForSelector('.so-table .el-table__body-wrapper .el-table__row');
 check('菜单切到销售订单，列表有数据', true);
-await page.locator('.zz-side .el-sub-menu__title', { hasText: '资料' }).click();
-await page.locator('.zz-side .el-menu-item', { hasText: '商品' }).click();
+await page.locator('.zz-side .el-sub-menu__title', { hasText: /^\s*商品\s*$/ }).click();
+await page.locator('.zz-side .el-menu-item:visible', { hasText: /^\s*商品信息\s*$/ }).click();
 await page.waitForURL(/\/web\/goods$/);
 await page.waitForSelector('.pl-table .el-table__body-wrapper .el-table__row');
 check('菜单切到商品，列表有数据', true);

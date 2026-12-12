@@ -60,8 +60,8 @@ async function open(viewport, path, extra = {}) {
   await page.locator('.el-dialog__footer button', { hasText: '关闭' }).tap();
   await page.locator('.zz-fold').tap();
   await page.locator('.zz-side.is-open').waitFor();
-  await page.locator('.zz-nav-item', { hasText: '资料' }).tap();
-  await page.locator('.zz-fly .zz-fly-item', { hasText: '商品' }).waitFor();
+  await page.locator('.zz-nav-item', { hasText: /^\s*商品\s*$/ }).tap();
+  await page.locator('.zz-fly .zz-fly-item', { hasText: /^\s*商品信息\s*$/ }).waitFor();
   await page.screenshot({ path: `${out}/menu-drawer-390x844.png` });
   check(true, '窄屏侧栏为抽屉，点菜单钮可展开，点一级项右侧弹出子菜单层');
   await ctx.close();
@@ -82,9 +82,9 @@ async function open(viewport, path, extra = {}) {
 }
 {
   const { ctx, page } = await open({ width: 390, height: 844 }, '/customers', { hasTouch: true, isMobile: true });
-  await page.waitForSelector('.zz-soon');
-  check((await page.locator('.zz-soon-tag').innerText()) === '即将上线', '客户占位页显示「即将上线」');
-  await page.screenshot({ path: `${out}/customers-soon-390x844.png` });
+  await page.waitForSelector('iframe[data-legacy="customer_list"]');
+  check((await page.locator('.zz-soon').count()) === 0 && (await page.locator('iframe[data-legacy="customer_list"]').getAttribute('src')).includes('embed=1#open=customer_list'), '客户页不再是占位：内嵌旧版「客户」面板');
+  await page.screenshot({ path: `${out}/customers-embed-390x844.png` });
   await ctx.close();
 }
 

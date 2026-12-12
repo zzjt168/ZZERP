@@ -1,0 +1,1264 @@
+[
+ {
+  "id": "favorites",
+  "title": "常用",
+  "columns": []
+ },
+ {
+  "id": "overview",
+  "title": "概况",
+  "columns": []
+ },
+ {
+  "id": "goods",
+  "title": "商品",
+  "columns": [
+   {
+    "title": "",
+    "items": [
+     {
+      "id": "goods_list",
+      "title": "商品信息",
+      "can_new": true
+     },
+     {
+      "id": "goods_combo",
+      "title": "套餐商品",
+      "can_new": true
+     }
+    ]
+   },
+   {
+    "title": "商品管理",
+    "items": [
+     {
+      "id": "goods_category",
+      "title": "商品分类",
+      "can_new": false
+     },
+     {
+      "id": "brand",
+      "title": "品牌管理",
+      "can_new": false
+     },
+     {
+      "id": "price_level",
+      "title": "价格等级",
+      "can_new": false
+     },
+     {
+      "id": "price_adjust",
+      "title": "调价单",
+      "can_new": true
+     },
+     {
+      "id": "goods_unit",
+      "title": "商品单位",
+      "can_new": false
+     },
+     {
+      "id": "goods_spec",
+      "title": "商品规格",
+      "can_new": false
+     },
+     {
+      "id": "price_type",
+      "title": "价格类型",
+      "can_new": false
+     },
+     {
+      "id": "goods_nature",
+      "title": "商品性质档案",
+      "can_new": false
+     }
+    ]
+   },
+   {
+    "title": "条码管理",
+    "items": [
+     {
+      "id": "barcode_mgr",
+      "title": "条码管理",
+      "can_new": true
+     },
+     {
+      "id": "barcode_map",
+      "title": "条码对照表",
+      "can_new": false
+     },
+     {
+      "id": "barcode_plan",
+      "title": "条码方案",
+      "can_new": false
+     }
+    ]
+   },
+   {
+    "title": "",
+    "items": [
+     {
+      "id": "goods_agree",
+      "title": "商品协议价格管理",
+      "can_new": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "customer",
+  "title": "客户",
+  "columns": [
+   {
+    "title": "客户",
+    "items": [
+     {
+      "id": "customer_list",
+      "title": "客户",
+      "can_new": true
+     },
+     {
+      "id": "customer_category",
+      "title": "客户分类",
+      "can_new": false
+     }
+    ]
+   },
+   {
+    "title": "供应商",
+    "items": [
+     {
+      "id": "supplier_list",
+      "title": "供应商",
+      "can_new": true
+     },
+     {
+      "id": "supplier_category",
+      "title": "供应商分类",
+      "can_new": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "purchase",
+  "title": "进货",
+  "columns": [
+   {
+    "title": "进货业务",
+    "items": [
+     {
+      "id": "po",
+      "title": "进货订单",
+      "can_new": true
+     },
+     {
+      "id": "inbound",
+      "title": "进货单",
+      "can_new": true
+     },
+     {
+      "id": "purchase_return",
+      "title": "进货退货单",
+      "can_new": true
+     },
+     {
+      "id": "payment",
+      "title": "付款单",
+      "can_new": true
+     }
+    ]
+   },
+   {
+    "title": "进货报表",
+    "items": [
+     {
+      "id": "supplier_recon",
+      "title": "供应商对账",
+      "can_new": false
+     },
+     {
+      "id": "purchase_analysis",
+      "title": "进货分析",
+      "can_new": false
+     },
+     {
+      "id": "po_exec",
+      "title": "进货订单执行表",
+      "can_new": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sales",
+  "title": "销售",
+  "columns": [
+   {
+    "title": "销售业务",
+    "items": [
+     {
+      "id": "so",
+      "title": "销售订单",
+      "can_new": true
+     },
+     {
+      "id": "outbound",
+      "title": "销售单",
+      "can_new": true
+     },
+     {
+      "id": "sales_return",
+      "title": "销售退货单",
+      "can_new": true
+     },
+     {
+      "id": "receipt",
+      "title": "收款单",
+      "can_new": true
+     },
+     {
+      "id": "return_rate",
+      "title": "退换货率设置",
+      "can_new": false
+     },
+     {
+      "id": "contract_seal_new",
+      "title": "合同盖章new",
+      "can_new": false
+     }
+    ]
+   },
+   {
+    "title": "销售报表",
+    "items": [
+     {
+      "id": "customer_recon",
+      "title": "客户对账",
+      "can_new": false
+     },
+     {
+      "id": "sales_analysis",
+      "title": "销售分析",
+      "can_new": false
+     },
+     {
+      "id": "so_exec",
+      "title": "销售订单执行表",
+      "can_new": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "inventory",
+  "title": "库存",
+  "columns": [
+   {
+    "title": "库存业务",
+    "items": [
+     {
+      "id": "stock_transfer",
+      "title": "移仓单",
+      "can_new": true
+     },
+     {
+      "id": "stock_check",
+      "title": "盘点单",
+      "can_new": true
+     },
+     {
+      "id": "stock_adjust",
+      "title": "库存调整单",
+      "can_new": true
+     },
+     {
+      "id": "cost_adjust",
+      "title": "成本调整单",
+      "can_new": true
+     },
+     {
+      "id": "other_in",
+      "title": "其他入库单",
+      "can_new": true
+     },
+     {
+      "id": "other_out",
+      "title": "其他出库单",
+      "can_new": true
+     },
+     {
+      "id": "batch_check",
+      "title": "分量盘点单",
+      "can_new": true
+     }
+    ]
+   },
+   {
+    "title": "库存报表",
+    "items": [
+     {
+      "id": "stock_query",
+      "title": "库存查询",
+      "can_new": false
+     },
+     {
+      "id": "stock_warning",
+      "title": "库存预警",
+      "can_new": false
+     },
+     {
+      "id": "stock_warn_stats",
+      "title": "库存预警统计",
+      "can_new": false
+     },
+     {
+      "id": "negative_stock",
+      "title": "负库存查询",
+      "can_new": false
+     },
+     {
+      "id": "zero_stock",
+      "title": "零库存查询",
+      "can_new": false
+     },
+     {
+      "id": "stock_history",
+      "title": "历史库存查询",
+      "can_new": false
+     },
+     {
+      "id": "stock_dist",
+      "title": "库存分布表",
+      "can_new": false
+     },
+     {
+      "id": "warehouse_summary",
+      "title": "仓库库存汇总",
+      "can_new": false
+     },
+     {
+      "id": "rfid",
+      "title": "RFID报表",
+      "can_new": false
+     },
+     {
+      "id": "turnover",
+      "title": "库存周转率报表",
+      "can_new": false
+     },
+     {
+      "id": "stock_aging",
+      "title": "库存库龄分析",
+      "can_new": false
+     },
+     {
+      "id": "stock_abc",
+      "title": "库存ABC分析",
+      "can_new": false
+     },
+     {
+      "id": "slow_moving",
+      "title": "滞销/未销售分析",
+      "can_new": false
+     }
+    ]
+   },
+   {
+    "title": "数据处理",
+    "items": [
+     {
+      "id": "cost_recalc",
+      "title": "成本重算",
+      "can_new": false
+     },
+     {
+      "id": "cost_report",
+      "title": "成本重算报告",
+      "can_new": false
+     },
+     {
+      "id": "closing",
+      "title": "结存",
+      "can_new": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "finance",
+  "title": "财务",
+  "columns": [
+   {
+    "title": "财务业务",
+    "items": [
+     {
+      "id": "receipt",
+      "title": "收款单",
+      "can_new": true
+     },
+     {
+      "id": "payment",
+      "title": "付款单",
+      "can_new": true
+     },
+     {
+      "id": "other_expense",
+      "title": "其他费用单",
+      "can_new": true
+     },
+     {
+      "id": "other_income",
+      "title": "其他收入单",
+      "can_new": true
+     },
+     {
+      "id": "voucher",
+      "title": "会计凭证",
+      "can_new": true
+     },
+     {
+      "id": "transfer",
+      "title": "账户转款单",
+      "can_new": true
+     },
+     {
+      "id": "acct_adjust",
+      "title": "账户调整单",
+      "can_new": true
+     }
+    ]
+   },
+   {
+    "title": "单据报表",
+    "items": [
+     {
+      "id": "doc_stats",
+      "title": "单据综合统计",
+      "can_new": false
+     },
+     {
+      "id": "drafts",
+      "title": "业务草稿",
+      "can_new": false
+     },
+     {
+      "id": "history",
+      "title": "经营历程",
+      "can_new": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reports",
+  "title": "报表",
+  "columns": [
+   {
+    "title": "进货",
+    "items": [
+     {
+      "id": "supplier_recon",
+      "title": "供应商对账",
+      "can_new": false
+     },
+     {
+      "id": "r_purchase_trend",
+      "title": "进货走势",
+      "can_new": false
+     },
+     {
+      "id": "purchase_analysis",
+      "title": "进货分析",
+      "can_new": false
+     },
+     {
+      "id": "product_purchase_analysis",
+      "title": "商品进货分析",
+      "can_new": false
+     },
+     {
+      "id": "r_purchase_rank",
+      "title": "进货排行报表",
+      "can_new": false
+     },
+     {
+      "id": "r_supplier_rank",
+      "title": "供应商排行报表",
+      "can_new": false
+     },
+     {
+      "id": "r_purchase_return_rank",
+      "title": "进货退货排行",
+      "can_new": false
+     },
+     {
+      "id": "r_purchase_detail",
+      "title": "进货明细表",
+      "can_new": false
+     },
+     {
+      "id": "r_po_exec",
+      "title": "进货订单执行表",
+      "can_new": false
+     },
+     {
+      "id": "r_open_orders",
+      "title": "未完成订单表",
+      "can_new": false
+     },
+     {
+      "id": "r_inbound_stats",
+      "title": "进货单统计",
+      "can_new": false
+     },
+     {
+      "id": "r_po_track",
+      "title": "进货订单跟踪表",
+      "can_new": false
+     }
+    ]
+   },
+   {
+    "title": "销售",
+    "items": [
+     {
+      "id": "customer_recon",
+      "title": "客户对账",
+      "can_new": false
+     },
+     {
+      "id": "r_sales_daily",
+      "title": "销售日报",
+      "can_new": false
+     },
+     {
+      "id": "sales_analysis",
+      "title": "销售分析",
+      "can_new": false
+     },
+     {
+      "id": "product_sales_analysis",
+      "title": "商品销售分析",
+      "can_new": false
+     },
+     {
+      "id": "customer_sales_analysis",
+      "title": "客户销售分析",
+      "can_new": false
+     },
+     {
+      "id": "r_sales_rank",
+      "title": "销售排行报表",
+      "can_new": false
+     },
+     {
+      "id": "r_customer_rank",
+      "title": "客户排行报表",
+      "can_new": false
+     },
+     {
+      "id": "r_gross_rank",
+      "title": "毛利排行报表",
+      "can_new": false
+     },
+     {
+      "id": "r_return_rank",
+      "title": "销售退货排行",
+      "can_new": false
+     },
+     {
+      "id": "r_purchase_return_rank",
+      "title": "进货退货排行",
+      "can_new": false
+     },
+     {
+      "id": "r_sales_detail",
+      "title": "销售明细表",
+      "can_new": false
+     },
+     {
+      "id": "r_outbound_stats",
+      "title": "销售单统计",
+      "can_new": false
+     },
+     {
+      "id": "r_so_exec",
+      "title": "销售订单执行表",
+      "can_new": false
+     },
+     {
+      "id": "r_open_orders",
+      "title": "未完成订单表",
+      "can_new": false
+     },
+     {
+      "id": "r_sales_perf",
+      "title": "业务员业绩分析",
+      "can_new": false
+     },
+     {
+      "id": "r_sale_profit",
+      "title": "销售利润分析",
+      "can_new": false
+     },
+     {
+      "id": "r_sale_multi",
+      "title": "销售综合统计",
+      "can_new": false
+     },
+     {
+      "id": "r_repurchase",
+      "title": "复购率统计",
+      "can_new": false
+     },
+     {
+      "id": "r_dist_analysis",
+      "title": "铺货分析",
+      "can_new": false
+     },
+     {
+      "id": "r_so_track",
+      "title": "销售订单跟踪表",
+      "can_new": false
+     }
+    ]
+   },
+   {
+    "title": "库存",
+    "items": [
+     {
+      "id": "r_stock",
+      "title": "库存查询",
+      "can_new": false
+     },
+     {
+      "id": "stock_warning",
+      "title": "库存预警",
+      "can_new": false
+     },
+     {
+      "id": "stock_warn_stats",
+      "title": "库存预警统计",
+      "can_new": false
+     },
+     {
+      "id": "negative_stock",
+      "title": "负库存查询",
+      "can_new": false
+     },
+     {
+      "id": "zero_stock",
+      "title": "零库存查询",
+      "can_new": false
+     },
+     {
+      "id": "r_stock_hist",
+      "title": "历史库存查询",
+      "can_new": false
+     },
+     {
+      "id": "r_transfer",
+      "title": "移仓单统计",
+      "can_new": false
+     },
+     {
+      "id": "r_other_in_stats",
+      "title": "其他入库单统计",
+      "can_new": false
+     },
+     {
+      "id": "r_other_out_stats",
+      "title": "其他出库单统计",
+      "can_new": false
+     },
+     {
+      "id": "r_dist",
+      "title": "库存分布表",
+      "can_new": false
+     },
+     {
+      "id": "r_turn",
+      "title": "库存周转率报表",
+      "can_new": false
+     },
+     {
+      "id": "stock_aging",
+      "title": "库存库龄分析",
+      "can_new": false
+     },
+     {
+      "id": "stock_abc",
+      "title": "库存ABC分析",
+      "can_new": false
+     },
+     {
+      "id": "slow_moving",
+      "title": "滞销/未销售分析",
+      "can_new": false
+     },
+     {
+      "id": "rfid",
+      "title": "RFID报表",
+      "can_new": false
+     },
+     {
+      "id": "cost_report",
+      "title": "成本重算报告",
+      "can_new": false
+     }
+    ]
+   },
+   {
+    "title": "财务",
+    "items": [
+     {
+      "id": "r_balance",
+      "title": "资产负债表",
+      "can_new": false
+     },
+     {
+      "id": "r_pl",
+      "title": "利润表",
+      "can_new": false
+     },
+     {
+      "id": "r_cf",
+      "title": "现金流量表",
+      "can_new": false
+     },
+     {
+      "id": "r_partner_stats",
+      "title": "往来统计",
+      "can_new": false
+     },
+     {
+      "id": "r_profit_analysis",
+      "title": "利润分析",
+      "can_new": false
+     },
+     {
+      "id": "r_sale_profit",
+      "title": "销售利润分析",
+      "can_new": false
+     },
+     {
+      "id": "r_acct_io_old",
+      "title": "账户收支分析(旧)",
+      "can_new": false
+     },
+     {
+      "id": "r_overdue",
+      "title": "超期应收应付查询",
+      "can_new": false
+     },
+     {
+      "id": "r_receipt_stats",
+      "title": "收款统计",
+      "can_new": false
+     },
+     {
+      "id": "r_payment_stats",
+      "title": "付款统计",
+      "can_new": false
+     },
+     {
+      "id": "r_expense",
+      "title": "费用报表",
+      "can_new": false
+     },
+     {
+      "id": "r_income",
+      "title": "收入报表",
+      "can_new": false
+     },
+     {
+      "id": "r_paytong",
+      "title": "支付通对账单",
+      "can_new": false
+     }
+    ]
+   },
+   {
+    "title": "业务报表",
+    "items": [
+     {
+      "id": "drafts",
+      "title": "业务草稿",
+      "can_new": false
+     },
+     {
+      "id": "history",
+      "title": "经营历程",
+      "can_new": false
+     },
+     {
+      "id": "doc_stats",
+      "title": "单据综合统计",
+      "can_new": false
+     },
+     {
+      "id": "r_psi",
+      "title": "进销存综合分析",
+      "can_new": false
+     },
+     {
+      "id": "r_op_daily",
+      "title": "操作员日报",
+      "can_new": false
+     },
+     {
+      "id": "r_price_track",
+      "title": "价格跟踪报表",
+      "can_new": false
+     },
+     {
+      "id": "r_tier",
+      "title": "客户分层管理",
+      "can_new": false
+     },
+     {
+      "id": "r_share_hist",
+      "title": "分享历史",
+      "can_new": false
+     },
+     {
+      "id": "r_gift",
+      "title": "赠品报表",
+      "can_new": false
+     },
+     {
+      "id": "r_customer_analysis",
+      "title": "客户分析报表",
+      "can_new": false
+     },
+     {
+      "id": "asm_stats",
+      "title": "拆装单统计",
+      "can_new": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "archive",
+  "title": "档案",
+  "columns": [
+   {
+    "title": "科目档案",
+    "items": [
+     {
+      "id": "a_settle",
+      "title": "结算账户",
+      "can_new": false
+     },
+     {
+      "id": "a_expense",
+      "title": "费用科目",
+      "can_new": false
+     },
+     {
+      "id": "a_income",
+      "title": "收入科目",
+      "can_new": false
+     },
+     {
+      "id": "a_acct",
+      "title": "会计科目",
+      "can_new": false
+     }
+    ]
+   },
+   {
+    "title": "其他档案",
+    "items": [
+     {
+      "id": "a_wh",
+      "title": "仓库档案",
+      "can_new": false
+     },
+     {
+      "id": "a_logistics",
+      "title": "物流商档案",
+      "can_new": false
+     },
+     {
+      "id": "a_addr",
+      "title": "地址管理",
+      "can_new": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "staff",
+  "title": "员工",
+  "columns": [
+   {
+    "title": "员工管理",
+    "items": [
+     {
+      "id": "operator",
+      "title": "操作员",
+      "can_new": false
+     },
+     {
+      "id": "salesperson",
+      "title": "业务员",
+      "can_new": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "settings",
+  "title": "设置",
+  "columns": [
+   {
+    "title": "系统设置",
+    "items": [
+     {
+      "id": "s_basic",
+      "title": "基础设置",
+      "can_new": false
+     },
+     {
+      "id": "s_doc",
+      "title": "单据设置",
+      "can_new": false
+     },
+     {
+      "id": "s_device",
+      "title": "设备管理",
+      "can_new": true
+     },
+     {
+      "id": "s_migrate",
+      "title": "跨账套迁移及打印模板",
+      "can_new": true
+     }
+    ]
+   },
+   {
+    "title": "其他管理",
+    "items": [
+     {
+      "id": "s_init",
+      "title": "系统初始化",
+      "can_new": false
+     },
+     {
+      "id": "s_backup",
+      "title": "数据备份/还原",
+      "can_new": false
+     }
+    ]
+   },
+   {
+    "title": "个性化设置",
+    "items": [
+     {
+      "id": "s_fields",
+      "title": "自定义字段",
+      "can_new": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "service",
+  "title": "服务",
+  "columns": [
+   {
+    "title": "服务",
+    "items": [
+     {
+      "id": "svc_buy",
+      "title": "购买/续期/加用户",
+      "can_new": false
+     },
+     {
+      "id": "svc_mall",
+      "title": "官方商城",
+      "can_new": false
+     },
+     {
+      "id": "svc_guide",
+      "title": "新手入门",
+      "can_new": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "member",
+  "title": "会员",
+  "columns": [
+   {
+    "title": "会员",
+    "items": [
+     {
+      "id": "member_levels",
+      "title": "会员",
+      "can_new": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "webshop",
+  "title": "网店",
+  "columns": [
+   {
+    "title": "网店业务",
+    "items": [
+     {
+      "id": "ws_order",
+      "title": "网店订单",
+      "can_new": true
+     },
+     {
+      "id": "ws_after",
+      "title": "网店售后单",
+      "can_new": true
+     },
+     {
+      "id": "ws_out",
+      "title": "网店出库单",
+      "can_new": true
+     },
+     {
+      "id": "ws_in",
+      "title": "网店入库单",
+      "can_new": true
+     }
+    ]
+   },
+   {
+    "title": "基础设置",
+    "items": [
+     {
+      "id": "ws_list",
+      "title": "网店列表",
+      "can_new": true
+     },
+     {
+      "id": "ws_map",
+      "title": "商品下载与对应",
+      "can_new": true
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "assembly",
+  "title": "组装",
+  "columns": [
+   {
+    "title": "组装业务",
+    "items": [
+     {
+      "id": "asm_doc",
+      "title": "拆装单",
+      "can_new": true
+     }
+    ]
+   },
+   {
+    "title": "组装报表",
+    "items": [
+     {
+      "id": "asm_stats",
+      "title": "拆装单统计",
+      "can_new": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sms",
+  "title": "短信",
+  "columns": [
+   {
+    "title": "短信业务",
+    "items": [
+     {
+      "id": "sms_mass",
+      "title": "群发短信",
+      "can_new": true
+     },
+     {
+      "id": "sms_push",
+      "title": "短信推送",
+      "can_new": true
+     },
+     {
+      "id": "sms_sign",
+      "title": "签名管理",
+      "can_new": true
+     },
+     {
+      "id": "sms_tpl",
+      "title": "正文模板管理",
+      "can_new": true
+     },
+     {
+      "id": "sms_pkg",
+      "title": "短信套餐",
+      "can_new": false
+     },
+     {
+      "id": "sms_set",
+      "title": "短信设置",
+      "can_new": false
+     }
+    ]
+   },
+   {
+    "title": "短信报表",
+    "items": [
+     {
+      "id": "sms_vol",
+      "title": "短信发送量统计",
+      "can_new": false
+     },
+     {
+      "id": "sms_detail",
+      "title": "短信发送明细",
+      "can_new": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "info",
+  "title": "信息",
+  "columns": [
+   {
+    "title": "单据同步",
+    "items": [
+     {
+      "id": "gjp_sync_passthru",
+      "title": "单据同步穿透",
+      "can_new": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "ai_smart",
+  "title": "AI智管",
+  "columns": [
+   {
+    "title": "日常办公",
+    "items": [
+     {
+      "id": "smart_todo",
+      "title": "我的待办",
+      "can_new": false
+     },
+     {
+      "id": "smart_report",
+      "title": "工作汇报",
+      "can_new": false
+     }
+    ]
+   },
+   {
+    "title": "经营指挥",
+    "items": [
+     {
+      "id": "smart_onboard",
+      "title": "新手入门",
+      "can_new": false
+     },
+     {
+      "id": "smart_advisor",
+      "title": "经营参谋",
+      "can_new": false
+     },
+     {
+      "id": "smart_ai_order",
+      "title": "AI助手录单",
+      "can_new": false
+     },
+     {
+      "id": "smart_sales",
+      "title": "销售作战",
+      "can_new": false
+     },
+     {
+      "id": "smart_payroll",
+      "title": "人效薪酬",
+      "can_new": false
+     }
+    ]
+   },
+   {
+    "title": "决策组织",
+    "items": [
+     {
+      "id": "smart_ai_center",
+      "title": "AI组织中枢",
+      "can_new": false
+     },
+     {
+      "id": "smart_cash",
+      "title": "资金风控",
+      "can_new": false
+     },
+     {
+      "id": "smart_command",
+      "title": "司令台",
+      "can_new": false
+     },
+     {
+      "id": "smart_org",
+      "title": "组织人才",
+      "can_new": false
+     }
+    ]
+   },
+   {
+    "title": "快捷入口",
+    "items": [
+     {
+      "id": "smart_msg",
+      "title": "消息",
+      "can_new": false
+     },
+     {
+      "id": "smart_fund_turn",
+      "title": "资金周转",
+      "can_new": false
+     },
+     {
+      "id": "smart_help",
+      "title": "帮助",
+      "can_new": false
+     },
+     {
+      "id": "absorb_gjp",
+      "title": "吸收管家婆",
+      "can_new": false
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,307 @@
+# 新版侧栏 ↔ 旧版菜单对照表
+
+旧版（管家婆 iShop 骨架）菜单 SSOT 是 `zezong/erp_menu.py` 的 `FULL_MENU`，新版侧栏 SSOT 是 `web/src/config/menu.js`，两边逐项对齐（`npm test` 里的 `menu.test.js` 校验：旧版每个一级组 / 每一项 / 每个「+ 新增」新版都有）。
+
+入口类型：**Vue 页** = 新版已重写、直达；**内嵌旧版** = 新版壳内 iframe 同源打开旧版对应面板（`/?embed=1#open=<id>`，免登录，只露内容区）；**+** = 带「+ 新增」（内嵌项的 + 开 `…/new` 标签，旧版里直接进开单/新建）。
+旧版后端按岗位裁剪菜单（`/api/erp/menu`），新版侧栏按同一份结果显示 / 隐藏，所以「员工」组只有有操作员权限的账号能看到。
+
+## 常用（`favorites`）
+
+| 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
+|---|---|---|---|---|---|
+| 常用功能 | 经营历程 | `history` | `/l/history` | 内嵌旧版 |  |
+| 常用功能 | 价格跟踪报表 | `r_price_track` | `/l/r_price_track` | 内嵌旧版 |  |
+| 常用功能 | 库存查询 | `stock_query` | `/stock` | 内嵌旧版 |  |
+| 常用功能 | 超期应收应付查询 | `r_overdue` | `/l/overdue_arap` | 内嵌旧版 |  |
+| 常用功能 | 毛利排行报表 | `r_gross_rank` | `/l/r_gross_rank` | 内嵌旧版 |  |
+| 常用功能 | 未完成订单表 | `r_open_orders` | `/l/r_open_orders` | 内嵌旧版 |  |
+| 常用功能 | 销售订单跟踪表 | `r_so_track` | `/l/r_so_track` | 内嵌旧版 |  |
+| 常用功能 | 客户分层管理 | `r_tier` | `/l/r_tier` | 内嵌旧版 |  |
+| 常用功能 | 操作员日报 | `r_op_daily` | `/l/r_op_daily` | 内嵌旧版 |  |
+| 常用功能 | 商品信息 | `goods_list` | `/goods` | Vue 页 | + → `/goods?add=1` |
+| 常用功能 | 进销存综合分析 | `r_psi` | `/l/r_psi` | 内嵌旧版 |  |
+| 常用功能 | 利润分析 | `r_profit_analysis` | `/l/r_profit_analysis` | 内嵌旧版 |  |
+| 常用功能 | 历史库存查询 | `stock_history` | `/l/stock_history` | 内嵌旧版 |  |
+| 常用功能 | 进货订单执行表 | `po_exec` | `/l/po_exec` | 内嵌旧版 |  |
+
+## 概况（`overview`）
+
+- 新版入口：`/l/overview`（内嵌旧版）
+
+## 商品（`goods`）
+
+| 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
+|---|---|---|---|---|---|
+| — | 商品信息 | `goods_list` | `/goods` | Vue 页 | + → `/goods?add=1` |
+| — | 套餐商品 | `goods_combo` | `/l/goods_combo` | 内嵌旧版 | + → `/l/goods_combo/new` |
+| 商品管理 | 商品分类 | `goods_category` | `/l/goods_category` | 内嵌旧版 |  |
+| 商品管理 | 品牌管理 | `brand` | `/l/brand` | 内嵌旧版 |  |
+| 商品管理 | 价格等级 | `price_level` | `/l/price_level` | 内嵌旧版 |  |
+| 商品管理 | 调价单 | `price_adjust` | `/l/price_adjust` | 内嵌旧版 | + → `/l/price_adjust/new` |
+| 商品管理 | 商品单位 | `goods_unit` | `/l/goods_unit` | 内嵌旧版 |  |
+| 商品管理 | 商品规格 | `goods_spec` | `/l/goods_spec` | 内嵌旧版 |  |
+| 商品管理 | 价格类型 | `price_type` | `/l/price_type` | 内嵌旧版 |  |
+| 商品管理 | 商品性质档案 | `goods_nature` | `/l/goods_nature` | 内嵌旧版 |  |
+| 条码管理 | 条码管理 | `barcode_mgr` | `/l/barcode_mgr` | 内嵌旧版 | + → `/l/barcode_mgr/new` |
+| 条码管理 | 条码对照表 | `barcode_map` | `/l/barcode_map` | 内嵌旧版 |  |
+| 条码管理 | 条码方案 | `barcode_plan` | `/l/barcode_plan` | 内嵌旧版 |  |
+| — | 商品协议价格管理 | `goods_agree` | `/l/goods_agree` | 内嵌旧版 | + → `/l/goods_agree/new` |
+
+## 客户（`customer`）
+
+| 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
+|---|---|---|---|---|---|
+| 客户 | 客户 | `customer_list` | `/customers` | 内嵌旧版 | + → `/customers/new` |
+| 客户 | 客户分类 | `customer_category` | `/l/customer_category` | 内嵌旧版 |  |
+| 供应商 | 供应商 | `supplier_list` | `/suppliers` | 内嵌旧版 | + → `/suppliers/new` |
+| 供应商 | 供应商分类 | `supplier_category` | `/l/supplier_category` | 内嵌旧版 |  |
+
+## 进货（`purchase`）
+
+| 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
+|---|---|---|---|---|---|
+| 进货业务 | 进货订单 | `po` | `/purchase/orders` | 内嵌旧版 | + → `/purchase/orders/new` |
+| 进货业务 | 进货单 | `inbound` | `/l/inbound` | 内嵌旧版 | + → `/l/inbound/new` |
+| 进货业务 | 进货退货单 | `purchase_return` | `/l/purchase_return` | 内嵌旧版 | + → `/l/purchase_return/new` |
+| 进货业务 | 付款单 | `payment` | `/l/payment` | 内嵌旧版 | + → `/l/payment/new` |
+| 进货报表 | 供应商对账 | `supplier_recon` | `/l/supplier_recon` | 内嵌旧版 |  |
+| 进货报表 | 进货分析 | `purchase_analysis` | `/l/purchase_analysis` | 内嵌旧版 |  |
+| 进货报表 | 进货订单执行表 | `po_exec` | `/l/po_exec` | 内嵌旧版 |  |
+
+## 销售（`sales`）
+
+| 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
+|---|---|---|---|---|---|
+| 销售业务 | 销售订单 | `so` | `/sales/orders` | Vue 页 | + → `/sales/orders/new` |
+| 销售业务 | 销售单 | `outbound` | `/l/outbound` | 内嵌旧版 | + → `/l/outbound/new` |
+| 销售业务 | 销售退货单 | `sales_return` | `/l/sales_return` | 内嵌旧版 | + → `/l/sales_return/new` |
+| 销售业务 | 收款单 | `receipt` | `/l/receipt` | 内嵌旧版 | + → `/l/receipt/new` |
+| 销售业务 | 退换货率设置 | `return_rate` | `/l/return_rate` | 内嵌旧版 |  |
+| 销售业务 | 合同盖章new | `contract_seal_new` | `/l/contract_seal_new` | 内嵌旧版 |  |
+| 销售报表 | 客户对账 | `customer_recon` | `/l/customer_recon` | 内嵌旧版 |  |
+| 销售报表 | 销售分析 | `sales_analysis` | `/reports/sales` | 内嵌旧版 |  |
+| 销售报表 | 销售订单执行表 | `so_exec` | `/l/so_exec` | 内嵌旧版 |  |
+
+## 库存（`inventory`）
+
+| 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
+|---|---|---|---|---|---|
+| 库存业务 | 移仓单 | `stock_transfer` | `/l/stock_transfer` | 内嵌旧版 | + → `/l/stock_transfer/new` |
+| 库存业务 | 盘点单 | `stock_check` | `/l/stock_check` | 内嵌旧版 | + → `/l/stock_check/new` |
+| 库存业务 | 库存调整单 | `stock_adjust` | `/l/stock_adjust` | 内嵌旧版 | + → `/l/stock_adjust/new` |
+| 库存业务 | 成本调整单 | `cost_adjust` | `/l/cost_adjust` | 内嵌旧版 | + → `/l/cost_adjust/new` |
+| 库存业务 | 其他入库单 | `other_in` | `/l/other_in` | 内嵌旧版 | + → `/l/other_in/new` |
+| 库存业务 | 其他出库单 | `other_out` | `/l/other_out` | 内嵌旧版 | + → `/l/other_out/new` |
+| 库存业务 | 分量盘点单 | `batch_check` | `/l/batch_check` | 内嵌旧版 | + → `/l/batch_check/new` |
+| 库存报表 | 库存查询 | `stock_query` | `/stock` | 内嵌旧版 |  |
+| 库存报表 | 库存预警 | `stock_warning` | `/l/stock_warning` | 内嵌旧版 |  |
+| 库存报表 | 库存预警统计 | `stock_warn_stats` | `/l/stock_warn_stats` | 内嵌旧版 |  |
+| 库存报表 | 负库存查询 | `negative_stock` | `/l/negative_stock` | 内嵌旧版 |  |
+| 库存报表 | 零库存查询 | `zero_stock` | `/l/zero_stock` | 内嵌旧版 |  |
+| 库存报表 | 历史库存查询 | `stock_history` | `/l/stock_history` | 内嵌旧版 |  |
+| 库存报表 | 库存分布表 | `stock_dist` | `/l/stock_dist` | 内嵌旧版 |  |
+| 库存报表 | 仓库库存汇总 | `warehouse_summary` | `/l/warehouse_summary` | 内嵌旧版 |  |
+| 库存报表 | RFID报表 | `rfid` | `/l/rfid` | 内嵌旧版 |  |
+| 库存报表 | 库存周转率报表 | `turnover` | `/l/turnover` | 内嵌旧版 |  |
+| 库存报表 | 库存库龄分析 | `stock_aging` | `/l/stock_aging` | 内嵌旧版 |  |
+| 库存报表 | 库存ABC分析 | `stock_abc` | `/l/stock_abc` | 内嵌旧版 |  |
+| 库存报表 | 滞销/未销售分析 | `slow_moving` | `/l/slow_moving` | 内嵌旧版 |  |
+| 数据处理 | 成本重算 | `cost_recalc` | `/l/cost_recalc` | 内嵌旧版 |  |
+| 数据处理 | 成本重算报告 | `cost_report` | `/l/cost_report` | 内嵌旧版 |  |
+| 数据处理 | 结存 | `closing` | `/l/closing` | 内嵌旧版 |  |
+
+## 财务（`finance`）
+
+| 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
+|---|---|---|---|---|---|
+| 财务业务 | 收款单 | `receipt` | `/l/receipt` | 内嵌旧版 | + → `/l/receipt/new` |
+| 财务业务 | 付款单 | `payment` | `/l/payment` | 内嵌旧版 | + → `/l/payment/new` |
+| 财务业务 | 其他费用单 | `other_expense` | `/l/other_expense` | 内嵌旧版 | + → `/l/other_expense/new` |
+| 财务业务 | 其他收入单 | `other_income` | `/l/other_income` | 内嵌旧版 | + → `/l/other_income/new` |
+| 财务业务 | 会计凭证 | `voucher` | `/l/voucher` | 内嵌旧版 | + → `/l/voucher/new` |
+| 财务业务 | 账户转款单 | `transfer` | `/l/transfer` | 内嵌旧版 | + → `/l/transfer/new` |
+| 财务业务 | 账户调整单 | `acct_adjust` | `/l/acct_adjust` | 内嵌旧版 | + → `/l/acct_adjust/new` |
+| 单据报表 | 单据综合统计 | `doc_stats` | `/l/doc_stats` | 内嵌旧版 |  |
+| 单据报表 | 业务草稿 | `drafts` | `/l/drafts` | 内嵌旧版 |  |
+| 单据报表 | 经营历程 | `history` | `/l/history` | 内嵌旧版 |  |
+
+## 报表（`reports`）
+
+| 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
+|---|---|---|---|---|---|
+| 进货 | 供应商对账 | `supplier_recon` | `/l/supplier_recon` | 内嵌旧版 |  |
+| 进货 | 进货走势 | `r_purchase_trend` | `/l/r_purchase_trend` | 内嵌旧版 |  |
+| 进货 | 进货分析 | `purchase_analysis` | `/l/purchase_analysis` | 内嵌旧版 |  |
+| 进货 | 商品进货分析 | `product_purchase_analysis` | `/l/product_purchase_analysis` | 内嵌旧版 |  |
+| 进货 | 进货排行报表 | `r_purchase_rank` | `/l/r_purchase_rank` | 内嵌旧版 |  |
+| 进货 | 供应商排行报表 | `r_supplier_rank` | `/l/r_supplier_rank` | 内嵌旧版 |  |
+| 进货 | 进货退货排行 | `r_purchase_return_rank` | `/l/r_purchase_return_rank` | 内嵌旧版 |  |
+| 进货 | 进货明细表 | `r_purchase_detail` | `/l/r_purchase_detail` | 内嵌旧版 |  |
+| 进货 | 进货订单执行表 | `r_po_exec` | `/l/po_exec` | 内嵌旧版 |  |
+| 进货 | 未完成订单表 | `r_open_orders` | `/l/r_open_orders` | 内嵌旧版 |  |
+| 进货 | 进货单统计 | `r_inbound_stats` | `/l/r_inbound_stats` | 内嵌旧版 |  |
+| 进货 | 进货订单跟踪表 | `r_po_track` | `/l/r_po_track` | 内嵌旧版 |  |
+| 销售 | 客户对账 | `customer_recon` | `/l/customer_recon` | 内嵌旧版 |  |
+| 销售 | 销售日报 | `r_sales_daily` | `/l/r_sales_daily` | 内嵌旧版 |  |
+| 销售 | 销售分析 | `sales_analysis` | `/reports/sales` | 内嵌旧版 |  |
+| 销售 | 商品销售分析 | `product_sales_analysis` | `/l/product_sales_analysis` | 内嵌旧版 |  |
+| 销售 | 客户销售分析 | `customer_sales_analysis` | `/l/customer_sales_analysis` | 内嵌旧版 |  |
+| 销售 | 销售排行报表 | `r_sales_rank` | `/l/r_sales_rank` | 内嵌旧版 |  |
+| 销售 | 客户排行报表 | `r_customer_rank` | `/l/r_customer_rank` | 内嵌旧版 |  |
+| 销售 | 毛利排行报表 | `r_gross_rank` | `/l/r_gross_rank` | 内嵌旧版 |  |
+| 销售 | 销售退货排行 | `r_return_rank` | `/l/r_return_rank` | 内嵌旧版 |  |
+| 销售 | 进货退货排行 | `r_purchase_return_rank` | `/l/r_purchase_return_rank` | 内嵌旧版 |  |
+| 销售 | 销售明细表 | `r_sales_detail` | `/l/r_sales_detail` | 内嵌旧版 |  |
+| 销售 | 销售单统计 | `r_outbound_stats` | `/l/r_outbound_stats` | 内嵌旧版 |  |
+| 销售 | 销售订单执行表 | `r_so_exec` | `/l/so_exec` | 内嵌旧版 |  |
+| 销售 | 未完成订单表 | `r_open_orders` | `/l/r_open_orders` | 内嵌旧版 |  |
+| 销售 | 业务员业绩分析 | `r_sales_perf` | `/l/r_sales_perf` | 内嵌旧版 |  |
+| 销售 | 销售利润分析 | `r_sale_profit` | `/l/r_sale_profit` | 内嵌旧版 |  |
+| 销售 | 销售综合统计 | `r_sale_multi` | `/l/r_sale_multi` | 内嵌旧版 |  |
+| 销售 | 复购率统计 | `r_repurchase` | `/l/r_repurchase` | 内嵌旧版 |  |
+| 销售 | 铺货分析 | `r_dist_analysis` | `/l/r_dist_analysis` | 内嵌旧版 |  |
+| 销售 | 销售订单跟踪表 | `r_so_track` | `/l/r_so_track` | 内嵌旧版 |  |
+| 库存 | 库存查询 | `r_stock` | `/stock` | 内嵌旧版 |  |
+| 库存 | 库存预警 | `stock_warning` | `/l/stock_warning` | 内嵌旧版 |  |
+| 库存 | 库存预警统计 | `stock_warn_stats` | `/l/stock_warn_stats` | 内嵌旧版 |  |
+| 库存 | 负库存查询 | `negative_stock` | `/l/negative_stock` | 内嵌旧版 |  |
+| 库存 | 零库存查询 | `zero_stock` | `/l/zero_stock` | 内嵌旧版 |  |
+| 库存 | 历史库存查询 | `r_stock_hist` | `/l/stock_history` | 内嵌旧版 |  |
+| 库存 | 移仓单统计 | `r_transfer` | `/l/r_transfer` | 内嵌旧版 |  |
+| 库存 | 其他入库单统计 | `r_other_in_stats` | `/l/r_other_in_stats` | 内嵌旧版 |  |
+| 库存 | 其他出库单统计 | `r_other_out_stats` | `/l/r_other_out_stats` | 内嵌旧版 |  |
+| 库存 | 库存分布表 | `r_dist` | `/l/stock_dist` | 内嵌旧版 |  |
+| 库存 | 库存周转率报表 | `r_turn` | `/l/turnover` | 内嵌旧版 |  |
+| 库存 | 库存库龄分析 | `stock_aging` | `/l/stock_aging` | 内嵌旧版 |  |
+| 库存 | 库存ABC分析 | `stock_abc` | `/l/stock_abc` | 内嵌旧版 |  |
+| 库存 | 滞销/未销售分析 | `slow_moving` | `/l/slow_moving` | 内嵌旧版 |  |
+| 库存 | RFID报表 | `rfid` | `/l/rfid` | 内嵌旧版 |  |
+| 库存 | 成本重算报告 | `cost_report` | `/l/cost_report` | 内嵌旧版 |  |
+| 财务 | 资产负债表 | `r_balance` | `/l/r_balance` | 内嵌旧版 |  |
+| 财务 | 利润表 | `r_pl` | `/l/r_pl` | 内嵌旧版 |  |
+| 财务 | 现金流量表 | `r_cf` | `/l/r_cf` | 内嵌旧版 |  |
+| 财务 | 往来统计 | `r_partner_stats` | `/l/r_partner_stats` | 内嵌旧版 |  |
+| 财务 | 利润分析 | `r_profit_analysis` | `/l/r_profit_analysis` | 内嵌旧版 |  |
+| 财务 | 销售利润分析 | `r_sale_profit` | `/l/r_sale_profit` | 内嵌旧版 |  |
+| 财务 | 账户收支分析(旧) | `r_acct_io_old` | `/l/r_acct_io_old` | 内嵌旧版 |  |
+| 财务 | 超期应收应付查询 | `r_overdue` | `/l/overdue_arap` | 内嵌旧版 |  |
+| 财务 | 收款统计 | `r_receipt_stats` | `/l/r_receipt_stats` | 内嵌旧版 |  |
+| 财务 | 付款统计 | `r_payment_stats` | `/l/r_payment_stats` | 内嵌旧版 |  |
+| 财务 | 费用报表 | `r_expense` | `/l/r_expense` | 内嵌旧版 |  |
+| 财务 | 收入报表 | `r_income` | `/l/r_income` | 内嵌旧版 |  |
+| 财务 | 支付通对账单 | `r_paytong` | `/l/r_paytong` | 内嵌旧版 |  |
+| 业务报表 | 业务草稿 | `drafts` | `/l/drafts` | 内嵌旧版 |  |
+| 业务报表 | 经营历程 | `history` | `/l/history` | 内嵌旧版 |  |
+| 业务报表 | 单据综合统计 | `doc_stats` | `/l/doc_stats` | 内嵌旧版 |  |
+| 业务报表 | 进销存综合分析 | `r_psi` | `/l/r_psi` | 内嵌旧版 |  |
+| 业务报表 | 操作员日报 | `r_op_daily` | `/l/r_op_daily` | 内嵌旧版 |  |
+| 业务报表 | 价格跟踪报表 | `r_price_track` | `/l/r_price_track` | 内嵌旧版 |  |
+| 业务报表 | 客户分层管理 | `r_tier` | `/l/r_tier` | 内嵌旧版 |  |
+| 业务报表 | 分享历史 | `r_share_hist` | `/l/r_share_hist` | 内嵌旧版 |  |
+| 业务报表 | 赠品报表 | `r_gift` | `/l/r_gift` | 内嵌旧版 |  |
+| 业务报表 | 客户分析报表 | `r_customer_analysis` | `/l/r_customer_analysis` | 内嵌旧版 |  |
+| 业务报表 | 拆装单统计 | `asm_stats` | `/l/asm_stats` | 内嵌旧版 |  |
+
+## 档案（`archive`）
+
+| 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
+|---|---|---|---|---|---|
+| 科目档案 | 结算账户 | `a_settle` | `/l/a_settle` | 内嵌旧版 |  |
+| 科目档案 | 费用科目 | `a_expense` | `/l/a_expense` | 内嵌旧版 |  |
+| 科目档案 | 收入科目 | `a_income` | `/l/a_income` | 内嵌旧版 |  |
+| 科目档案 | 会计科目 | `a_acct` | `/l/a_acct` | 内嵌旧版 |  |
+| 其他档案 | 仓库档案 | `a_wh` | `/l/a_wh` | 内嵌旧版 |  |
+| 其他档案 | 物流商档案 | `a_logistics` | `/l/a_logistics` | 内嵌旧版 |  |
+| 其他档案 | 地址管理 | `a_addr` | `/l/a_addr` | 内嵌旧版 |  |
+
+## 员工（`staff`）
+
+| 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
+|---|---|---|---|---|---|
+| 员工管理 | 操作员 | `operator` | `/l/operator` | 内嵌旧版 |  |
+| 员工管理 | 业务员 | `salesperson` | `/l/salesperson` | 内嵌旧版 |  |
+
+## 设置（`settings`）
+
+| 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
+|---|---|---|---|---|---|
+| 系统设置 | 基础设置 | `s_basic` | `/l/s_basic` | 内嵌旧版 |  |
+| 系统设置 | 单据设置 | `s_doc` | `/l/s_doc` | 内嵌旧版 |  |
+| 系统设置 | 设备管理 | `s_device` | `/l/s_device` | 内嵌旧版 | + → `/l/s_device/new` |
+| 系统设置 | 跨账套迁移及打印模板 | `s_migrate` | `/l/s_migrate` | 内嵌旧版 | + → `/l/s_migrate/new` |
+| 系统设置 | 界面设置（字号）（新版独有） | `ui_settings` | `/settings` | Vue 页 |  |
+| 其他管理 | 系统初始化 | `s_init` | `/l/s_init` | 内嵌旧版 |  |
+| 其他管理 | 数据备份/还原 | `s_backup` | `/l/s_backup` | 内嵌旧版 |  |
+| 个性化设置 | 自定义字段 | `s_fields` | `/l/s_fields` | 内嵌旧版 | + → `/l/s_fields/new` |
+
+## 服务（`service`）
+
+| 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
+|---|---|---|---|---|---|
+| 服务 | 购买/续期/加用户 | `svc_buy` | `/l/svc_buy` | 内嵌旧版 |  |
+| 服务 | 官方商城 | `svc_mall` | `/l/svc_mall` | 内嵌旧版 |  |
+| 服务 | 新手入门 | `svc_guide` | `/l/svc_guide` | 内嵌旧版 |  |
+
+## 会员（`member`）
+
+| 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
+|---|---|---|---|---|---|
+| 会员 | 会员 | `member_levels` | `/l/member_levels` | 内嵌旧版 | + → `/l/member_levels/new` |
+
+## 网店（`webshop`）
+
+| 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
+|---|---|---|---|---|---|
+| 网店业务 | 网店订单 | `ws_order` | `/l/ws_order` | 内嵌旧版 | + → `/l/ws_order/new` |
+| 网店业务 | 网店售后单 | `ws_after` | `/l/ws_after` | 内嵌旧版 | + → `/l/ws_after/new` |
+| 网店业务 | 网店出库单 | `ws_out` | `/l/ws_out` | 内嵌旧版 | + → `/l/ws_out/new` |
+| 网店业务 | 网店入库单 | `ws_in` | `/l/ws_in` | 内嵌旧版 | + → `/l/ws_in/new` |
+| 基础设置 | 网店列表 | `ws_list` | `/l/ws_list` | 内嵌旧版 | + → `/l/ws_list/new` |
+| 基础设置 | 商品下载与对应 | `ws_map` | `/l/ws_map` | 内嵌旧版 | + → `/l/ws_map/new` |
+
+## 组装（`assembly`）
+
+| 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
+|---|---|---|---|---|---|
+| 组装业务 | 拆装单 | `asm_doc` | `/l/asm_doc` | 内嵌旧版 | + → `/l/asm_doc/new` |
+| 组装报表 | 拆装单统计 | `asm_stats` | `/l/asm_stats` | 内嵌旧版 |  |
+
+## 短信（`sms`）
+
+| 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
+|---|---|---|---|---|---|
+| 短信业务 | 群发短信 | `sms_mass` | `/l/sms_mass` | 内嵌旧版 | + → `/l/sms_mass/new` |
+| 短信业务 | 短信推送 | `sms_push` | `/l/sms_push` | 内嵌旧版 | + → `/l/sms_push/new` |
+| 短信业务 | 签名管理 | `sms_sign` | `/l/sms_sign` | 内嵌旧版 | + → `/l/sms_sign/new` |
+| 短信业务 | 正文模板管理 | `sms_tpl` | `/l/sms_tpl` | 内嵌旧版 | + → `/l/sms_tpl/new` |
+| 短信业务 | 短信套餐 | `sms_pkg` | `/l/sms_pkg` | 内嵌旧版 |  |
+| 短信业务 | 短信设置 | `sms_set` | `/l/sms_set` | 内嵌旧版 |  |
+| 短信报表 | 短信发送量统计 | `sms_vol` | `/l/sms_vol` | 内嵌旧版 |  |
+| 短信报表 | 短信发送明细 | `sms_detail` | `/l/sms_detail` | 内嵌旧版 |  |
+
+## 信息（`info`）
+
+| 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
+|---|---|---|---|---|---|
+| 单据同步 | 单据同步穿透 | `gjp_sync_passthru` | `/l/gjp_sync_passthru` | 内嵌旧版 |  |
+
+## AI智管（`ai_smart`）
+
+| 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
+|---|---|---|---|---|---|
+| 日常办公 | 我的待办 | `smart_todo` | `/l/smart_todo` | 内嵌旧版 |  |
+| 日常办公 | 工作汇报 | `smart_report` | `/l/smart_report` | 内嵌旧版 |  |
+| 经营指挥 | 新手入门 | `smart_onboard` | `/l/smart_onboard` | 内嵌旧版 |  |
+| 经营指挥 | 经营参谋 | `smart_advisor` | `/l/smart_advisor` | 内嵌旧版 |  |
+| 经营指挥 | AI助手录单 | `smart_ai_order` | `/l/smart_ai_order` | 内嵌旧版 |  |
+| 经营指挥 | 销售作战 | `smart_sales` | `/l/smart_sales` | 内嵌旧版 |  |
+| 经营指挥 | 人效薪酬 | `smart_payroll` | `/l/smart_payroll` | 内嵌旧版 |  |
+| 决策组织 | AI组织中枢 | `smart_ai_center` | `/l/smart_ai_center` | 内嵌旧版 |  |
+| 决策组织 | 资金风控 | `smart_cash` | `/l/smart_cash` | 内嵌旧版 |  |
+| 决策组织 | 司令台 | `smart_command` | `/l/smart_command` | 内嵌旧版 |  |
+| 决策组织 | 组织人才 | `smart_org` | `/l/smart_org` | 内嵌旧版 |  |
+| 快捷入口 | 消息 | `smart_msg` | `/l/smart_msg` | 内嵌旧版 |  |
+| 快捷入口 | 资金周转 | `smart_fund_turn` | `/l/smart_fund_turn` | 内嵌旧版 |  |
+| 快捷入口 | 帮助 | `smart_help` | `/l/smart_help` | 内嵌旧版 |  |
+| 快捷入口 | 吸收管家婆 | `absorb_gjp` | `/l/absorb_gjp` | 内嵌旧版 |  |
+

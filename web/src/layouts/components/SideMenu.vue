@@ -2,7 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ArrowRight, Back, Plus, Share } from '@element-plus/icons-vue';
-import { menuConfig, quickAllowed } from '@/config/menu';
+import { itemKey, quickAllowed } from '@/config/menu';
+import { useMenuStore } from '@/stores/menu';
 import { useAuthStore } from '@/stores/auth';
 import { LEGACY_URL } from '@/config/legacy';
 import logo from '../../../../zezong/static/brand/zezong-logo.png';
@@ -12,13 +13,46 @@ const emit = defineEmits(['navigate']);
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
+const menuStore = useMenuStore();
+const groups = computed(() => menuStore.groups);
 const active = computed(() => route.meta.activeMenu || route.path);
+
+// 同一个旧版面板可能挂在多个组里（如「收款单」在销售 / 财务），同路径多个菜单项：优先高亮用户刚点的那个，否则取第一个
+const keyIndex = computed(() => {
+  const map = new Map();
+  for (const m of groups.value) {
+    if (!m.columns) {
+      map.set(m.path, [...(map.get(m.path) || []), `top/${m.id}`]);
+      continue;
+    }
+    m.columns.forEach((c, ci) => c.items.forEach((i) => map.set(i.path, [...(map.get(i.path) || []), itemKey(m, ci, i)])));
+  }
+  return map;
+});
+const lastKey = ref('');
+const activeKey = computed(() => {
+  const keys = keyIndex.value.get(active.value) || [];
+  return keys.includes(lastKey.value) ? lastKey.value : keys[0] || '';
+});
+const pathOfKey = computed(() => {
+  const map = new Map();
+  for (const [p, keys] of keyIndex.value) keys.forEach((k) => map.set(k, p));
+  return map;
+});
+const onSelect = (key) => {
+  lastKey.value = key;
+  go(pathOfKey.value.get(key) || '/');
+};
 const go = (p) => {
   fly.value = null;
   router.push(p);
   emit('navigate');
 };
 const canQuick = (c) => quickAllowed(c.quick, auth.can);
+const flyGo = (m, ci, c) => {
+  lastKey.value = itemKey(m, ci, c);
+  go(c.path);
+};
 const quick = (c) => {
   fly.value = null;
   router.push(c.quick.to);
@@ -31,6 +65,7 @@ const side = ref(null);
 const flyEl = ref(null);
 const fly = ref(null);
 const groupActive = (m) => (m.children || []).some((c) => c.path === active.value);
+const colsOf = (m) => (m.columns || []).filter((c) => c.items.length);
 const FLY_MAX_W = 269;
 const FLY_GAP = 8;
 const flyStyle = computed(() => {
@@ -38,15 +73,15 @@ const flyStyle = computed(() => {
   const w = Math.min(FLY_MAX_W, window.innerWidth - fly.value.left - FLY_GAP);
   return { left: `${fly.value.left}px`, top: `${fly.value.top}px`, width: `${w}px`, maxHeight: `${window.innerHeight - FLY_GAP * 2}px` };
 });
-const flyGroup = computed(() => (fly.value ? menuConfig.find((m) => m.title === fly.value.title) : null));
+const flyGroup = computed(() => (fly.value ? groups.value.find((m) => m.id === fly.value.id) : null));
 async function toggleFly(m, e) {
-  if (fly.value && fly.value.title === m.title) {
+  if (fly.value && fly.value.id === m.id) {
     fly.value = null;
     return;
   }
   const r = e.currentTarget.getBoundingClientRect();
   const left = side.value ? side.value.getBoundingClientRect().right : r.right;
-  fly.value = { title: m.title, left, top: r.top };
+  fly.value = { id: m.id, left, top: r.top };
   await nextTick();
   // 超出视口底部就整体上移，保证卡片完整可见
   if (flyEl.value) {
@@ -74,15 +109,15 @@ watch(() => props.narrow, () => (fly.value = null));
       <img :src="logo" alt="泽众" />
       <span v-show="!collapsed">泽众智管</span>
     </div>
-    <nav v-if="narrow" class="zz-nav" aria-label="主菜单">
+    <nav v-if="narrow && menuStore.ready" class="zz-nav" aria-label="主菜单">
       <button
-        v-for="m in menuConfig"
-        :key="m.title"
+        v-for="m in groups"
+        :key="m.id"
         type="button"
         class="zz-nav-item"
-        :class="{ 'is-active': m.children ? groupActive(m) : active === m.path, 'is-open': fly && fly.title === m.title }"
+        :class="{ 'is-active': m.children ? groupActive(m) : active === m.path, 'is-open': fly && fly.id === m.id }"
         :aria-haspopup="m.children ? 'menu' : undefined"
-        :aria-expanded="m.children ? !!(fly && fly.title === m.title) : undefined"
+        :aria-expanded="m.children ? !!(fly && fly.id === m.id) : undefined"
         @click="m.children ? toggleFly(m, $event) : go(m.path)"
       >
         <el-icon><component :is="m.icon" /></el-icon>
@@ -90,26 +125,31 @@ watch(() => props.narrow, () => (fly.value = null));
         <el-icon v-if="m.children" class="zz-nav-caret"><ArrowRight /></el-icon>
       </button>
     </nav>
-    <el-menu v-else :default-active="active" :collapse="collapsed" :collapse-transition="false" unique-opened @select="go">
-      <template v-for="m in menuConfig" :key="m.title">
-        <el-sub-menu v-if="m.children" :index="m.title">
+    <el-menu v-else-if="menuStore.ready" :default-active="activeKey" :collapse="collapsed" :collapse-transition="false" unique-opened @select="onSelect">
+      <template v-for="m in groups" :key="m.id">
+        <el-sub-menu v-if="m.columns" :index="m.id">
           <template #title>
             <el-icon><component :is="m.icon" /></el-icon>
             <span>{{ m.title }}</span>
           </template>
-          <el-menu-item v-for="c in m.children" :key="c.path" :index="c.path">
-            <span class="zz-menu-text">{{ c.title }}</span>
-            <button v-if="canQuick(c)" type="button" class="zz-menu-plus" :title="c.quick.text" :aria-label="c.quick.text" @click.stop="quick(c)">
-              <el-icon><Plus /></el-icon>
-            </button>
-          </el-menu-item>
+          <template v-for="(col, ci) in colsOf(m)" :key="ci">
+            <el-menu-item-group :title="col.title" class="zz-menu-col">
+              <el-menu-item v-for="c in col.items" :key="itemKey(m, ci, c)" :index="itemKey(m, ci, c)">
+                <span class="zz-menu-text">{{ c.title }}</span>
+                <button v-if="canQuick(c)" type="button" class="zz-menu-plus" :title="c.quick.text" :aria-label="c.quick.text" @click.stop="quick(c)">
+                  <el-icon><Plus /></el-icon>
+                </button>
+              </el-menu-item>
+            </el-menu-item-group>
+          </template>
         </el-sub-menu>
-        <el-menu-item v-else :index="m.path">
+        <el-menu-item v-else :index="`top/${m.id}`">
           <el-icon><component :is="m.icon" /></el-icon>
           <template #title>{{ m.title }}</template>
         </el-menu-item>
       </template>
     </el-menu>
+    <div v-else class="zz-nav-pending" />
     <a class="zz-side-legacy" :href="LEGACY_URL" title="回到旧版网页端（登录状态通用）">
       <el-icon><Back /></el-icon>
       <span v-show="!collapsed">回到旧版</span>
@@ -118,12 +158,15 @@ watch(() => props.narrow, () => (fly.value = null));
   <Teleport to="body">
     <div v-if="narrow && flyGroup" ref="flyEl" class="zz-fly" :style="flyStyle" role="menu" :aria-label="flyGroup.title">
       <div class="zz-fly-title"><el-icon><Share /></el-icon>{{ flyGroup.crumb || flyGroup.title }}</div>
-      <div v-for="c in flyGroup.children" :key="c.path" class="zz-fly-row" :class="{ 'is-active': c.path === active }">
-        <button type="button" class="zz-fly-item zz-hit" role="menuitem" @click="go(c.path)">{{ c.title }}</button>
-        <button v-if="canQuick(c)" type="button" class="zz-fly-add zz-hit" :aria-label="c.quick.text" @click="quick(c)">
-          <el-icon><Plus /></el-icon>新增
-        </button>
-      </div>
+      <template v-for="(col, ci) in colsOf(flyGroup)" :key="ci">
+        <div v-if="col.title" class="zz-fly-col">{{ col.title }}</div>
+        <div v-for="c in col.items" :key="itemKey(flyGroup, ci, c)" class="zz-fly-row" :class="{ 'is-active': itemKey(flyGroup, ci, c) === activeKey }">
+          <button type="button" class="zz-fly-item zz-hit" role="menuitem" @click="flyGo(flyGroup, ci, c)">{{ c.title }}</button>
+          <button v-if="canQuick(c)" type="button" class="zz-fly-add zz-hit" :aria-label="c.quick.text" @click="quick(c)">
+            <el-icon><Plus /></el-icon>新增
+          </button>
+        </div>
+      </template>
     </div>
   </Teleport>
 </template>
