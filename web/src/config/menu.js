@@ -1,5 +1,6 @@
 import { DOC_KINDS } from '../api/adapters/saleOrder.js';
 import { READ_KINDS } from '../api/adapters/docRead.js';
+import { OPERATOR_PERM } from '../api/adapters/operator.js';
 import {
   House, Star, Monitor, Goods, User, ShoppingCart, Sell, Box, Wallet, DataAnalysis, Files, UserFilled,
   Setting, Service, Medal, Shop, SetUp, Message, InfoFilled, MagicStick,
@@ -16,7 +17,7 @@ const FINANCE_WRITE = 'erp.finance.write';
  * 每组分「列」（业务 / 报表 / 数据处理…），列标题在桌面手风琴里是小标题，窄屏右侧弹层里同样分段。
  *
  * 入口两类：
- *  - view：新版已重写的 Vue 页（商品、销售订单、进货订单、客户、收款单、库存查询、界面设置），直达；
+ *  - view：新版已重写的 Vue 页（商品、销售订单、进货订单、客户、收款单、库存查询、操作员分权、界面设置），直达；
  *  - 其余：新版壳内嵌旧版对应面板（iframe 同源 `/?embed=1#open=<旧版菜单项 id>`，见 views/LegacyHost.vue），登录态共用 zezong_token。
  * 每个菜单项的 `id` 就是旧版 /api/erp/menu 里的项 id；`legacy` 是内嵌时发给旧版 openItem 的 id。
  *
@@ -36,6 +37,7 @@ const FIXED = {
   customer_recon: { path: '/reports/customer-recon', name: 'CustomerRecon', view: true },
   supplier_recon: { path: '/reports/supplier-recon', name: 'SupplierRecon', view: true },
   overdue_arap: { path: '/reports/overdue', name: 'OverdueArap', view: true },
+  operator: { path: '/operators', name: 'Operators', view: true },
   sales_analysis: { path: '/reports/sales', name: 'ReportSales' },
 };
 
@@ -73,6 +75,7 @@ const QUICK = {
   supplier_list: { to: { path: '/suppliers', query: { add: '1' } }, perms: [SUPPLIER_WRITE], text: '新增供应商' },
   receipt: { to: { path: '/receipts', query: { add: '1' } }, perms: [FINANCE_WRITE], text: '新增收款单' },
   payment: { to: { path: '/payments', query: { add: '1' } }, perms: [FINANCE_WRITE], text: '新增付款单' },
+  operator: { to: { path: '/operators', query: { add: '1' } }, perms: [OPERATOR_PERM], text: '新增操作员' },
 };
 
 /**

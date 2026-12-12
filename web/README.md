@@ -153,3 +153,12 @@ src/
 - **客户对账 `/reports/customer-recon`、供应商对账 `/reports/supplier-recon`**：`ReconList`（`kind`，配置 `adapters/arap.js` 的 `RECON_KINDS`），数据 `GET /api/erp/partner-balances`（只认已过账：客户应收 = 期初应收 + 销售单 − 销售退货 − 收款；供应商应付同理）。前端持有整批，搜索 / 有欠款 / 有预收预付 / 排序 / 翻页都在前端。点行（或「对账明细」）开 `recon/StatementDialog`：`/api/erp/docs?type=…&status=confirmed&partner=…` 取该往来已过账单据，按名称精确过滤后排成流水，借 + 贷 −、逐笔累计余额（最后一行 = 总表余额；红冲的原单与红字单都列、互相抵消）。
 - **超期应收应付 `/reports/overdue`**：`OverdueList`。对象（默认 应收 + 应付 两者，可只看一边）× 视图（默认按往来 `partner-aging`，可切按单据 `overdue-bills`，未结金额按往来方 FIFO 抵扣收付款）× 账龄（默认 ≥30 天，可选 60 / 90 / 180）。对象 / 视图 / 账龄变了才重新取数，搜索只在前端过滤。
 - 验证：`node scripts/e2e-batch2c.mjs <前端> <后端>`（灌 销售 1000 / 收款 200 / 进货 500 / 付款 100 的一次性数据，核对余额 800 / 400、对账明细累计余额、超期两种视图与筛选、窄屏一行筛选条）。
+
+## 迁移：操作员 / 岗位分权
+
+- **入口 `/operators`**（菜单「员工 → 操作员」，名称 `Operators`，`views/OperatorList.vue`）：不再走旧版内嵌（旧版 `#open=operator` 在 iframe 里会落回旧版首页，标签页就成了宣传卡）。侧栏 / 首页的「+」直达 `/operators?add=1` 弹新增。菜单可见性仍由旧版后端 `/api/erp/menu` 按 `erp.operators` 裁剪。
+- **列表**：`GET /api/erp/operators` 一次返回全量（`rows` + `role_options`），搜索 / 角色 / 状态筛选 / 排序 / 翻页都在前端；形态同商品页（≥1024 表格 + 分页；<1024 触控表格 + 一行筛选条 + 高级查询抽屉）。列表上方一排「岗位分权」按钮，点哪个岗位开哪个岗位的权限矩阵。
+- **新增 / 编辑弹窗**（`operator/OperatorFormDialog.vue`）：账号（编辑时只读）/ 姓名 / 所属角色 / 手机 / 默认仓库 / 绑定业务员 / 入职日期 / 启用 / 备注，加账号级权限（查看成本价、查看销售价、改客户信用、他人制单据、仓库权限）。保存 `POST /api/erp/operators`（账号为键 upsert，账号级 perms 后端一层嵌套合并，不冲掉页面没展示的项）；底部重置密码 `/operators/reset-password`、删除 `/operators/delete`（所有权帐号「委外审计」不可删）。
+- **岗位权限矩阵**（`operator/PostPermDialog.vue`）：`GET /api/erp/posts/{code}/permissions` 取矩阵，`POST …/permissions {held:[权限码…]}` 保存，保存后该岗全员立即生效（保存前会提示影响人数）。**同一权限码会出现在多个模块行**，保存只认权限码，所以切一个芯片 / 模块开关会把所有同码芯片一起切（旧版面板没做联动，界面灰了保存后权限还在）。无 `erp.operators` 时只读。
+- 适配层 `api/adapters/operator.js`（纯函数，有单测）+ `api/operators.js`（请求）。
+- 验证：`npm test`；`node scripts/e2e-operators.mjs <前端> <后端>`（侧栏直达无 iframe、搜索 / 角色筛选、新增 / 重名拦截 / 编辑角色与账号权限落库、岗位权限改勾选保存并还原、删除、无权账号只读、窄屏弹窗不超屏）。只写一次性库。
