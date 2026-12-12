@@ -107,7 +107,7 @@
 | 库存报表 | 库存ABC分析 | `stock_abc` | `/stock/abc` | Vue 页 |  |
 | 库存报表 | 滞销/未销售分析 | `slow_moving` | `/stock/slow-moving` | Vue 页 |  |
 | 数据处理 | 成本重算 | `cost_recalc` | `/l/cost_recalc` | 内嵌旧版 |  |
-| 数据处理 | 成本重算报告 | `cost_report` | `/l/cost_report` | 内嵌旧版 |  |
+| 数据处理 | 成本重算报告 | `cost_report` | `/stock/cost-report` | Vue 页 |  |
 | 数据处理 | 结存 | `closing` | `/l/closing` | 内嵌旧版 |  |
 
 ## 财务（`finance`）
@@ -132,32 +132,32 @@
 | 进货 | 供应商对账 | `supplier_recon` | `/reports/supplier-recon` | Vue 页 |  |
 | 进货 | 进货走势 | `r_purchase_trend` | `/l/r_purchase_trend` | 内嵌旧版 |  |
 | 进货 | 进货分析 | `purchase_analysis` | `/reports/purchase` | Vue 页 |  |
-| 进货 | 商品进货分析 | `product_purchase_analysis` | `/l/product_purchase_analysis` | 内嵌旧版 |  |
+| 进货 | 商品进货分析 | `product_purchase_analysis` | `/reports/purchase` | Vue 页 |  |
 | 进货 | 进货排行报表 | `r_purchase_rank` | `/reports/purchase-rank` | Vue 页 |  |
 | 进货 | 供应商排行报表 | `r_supplier_rank` | `/reports/supplier-rank` | Vue 页 |  |
 | 进货 | 进货退货排行 | `r_purchase_return_rank` | `/reports/purchase-return-rank` | Vue 页 |  |
 | 进货 | 进货明细表 | `r_purchase_detail` | `/reports/purchase-detail` | Vue 页 |  |
 | 进货 | 进货订单执行表 | `r_po_exec` | `/reports/po-exec` | Vue 页 |  |
 | 进货 | 未完成订单表 | `r_open_orders` | `/reports/open-orders` | Vue 页 |  |
-| 进货 | 进货单统计 | `r_inbound_stats` | `/l/r_inbound_stats` | 内嵌旧版 |  |
+| 进货 | 进货单统计 | `r_inbound_stats` | `/reports/inbound-stats` | Vue 页 |  |
 | 进货 | 进货订单跟踪表 | `r_po_track` | `/reports/po-exec` | Vue 页 |  |
 | 销售 | 客户对账 | `customer_recon` | `/reports/customer-recon` | Vue 页 |  |
 | 销售 | 销售日报 | `r_sales_daily` | `/reports/sales-daily` | Vue 页 |  |
 | 销售 | 销售分析 | `sales_analysis` | `/reports/sales` | Vue 页 |  |
-| 销售 | 商品销售分析 | `product_sales_analysis` | `/l/product_sales_analysis` | 内嵌旧版 |  |
-| 销售 | 客户销售分析 | `customer_sales_analysis` | `/l/customer_sales_analysis` | 内嵌旧版 |  |
+| 销售 | 商品销售分析 | `product_sales_analysis` | `/reports/product-sales` | Vue 页 |  |
+| 销售 | 客户销售分析 | `customer_sales_analysis` | `/reports/customer-sales` | Vue 页 |  |
 | 销售 | 销售排行报表 | `r_sales_rank` | `/reports/sales-rank` | Vue 页 |  |
 | 销售 | 客户排行报表 | `r_customer_rank` | `/reports/customer-rank` | Vue 页 |  |
 | 销售 | 毛利排行报表 | `r_gross_rank` | `/reports/gross-rank` | Vue 页 |  |
 | 销售 | 销售退货排行 | `r_return_rank` | `/reports/return-rank` | Vue 页 |  |
 | 销售 | 进货退货排行 | `r_purchase_return_rank` | `/reports/purchase-return-rank` | Vue 页 |  |
 | 销售 | 销售明细表 | `r_sales_detail` | `/reports/sales-detail` | Vue 页 |  |
-| 销售 | 销售单统计 | `r_outbound_stats` | `/l/r_outbound_stats` | 内嵌旧版 |  |
+| 销售 | 销售单统计 | `r_outbound_stats` | `/reports/outbound-stats` | Vue 页 |  |
 | 销售 | 销售订单执行表 | `r_so_exec` | `/reports/so-exec` | Vue 页 |  |
 | 销售 | 未完成订单表 | `r_open_orders` | `/reports/open-orders` | Vue 页 |  |
 | 销售 | 业务员业绩分析 | `r_sales_perf` | `/reports/sales-perf` | Vue 页 |  |
-| 销售 | 销售利润分析 | `r_sale_profit` | `/l/r_sale_profit` | 内嵌旧版 |  |
-| 销售 | 销售综合统计 | `r_sale_multi` | `/l/r_sale_multi` | 内嵌旧版 |  |
+| 销售 | 销售利润分析 | `r_sale_profit` | `/reports/profit` | Vue 页 |  |
+| 销售 | 销售综合统计 | `r_sale_multi` | `/reports/profit` | Vue 页 |  |
 | 销售 | 复购率统计 | `r_repurchase` | `/reports/repurchase` | Vue 页 |  |
 | 销售 | 铺货分析 | `r_dist_analysis` | `/reports/dist-analysis` | Vue 页 |  |
 | 销售 | 销售订单跟踪表 | `r_so_track` | `/reports/so-exec` | Vue 页 |  |
@@ -167,28 +167,28 @@
 | 库存 | 负库存查询 | `negative_stock` | `/stock/negative` | Vue 页 |  |
 | 库存 | 零库存查询 | `zero_stock` | `/stock/zero` | Vue 页 |  |
 | 库存 | 历史库存查询 | `r_stock_hist` | `/stock/history` | Vue 页 |  |
-| 库存 | 移仓单统计 | `r_transfer` | `/l/r_transfer` | 内嵌旧版 |  |
-| 库存 | 其他入库单统计 | `r_other_in_stats` | `/l/r_other_in_stats` | 内嵌旧版 |  |
-| 库存 | 其他出库单统计 | `r_other_out_stats` | `/l/r_other_out_stats` | 内嵌旧版 |  |
+| 库存 | 移仓单统计 | `r_transfer` | `/reports/transfer-stats` | Vue 页 |  |
+| 库存 | 其他入库单统计 | `r_other_in_stats` | `/reports/other-in-stats` | Vue 页 |  |
+| 库存 | 其他出库单统计 | `r_other_out_stats` | `/reports/other-out-stats` | Vue 页 |  |
 | 库存 | 库存分布表 | `r_dist` | `/stock/dist` | Vue 页 |  |
 | 库存 | 库存周转率报表 | `r_turn` | `/stock/turnover` | Vue 页 |  |
 | 库存 | 库存库龄分析 | `stock_aging` | `/stock/aging` | Vue 页 |  |
 | 库存 | 库存ABC分析 | `stock_abc` | `/stock/abc` | Vue 页 |  |
 | 库存 | 滞销/未销售分析 | `slow_moving` | `/stock/slow-moving` | Vue 页 |  |
 | 库存 | RFID报表 | `rfid` | `/l/rfid` | 内嵌旧版 |  |
-| 库存 | 成本重算报告 | `cost_report` | `/l/cost_report` | 内嵌旧版 |  |
-| 财务 | 资产负债表 | `r_balance` | `/l/r_balance` | 内嵌旧版 |  |
-| 财务 | 利润表 | `r_pl` | `/l/r_pl` | 内嵌旧版 |  |
-| 财务 | 现金流量表 | `r_cf` | `/l/r_cf` | 内嵌旧版 |  |
-| 财务 | 往来统计 | `r_partner_stats` | `/l/r_partner_stats` | 内嵌旧版 |  |
+| 库存 | 成本重算报告 | `cost_report` | `/stock/cost-report` | Vue 页 |  |
+| 财务 | 资产负债表 | `r_balance` | `/reports/finance-balance` | Vue 页 |  |
+| 财务 | 利润表 | `r_pl` | `/reports/finance-pl` | Vue 页 |  |
+| 财务 | 现金流量表 | `r_cf` | `/reports/finance-cf` | Vue 页 |  |
+| 财务 | 往来统计 | `r_partner_stats` | `/reports/partner-stats` | Vue 页 |  |
 | 财务 | 利润分析 | `r_profit_analysis` | `/reports/profit` | Vue 页 |  |
-| 财务 | 销售利润分析 | `r_sale_profit` | `/l/r_sale_profit` | 内嵌旧版 |  |
-| 财务 | 账户收支分析(旧) | `r_acct_io_old` | `/l/r_acct_io_old` | 内嵌旧版 |  |
+| 财务 | 销售利润分析 | `r_sale_profit` | `/reports/profit` | Vue 页 |  |
+| 财务 | 账户收支分析(旧) | `r_acct_io_old` | `/reports/finance-cf` | Vue 页 |  |
 | 财务 | 超期应收应付查询 | `r_overdue` | `/reports/overdue` | Vue 页 |  |
-| 财务 | 收款统计 | `r_receipt_stats` | `/l/r_receipt_stats` | 内嵌旧版 |  |
-| 财务 | 付款统计 | `r_payment_stats` | `/l/r_payment_stats` | 内嵌旧版 |  |
-| 财务 | 费用报表 | `r_expense` | `/l/r_expense` | 内嵌旧版 |  |
-| 财务 | 收入报表 | `r_income` | `/l/r_income` | 内嵌旧版 |  |
+| 财务 | 收款统计 | `r_receipt_stats` | `/reports/receipt-stats` | Vue 页 |  |
+| 财务 | 付款统计 | `r_payment_stats` | `/reports/payment-stats` | Vue 页 |  |
+| 财务 | 费用报表 | `r_expense` | `/reports/expense` | Vue 页 |  |
+| 财务 | 收入报表 | `r_income` | `/reports/income` | Vue 页 |  |
 | 财务 | 支付通对账单 | `r_paytong` | `/l/r_paytong` | 内嵌旧版 |  |
 | 业务报表 | 业务草稿 | `drafts` | `/drafts` | Vue 页 |  |
 | 业务报表 | 经营历程 | `history` | `/history` | Vue 页 |  |
@@ -197,10 +197,10 @@
 | 业务报表 | 操作员日报 | `r_op_daily` | `/reports/op-daily` | Vue 页 |  |
 | 业务报表 | 价格跟踪报表 | `r_price_track` | `/reports/price-track` | Vue 页 |  |
 | 业务报表 | 客户分层管理 | `r_tier` | `/reports/tier` | Vue 页 |  |
-| 业务报表 | 分享历史 | `r_share_hist` | `/l/r_share_hist` | 内嵌旧版 |  |
-| 业务报表 | 赠品报表 | `r_gift` | `/l/r_gift` | 内嵌旧版 |  |
-| 业务报表 | 客户分析报表 | `r_customer_analysis` | `/l/r_customer_analysis` | 内嵌旧版 |  |
-| 业务报表 | 拆装单统计 | `asm_stats` | `/l/asm_stats` | 内嵌旧版 |  |
+| 业务报表 | 分享历史 | `r_share_hist` | `/reports/share-history` | Vue 页 |  |
+| 业务报表 | 赠品报表 | `r_gift` | `/reports/gift` | Vue 页 |  |
+| 业务报表 | 客户分析报表 | `r_customer_analysis` | `/reports/customer-analysis` | Vue 页 |  |
+| 业务报表 | 拆装单统计 | `asm_stats` | `/reports/asm-stats` | Vue 页 |  |
 
 ## 档案（`archive`）
 
@@ -264,7 +264,7 @@
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
 | 组装业务 | 拆装单 | `asm_doc` | `/l/asm_doc` | 内嵌旧版 | + → `/l/asm_doc/new` |
-| 组装报表 | 拆装单统计 | `asm_stats` | `/l/asm_stats` | 内嵌旧版 |  |
+| 组装报表 | 拆装单统计 | `asm_stats` | `/reports/asm-stats` | Vue 页 |  |
 
 ## 短信（`sms`）
 

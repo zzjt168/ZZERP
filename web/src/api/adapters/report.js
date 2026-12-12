@@ -689,6 +689,140 @@ Object.assign(REPORT_KINDS, {
   }),
 });
 
+// ===== 第八批：单据统计（flow-stats）/ 财务统计 / 三大财务报表 / 商品·客户销售分析别名 =====
+const FLOW_DIMS = [
+  { value: 'product', label: '按商品' },
+  { value: 'warehouse', label: '按仓库' },
+  { value: 'day', label: '按日期' },
+];
+const flowCols = (dim) => [
+  dim === 'product'
+    ? c('dim_name', '商品名称', { width: 240, locked: 'left', card: 'title' })
+    : dim === 'warehouse'
+      ? c('dim_key', '仓库', { width: 160, locked: 'left', card: 'title' })
+      : c('dim_key', '业务日期', { width: 130, type: 'date', locked: 'left', card: 'title' }),
+  ...(dim === 'product' ? [c('dim_key', '商品编号', { width: 150, card: 'sub' })] : []),
+  int('bill_cnt', '笔数'),
+  qty('qty', '数量', { card: 'sub' }),
+  money('amt', '金额', { card: 'sub' }),
+  money('cost_amt', '成本', { cost: true }),
+];
+const flowKind = (key, menuId, title, group, listPath, routeName, type, tag = '') =>
+  base({
+    key, menuId, title, group, listPath, routeName,
+    api: '/api/erp/flow-stats',
+    dim: { param: 'dim', label: '维度', options: FLOW_DIMS, default: 'product' },
+    truncatable: true,
+    params: ({ period, dim, limit }) => ({ type, dim, period, limit, ...(tag ? { tag } : {}) }),
+    totals: [t('笔数', 'bill_cnt', 'int'), t('数量', 'qty', 'qty'), t('金额', 'amt', 'money'), t('成本', 'cost_amt', 'money', { cost: true })],
+    hint: `${title.replace('统计', '')}按商品 / 仓库 / 日期汇总（只含已过账单据）。`,
+    columns: flowCols,
+  });
+const rateCols = (keyLabel, keyProp, dateLabel) => [rankCol(), c(keyProp, keyLabel, { width: 240, card: 'title' }), int('bill_cnt', `${dateLabel}笔数`), money('amt', `${dateLabel}金额`, { card: 'sub' }), c('last_date', `最近${dateLabel}日`, { width: 116, type: 'date', card: 'sub' })];
+
+const asSalesClone = (src, o) => ({ ...REPORT_KINDS[src], ...o, dim: { ...REPORT_KINDS[src].dim, default: o.dimDefault } });
+
+Object.assign(REPORT_KINDS, {
+  inbound_stats: flowKind('inbound_stats', 'r_inbound_stats', '进货单统计', '进货管理', '/reports/inbound-stats', 'ReportInboundStats', 'inbound'),
+  outbound_stats: flowKind('outbound_stats', 'r_outbound_stats', '销售单统计', '销售管理', '/reports/outbound-stats', 'ReportOutboundStats', 'outbound'),
+  transfer_stats: flowKind('transfer_stats', 'r_transfer', '移仓单统计', '库存管理', '/reports/transfer-stats', 'ReportTransferStats', 'stock_transfer'),
+  other_in_stats: flowKind('other_in_stats', 'r_other_in_stats', '其他入库单统计', '库存管理', '/reports/other-in-stats', 'ReportOtherInStats', 'other_in'),
+  other_out_stats: flowKind('other_out_stats', 'r_other_out_stats', '其他出库单统计', '库存管理', '/reports/other-out-stats', 'ReportOtherOutStats', 'other_out'),
+  asm_stats: flowKind('asm_stats', 'asm_stats', '拆装单统计', '库存管理', '/reports/asm-stats', 'ReportAsmStats', 'stock_adjust', '[拆装]'),
+  product_sales_analysis: asSalesClone('sales_analysis', { key: 'product_sales_analysis', menuId: 'product_sales_analysis', title: '商品销售分析', listPath: '/reports/product-sales', routeName: 'ReportProductSales', dimDefault: 'product' }),
+  customer_sales_analysis: asSalesClone('sales_analysis', { key: 'customer_sales_analysis', menuId: 'customer_sales_analysis', title: '客户销售分析', listPath: '/reports/customer-sales', routeName: 'ReportCustomerSales', dimDefault: 'partner' }),
+
+  receipt_stats: bizKind({
+    key: 'receipt_stats', menuId: 'r_receipt_stats', biz: 'r_receipt_stats', title: '收款统计', group: '财务管理', listPath: '/reports/receipt-stats', routeName: 'ReportReceiptStats',
+    totals: [t('收款笔数', 'cnt', 'int'), t('收款金额', 'amt', 'money')],
+    hint: '按客户汇总已过账收款单（笔数 / 金额 / 最近收款日）。',
+    columns: () => rateCols('客户', 'name', '收款'),
+  }),
+  payment_stats: bizKind({
+    key: 'payment_stats', menuId: 'r_payment_stats', biz: 'r_payment_stats', title: '付款统计', group: '财务管理', listPath: '/reports/payment-stats', routeName: 'ReportPaymentStats',
+    totals: [t('付款笔数', 'cnt', 'int'), t('付款金额', 'amt', 'money')],
+    hint: '按供应商汇总已过账付款单（笔数 / 金额 / 最近付款日）。',
+    columns: () => rateCols('供应商', 'name', '付款'),
+  }),
+  expense_report: bizKind({
+    key: 'expense_report', menuId: 'r_expense', biz: 'r_expense', title: '费用报表', group: '财务管理', listPath: '/reports/expense', routeName: 'ReportExpense',
+    chips: [{ key: 'section', label: '分段', options: [{ value: '按月', label: '按月' }, { value: '按科目/摘要', label: '按科目 / 摘要' }], test: (r, v) => r.section === v }],
+    totals: [t('行数', 'section', 'int', { count: true }), t('金额', 'amt', 'money', { sum: true })],
+    hint: '其他费用单汇总：「按月」一段、「按科目 / 摘要」（按往来 / 摘要，近似费用科目）一段。注意两段金额各自是全部费用，不能相加，合计栏仅供参考。',
+    columns: () => [c('section', '分段', { width: 120, card: 'sub' }), c('ym', '月份', { width: 100, card: 'title' }), c('subject', '科目 / 摘要', { width: 220 }), int('cnt', '笔数'), money('amt', '金额', { card: 'sub' }), c('last_date', '最近日期', { width: 116, type: 'date' })],
+  }),
+  income_report: bizKind({
+    key: 'income_report', menuId: 'r_income', biz: 'r_income', title: '收入报表', group: '财务管理', listPath: '/reports/income', routeName: 'ReportIncome',
+    totals: [t('收款笔数', 'cnt', 'int', { sum: true }), t('收款金额', 'amt', 'money', { sum: true })],
+    hint: '按月汇总已过账收款（笔数 / 金额 / 涉及客户数 / 业务员数）。',
+    columns: () => [c('ym', '月份', { width: 110, locked: 'left', card: 'title' }), int('cnt', '收款笔数'), qty('qty', '单据数量'), money('amt', '收款金额', { card: 'sub' }), int('partner_cnt', '客户数'), int('sp_cnt', '业务员数')],
+  }),
+  gift_report: bizKind({
+    key: 'gift_report', menuId: 'r_gift', biz: 'r_gift', title: '赠品报表', group: '报表中心', listPath: '/reports/gift', routeName: 'ReportGift',
+    totals: [t('行数', 'sku', 'int', { count: true }), t('数量', 'qty', 'qty', { sum: true }), t('成本金额', 'cost_amt', 'money', { sum: true, cost: true })],
+    hint: '已过账销售单中单价为 0、或备注含「赠」的明细行（含辅材赠送）。',
+    columns: () => [c('doc_date', '业务日期', { width: 116, type: 'date' }), c('doc_no', '销售单号', { width: 170, card: 'title' }), c('partner', '客户', { width: 180, card: 'sub' }), c('sku', '货号', { width: 140 }), c('name', '品名', { width: 200 }), qty('qty', '数量'), money('cost_amt', '成本金额', { cost: true }), c('note', '备注', { width: 160 }), c('salesperson', '业务员', { width: 100 })],
+  }),
+  share_history: bizKind({
+    key: 'share_history', menuId: 'r_share_hist', biz: 'r_share_hist', title: '分享历史', group: '报表中心', listPath: '/reports/share-history', routeName: 'ReportShareHistory',
+    totals: [t('分享次数', 'doc_no', 'int', { count: true })],
+    hint: '单据分享（链接 / 微信等）的记录。',
+    columns: () => [c('shared_at', '分享时间', { width: 160 }), c('type_label', '单据类型', { width: 140 }), c('doc_no', '单据编号', { width: 170, card: 'title' }), c('partner_name', '往来单位', { width: 180, card: 'sub' }), c('shared_by', '分享人', { width: 100 }), c('channel', '渠道', { width: 100 }), c('doc_date', '业务日期', { width: 116, type: 'date' })],
+  }),
+  cost_report: bizKind({
+    key: 'cost_report', menuId: 'cost_report', biz: 'cost_report', title: '成本重算报告', group: '库存管理', listPath: '/stock/cost-report', routeName: 'StockCostReport',
+    totals: [t('商品数', 'sku_cnt', 'int'), t('库存数量', 'qty', 'qty'), t('库存成本', 'cost_amt', 'money', { cost: true })],
+    hint: '各仓库当前的库存数量 / 成本均价 / 库存成本，成本受「成本查看」权限控制（只读，重算本身仍在旧版）。',
+    columns: () => [...skuCols([c('warehouse', '仓库', { width: 110 }), c('unit', '单位', { width: 70 })]), qty('qty', '库存数量'), money('unit_cost', '成本均价', { cost: true }), money('cost_amt', '库存成本', { cost: true, card: 'sub' })],
+  }),
+  partner_stats: base({
+    key: 'partner_stats', menuId: 'r_partner_stats', title: '往来统计', group: '财务管理', listPath: '/reports/partner-stats', routeName: 'ReportPartnerStats',
+    api: '/api/erp/partner-balances', periodAware: false,
+    dim: { param: 'kind', label: '往来', options: [{ value: 'customer', label: '客户应收' }, { value: 'supplier', label: '供应商应付' }], default: 'customer' },
+    params: ({ dim }) => ({ kind: dim === 'supplier' ? 'supplier' : 'customer' }),
+    totals: [t('往来单位', 'name', 'int', { count: true }), t('余额', 'balance', 'money', { sum: true })],
+    hint: '客户应收 ≈ 期初应收 + 销售单 − 销售退货 − 收款；供应商应付 ≈ 期初应付 + 进货单 − 进货退货 − 付款（只含已过账）。',
+    columns: (dim) => [c('name', dim === 'supplier' ? '供应商' : '客户', { width: 240, locked: 'left', card: 'title' }), c('contact', '联系人', { width: 110 }), c('phone', '电话', { width: 130 }), money('debit', dim === 'supplier' ? '应付增加' : '应收增加'), money('credit', dim === 'supplier' ? '付款及退货' : '收款及退货'), money('balance', dim === 'supplier' ? '应付余额' : '应收余额', { card: 'sub' })],
+  }),
+  customer_analysis: base({
+    key: 'customer_analysis', menuId: 'r_customer_analysis', title: '客户分析报表', group: '报表中心', listPath: '/reports/customer-analysis', routeName: 'ReportCustomerAnalysis',
+    api: '/api/erp/customer-analysis', truncatable: true,
+    params: ({ period, limit }) => ({ period, limit }),
+    totals: [t('客户数', 'name', 'int', { count: true }), t('本期交易金额', 'curr_amt', 'money', { sum: true }), t('累计应收', 'ar_balance', 'money', { sum: true })],
+    hint: '本期交易金额与上期（环比）、去年同期（同比）对比；未交易天数 = 距最近一次交易的天数。',
+    columns: () => [c('name', '客户名称', { width: 220, locked: 'left', card: 'title' }), int('trade_count', '交易次数'), int('sku_count', '拿货SKU数'), c('first_trade', '首次交易', { width: 116, type: 'date' }), c('last_trade', '最近交易', { width: 116, type: 'date' }), int('idle_days', '未交易天数'), money('curr_amt', '本期交易金额', { card: 'sub' }), money('prev_amt', '上期交易金额'), money('yoy_amt', '去年同期交易金额'), money('ar_balance', '累计应收', { card: 'sub' }), pct('mom_pct', '环比', { nullable: true }), pct('yoy_pct', '同比', { nullable: true })],
+  }),
+  finance_pl: base({
+    key: 'finance_pl', menuId: 'r_pl', title: '利润表', group: '财务管理', listPath: '/reports/finance-pl', routeName: 'ReportFinancePl',
+    api: '/api/erp/finance-statements', params: ({ period }) => ({ kind: 'pl', period }),
+    rowsFrom: (j) => [
+      ...objList(asObj(j).rows).map((r) => ({ ...r, kind: '汇总' })),
+      ...objList(asObj(j).income_items).map((r) => ({ item_name: `收入构成 · ${str(r.label)}`, curr_add: r.amt, pct: r.pct, kind: '收入构成' })),
+      ...objList(asObj(j).expense_items).map((r) => ({ item_name: `支出构成 · ${str(r.label)}`, curr_add: r.amt, pct: r.pct, kind: '支出构成' })),
+    ],
+    chips: [{ key: 'kind', label: '内容', options: [{ value: '汇总', label: '汇总' }, { value: '收入构成', label: '收入构成' }, { value: '支出构成', label: '支出构成' }], test: (r, v) => r.kind === v }],
+    totalsFrom: 'kpis',
+    totals: [t('收入', 'income'), t('成本', 'cost', 'money', { cost: true }), t('费用', 'expense'), t('营业利润', 'profit', 'money', { cost: true })],
+    hint: '经营情况式利润表：收入 =（出库 − 销退 + 其他入库），支出 =（费用单 + 其他出库 + 销售成本净额）；只含已过账单据，进销存口径，非完整会计准则总账利润表。',
+    columns: () => [c('item_name', '项目', { width: 260, locked: 'left', card: 'title' }), c('kind', '内容', { width: 100 }), money('prev_balance', '上期累计', { nullable: true }), money('curr_add', '本期发生', { nullable: true, card: 'sub' }), money('balance', '期末累计', { nullable: true, card: 'sub' }), pct('pct', '占比', { nullable: true })],
+  }),
+  finance_balance: base({
+    key: 'finance_balance', menuId: 'r_balance', title: '资产负债表', group: '财务管理', listPath: '/reports/finance-balance', routeName: 'ReportFinanceBalance',
+    api: '/api/erp/finance-statements', params: ({ period }) => ({ kind: 'balance', period }),
+    totalsFrom: 'kpis',
+    totals: [t('资产', 'assets'), t('负债', 'liabilities'), t('权益', 'equity'), t('存货', 'inventory', 'money', { cost: true }), t('应收', 'ar'), t('应付', 'ap')],
+    hint: '进销存轧差口径：资产 = 存货 + 应收 + 货币资金，权益 = 资产 − 应付；只含已过账单据。',
+    columns: () => [c('item_no', '项目编号', { width: 100 }), c('item_name', '项目', { width: 240, locked: 'left', card: 'title' }), money('opening_balance', '期初', { card: 'sub' }), money('curr_amt', '本期'), money('closing_balance', '期末', { card: 'sub' })],
+  }),
+  finance_cf: base({
+    key: 'finance_cf', menuId: 'r_cf', title: '现金流量表', group: '财务管理', listPath: '/reports/finance-cf', routeName: 'ReportFinanceCf',
+    api: '/api/erp/finance-statements', params: ({ period }) => ({ kind: 'cf', period }),
+    totals: [t('期初', 'opening', 'money', { sum: true }), t('本期流入', 'inflow', 'money', { sum: true }), t('本期流出', 'outflow', 'money', { sum: true }), t('净流入', 'net_inflow', 'money', { sum: true })],
+    hint: '按结算账户（科目）汇总：净流入 = 收款 + 其他收入 − 付款 − 费用；资金流水暂归集到首个账户。「账户收支分析(旧)」就是这一页。',
+    columns: () => [c('acct_code', '科目编号', { width: 120 }), c('acct_name', '科目名称', { width: 200, locked: 'left', card: 'title' }), money('opening', '期初'), money('inflow', '资金流入'), money('outflow', '资金流出'), money('net_inflow', '资金净流入', { card: 'sub' }), money('balance', '本期余额', { card: 'sub' })],
+  }),
+});
+
 export const reportKind = (k) => REPORT_KINDS[k] || REPORT_KINDS.sales_analysis;
 
 /** 没有「成本查看」权限时去掉成本类列 / 合计项 */

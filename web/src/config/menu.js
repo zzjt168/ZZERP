@@ -51,6 +51,10 @@ const ALIAS = {
   r_po_exec: 'po_exec',
   r_so_exec: 'so_exec',
   r_overdue: 'overdue_arap',
+  product_purchase_analysis: 'purchase_analysis',
+  r_sale_profit: 'r_profit_analysis',
+  r_sale_multi: 'r_profit_analysis',
+  r_acct_io_old: 'r_cf',
   r_so_track: 'so_exec',
   r_po_track: 'po_exec',
 };

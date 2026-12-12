@@ -210,3 +210,15 @@ src/
 - **后端接口缺口 / 口径提示**：`biz-report` 没有日期参数（各报表口径写在页面提示里，如进销存综合分析固定本自然月、操作员日报固定今天）、明细最多 500 行；**复购率统计把草稿也算成交**（成交单数 / 金额含未审核单，与「仅统计已过账」的其他报表口径不一致）；`r_sale_profit` / `r_sale_multi` / `r_customer_analysis` 后端 `biz-report` 返回「未知报表」，这三页本批没迁（旧版也打不开）。
 - 骨架：`e2e-batch7.mjs` 由本机 Qwen3-Coder 起草（98 秒），人工修正：标签点击要用 `.lfb-chip`（不是 `.el-button`）、复购率口径（草稿计入）、导出前要回到毛利排行页；报表配置本身是我照后端实际返回字段手写的。
 - 验证：`node scripts/e2e-batch7.mjs <前端> <后端>`。
+
+## 迁移第八批：单据统计 / 财务统计 / 三大财务报表 / 销售分析别名（只读，20 页）
+
+仍然是 `REPORT_KINDS` 配置驱动的 `ReportList`，没有新页面组件。
+
+- **单据统计（`/api/erp/flow-stats`，一份 `flowKind()` 出 6 页）**：进货单统计 `/reports/inbound-stats`、销售单统计、移仓单统计、其他入库单统计、其他出库单统计、拆装单统计（`stock_adjust` + 备注标签 `[拆装]`）。维度：按商品 / 按仓库 / 按日期，期间沿用命名区间。
+- **财务统计**：收款统计 / 付款统计（`biz-report`，按客户 / 供应商）、费用报表（「按月」「按科目 / 摘要」两段，金额各自是全部费用，不能相加）、收入报表（按月收款）、赠品报表、分享历史、成本重算报告 `/stock/cost-report`（只读，重算本身仍在旧版）、往来统计 `/reports/partner-stats`（`partner-balances`，客户应收 / 供应商应付）、客户分析报表 `/reports/customer-analysis`（`/api/erp/customer-analysis`，环比 / 同比）。
+- **三大财务报表（`/api/erp/finance-statements`，需 `erp.finance.view`）**：利润表（汇总 + 收入 / 支出构成，`rowsFrom` 把 `rows` 与 `income_items` / `expense_items` 合成一张表，带「内容」标签）、资产负债表、现金流量表（旧版「账户收支分析(旧)」就是它，已并入）。进销存口径，不是完整会计准则总账。
+- **别名**：商品销售分析 / 客户销售分析 = 销售分析的固定维度（`/reports/product-sales`、`/reports/customer-sales`，仍可切维度）；商品进货分析并入进货分析；销售利润分析 / 销售综合统计并入利润分析（旧版本来就是同一接口）。第七批里「后端返回未知报表」的判断有误：这三页旧版实际走 `profit-analysis` / `customer-analysis`，已全部迁完。
+- 配置层新增：`rowsFrom(接口原样响应)`（行不止来自 `rows`）。
+- 骨架：`e2e-batch8.mjs` 由本机 Qwen3-Coder 起草（100 秒），人工修正：资金单重复建单、按日期维度前要清掉搜索词、成本重算报告两个仓两行、侧栏「报表」菜单展开逻辑。
+- 验证：`node scripts/e2e-batch8.mjs <前端> <后端>`。
