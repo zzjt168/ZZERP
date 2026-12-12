@@ -66,6 +66,19 @@ npm test         # utils 纯函数单测（node --test）
 - **容错**：`utils/safe.js`（`toNum/toStr/asArray/asObj/objList`）+ 两个适配层对缺字段/null/异常类型/脏子表/成环分类树全部兜底，`adapters/compat.test.js` 覆盖。
 - **e2e**（`web/e2e/`，需另装 playwright：`npm i --no-save playwright`；对一次性库运行）：`sale-order` / `tabs` / `product` / `ux` / `edge` / `perf`，公共部分 `lib.mjs`；环境变量见 `lib.mjs` 头注释。大数据：`node scripts/seed-edge.mjs --orders 2500 --products 3000`。
 
+## 上线挂载（/web/，试用）
+
+新版构建后由旧后端 `:8765` **只读托管在 `/web/`**，旧壳（`/`、`/static`、`/api`、`/m` …）完全不受影响：
+
+- **构建**：`bash scripts/build_web.sh [--test]`（`VITE_BASE=/web/`，产物 `web/dist`，会自检资源路径；没有 node 退出码 2）。本地开发仍是 `npm run dev`（base `/`）。
+- **路由**：history 模式（`createWebHistory(BASE_URL)`）；`zezong/web_mount.py` 做 SPA 回退——无扩展名的路径回退 `index.html`，刷新子路由不 404；有扩展名的缺失文件 404（不把 HTML 当 JS 返回）。
+- **缓存**：`index.html` `no-cache`；`/web/assets/*`（文件名带 hash）`max-age=31536000, immutable`；其余 `no-cache`；文本类按 `Accept-Encoding` gzip。
+- **安全**：拒绝 `..`、`%2e%2e`、反斜杠、NUL、点文件、symlink 逃逸（`resolve()` 后必须仍在 dist 内）。
+- **兼容**：没有 `web/dist/index.html` 时整体不生效，`/web/` 仍是旧壳别名（与改动前一致）；`/web`（无斜杠）始终是旧壳别名。目录可用 `ZZERP_WEB_DIST` 覆盖。
+- **部署**：`bash scripts/deploy_zzerp_dual.sh` 新增一步（`ZZERP_SYNC_WEB=0` 可关）：有 node 先构建、没有 node 跳过构建；`web/dist` 存在且是 `/web/` 基路径则 rsync 到 `${ZZERP_VPS_ROOT}/web/dist/`（静态，不需重启；首次需连同 `zezong/web_mount.py` 一起推，即 `ZZERP_SYNC_CODE=1`）。
+- **入口**：顶栏与登录页有「返回旧版」（链到 `/`，登录态与旧版同源共用）；dev 下在 `.env` 设 `VITE_LEGACY_URL`。
+- **验证**：`BASE=http://127.0.0.1:8765/web node e2e/mount.e2e.mjs`（另可用同一 BASE 跑 `sale-order` / `tabs` / `product`）；后端单测 `python -m pytest tests/test_web_mount.py`。
+
 ## 目录
 
 ```

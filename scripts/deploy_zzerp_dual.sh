@@ -16,6 +16,9 @@
 #   ZZERP_SYNC_CODE                默认 1：rsync zezong 包（py + static）
 #   ZZERP_PUSH_DB                  默认 1：推库三文件（先 backup → 停服务 → checkpoint → rsync → 启服务）
 #   ZZERP_RESTART                  默认：推了代码或库则重启；仅静态且未推库可不重启
+#   ZZERP_SYNC_WEB                 默认 1：新版网页端（web/dist → ${ZZERP_VPS_ROOT}/web/dist/，由 :8765 在 /web/ 下只读托管）
+#                                  有 node 则先 bash scripts/build_web.sh 构建；没有 node 就跳过构建并提示，
+#                                  已有 web/dist 且基路径正确则照推；0 = 完全不碰 web/
 #
 # 勿把密码 / Token / 会话内容写入仓库；本脚本只 rsync 本机已有本地文件到 VPS。
 set -euo pipefail
@@ -35,6 +38,7 @@ STATIC_FILES=(
 VPS_HOST="${NEW_VPS_HOST:-${ZZERP_VPS_HOST:-vps-new}}"
 VPS_ROOT="${ZZERP_VPS_ROOT:-/srv/zzerp}"
 SYNC_CODE="${ZZERP_SYNC_CODE:-1}"
+SYNC_WEB="${ZZERP_SYNC_WEB:-1}"
 PUSH_DB="${ZZERP_PUSH_DB:-1}"
 NEED_RESTART=0
 DID_SERVICE_CYCLE=0
@@ -106,6 +110,32 @@ if [[ "$SYNC_CODE" == "1" ]]; then
   echo "VPS: 代码已更新"
 fi
 
+# --- 新版网页端 web/dist（可选；任何一步不满足都只提示、不让部署失败）---
+if [[ "$SYNC_WEB" == "1" ]]; then
+  echo "==> 新版网页端 web/dist"
+  if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
+    if ! bash "$ROOT/scripts/build_web.sh"; then
+      echo "提示：新版网页端构建失败，跳过 web/ 同步（旧版与后端部署不受影响）" >&2
+      SYNC_WEB=0
+    fi
+  else
+    echo "提示：本机没有 node，跳过构建（若已有 web/dist 则照常同步）"
+  fi
+  if [[ "$SYNC_WEB" == "1" ]]; then
+    if [[ -f "$ROOT/web/dist/index.html" ]] && grep -q 'src="/web/assets/' "$ROOT/web/dist/index.html"; then
+      # dist 是纯构建产物，--delete 只清理这个目录里的旧 hash 文件；失败只提示，不拖垮整次部署
+      if ssh "${SSH_OPTS[@]}" "$VPS_HOST" "mkdir -p ${VPS_ROOT}/web/dist" \
+        && rsync -az --delete -e "$RSYNC_SSH" "$ROOT/web/dist/" "${VPS_HOST}:${VPS_ROOT}/web/dist/"; then
+        echo "VPS: 新版网页端已更新 → https://erp.zzjt.net/web/（静态，无需重启）"
+      else
+        echo "提示：新版网页端同步失败（旧版与后端部署不受影响），可稍后单独重试" >&2
+      fi
+    else
+      echo "提示：没有可用的 web/dist（不存在，或不是 /web/ 基路径构建），跳过新版网页端同步。先跑 bash scripts/build_web.sh"
+    fi
+  fi
+fi
+
 if [[ "$PUSH_DB" == "1" ]]; then
   # 委托 push_zzerp_db_vps.sh：内置 trap，失败也会 systemctl start zzerp，避免 502
   echo "==> 推库水位文件（trap 保启服）→ ${VPS_HOST}"
@@ -131,5 +161,5 @@ else
   echo "本机: 8765 未检测到（需 python -m zezong.seal_mobile_server）"
 fi
 
-echo "==> 完成 Host=${VPS_HOST} sync_code=${SYNC_CODE} push_db=${PUSH_DB} restart_flag=${NEED_RESTART}"
+echo "==> 完成 Host=${VPS_HOST} sync_code=${SYNC_CODE} sync_web=${SYNC_WEB} push_db=${PUSH_DB} restart_flag=${NEED_RESTART}"
 echo "    公网演示 https://erp.zzjt.net ；旧机勿再当生产目标。"

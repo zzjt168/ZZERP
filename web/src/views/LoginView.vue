@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { fetchLoginChoices } from '@/api/auth';
 import { useAuthStore } from '@/stores/auth';
+import { LEGACY_URL } from '@/config/legacy';
 import logo from '../../../zezong/static/brand/zezong-logo.png';
 
 const route = useRoute();
@@ -62,6 +63,7 @@ async function submit() {
       />
       <el-button type="primary" native-type="submit" :loading="busy" style="width: 100%; margin-top: 16px">登录</el-button>
       <div class="zz-login-err">{{ err }}</div>
+      <div class="zz-login-legacy">新版试用中 · <a :href="LEGACY_URL">返回旧版</a></div>
     </form>
   </div>
 </template>
