@@ -45,6 +45,7 @@ export const READ_KINDS = {
     routeName: 'StockAdjust',
     whLabel: '调整仓库',
     qtyLabel: '调整数量',
+    editKind: 'stock_adjust',
   }),
   other_in: base({
     type: 'other_in',
@@ -53,6 +54,7 @@ export const READ_KINDS = {
     routeName: 'OtherIn',
     whLabel: '入库仓库',
     qtyLabel: '入库数量',
+    editKind: 'other_in',
   }),
   other_out: base({
     type: 'other_out',
@@ -61,6 +63,7 @@ export const READ_KINDS = {
     routeName: 'OtherOut',
     whLabel: '出库仓库',
     qtyLabel: '出库数量',
+    editKind: 'other_out',
   }),
 };
 

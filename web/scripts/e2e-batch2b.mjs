@@ -122,13 +122,14 @@ const docs = async (type, partner = '') => ((await call(`/api/erp/docs?type=${ty
     await goto(page, path);
     const n = await rowsOf(page).count();
     check(n >= 1, `${title} 列表有数据：${n} 行`);
-    // 移仓单已有 Vue 开单页（第四批）：有「新增移仓单」，点行进开单页（详见 e2e-batch4）；其余仍只读
-    check((await page.locator('.lfb-add').count()) === (path === '/stock/transfer' ? 1 : 0), `${title} ${path === '/stock/transfer' ? '有「新增移仓单」' : '只读：列表页没有「新增」钮'}`);
+    // 移仓单（第四批）、其他入库 / 其他出库 / 库存调整单（第九批）已有 Vue 开单页：有「新增」，点行进开单页（详见 e2e-batch4 / e2e-batch9）；盘点单仍只读
+    const hasVueEdit = ['/stock/transfer', '/stock/adjust', '/stock/other-in', '/stock/other-out'].includes(path);
+    check((await page.locator('.lfb-add').count()) === (hasVueEdit ? 1 : 0), `${title} ${hasVueEdit ? '有「新增」（Vue 开单页）' : '只读：列表页没有「新增」钮'}`);
     if (hasTo) check((await page.locator('.zz-applist .el-table__header').innerText()).includes('调入仓库'), `${title} 有「调入仓库」列`);
-    if (path === '/stock/transfer') {
+    if (hasVueEdit) {
       await rowsOf(page).first().click();
-      await page.waitForURL(/\/stock\/transfer\/\d+$/);
-      check(true, '移仓单点行进开单页（不再是只读弹窗）');
+      await page.waitForURL(new RegExp(`${path.replace(/\//g, '\\/')}\\/\\d+$`));
+      check(true, `${title} 点行进开单页（不再是只读弹窗）`);
       continue;
     }
     await rowsOf(page).first().click();
@@ -160,7 +161,7 @@ const docs = async (type, partner = '') => ((await call(`/api/erp/docs?type=${ty
 // ================= 窄屏 =================
 {
   const { ctx, page, logs } = await open({ width: 390, height: 844 }, { touch: true });
-  for (const [path, name, add] of [['/payments', 'payments', true], ['/stock/transfer', 'transfer', true], ['/stock/check', 'check', false], ['/stock/other-in', 'other-in', false]]) {
+  for (const [path, name, add] of [['/payments', 'payments', true], ['/stock/transfer', 'transfer', true], ['/stock/check', 'check', false], ['/stock/other-in', 'other-in', true]]) {
     await goto(page, path);
     const barH = await page.locator('.lfb').evaluate((el) => el.getBoundingClientRect().height);
     check((await page.locator('.zz-applist').getAttribute('data-mode')) === 'table', `${name} 窄屏默认表格`);

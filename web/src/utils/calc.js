@@ -37,17 +37,18 @@ export function calcLineAmount({ qty, price, discount = 1, isGift = false } = {}
 }
 
 /** 单行是否算有效明细：选了商品且数量 > 0 */
-export function isValidLine(line) {
-  return !!(line && String(line.sku || '').trim() && num(line.qty) > 0);
+export function isValidLine(line, signed = false) {
+  if (!line || !String(line.sku || '').trim()) return false;
+  return signed ? num(line.qty) !== 0 : num(line.qty) > 0;
 }
 
 /** 汇总：只统计有效明细行 */
-export function calcTotals(lines) {
+export function calcTotals(lines, signed = false) {
   let qty = 0;
   let amt = 0;
   let count = 0;
   for (const l of lines || []) {
-    if (!isValidLine(l)) continue;
+    if (!isValidLine(l, signed)) continue;
     count += 1;
     qty += num(l.qty);
     amt += calcLineAmount(l);

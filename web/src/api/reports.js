@@ -1,6 +1,15 @@
 import http from './http';
 import { asArray } from '@/utils/safe';
-import { buildParams, normalizeReportRows, reportKind } from './adapters/report';
+import { buildParams, defaultDim, normalizeReportRows, reportKind } from './adapters/report';
+
+/** 报表勾选后的批量写操作（配置在 REPORT_KINDS[kind].batch）：POST 一次，返回接口响应 */
+export async function runReportBatch(kind, rows, dim = '') {
+  const K = reportKind(kind);
+  if (!K.batch) throw new Error('该报表没有批量操作');
+  const j = await http.post(K.batch.api, K.batch.body(rows, dim || defaultDim(kind)));
+  if (!j || j.ok === false) throw new Error((j && j.error) || '操作失败');
+  return j;
+}
 
 /** 取一份报表：返回 { rows（已 normalize）, data（接口原样，合计栏 / 备注用）} */
 export async function fetchReport(kind, { period = '', dim = '' } = {}) {

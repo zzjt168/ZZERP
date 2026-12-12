@@ -293,3 +293,18 @@ test('第八批：财务三表 / 往来统计 / 费用报表', () => {
   const ex = normalizeReportRows([{ section: '按月', ym: '2026-12', subject: '', cnt: 2, amt: 5 }, { section: '按科目/摘要', ym: '', subject: '运输公司', cnt: 2, amt: 5 }], 'expense_report');
   assert.equal(applyChips(ex, 'expense_report', { section: '按月' }).length, 1);
 });
+
+test('第九批：价格跟踪「隐藏所选」批量操作配置', () => {
+  const B = REPORT_KINDS.price_track.batch;
+  assert.equal(B.key, 'hide');
+  assert.equal(B.api, '/api/erp/price-track/hide');
+  assert.equal(B.perm, 'erp.reports.view');
+  const rows = normalizeReportRows([{ partner: '甲', product_name: 'P', sku: 'S', last_price: 1, doc_id: 3, side: 'buy', hide_key: 'buy|甲|S' }], 'price_track', 'buy');
+  assert.equal(rows[0].hide_key, 'buy|甲|S');
+  assert.deepEqual(B.body(rows, 'buy'), { side: 'buy', keys: [{ hide_key: 'buy|甲|S', partner: '甲', sku: 'S', product_name: 'P' }], hide: true });
+  assert.equal(B.body(rows, 'sell').side, 'sell');
+  assert.match(B.confirm(3), /3 条/);
+  assert.equal(B.done({ changed: 2 }, 3), '已隐藏 2 条');
+  assert.equal(B.done({}, 3), '已隐藏 3 条');
+  assert.equal(REPORT_KINDS.sales_analysis.batch, null);
+});

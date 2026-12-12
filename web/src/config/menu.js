@@ -6,6 +6,7 @@ import { CATEGORY_KINDS } from '../api/adapters/partnerCategory.js';
 import { REPORT_KINDS } from '../api/adapters/report.js';
 import { CASH_KINDS } from '../api/adapters/receipt.js';
 import { STOCK_HISTORY_PAGE } from '../api/adapters/stockHistory.js';
+import { RETURN_RATE_PAGE } from '../api/adapters/returnRate.js';
 import {
   House, Star, Monitor, Goods, User, ShoppingCart, Sell, Box, Wallet, DataAnalysis, Files, UserFilled,
   Setting, Service, Medal, Shop, SetUp, Message, InfoFilled, MagicStick,
@@ -86,6 +87,9 @@ for (const k of Object.keys(REPORT_KINDS)) {
 // 历史库存查询：按商品查出入库流水
 FIXED[STOCK_HISTORY_PAGE.menuId] = { path: STOCK_HISTORY_PAGE.listPath, name: STOCK_HISTORY_PAGE.routeName, view: true };
 
+// 退换货率设置：小表单
+FIXED[RETURN_RATE_PAGE.menuId] = { path: RETURN_RATE_PAGE.path, name: RETURN_RATE_PAGE.routeName, view: true };
+
 // 资金类单据：路径 / 路由名 / 「+」由 CASH_KINDS 派生
 for (const k of Object.keys(CASH_KINDS)) {
   FIXED[CASH_KINDS[k].menuId] = { path: CASH_KINDS[k].listPath, name: CASH_KINDS[k].routeName, view: true };
@@ -102,6 +106,9 @@ const QUICK = {
   ),
   // 移仓单：列表是库存业务只读列表（Vue），新建走 Vue 开单页（不再进旧版内嵌）
   stock_transfer: { to: DOC_KINDS.stock_transfer.newPath, perms: [DOC_KINDS.stock_transfer.writePerm], text: '新增移仓单' },
+  ...Object.fromEntries(
+    ['other_in', 'other_out', 'stock_adjust'].map((k) => [k, { to: DOC_KINDS[k].newPath, perms: [DOC_KINDS[k].writePerm], text: `新增${DOC_KINDS[k].title}` }]),
+  ),
   customer_list: { to: { path: '/customers', query: { add: '1' } }, perms: [CUSTOMER_WRITE], text: '新增客户' },
   supplier_list: { to: { path: '/suppliers', query: { add: '1' } }, perms: [SUPPLIER_WRITE], text: '新增供应商' },
   ...Object.fromEntries(
@@ -111,6 +118,14 @@ const QUICK = {
     ]),
   ),
   operator: { to: { path: '/operators', query: { add: '1' } }, perms: [OPERATOR_PERM], text: '新增操作员' },
+  // 条码管理是商品档案的条码只读视图：「+」直接去新增商品（条码在商品里填）
+  barcode_mgr: { to: { path: '/goods', query: { add: '1' } }, perms: ['erp.products.write', 'erp.archives.write'], text: '新增商品（条码在商品里维护）' },
+  // 通用扩展档案（套餐 / 条码 / 协议价 / 会员 / 设备 / 自定义字段 / 短信模板 / 签名）：「+」进列表并弹出新增
+  ...Object.fromEntries(
+    Object.values(ARCHIVE_KINDS)
+      .filter((k) => k.quick)
+      .map((k) => [k.menuId, { to: { path: k.listPath, query: { add: '1' } }, perms: [k.writePerm], text: k.addText }]),
+  ),
 };
 
 /**

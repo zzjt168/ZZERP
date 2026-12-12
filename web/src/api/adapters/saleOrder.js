@@ -169,6 +169,70 @@ export const DOC_KINDS = {
     routeName: 'StockTransfer',
     group: '库存管理',
   }),
+  // 其他入库 / 其他出库 / 库存调整单：没有往来方（后端会记成「未命名往来」），库存业务只有开单页，列表在库存业务只读列表里。
+  // 已过账走「红冲」（后端支持）；库存调整单数量可正可负（正 = 调增，负 = 调减），数量 0 的行后端会丢弃
+  other_in: kind({
+    type: 'other_in',
+    title: '其他入库单',
+    editOnly: true,
+    noPartner: true,
+    writePerm: 'erp.inventory.write',
+    partnerKind: '',
+    partnerLabel: '',
+    whLabel: '入库仓库',
+    perLabel: '经手人',
+    qtyLabel: '入库数量',
+    amtLabel: '入库金额',
+    paidLabel: '',
+    priceKey: 'cost',
+    priceSide: 'buy',
+    listPath: '/stock/other-in',
+    deny: '您的岗位无库存业务权限',
+    routeName: 'OtherIn',
+    group: '库存管理',
+  }),
+  other_out: kind({
+    type: 'other_out',
+    title: '其他出库单',
+    editOnly: true,
+    noPartner: true,
+    noPrice: true,
+    writePerm: 'erp.inventory.write',
+    partnerKind: '',
+    partnerLabel: '',
+    whLabel: '出库仓库',
+    perLabel: '经手人',
+    qtyLabel: '出库数量',
+    amtLabel: '出库金额',
+    paidLabel: '',
+    priceKey: 'cost',
+    priceSide: 'buy',
+    listPath: '/stock/other-out',
+    deny: '您的岗位无库存业务权限',
+    routeName: 'OtherOut',
+    group: '库存管理',
+  }),
+  stock_adjust: kind({
+    type: 'stock_adjust',
+    title: '库存调整单',
+    editOnly: true,
+    noPartner: true,
+    signedQty: true,
+    writePerm: 'erp.inventory.write',
+    partnerKind: '',
+    partnerLabel: '',
+    whLabel: '调整仓库',
+    perLabel: '经手人',
+    qtyLabel: '调整数量',
+    amtLabel: '调整金额',
+    paidLabel: '',
+    priceKey: 'cost',
+    priceSide: 'buy',
+    listPath: '/stock/adjust',
+    deny: '您的岗位无库存业务权限',
+    routeName: 'StockAdjust',
+    group: '库存管理',
+  }),
   sales_return: kind({
     type: 'sales_return',
     title: '销售退货单',
@@ -519,7 +583,7 @@ export function stepValue(current, delta, min = 0) {
  * 开单校验：客户必选；至少一行有效明细（选了商品且数量>0）。
  * 完全空白的行忽略；有数量没选商品、选了商品数量≤0、单价为负都报错并指明行号。
  */
-export function validateOrder(form, partnerLabel = '客户', { noPartner = false, toWarehouse = false } = {}) {
+export function validateOrder(form, partnerLabel = '客户', { noPartner = false, toWarehouse = false, signedQty = false } = {}) {
   const errors = { partner: '', warehouseTo: '', lines: {}, general: '' };
   const messages = [];
   if (!noPartner && !str(form.partner).trim()) {
@@ -537,13 +601,13 @@ export function validateOrder(form, partnerLabel = '客户', { noPartner = false
     const hasSku = !!str(l.sku).trim();
     const q = num(l.qty);
     let msg = '';
-    if (!hasSku && q > 0) msg = '未选择商品';
-    else if (hasSku && !(q > 0)) msg = '数量必须大于 0';
+    if (!hasSku && q !== 0 && (signedQty || q > 0)) msg = '未选择商品';
+    else if (hasSku && (signedQty ? q === 0 : !(q > 0))) msg = signedQty ? '数量不能为 0（正数调增、负数调减）' : '数量必须大于 0';
     else if (hasSku && num(l.price) < 0) msg = '单价不能为负数';
     if (msg) {
       errors.lines[i] = msg;
       messages.push(`第 ${i + 1} 行${msg}`);
-    } else if (isValidLine(l)) {
+    } else if (isValidLine(l, signedQty)) {
       valid += 1;
     }
   });
@@ -555,8 +619,8 @@ export function validateOrder(form, partnerLabel = '客户', { noPartner = false
 }
 
 /** 表单行 → 后端 lines：金额由前端按 数量×折后单价 算好后一并提交 */
-export function toBackendLines(lines, warehouse) {
-  return (lines || []).filter(isValidLine).map((l) => ({
+export function toBackendLines(lines, warehouse, signed = false) {
+  return (lines || []).filter((l) => isValidLine(l, signed)).map((l) => ({
     sku: l.sku,
     product_name: l.name || l.sku,
     unit: l.unit || 'PCS',
@@ -581,7 +645,7 @@ export function toSavePayload(form, type = DOC_TYPE) {
     warehouse: str(form.warehouse).trim() || '默认仓',
     doc_date: str(form.docDate).slice(0, 10),
     note: str(form.remark).trim(),
-    lines: toBackendLines(form.lines, str(form.warehouse).trim()),
+    lines: toBackendLines(form.lines, str(form.warehouse).trim(), !!docKind(type).signedQty),
   };
   if (docKind(type).toWarehouse) body.warehouse_to = str(form.warehouseTo).trim();
   if (form.id) return { path: '/api/erp/docs/update', body: { id: form.id, ...body } };

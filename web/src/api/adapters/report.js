@@ -54,6 +54,8 @@ const base = (o) => ({
   extraProps: [],
   // 触顶 limit 时提示缩小范围
   truncatable: false,
+  // 勾选后的批量写操作（见 price_track）：{ key, label, perm, confirm(n), api, body(rows, dim), done(j, n) }
+  batch: null,
   ...o,
 });
 
@@ -670,10 +672,24 @@ Object.assign(REPORT_KINDS, {
     paged: { maxPages: 10 },
     dim: { param: 'side', label: '价格', options: [{ value: 'buy', label: '进货价' }, { value: 'sell', label: '销售价' }], default: 'buy' },
     params: ({ dim, page }) => ({ side: dim === 'sell' ? 'sell' : 'buy', page: page || 1, page_size: 200 }),
-    extraProps: ['doc_id', 'side'],
+    extraProps: ['doc_id', 'side', 'hide_key'],
+    // 批量「隐藏」：只写一个本机设置键（隐藏集合），不动任何单据；后端没有「已隐藏列表 / 恢复」接口
+    batch: {
+      key: 'hide',
+      label: '隐藏所选',
+      perm: 'erp.reports.view',
+      confirm: (n) => `确认从跟踪列表隐藏选中的 ${n} 条？\n只是不再显示，不会删除进销存单据。`,
+      api: '/api/erp/price-track/hide',
+      body: (rows, dim) => ({
+        side: dim === 'sell' ? 'sell' : 'buy',
+        keys: rows.map((r) => ({ hide_key: r.hide_key, partner: r.partner, sku: r.sku, product_name: r.product_name })),
+        hide: true,
+      }),
+      done: (j, n) => `已隐藏 ${Number(j && j.changed) || n} 条`,
+    },
     rowPath: (r) => (r.doc_id ? `${(r.side === 'sell' ? DOC_KINDS.outbound : DOC_KINDS.inbound).listPath}/${r.doc_id}` : ''),
     totals: [t('往来 × 商品', 'sku', 'int', { count: true })],
-    hint: '每个往来单位 × 商品最近一笔已过账单价；点行打开那一笔单据。「隐藏」功能暂未迁入，仍在旧版。',
+    hint: '每个往来单位 × 商品最近一笔已过账单价；点行打开那一笔单据；勾选后可「隐藏所选」（不删单据；暂不支持在这里恢复）。',
     columns: (dim) => [
       c('partner', dim === 'sell' ? '客户名称' : '供应商名称', { width: 200, locked: 'left', card: 'sub' }),
       c('product_name', '品名', { width: 220, card: 'title' }),

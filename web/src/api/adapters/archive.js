@@ -256,6 +256,134 @@ Object.assign(ARCHIVE_KINDS, {
   }),
 });
 
+// ===== 第九批：通用扩展档案（/api/erp/addon，后端把这些模块存在设置表的 JSON 列表里；值都是字符串，只做登记，不触发真实业务）=====
+const REGISTER_HINT = '登记表：数据存在系统设置里，只做记录，不会触发真实业务（不会拆套餐出库 / 不会真发短信 / 不会同步网店）。';
+const addonPage = (o) => addon({ quick: true, allowDupName: true, hint: REGISTER_HINT, ...o });
+Object.assign(ARCHIVE_KINDS, {
+  goods_combo: addonPage({
+    key: 'goods_combo', menuId: 'goods_combo', title: '套餐商品', listPath: '/goods/combo', routeName: 'GoodsCombo', addText: '新增套餐', nameLabel: '套餐名称', allowDupName: false,
+    fields: [
+      f('code', '套餐编号', { width: 120 }),
+      f('name', '套餐名称', { required: true, width: 200, card: 'title' }),
+      f('unit', '基本单位', { width: 100 }),
+      f('cost', '进价(元)', { type: 'money', width: 110, align: 'right', cost: true }),
+      f('price', '零售价(元)', { type: 'money', width: 110, align: 'right', card: 'sub' }),
+      f('trade_price', '批发价(元)', { type: 'money', width: 110, align: 'right' }),
+      f('trade21', '21+批发价(元)', { type: 'money', width: 120, align: 'right' }),
+      f('trade22', '22+批发价(元)', { type: 'money', width: 120, align: 'right' }),
+      f('trade23', '23+批发价(元)', { type: 'money', width: 120, align: 'right' }),
+      f('status', '状态', { type: 'select', options: STATUS, width: 90, tag: true }),
+      f('note', '备注', { type: 'textarea', width: 200, span: 2 }),
+    ],
+  }),
+  // 后端 barcode_mgr 每次列表都用「商品档案里有条码的商品」整体覆盖（手工新增的行存下了也不显示），所以这页只读；条码在「商品信息」里维护
+  barcode_mgr: addonPage({
+    key: 'barcode_mgr', menuId: 'barcode_mgr', title: '条码管理', listPath: '/goods/barcode', routeName: 'BarcodeMgr', addText: '新增条码', nameLabel: '品名', readonly: true, quick: false,
+    hint: '条码来自商品档案（商品信息里填的「条码」），这里只读；要新增 / 修改条码请到「商品信息」里改商品。',
+    fields: [
+      f('barcode', '条码', { required: true, width: 170, card: 'title' }),
+      f('sku', '货号', { width: 150, card: 'sub' }),
+      f('name', '品名', { width: 200 }),
+      f('unit', '单位', { width: 80 }),
+      f('category', '分类', { width: 120 }),
+      f('brand', '品牌', { width: 120 }),
+      f('status', '状态', { type: 'select', options: STATUS, width: 90, tag: true }),
+      f('note', '备注', { type: 'textarea', width: 200, span: 2 }),
+    ],
+  }),
+  barcode_map: addonPage({
+    key: 'barcode_map', menuId: 'barcode_map', title: '条码对照表', listPath: '/goods/barcode-map', routeName: 'BarcodeMap', addText: '新增对照', nameLabel: '品名',
+    fields: [
+      f('barcode', '条码', { required: true, width: 170, card: 'title' }),
+      f('sku', '货号', { width: 150, card: 'sub' }),
+      f('name', '品名', { width: 200 }),
+      f('pack', '包装', { width: 100 }),
+      f('unit', '基本单位', { width: 100 }),
+      f('note', '备注', { type: 'textarea', width: 220, span: 2 }),
+    ],
+  }),
+  barcode_plan: addonPage({
+    key: 'barcode_plan', menuId: 'barcode_plan', title: '条码方案', listPath: '/goods/barcode-plan', routeName: 'BarcodePlan', addText: '新增方案', nameLabel: '方案名', allowDupName: false,
+    fields: [
+      f('name', '方案名', { required: true, width: 180, card: 'title' }),
+      f('rule', '规则', { width: 160, card: 'sub' }),
+      f('prefix', '前缀', { width: 100 }),
+      f('status', '状态', { type: 'select', options: STATUS, width: 90, tag: true }),
+      f('note', '备注', { type: 'textarea', width: 220, span: 2 }),
+    ],
+  }),
+  goods_agree: addonPage({
+    key: 'goods_agree', menuId: 'goods_agree', title: '商品协议价格管理', listPath: '/goods/agree', routeName: 'GoodsAgree', addText: '新增协议价', nameLabel: '商品名称',
+    hint: `${REGISTER_HINT}协议价是否带入开单取价，以开单页的取价规则为准。`,
+    fields: [
+      f('partner', '客户名称', { required: true, width: 180, card: 'sub' }),
+      f('name', '商品名称', { required: true, width: 200, card: 'title' }),
+      f('price', '统一协议价(元)', { type: 'money', width: 130, align: 'right', card: 'sub' }),
+      f('price_start', '协议价开始', { type: 'date', width: 120 }),
+      f('price_end', '协议价结束', { type: 'date', width: 120 }),
+      f('brand', '品牌', { width: 100 }),
+      f('spec', '规格', { width: 100 }),
+      f('model', '型号', { width: 100 }),
+      f('unit', '所选单位', { width: 90 }),
+      f('batch', '批次', { width: 100 }),
+      f('spec_price', '特殊规格协议价(元)', { type: 'money', width: 150, align: 'right' }),
+      f('spec_price_start', '特殊价开始', { type: 'date', width: 120 }),
+      f('spec_price_end', '特殊价结束', { type: 'date', width: 120 }),
+      f('discount', '折扣', { width: 90 }),
+      f('note', '备注', { type: 'textarea', width: 200, span: 2 }),
+    ],
+  }),
+  member_levels: addonPage({
+    key: 'member_levels', menuId: 'member_levels', title: '会员等级', listPath: '/members/levels', routeName: 'MemberLevels', addText: '新增会员等级', nameLabel: '会员等级', allowDupName: false, group: '会员',
+    fields: [
+      f('code', '等级编号', { width: 110 }),
+      f('name', '会员等级', { required: true, width: 160, card: 'title' }),
+      f('discount', '统一折扣%', { width: 120, align: 'right', card: 'sub' }),
+      f('points_rate', '积分倍率', { width: 110, align: 'right' }),
+      f('status', '状态', { type: 'select', options: STATUS, width: 90, tag: true }),
+      f('note', '备注', { type: 'textarea', width: 220, span: 2 }),
+    ],
+  }),
+  s_device: addonPage({
+    key: 's_device', menuId: 's_device', title: '设备管理', listPath: '/settings/devices', routeName: 'SettingsDevices', addText: '新增设备', nameLabel: '设备名', allowDupName: false, group: '系统设置',
+    fields: [
+      f('name', '设备名', { required: true, width: 180, card: 'title' }),
+      // 后端 addon 接口把请求体里的 kind 当模块路由键，设备「类型」字段同名会冲突，所以这里只读展示（不提交）
+      f('kind', '类型', { width: 120, card: 'sub', form: false }),
+      f('sn', '序列号', { width: 180 }),
+      f('status', '状态', { width: 100, tag: true }),
+      f('note', '备注', { type: 'textarea', width: 220, span: 2 }),
+    ],
+  }),
+  s_fields: addonPage({
+    key: 's_fields', menuId: 's_fields', title: '自定义字段', listPath: '/settings/fields', routeName: 'SettingsFields', addText: '新增字段', nameLabel: '字段名', group: '系统设置',
+    fields: [
+      f('entity', '对象(商品/客户/单据)', { required: true, width: 170, card: 'sub' }),
+      f('field', '字段名', { required: true, width: 140, card: 'title' }),
+      f('label', '显示名', { width: 140 }),
+      f('required', '必填', { type: 'select', options: [{ value: '是', label: '是' }, { value: '否', label: '否' }], width: 90 }),
+      f('note', '备注', { type: 'textarea', width: 220, span: 2 }),
+    ],
+  }),
+  sms_tpl: addonPage({
+    key: 'sms_tpl', menuId: 'sms_tpl', title: '正文模板管理', listPath: '/sms/templates', routeName: 'SmsTemplates', addText: '新增模板', nameLabel: '模板名', allowDupName: false, group: '短信',
+    fields: [
+      f('name', '模板名', { required: true, width: 180, card: 'title' }),
+      f('content', '正文', { type: 'textarea', required: true, width: 360, span: 2, card: 'sub' }),
+      f('status', '状态', { type: 'select', options: STATUS, width: 90, tag: true }),
+      f('note', '备注', { type: 'textarea', width: 200, span: 2 }),
+    ],
+  }),
+  sms_sign: addonPage({
+    key: 'sms_sign', menuId: 'sms_sign', title: '签名管理', listPath: '/sms/signs', routeName: 'SmsSigns', addText: '新增签名', nameLabel: '签名', group: '短信',
+    fields: [
+      f('sign', '签名', { required: true, width: 200, card: 'title' }),
+      f('status', '状态', { type: 'select', options: STATUS, width: 90, tag: true }),
+      f('note', '备注', { type: 'textarea', width: 240, span: 2 }),
+    ],
+  }),
+});
+
 export const archiveKind = (k) => ARCHIVE_KINDS[k] || ARCHIVE_KINDS.warehouse;
 
 /** 商品列表（normalizeProduct 后）→ 品牌汇总行 { brand, cnt }：品牌空时用供应商，都空算「未填品牌」；按商品数降序、同数按名称 */
@@ -328,7 +456,7 @@ export function validateArchive(form, kind, rows) {
     if (fld.form === false) continue;
     if (fld.required && !str(form[fld.prop]).trim()) errors[fld.prop] = `请填写${fld.label}`;
   }
-  if (!errors.name) {
+  if (!errors.name && !K.allowDupName) {
     const dup = findSameArchiveName(rows, form.name, form.id);
     if (dup) errors.name = `已有同名${K.title.replace(/档案$/, '')}「${dup.name}」，请直接编辑它`;
   }

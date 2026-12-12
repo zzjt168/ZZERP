@@ -79,7 +79,7 @@ const convertRef = ref(null);
 const ed = computed(() => editability(form, canWrite.value, props.kind));
 const readonly = computed(() => !ed.value.editable);
 const dirty = computed(() => !!baseline.value && snapshot(form) !== baseline.value);
-const totals = computed(() => calcTotals(form.lines));
+const totals = computed(() => calcTotals(form.lines, !!K.signedQty));
 const isNew = !orderId;
 
 const prep = (l) => Object.assign(l, { _opts: [], _loading: false, _q: '', _lq: null, _open: false, _exp: false, _t: 0, _seq: 0, _rev: 0 });
@@ -88,7 +88,7 @@ const lineAmount = (row) => calcLineAmount(row);
 
 /* ───────── 窄屏：数量 / 单价 +/- 步进与数量快捷值 ───────── */
 
-const stepQty = (row, dir) => (row.qty = stepValue(row.qty, dir * QTY_STEP));
+const stepQty = (row, dir) => (row.qty = stepValue(row.qty, dir * QTY_STEP, K.signedQty ? -Infinity : 0));
 const stepPrice = (row, dir) => (row.price = stepValue(row.price, dir * PRICE_STEP));
 const setQty = (row, v) => (row.qty = v);
 
@@ -367,7 +367,7 @@ function afterSaved(doc) {
 /* ───────── 校验 / 保存 / 审核 / 弃审 / 删除 ───────── */
 
 function check() {
-  const v = validateOrder(form, K.partnerLabel, { noPartner: K.noPartner, toWarehouse: K.toWarehouse });
+  const v = validateOrder(form, K.partnerLabel, { noPartner: K.noPartner, toWarehouse: K.toWarehouse, signedQty: K.signedQty });
   errors.partner = v.errors.partner;
   errors.warehouseTo = v.errors.warehouseTo;
   errors.lines = v.errors.lines;
@@ -685,7 +685,7 @@ onBeforeUnmount(() => {
                 <el-input-number
                   :model-value="row.qty || null"
                   :controls="false"
-                  :min="0"
+                  :min="K.signedQty ? -999999 : 0"
                   :disabled="readonly"
                   placeholder="0"
                   inputmode="decimal"
@@ -781,11 +781,11 @@ onBeforeUnmount(() => {
             <div class="lc-f">
               <label>数量{{ row.unit ? `（${row.unit}）` : '' }}</label>
               <div class="stp" :data-cell="`${ri}|qty`">
-                <button type="button" class="stp-btn" aria-label="数量减一" :disabled="readonly || !(row.qty > 0)" @click="stepQty(row, -1)">−</button>
+                <button type="button" class="stp-btn" aria-label="数量减一" :disabled="readonly || (!K.signedQty && !(row.qty > 0))" @click="stepQty(row, -1)">−</button>
                 <el-input-number
                   :model-value="row.qty || null"
                   :controls="false"
-                  :min="0"
+                  :min="K.signedQty ? -999999 : 0"
                   :disabled="readonly"
                   placeholder="0"
                   inputmode="decimal"
