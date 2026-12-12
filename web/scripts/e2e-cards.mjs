@@ -292,6 +292,8 @@ const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
   check((await page.locator('.soe-table').count()) === 0, '窄屏开单页无宽表格');
   check((await page.locator('.lc-body').count()) === 0, '明细默认收起');
   check((await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), '开单页无横向滚动');
+  await page.waitForTimeout(800);
+  await page.locator('.lc-sum').first().waitFor({ state: 'visible' });
   const sumH = (await page.locator('.lc-sum').first().boundingBox()).height;
   check(sumH >= 44, `明细行摘要高度 ${sumH.toFixed(0)}px ≥44`);
   const totalBefore = await page.locator('.soe-foot .sum .money').innerText();
