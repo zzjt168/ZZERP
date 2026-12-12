@@ -13,6 +13,14 @@ const DIRECTION = [
   { value: '贷方', label: '贷方' },
 ];
 
+const ACCT_CATEGORIES = [
+  { value: 'asset', label: '资产类' },
+  { value: 'liability', label: '负债类' },
+  { value: 'equity', label: '权益类' },
+  { value: 'income', label: '收入类' },
+  { value: 'expense', label: '支出类' },
+];
+
 const f = (prop, label, o = {}) => ({ prop, label, type: 'text', list: true, form: true, ...o });
 
 const base = (o) => ({
@@ -97,6 +105,26 @@ export const ARCHIVE_KINDS = {
       f('name', '科目名称', { required: true, width: 220, card: 'title' }),
       f('mnemonic', '助记码', { width: 110 }),
       f('direction', '方向', { type: 'select', options: DIRECTION, width: 90 }),
+      f('parent_code', '上级科目编码', { width: 130 }),
+      f('status', '状态', { type: 'select', options: STATUS, width: 90, tag: true }),
+    ],
+  }),
+  // 会计科目（/api/erp/archives/acct）：与费用 / 收入科目同一套树形档案；多一个「科目类别」
+  acct: base({
+    key: 'acct',
+    menuId: 'a_acct',
+    title: '会计科目',
+    listPath: '/archives/acct',
+    routeName: 'ArchiveAcct',
+    addText: '新增会计科目',
+    nameLabel: '科目名称',
+    tree: true,
+    fields: [
+      f('code', '科目编码', { required: true, width: 120, card: 'sub' }),
+      f('name', '科目名称', { required: true, width: 220, card: 'title' }),
+      f('mnemonic', '助记码', { width: 110 }),
+      f('direction', '方向', { type: 'select', options: DIRECTION, width: 90 }),
+      f('category', '科目类别', { type: 'select', options: ACCT_CATEGORIES, width: 110 }),
       f('parent_code', '上级科目编码', { width: 130 }),
       f('status', '状态', { type: 'select', options: STATUS, width: 90, tag: true }),
     ],
@@ -276,10 +304,10 @@ Object.assign(ARCHIVE_KINDS, {
       f('note', '备注', { type: 'textarea', width: 200, span: 2 }),
     ],
   }),
-  // 后端 barcode_mgr 每次列表都用「商品档案里有条码的商品」整体覆盖（手工新增的行存下了也不显示），所以这页只读；条码在「商品信息」里维护
+  // 商品档案里的条码（from_product，只读行，要改去「商品信息」）+ 手工登记的条码（可增删改）合并显示，手工行在前
   barcode_mgr: addonPage({
-    key: 'barcode_mgr', menuId: 'barcode_mgr', title: '条码管理', listPath: '/goods/barcode', routeName: 'BarcodeMgr', addText: '新增条码', nameLabel: '品名', readonly: true, quick: false,
-    hint: '条码来自商品档案（商品信息里填的「条码」），这里只读；要新增 / 修改条码请到「商品信息」里改商品。',
+    key: 'barcode_mgr', menuId: 'barcode_mgr', title: '条码管理', listPath: '/goods/barcode', routeName: 'BarcodeMgr', addText: '新增条码', nameLabel: '品名',
+    hint: '「来自商品档案」的条码是只读的（要改请到「商品信息」里改商品的条码）；手工登记的条码可以新增 / 修改 / 删除，条码不能重复。',
     fields: [
       f('barcode', '条码', { required: true, width: 170, card: 'title' }),
       f('sku', '货号', { width: 150, card: 'sub' }),
@@ -348,8 +376,7 @@ Object.assign(ARCHIVE_KINDS, {
     key: 's_device', menuId: 's_device', title: '设备管理', listPath: '/settings/devices', routeName: 'SettingsDevices', addText: '新增设备', nameLabel: '设备名', allowDupName: false, group: '系统设置',
     fields: [
       f('name', '设备名', { required: true, width: 180, card: 'title' }),
-      // 后端 addon 接口把请求体里的 kind 当模块路由键，设备「类型」字段同名会冲突，所以这里只读展示（不提交）
-      f('kind', '类型', { width: 120, card: 'sub', form: false }),
+      f('device_kind', '类型', { width: 120, card: 'sub' }),
       f('sn', '序列号', { width: 180 }),
       f('status', '状态', { width: 100, tag: true }),
       f('note', '备注', { type: 'textarea', width: 220, span: 2 }),
@@ -506,7 +533,7 @@ export function normalizeArchiveRow(raw, kind, index) {
   const r = asObj(raw);
   // 汇总报表的行没有 id（品牌按名称、价格等级按货号），用 idFrom / 序号兜底做行键
   const rid = str(r[K.idFrom || 'id']);
-  const out = { id: rid || (index == null ? '' : `row${index}`), depth: Math.max(0, Math.floor(num(r.depth))), disabled: str(r.status) === '停用' };
+  const out = { id: rid || (index == null ? '' : `row${index}`), depth: Math.max(0, Math.floor(num(r.depth))), disabled: str(r.status) === '停用', locked: !!r.from_product };
   for (const fld of K.fields) {
     const v = r[fld.from || fld.prop];
     out[fld.prop] = fld.type === 'money' || fld.type === 'int' ? num(v) : str(v);

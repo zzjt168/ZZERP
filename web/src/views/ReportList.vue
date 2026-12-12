@@ -173,15 +173,17 @@ function onExportPicked(sel) {
   downloadCsv(`${fileTag()}_所选${sel.length}条_${new Date().toISOString().slice(0, 10)}.csv`, head(), sel.map(csvRow));
   notifySuccess(`已导出所选 ${sel.length} 条`);
 }
-const canBatch = computed(() => !!K.batch && auth.can(K.batch.perm));
+const batchCfg = computed(() => (K.batchByDim ? K.batchByDim(bar.value.dim) : K.batch));
+const canBatch = computed(() => !!batchCfg.value && auth.can(batchCfg.value.perm));
 const batching = ref(false);
 async function onBatch(sel) {
-  if (!K.batch || !sel.length || batching.value) return;
-  if (!(await confirmAction({ title: K.batch.label, message: K.batch.confirm(sel.length), confirmText: K.batch.label }))) return;
+  const B = batchCfg.value;
+  if (!B || !sel.length || batching.value) return;
+  if (!(await confirmAction({ title: B.label, message: B.confirm(sel.length), confirmText: B.label }))) return;
   batching.value = true;
   try {
     const j = await runReportBatch(K.key, sel, bar.value.dim);
-    notifySuccess(K.batch.done(j, sel.length));
+    notifySuccess(B.done(j, sel.length));
     await load();
   } catch (e) {
     notifyError(e);
@@ -243,7 +245,7 @@ useHotkeys({ F5: () => load() });
         <template #col-seq="{ $index }">{{ (page - 1) * pageSize + $index + 1 }}</template>
         <template #batch="{ rows: sel }">
           <el-button class="zz-op" plain type="primary" @click="onExportPicked(sel)">导出所选</el-button>
-          <el-button v-if="canBatch" class="zz-op" plain type="danger" :loading="batching" @click="onBatch(sel)">{{ K.batch.label }}</el-button>
+          <el-button v-if="canBatch" class="zz-op" plain type="danger" :loading="batching" @click="onBatch(sel)">{{ batchCfg.label }}</el-button>
         </template>
       </AppList>
     </div>

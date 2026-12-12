@@ -234,7 +234,7 @@ export const DOC_KINDS = {
     group: '库存管理',
   }),
   // 盘点单：数量 = 实盘数量；过账瞬间后端以库存表为准重算账面数并按差额调库存（盘盈入 / 盘亏出）。
-  // 后端不收 0 或负的明细数量（盘到 0 请用库存调整单减库存）；已过账不能红冲，只能「删除」（后端先反冲库存再删）
+  // 实盘数量允许 0（盘到没有了），必须填；已过账不能红冲，只能「删除」（后端先反冲库存再删）
   stock_check: kind({
     type: 'stock_check',
     title: '盘点单',
@@ -569,14 +569,15 @@ export function matchScanCode(products, code) {
 }
 
 /** 选中商品 → 回填行：货号/品名/单位/单价（销售价），数量为 0 时置 1（同旧壳 dnAddLine qty:1） */
-export function applyProductToLine(line, p, priceKey = 'price') {
+export function applyProductToLine(line, p, priceKey = 'price', { blankQty = false } = {}) {
   line.productId = p.id == null ? null : Number(p.id);
   line.sku = p.sku;
   line.name = p.name;
   line.unit = p.unit || line.unit || 'PCS';
   line.price = num(p[priceKey]);
   line.boxQty = num(p.boxQty);
-  if (!(num(line.qty) > 0)) line.qty = 1;
+  // 盘点单：数量留空让人去数（默认 1 会把没盘的商品也记成实盘 1）
+  if (!blankQty && !(num(line.qty) > 0)) line.qty = 1;
   return line;
 }
 
@@ -652,12 +653,13 @@ export function validateOrder(form, partnerLabel = '客户', { noPartner = false
     const q = num(l.qty);
     let msg = '';
     if (!hasSku && q !== 0 && (signedQty || q > 0)) msg = '未选择商品';
-    else if (hasSku && (signedQty ? q === 0 : !(q > 0))) msg = signedQty ? '数量不能为 0（正数调增、负数调减）' : stocktake ? '实盘数量必须大于 0（盘到 0 请用库存调整单减库存）' : '数量必须大于 0';
+    else if (hasSku && stocktake) msg = l.qty == null || l.qty === '' ? '请填写实盘数量（盘到没有了就填 0）' : q < 0 ? '实盘数量不能为负数' : '';
+    else if (hasSku && (signedQty ? q === 0 : !(q > 0))) msg = signedQty ? '数量不能为 0（正数调增、负数调减）' : '数量必须大于 0';
     else if (hasSku && num(l.price) < 0) msg = '单价不能为负数';
     if (msg) {
       errors.lines[i] = msg;
       messages.push(`第 ${i + 1} 行${msg}`);
-    } else if (isValidLine(l, signedQty)) {
+    } else if (isValidLine(l, stocktake ? 'count' : signedQty)) {
       valid += 1;
     }
   });
@@ -695,7 +697,7 @@ export function toSavePayload(form, type = DOC_TYPE) {
     warehouse: str(form.warehouse).trim() || '默认仓',
     doc_date: str(form.docDate).slice(0, 10),
     note: str(form.remark).trim(),
-    lines: toBackendLines(form.lines, str(form.warehouse).trim(), !!docKind(type).signedQty),
+    lines: toBackendLines(form.lines, str(form.warehouse).trim(), docKind(type).stocktake ? 'count' : !!docKind(type).signedQty),
   };
   if (docKind(type).toWarehouse) body.warehouse_to = str(form.warehouseTo).trim();
   if (form.id) return { path: '/api/erp/docs/update', body: { id: form.id, ...body } };

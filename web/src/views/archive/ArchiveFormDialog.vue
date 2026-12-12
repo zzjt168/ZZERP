@@ -19,7 +19,9 @@ const K = archiveKind(props.kind);
 const form = reactive(blankArchive(K.key));
 const errors = reactive({});
 // createOnly（群发短信）：创建后不能再改，再打开只看
-const readonly = computed(() => !props.canWrite || (!!K.createOnly && !!form.id));
+// locked：来自别处的只读行（条码管理里的商品档案条码）
+const locked = ref(false);
+const readonly = computed(() => !props.canWrite || locked.value || (!!K.createOnly && !!form.id));
 const auth = useAuthStore();
 // 只读汇总（品牌 / 价格等级…）的弹窗里 form:false 的字段也要能看；可编辑档案里 form:false 的（如当前余额）不出现
 const formFields = computed(() => visibleFields(K.key, auth.canViewCost).filter((f) => f.form !== false || readonly.value));
@@ -28,6 +30,7 @@ function open(row) {
   const blank = blankArchive(K.key);
   const target = row ? { ...blank, id: row.id, ...Object.fromEntries(K.fields.map(f => [f.prop, row[f.prop]])) } : blank;
   Object.assign(form, target);
+  locked.value = !!(row && row.locked);
   Object.keys(errors).forEach(k => errors[k] = '');
   visible.value = true;
 }

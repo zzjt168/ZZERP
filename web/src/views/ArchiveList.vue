@@ -80,6 +80,9 @@ const columns = computed(() => {
       col.formatter = (r) => fmtMoney(r[field.prop]);
       col.align = 'right';
     }
+    if (field.type === 'select' && (field.options || []).some((o) => o.label !== o.value)) {
+      col.formatter = (r) => ((field.options || []).find((o) => o.value === r[field.prop]) || { label: r[field.prop] }).label;
+    }
     cols.push(col);
   });
 
@@ -233,8 +236,8 @@ const { rows, page, pageSize } = list;
           <el-button class="zz-op" plain type="primary" @click="onExportPicked(picked)">导出所选</el-button>
         </template>
         <template #col-ops="{ row }">
-          <el-button class="zz-op" plain type="primary" @click.stop="openEdit(row)">{{ canWrite ? '编辑' : '详情' }}</el-button>
-          <el-button v-if="canWrite && !K.noDelete" class="zz-op" plain type="danger" @click.stop="onDelete(row)">删除</el-button>
+          <el-button class="zz-op" plain type="primary" @click.stop="openEdit(row)">{{ canWrite && !row.locked ? '编辑' : '详情' }}</el-button>
+          <el-button v-if="canWrite && !K.noDelete && !row.locked" class="zz-op" plain type="danger" @click.stop="onDelete(row)">删除</el-button>
         </template>
       </AppList>
     </div>

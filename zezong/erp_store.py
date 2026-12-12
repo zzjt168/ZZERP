@@ -96,6 +96,8 @@ CASH_DOC_TYPES = {
 }
 # 订单类：明细保留成交单位（箱/盘），对齐管家婆；转进货单/销售单时再折基本单位扣库
 ORDER_KEEP_UNIT_TYPES = {"po", "so"}
+# 金额可正可负的资金类单据（红冲 = 符号取反，而不是一律取负）
+SIGNED_CASH_DOC_TYPES = {"acct_adjust"}
 # 过账时动现金流（核销只对账、不动现金）
 CASHFLOW_DOC_TYPES = {"receipt", "payment", "pre_receipt", "pre_payment", "acct_adjust", "other_income"}
 
@@ -1180,6 +1182,10 @@ class ErpStore:
             if doc_type == "stock_adjust":
                 if abs(qty) < 1e-12:
                     continue
+            elif doc_type == "stock_check":
+                # 盘点单的数量是「实盘数量」：允许 0（盘到没有了），不允许负数
+                if qty < 0:
+                    raise ValueError(f"实盘数量不能为负数（{sku or pname}）")
             elif (
                 not allow_negative_qty
                 and doc_type not in cash_types
@@ -2870,7 +2876,8 @@ class ErpStore:
         prepared: list[dict[str, Any]] = []
         for ln in lines:
             qty = float(ln.get("qty") or 0)
-            if qty <= 0:
+            # 盘点单实盘数量允许 0（盘到没有了）；其余单据 0 / 负数的行丢弃
+            if qty < 0 or (qty == 0 and doc_type != "stock_check"):
                 continue
             price = float(ln.get("price") or 0)
             discount = float(ln.get("discount") if ln.get("discount") is not None else 1)
@@ -3071,6 +3078,9 @@ class ErpStore:
                 if doc_type == "stock_adjust":
                     if abs(qty) < 1e-12:
                         continue
+                elif doc_type == "stock_check":
+                    if qty < 0:
+                        raise ValueError(f"实盘数量不能为负数（{ln.get('sku') or ln.get('product_name') or ''}）")
                 elif doc_type not in cash_types and qty <= 0:
                     raise ValueError(f"明细数量必须大于 0（{ln.get('sku') or ln.get('product_name') or ''}）")
                 price = float(ln.get("price") or 0)
@@ -4102,7 +4112,8 @@ class ErpStore:
                     "product_name": ln.get("product_name") or ln.get("name"),
                     "unit": ln.get("unit") or "PCS",
                     "qty": -qty if dt not in CASH_DOC_TYPES else qty,
-                    "price": price if dt not in CASH_DOC_TYPES else -abs(price if price else amt),
+                    # 账户调整单金额可正可负：红冲 = 符号取反（原先一律 -abs()，负数调整红冲会得到同号对冲单）
+                    "price": price if dt not in CASH_DOC_TYPES else (-(price if price else amt) if dt in SIGNED_CASH_DOC_TYPES else -abs(price if price else amt)),
                     "amount": -amt,
                     "book_qty": float(ln.get("book_qty") or 0),
                     "note": (ln.get("note") or "") + f" [红冲←{src_no}]",
@@ -4127,15 +4138,17 @@ class ErpStore:
             "gjp_state": "红冲单",
         }
         if dt in CASH_DOC_TYPES:
-            kwargs["total_amt_override"] = -abs(float(src.get("total_amt") or 0))
+            src_total = float(src.get("total_amt") or 0)
+            red_total = -src_total if dt in SIGNED_CASH_DOC_TYPES else -abs(src_total)
+            kwargs["total_amt_override"] = red_total
             if not lines:
                 kwargs["lines"] = [
                     {
                         "product_name": "红冲款项",
                         "sku": "RED",
                         "qty": 1,
-                        "price": -abs(float(src.get("total_amt") or 0)),
-                        "amount": -abs(float(src.get("total_amt") or 0)),
+                        "price": red_total,
+                        "amount": red_total,
                     }
                 ]
 
@@ -8131,8 +8144,12 @@ class ErpStore:
         product: str = "",
         page: int = 1,
         page_size: int = 50,
+        hidden_only: bool = False,
     ) -> dict[str, Any]:
-        """进货/销售价格跟踪列表：按往来方+商品取最近一笔已过账单价。"""
+        """进货/销售价格跟踪列表：按往来方+商品取最近一笔已过账单价。
+
+        hidden_only=True：只列「已隐藏」的行（用来恢复；默认列表恒过滤已隐藏行）。
+        """
         side_n = self._price_track_side(side)
         doc_type = "outbound" if side_n == "sell" else "inbound"
         partner_q = str(partner or "").strip()
@@ -8186,7 +8203,7 @@ class ErpStore:
         for r in rows:
             row = dict(r)
             hk = self._price_track_hide_key(side_n, row.get("partner") or "", row.get("sku") or "", row.get("product_name") or "")
-            if hk in hidden:
+            if (hk in hidden) != bool(hidden_only):
                 continue
             if partner_q and partner_q not in str(row.get("partner") or ""):
                 continue
@@ -8200,6 +8217,7 @@ class ErpStore:
             row["batch"] = batch
             row["side"] = side_n
             row["hide_key"] = hk
+            row["hidden"] = hk in hidden
             out.append(row)
 
         total = len(out)
@@ -8228,7 +8246,9 @@ class ErpStore:
             "page": page,
             "page_size": page_size,
             "page_count": max(1, (total + page_size - 1) // page_size) if total else 1,
-            "note": "口径：已过账进货单/销售单按「往来方+商品」取最近一笔单价；删除=本机隐藏（不改单据）。",
+            "hidden_only": bool(hidden_only),
+            "hidden_total": len(hidden),
+            "note": "口径：已过账进货单/销售单按「往来方+商品」取最近一笔单价；删除=本机隐藏（不改单据），可在「已隐藏」里恢复。",
         }
 
     def price_track_detail(

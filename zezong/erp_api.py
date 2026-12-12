@@ -366,6 +366,7 @@ def handle_erp_get(
             product=_q1(query, "product", "") or "",
             page=int(_q1(query, "page", "1") or 1),
             page_size=int(_q1(query, "page_size", "50") or 50),
+            hidden_only=(_q1(query, "hidden", "") or "").strip().lower() in {"1", "true", "yes"},
         )
         data["user"] = user
         return data
@@ -2177,6 +2178,32 @@ def handle_erp_post(
             nc = parse_need_confirm(e)
             if nc:
                 return {"ok": False, "need_confirm": nc[0], "error": nc[1]}
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/product-categories" or path.startswith("/api/erp/product-categories/"):
+        # 商品分类（泽众本地维护，不写管家婆）：新增 / 改名 / 换父级 / 删除 / 同级上下移
+        from .erp_rbac import has_perm
+
+        if not (has_perm(user, "erp.products.write") or has_perm(user, "erp.archives.write") or has_perm(user, "erp.operators")):
+            return {"ok": False, "error": "无商品分类维护权限", "need": "erp.products.write"}
+        goods = _goods(cfg)
+        action = path.rstrip("/").rsplit("/", 1)[-1]
+        try:
+            if action == "delete":
+                data = goods.delete_category(int(body.get("id") or 0))
+                data["user"] = user
+                return data
+            if action == "move":
+                rows = goods.move_category(int(body.get("id") or 0), str(body.get("direction") or "up"))
+                return {"ok": True, "rows": rows, "user": user}
+            parent = body.get("parent_id")
+            row = goods.save_category(
+                cid=int(body.get("id") or 0),
+                name=str(body.get("name") or ""),
+                parent_id=int(parent) if parent not in (None, "") else None,
+            )
+            return {"ok": True, "row": row, "rows": goods.list_categories(), "user": user}
+        except (ValueError, KeyError, TypeError) as e:
             return {"ok": False, "error": str(e)}
 
     if path == "/api/erp/products/delete":

@@ -119,6 +119,10 @@ class GoodsStore:
             ):
                 if col not in cols:
                     con.execute(f"ALTER TABLE products ADD COLUMN {col} {decl}")
+            # 商品分类：source='local' 表示在泽众里新增的（管家婆同步的为空），同步按 id 覆盖时不会碰本地新增的
+            ccols = {r[1] for r in con.execute("PRAGMA table_info(product_categories)").fetchall()}
+            if "source" not in ccols:
+                con.execute("ALTER TABLE product_categories ADD COLUMN source TEXT NOT NULL DEFAULT ''")
 
     @contextmanager
     def _conn(self) -> Iterator[sqlite3.Connection]:
@@ -162,6 +166,126 @@ class GoodsStore:
                 )
                 n += 1
         return n
+
+    # ───────── 商品分类增删改（泽众本地维护，不写管家婆）─────────
+    # 本地新增分类的 id 从 LOCAL_CAT_ID_BASE 起，避开管家婆同步下来的小号 id，免得同步时按 id 覆盖
+    LOCAL_CAT_ID_BASE = 900000
+
+    def _cat(self, con: sqlite3.Connection, cid: int) -> dict[str, Any] | None:
+        r = con.execute("SELECT * FROM product_categories WHERE id=?", (int(cid),)).fetchone()
+        return dict(r) if r else None
+
+    def _cat_children(self, con: sqlite3.Connection, cid: int) -> list[dict[str, Any]]:
+        return [dict(r) for r in con.execute("SELECT * FROM product_categories WHERE parent_id=? AND id!=?", (int(cid), int(cid))).fetchall()]
+
+    def _cat_subtree_ids(self, con: sqlite3.Connection, cid: int) -> list[int]:
+        out, stack, seen = [], [int(cid)], set()
+        while stack:
+            cur = stack.pop()
+            if cur in seen:
+                continue
+            seen.add(cur)
+            out.append(cur)
+            stack.extend(int(c["id"]) for c in self._cat_children(con, cur))
+        return out
+
+    def _cat_product_count(self, con: sqlite3.Connection, cid: int, name: str) -> int:
+        row = con.execute(
+            "SELECT COUNT(*) AS c FROM products WHERE COALESCE(category_id,0)=? OR TRIM(COALESCE(category,''))=?",
+            (int(cid), name),
+        ).fetchone()
+        return int(row["c"] or 0)
+
+    def _rebuild_cat_paths(self, con: sqlite3.Connection, cid: int) -> None:
+        """改名 / 换父级后，重算该分类及其子孙的 level / name_path。"""
+        node = self._cat(con, cid)
+        if not node:
+            return
+        parent = self._cat(con, int(node["parent_id"] or 0)) if int(node["parent_id"] or 0) else None
+        level = int(parent["level"] or 1) + 1 if parent else 1
+        path = f"{parent['name_path'] or parent['name']}/{node['name']}" if parent else str(node["name"])
+        con.execute("UPDATE product_categories SET level=?, name_path=? WHERE id=?", (level, path, int(cid)))
+        for ch in self._cat_children(con, cid):
+            self._rebuild_cat_paths(con, int(ch["id"]))
+
+    def save_category(self, *, cid: int = 0, name: str = "", parent_id: int | None = None) -> dict[str, Any]:
+        """新增（cid=0）/ 改名 / 换父级。同一父级下名称不能重复；不能挂到自己的子孙下。"""
+        name = str(name or "").strip()
+        if not name:
+            raise ValueError("请填写分类名称")
+        if "/" in name:
+            raise ValueError("分类名称不能含「/」")
+        cid = int(cid or 0)
+        with self._conn() as con:
+            if cid:
+                cur = self._cat(con, cid)
+                if not cur or cid == 0:
+                    raise KeyError(f"分类不存在: {cid}")
+            else:
+                cur = None
+            pid = int(parent_id) if parent_id is not None else (int(cur["parent_id"] or 0) if cur else 0)
+            if pid:
+                if not self._cat(con, pid):
+                    raise ValueError("上级分类不存在")
+                if cur and pid in self._cat_subtree_ids(con, cid):
+                    raise ValueError("不能把分类移到它自己或它的子分类下面")
+            dup = con.execute(
+                "SELECT id FROM product_categories WHERE parent_id=? AND LOWER(TRIM(name))=LOWER(?) AND id!=?",
+                (pid, name, cid),
+            ).fetchone()
+            if dup:
+                raise ValueError(f"同级下已有分类「{name}」")
+            if not cur:
+                new_id = max(int(con.execute("SELECT COALESCE(MAX(id),0) AS m FROM product_categories").fetchone()["m"] or 0), self.LOCAL_CAT_ID_BASE) + 1
+                order = int(con.execute("SELECT COALESCE(MAX(sort_order),0) AS m FROM product_categories WHERE parent_id=?", (pid,)).fetchone()["m"] or 0) + 1
+                con.execute(
+                    "INSERT INTO product_categories(id,parent_id,name,level,name_path,sort_order,source) VALUES(?,?,?,?,?,?,?)",
+                    (new_id, pid, name, 1, name, order, "local"),
+                )
+                cid = new_id
+            else:
+                old_name = str(cur["name"] or "")
+                con.execute("UPDATE product_categories SET name=?, parent_id=? WHERE id=?", (name, pid, cid))
+                if old_name != name:
+                    # 商品档案里按名称文本记分类的，同步改名（按 id 记的不用动）
+                    con.execute("UPDATE products SET category=? WHERE TRIM(COALESCE(category,''))=?", (name, old_name))
+            self._rebuild_cat_paths(con, cid)
+            return self._cat(con, cid) or {}
+
+    def delete_category(self, cid: int) -> dict[str, Any]:
+        """删除分类：有子分类 / 有商品挂在下面都不让删（避免商品变成孤儿）；「未分类」(id=0) 不能删。"""
+        cid = int(cid or 0)
+        if cid == 0:
+            raise ValueError("「未分类」不能删除")
+        with self._conn() as con:
+            cur = self._cat(con, cid)
+            if not cur:
+                raise KeyError(f"分类不存在: {cid}")
+            kids = self._cat_children(con, cid)
+            if kids:
+                raise ValueError(f"「{cur['name']}」下还有 {len(kids)} 个子分类，请先删除或移走子分类")
+            n = self._cat_product_count(con, cid, str(cur["name"] or ""))
+            if n:
+                raise ValueError(f"「{cur['name']}」下还有 {n} 个商品，请先把这些商品改到别的分类")
+            con.execute("DELETE FROM product_categories WHERE id=?", (cid,))
+        return {"ok": True, "deleted_id": cid, "name": cur["name"]}
+
+    def move_category(self, cid: int, direction: str = "up") -> list[dict[str, Any]]:
+        """同级内上移 / 下移（交换排序号）。"""
+        cid = int(cid or 0)
+        with self._conn() as con:
+            cur = self._cat(con, cid)
+            if not cur:
+                raise KeyError(f"分类不存在: {cid}")
+            sibs = [dict(r) for r in con.execute("SELECT * FROM product_categories WHERE parent_id=? AND id!=0", (int(cur["parent_id"] or 0),)).fetchall()]
+            sibs.sort(key=lambda x: (int(x.get("sort_order") or 0), int(x.get("id") or 0)))
+            idx = next((i for i, s in enumerate(sibs) if int(s["id"]) == cid), -1)
+            j = idx - 1 if direction == "up" else idx + 1
+            if idx >= 0 and 0 <= j < len(sibs):
+                sibs[idx], sibs[j] = sibs[j], sibs[idx]
+            for order, s in enumerate(sibs, start=1):
+                con.execute("UPDATE product_categories SET sort_order=? WHERE id=?", (order, int(s["id"])))
+        return self.list_categories()
 
     def list_categories(self) -> list[dict[str, Any]]:
         """按管家婆树序返回：父类 → 其子类（同级再按 sort_order）。"""

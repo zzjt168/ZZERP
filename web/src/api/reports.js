@@ -5,8 +5,10 @@ import { buildParams, defaultDim, normalizeReportRows, reportKind } from './adap
 /** 报表勾选后的批量写操作（配置在 REPORT_KINDS[kind].batch）：POST 一次，返回接口响应 */
 export async function runReportBatch(kind, rows, dim = '') {
   const K = reportKind(kind);
-  if (!K.batch) throw new Error('该报表没有批量操作');
-  const j = await http.post(K.batch.api, K.batch.body(rows, dim || defaultDim(kind)));
+  const d = dim || defaultDim(kind);
+  const B = K.batchByDim ? K.batchByDim(d) : K.batch;
+  if (!B) throw new Error('该报表没有批量操作');
+  const j = await http.post(B.api, B.body(rows, d));
   if (!j || j.ok === false) throw new Error((j && j.error) || '操作失败');
   return j;
 }

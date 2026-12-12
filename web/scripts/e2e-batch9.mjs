@@ -413,20 +413,20 @@ const confirmBox = async (page) => {
     }
   };
 
-  // 条码管理：后端用商品档案的条码整体覆盖列表，所以只读（没有新增按钮，+ 直达新增商品）
+  // 条码管理：商品档案条码（只读行）+ 手工条码合并（第十一批起可手工新增，详见 e2e-batch11）
   {
     const BC = `69${stamp}0001`;
     const SKU_F = `P9F-${stamp}`;
     await call('/api/erp/products', { sku: SKU_F, name: `P9 ${SKU_F}`, unit: 'PCS', cost: 0.5, price: 1, barcode: BC });
     await goto(page, '/goods/barcode');
     check((await page.locator('.so-table .el-alert--error').count()) === 0, '/goods/barcode 列表无错误');
-    check((await page.locator('.lfb-add').count()) === 0, '条码管理只读：没有新增按钮');
+    check((await page.locator('.lfb-add').count()) === 1, '条码管理有新增按钮（手工条码）');
     await page.locator('.lfb-search input').fill(SKU_F);
     await page.waitForTimeout(800);
     check((await page.locator('.so-table').innerText()).includes(BC), '条码管理列出商品档案里的条码');
     const bcRow = (await addonRows('barcode_mgr')).find((r) => r.sku === SKU_F);
     check(!!bcRow && bcRow.barcode === BC, '条码管理 API 里条码与商品一致');
-    check((await page.locator('.so-table .el-table__row .col-ops .el-button', { hasText: /删除|编辑/ }).count()) === 0, '条码管理只读：行上没有编辑 / 删除');
+    check((await page.locator('.so-table .el-table__row .col-ops .el-button', { hasText: /删除|编辑/ }).count()) === 0, '商品档案来的条码行是只读的：没有编辑 / 删除');
   }
 
   for (const { path, key, addText, fields, pick, dup } of archives) {

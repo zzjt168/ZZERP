@@ -99,7 +99,7 @@ export const CASH_KINDS = {
     amtLabel: '调整金额',
     accountLabel: '调整账户',
     signedAmount: true,
-    effect: '登记账户调整（后端暂不计入现金流量表；负数调整不能红冲，更正请再开一张正数调整）',
+    effect: '登记账户调整（后端暂不计入现金流量表）',
     listPath: '/finance/acct-adjust',
     routeName: 'AcctAdjust',
     group: '财务管理',
@@ -136,13 +136,14 @@ export const CASH_KINDS = {
 export const cashKind = (k) => CASH_KINDS[k] || CASH_KINDS.receipt;
 
 /**
- * 列表行能不能「红冲」：已过账、该类单据支持红冲、金额为正（红冲单本身是负数）、也没被红冲过。
- * 账户调整单的**负数原单不给红冲**：后端对负数调整单红冲会生成同号（仍为负）的对冲单，等于再减一次；
- * 负数调整更正请再开一张正数调整单。
+ * 列表行能不能「红冲」：已过账、该类单据支持红冲、不是红冲单本身、也没被红冲过。
+ * 普通资金单金额为正，红冲单是负数（用符号区分）；账户调整单正负都可能是原单，所以靠备注里的「红冲原单」标记区分
+ * （后端第十一批已修：负数调整单红冲 = 符号取反）。
  */
 export function canStornoRow(K, row) {
   if (!row || row.phase !== 'posted' || K.undo !== 'storno') return false;
-  return num(row.totalAmt) > 0 && !/已红冲/.test(str(row.remark));
+  if (/红冲原单|已红冲/.test(str(row.remark))) return false;
+  return K.signedAmount ? num(row.totalAmt) !== 0 : num(row.totalAmt) > 0;
 }
 /** 已过账能不能「作废」（不支持红冲的会计凭证） */
 export const canVoidRow = (K, row) => !!row && row.phase === 'posted' && K.undo === 'void';

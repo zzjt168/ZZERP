@@ -85,7 +85,7 @@ async function onDelete(row) {
   if (!canWrite.value || row.system) return;
   const ok = await confirmAction({
     title: '删除分类',
-    message: deleteWarning(all.value, row),
+    message: deleteWarning(all.value, row, K.kind),
     danger: true
   });
   if (!ok) return;
