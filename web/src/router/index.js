@@ -4,6 +4,11 @@ import { makePlaceholder } from '@/views/placeholder';
 import { useAuthStore } from '@/stores/auth';
 import { useTabsStore } from '@/stores/tabs';
 
+// 已实现的真实页面；其余菜单项仍用占位页
+const realViews = {
+  Goods: () => import('@/views/ProductList.vue'),
+};
+
 function childRoutes() {
   const out = [];
   for (const m of menuConfig) {
@@ -20,7 +25,7 @@ function childRoutes() {
       out.push({
         path: c.path.slice(1),
         name: c.name,
-        component: makePlaceholder(c.name, c.title),
+        component: realViews[c.name] || makePlaceholder(c.name, c.title),
         meta: { title: c.title, cacheName: c.name, crumbs: [m.crumb, c.title] },
       });
     }
