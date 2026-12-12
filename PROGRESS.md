@@ -78,6 +78,16 @@ Day3 只诊断不改代码。范围：`gjp_web.js` / `gjp_web.css` / `erp_table.
 1. **首选**：`gjp_web.css` L1912–1914 `#docsTable td` 行高 `42px` → `var(--row-h)`（一处、一文件；解除对 so/po 密度覆盖）
 2. 次选：同文件 hover `#f7faff` → `var(--zz-row-hover)`（L1916 + L1817–1820，仍小但多行）
 
+### Vue 新版（`web/`）销售订单：后端差距（任务4 · PR #77，后端未改，仅记录）
+
+| 编号 | 位置 | 现象 / 影响 |
+|---|---|---|
+| 1 | `zezong/erp_api.py` `GET /api/erp/docs` | 只认 `limit`，无 `offset` / `total`；旧壳传的 `page` / `page_size` 当前后端不处理。新版一次取 ≤2000 张，在前端分页/排序/合计，超出需缩小日期范围 |
+| 2 | `POST /api/erp/docs/update` → `update_draft_document` | 不处理 `salesperson`，经手人只能新建时选，改已有草稿时置灰 |
+| 3 | `erp_store.py` `upsert_product`（建/改单时调用） | 订单行单价 > 0 会写回 `products.price`（旧壳同样）。实测：订单里把单价改成 4，商品档案价 3.5 随之变 4。需业务确认是否预期 |
+| 5 | 旧壳开单字段 | 折扣列/赠品/收款金额/物流/收货/附件/整单优惠新版本步未做；已有折扣的草稿会保留折扣并按折后价算金额，但页面不显示折扣列 |
+| 6 | `POST /api/erp/docs/confirm` | 不识别 `force_credit_limit`（旧壳会带），信用额度类二次确认以后端为准 |
+
 ## 变更记录
 
 | 日期 (Asia/Shanghai) | 提交说明 | 说明 |
@@ -90,3 +100,4 @@ Day3 只诊断不改代码。范围：`gjp_web.js` / `gjp_web.css` / `erp_table.
 | 2026-12-12 | `feat(ui): ActionSheet for docs more` | so/po「更多」底部滑出；抽 `ErpTable.showActionSheet`；`?v=20261212as1` |
 | 2026-12-12 | `feat(ui): header sort asc/desc/off` | so/po 表头 ↑↓ 三态排序 + localStorage；`?v=20261212sort1` |
 | 2026-12-12 | `feat(ui): header gear column config` | so/po 表头⚙列显隐 + 冻结列保护；`?v=20261212cols1` |
+| 2026-12-12 | `docs: 记录 Vue 销售订单后端差距` | 追加任务4 后端差距 1/2/3/5/6 |
