@@ -1,0 +1,148 @@
+{
+  "project": "zezhong-zhiguan-ZZ-ERP",
+  "branchName": "ralph/touch-ergonomics",
+  "description": "泽众智管 ZZ ERP 进销存移动端触控可操作性改造（对标管家婆 iShop 实测差距，共 18 个 user story，按 priority 顺序执行）",
+  "sourceEvidence": {
+    "baselineSite": "https://erp.zzjt.net",
+    "referenceSite": "https://web.graspishop.com (管家婆 iShop v9.7.56)",
+    "observedAt": "2026-12-12T14:04+08:00",
+    "mobileViewportForVerify": "390x844",
+    "tabletViewportForVerify": "820x1180"
+  },
+  "globalConstraints": [
+    "桌面端 >=1024px 现有布局与录入效率不得回退，移动改动用响应式断点或 feature flag 隔离",
+    "禁止 hover 才出现的操作入口（触屏无 hover）",
+    "禁止用缩放/缩字号方式适配手机",
+    "不改动数据库结构、单据流转与金额/库存计算逻辑",
+    "每个 story 完成后 commit: feat: [US-xxx] [title]，并把本文件对应 passes 置 true、notes 写实现要点",
+    "一次只做一个 priority 最小且 passes=false 的 story"
+  ],
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "建立触控基线与自动审计脚本",
+      "priority": 1,
+      "passes": true,
+      "notes": "栈：web/ = Vite 8 + Vue 3.5 + Element Plus 2.14(unplugin 按需) + Pinia + vue-router，axios 走 /api 代理(8765)，构建挂 /web/。审计脚本 web/e2e/touch-audit/audit.mjs（playwright-core，390x844 触屏），入口 `cd web && npm run audit:touch`（BASE/API/AUDIT_SAVE/LABEL 环境变量，默认不点保存），基线 web/e2e/touch-audit/baseline.json（@origin/main 8e380ef，一次性后端 :8766 + /web/ 构建，7 个页面状态）。基线：可点击 163；<44px 15（多为 el-select 高32、面包屑 28x14、el-switch 高32）；间距<8px 48 对（其中含<44目标 3 对；其余为整行菜单/标签/筛选 chip 4px 贴合）；数字输入 8 个、缺 inputmode 1（新增商品弹窗条码）。新建销售单（首页起）：10 次 tap、3 次软键盘聚焦（客户/商品下拉的 filterable 输入 + 数量框）、键入 3 字符；步骤 ☰→销售→销售订单→新增订单→选客户(2)→选商品(2)→数量→保存。已有触控改造（PR#80/#82，本 story 不改业务）：商品/销售订单列表卡片流<1024、.zz-op 54x44、整行可点、数量单价 inputmode=decimal、筛选 chip；仍有缺口：el-select 高 32、面包屑 28x14、tab/菜单 0~4.5px 贴合、新增订单进页自动聚焦客户输入触发键盘。验证：npm test 103 pass；vite build OK；npm run audit:touch 退出码 0（dry-run 与 AUDIT_SAVE=1 两次，计数一致）。"
+    },
+    {
+      "id": "US-002",
+      "title": "触控设计 token 与全局最小热区",
+      "priority": 2,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-003",
+      "title": "列表整行可点 + 操作列固定（商品列表试点）",
+      "priority": 3,
+      "passes": false,
+      "notes": "PR#82 已有整行可点+右 sticky；本 story 仍须按验收重验后才可改 passes"
+    },
+    {
+      "id": "US-004",
+      "title": "行内操作由文本链接升级为按钮",
+      "priority": 4,
+      "passes": false,
+      "notes": "PR#82 已有 .zz-op 54x44；进货/库存列表未全覆盖"
+    },
+    {
+      "id": "US-005",
+      "title": "复选框热区外扩与批量操作条",
+      "priority": 5,
+      "passes": false,
+      "notes": "PR#82 部分完成；批量改价/打印未齐"
+    },
+    {
+      "id": "US-006",
+      "title": "分页触控化",
+      "priority": 6,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-007",
+      "title": "输入方式去键盘化（inputmode + 扫码入口）",
+      "priority": 7,
+      "passes": false,
+      "notes": "PR#82 部分：数量单价 inputmode；摄像头扫码仍 TODO"
+    },
+    {
+      "id": "US-008",
+      "title": "分类树支持多选筛选",
+      "priority": 8,
+      "passes": false,
+      "notes": "PR#82 多选并集已有；须按验收补标签回显与抽屉"
+    },
+    {
+      "id": "US-009",
+      "title": "仓库/供应商多选弹窗（已选 N 个）",
+      "priority": 9,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-010",
+      "title": "时间筛选补齐与自定义区间改为抽屉",
+      "priority": 10,
+      "passes": false,
+      "notes": "PR#81/#82 标签已补；五处统一组件与抽屉待验"
+    },
+    {
+      "id": "US-011",
+      "title": "筛选条件记忆与显性回显",
+      "priority": 11,
+      "passes": false,
+      "notes": "云端 ZZ-174 进行中"
+    },
+    {
+      "id": "US-012",
+      "title": "一级直达新增（侧边栏 + 工作台卡片）",
+      "priority": 12,
+      "passes": false,
+      "notes": "云端 ZZ-174 进行中"
+    },
+    {
+      "id": "US-013",
+      "title": "二级子菜单留白与分组",
+      "priority": 13,
+      "passes": false,
+      "notes": "云端 ZZ-174 进行中"
+    },
+    {
+      "id": "US-014",
+      "title": "移动端卡片流替代横向宽表",
+      "priority": 14,
+      "passes": false,
+      "notes": "PR#80 断点 <1024；验收要求 ≤768，进货/库存未全覆盖"
+    },
+    {
+      "id": "US-015",
+      "title": "底部 Tab 与添加到主屏幕引导",
+      "priority": 15,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-016",
+      "title": "手势操作（左滑呼出 / 下拉刷新）",
+      "priority": 16,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-017",
+      "title": "开单手速模式",
+      "priority": 17,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-018",
+      "title": "触控回归度量与对比报告",
+      "priority": 18,
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}

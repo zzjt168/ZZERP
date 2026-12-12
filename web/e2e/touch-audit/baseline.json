@@ -1,0 +1,287 @@
+{
+  "story": "US-001",
+  "label": "baseline@8e380ef",
+  "generatedAt": "2026-12-12T07:37:56.231Z",
+  "viewport": "390x844",
+  "thresholds": {
+    "tapMinPx": 44,
+    "gapMinPx": 8
+  },
+  "target": {
+    "base": "http://127.0.0.1:8766/web",
+    "api": "http://127.0.0.1:8766",
+    "stack": "Vite 8 + Vue 3.5 + Element Plus 2.14 + Pinia + vue-router (web/)"
+  },
+  "totals": {
+    "pages": 7,
+    "clickable": 163,
+    "smallTargets": 15,
+    "tightPairs": 48,
+    "tightPairsWithSmallTarget": 3,
+    "numericInputs": 8,
+    "numericMissingInputmode": 1
+  },
+  "flowNewSaleOrder": {
+    "startAt": "/（首页）",
+    "taps": 10,
+    "keyboardFocuses": 3,
+    "typedChars": 3,
+    "steps": [
+      {
+        "step": "打开侧栏（☰）",
+        "taps": 1,
+        "keyboardFocuses": 0
+      },
+      {
+        "step": "展开「销售」",
+        "taps": 1,
+        "keyboardFocuses": 0
+      },
+      {
+        "step": "进入「销售订单」",
+        "taps": 1,
+        "keyboardFocuses": 0
+      },
+      {
+        "step": "点「新增订单」",
+        "taps": 1,
+        "keyboardFocuses": 1
+      },
+      {
+        "step": "选客户（点下拉 → 点选项）",
+        "taps": 2,
+        "keyboardFocuses": 1
+      },
+      {
+        "step": "选商品（点下拉 → 点选项）",
+        "taps": 2,
+        "keyboardFocuses": 1
+      },
+      {
+        "step": "输入数量（点格 → 键入 100）",
+        "taps": 1,
+        "keyboardFocuses": 0
+      },
+      {
+        "step": "点「保存」",
+        "taps": 1,
+        "keyboardFocuses": 0
+      }
+    ],
+    "saved": true,
+    "saveSkipped": false,
+    "savedDocNo": "XSDD2612110006",
+    "error": "",
+    "keyboardInputs": [
+      {
+        "tag": "input",
+        "type": "text",
+        "inputmode": "",
+        "placeholder": "",
+        "role": "combobox",
+        "cls": "el-select__input"
+      },
+      {
+        "tag": "input",
+        "type": "text",
+        "inputmode": "",
+        "placeholder": "",
+        "role": "combobox",
+        "cls": "el-select__input"
+      },
+      {
+        "tag": "input",
+        "type": "number",
+        "inputmode": "decimal",
+        "placeholder": "0",
+        "role": "spinbutton",
+        "cls": "el-input__inner"
+      }
+    ]
+  },
+  "pages": [
+    {
+      "label": "home",
+      "url": "/",
+      "screens": 1,
+      "clickable": 7,
+      "small": 1,
+      "smallList": [
+        "span.el-breadcrumb__inner「首页」 28×14"
+      ],
+      "tightPairs": 1,
+      "tightPairsWithSmallTarget": 0,
+      "tightList": [
+        "i.el-icon.zz-fold「展开侧栏」 ↔ div.zz-tab.is-active「首页」 4.5px"
+      ],
+      "numericInputs": 0,
+      "numericMissing": 0,
+      "numericMissingList": [],
+      "scrollOverflowX": false
+    },
+    {
+      "label": "goods-list",
+      "url": "/goods",
+      "screens": 2,
+      "clickable": 35,
+      "small": 1,
+      "smallList": [
+        "span.el-breadcrumb__inner「商品」 28×14"
+      ],
+      "tightPairs": 3,
+      "tightPairsWithSmallTarget": 0,
+      "tightList": [
+        "a.el-button.el-button--warning.el-button--small「返回旧版」 ↔ div.zz-tab.is-active「商品」 4.5px",
+        "i.el-icon.zz-fold「展开侧栏」 ↔ div.zz-tab「首页」 4.5px",
+        "div.zz-tab「首页」 ↔ div.zz-tab.is-active「商品」 0px"
+      ],
+      "numericInputs": 0,
+      "numericMissing": 0,
+      "numericMissingList": [],
+      "scrollOverflowX": false
+    },
+    {
+      "label": "goods-form-dialog",
+      "url": "/goods（新增商品弹窗）",
+      "screens": 2,
+      "clickable": 17,
+      "small": 2,
+      "smallList": [
+        "div.el-select「选择分类」 258×32",
+        "div.el-switch「启用 停用」 116×32"
+      ],
+      "tightPairs": 0,
+      "tightPairsWithSmallTarget": 0,
+      "tightList": [],
+      "numericInputs": 4,
+      "numericMissing": 1,
+      "numericMissingList": [
+        "input.el-input__inner"
+      ],
+      "scrollOverflowX": false
+    },
+    {
+      "label": "sales-order-list",
+      "url": "/sales/orders",
+      "screens": 4,
+      "clickable": 50,
+      "small": 1,
+      "smallList": [
+        "span.el-breadcrumb__inner「销售订单」 56×14"
+      ],
+      "tightPairs": 23,
+      "tightPairsWithSmallTarget": 0,
+      "tightList": [
+        "a.el-button.el-button--warning.el-button--small「返回旧版」 ↔ div.zz-tab.is-active「销售订单」 4.5px",
+        "button.lfb-chip.is-on「全部」 ↔ button.lfb-chip.is-on「全部」 4px",
+        "button.lfb-chip「今天」 ↔ button.lfb-chip「草稿」 4px",
+        "button.lfb-chip「近7天」 ↔ button.lfb-chip「已过账」 4px",
+        "button.lfb-chip「本周」 ↔ button.lfb-chip「已过账」 4.3px",
+        "button.lfb-chip「本周」 ↔ button.lfb-chip「部分调用」 4px",
+        "button.lfb-chip「本月」 ↔ button.lfb-chip「部分调用」 4px",
+        "button.lfb-chip「本月」 ↔ button.lfb-chip「已完成」 4px",
+        "div.zz-card「XSDD2612110004 草」 ↔ li.is-active.number「1」 0px",
+        "i.el-icon.zz-fold「展开侧栏」 ↔ div.zz-tab「首页」 4.5px",
+        "div.zz-tab「首页」 ↔ div.zz-tab.is-active「销售订单」 0px",
+        "button.lfb-chip.is-on「全部」 ↔ div.zz-card「XSDD2612110004 草」 0px",
+        "button.lfb-chip「草稿」 ↔ div.zz-card「XSDD2612110004 草」 0px",
+        "button.lfb-chip「已过账」 ↔ div.zz-card「XSDD2612110004 草」 0px",
+        "button.lfb-chip「部分调用」 ↔ div.zz-card「XSDD2612110004 草」 0px",
+        "button.lfb-chip「已完成」 ↔ div.zz-card「XSDD2612110004 草」 0px",
+        "button.lfb-chip.is-on「全部」 ↔ button.el-button.el-button--primary.is-plain「编辑」 4px",
+        "button.lfb-chip「草稿」 ↔ button.el-button.el-button--primary.is-plain「编辑」 4px",
+        "button.lfb-chip「草稿」 ↔ button.el-button.el-button--primary.is-plain「审核」 4px",
+        "button.lfb-chip「已过账」 ↔ button.el-button.el-button--primary.is-plain「审核」 4px",
+        "button.lfb-chip「已过账」 ↔ button.el-button.el-button--danger.is-plain「删除」 4px",
+        "button.lfb-chip「部分调用」 ↔ button.el-button.el-button--danger.is-plain「删除」 4px",
+        "button.lfb-chip「已完成」 ↔ button.el-button.el-button--danger.is-plain「删除」 6.4px"
+      ],
+      "numericInputs": 0,
+      "numericMissing": 0,
+      "numericMissingList": [],
+      "scrollOverflowX": false
+    },
+    {
+      "label": "sales-order-new",
+      "url": "/sales/orders/new",
+      "screens": 2,
+      "clickable": 22,
+      "small": 5,
+      "smallList": [
+        "span.el-breadcrumb__inner「新增」 28×14",
+        "div.el-select「陈犇」 292×32",
+        "div.el-select「默认仓」 292×32",
+        "div.el-select「输入客户名称搜索并选择」 292×32",
+        "div.el-select「名称 / 货号 / 条码，或扫码」 348×32"
+      ],
+      "tightPairs": 4,
+      "tightPairsWithSmallTarget": 1,
+      "tightList": [
+        "a.el-button.el-button--warning.el-button--small「返回旧版」 ↔ div.zz-tab.is-active「新增销售订单」 4.5px",
+        "i.el-icon.zz-fold「展开侧栏」 ↔ div.zz-tab「首页」 4.5px",
+        "div.zz-tab「首页」 ↔ div.zz-tab.is-active「新增销售订单」 0px",
+        "div.el-select「陈犇」 ↔ div.zz-tab.is-active「新增销售订单」 0px"
+      ],
+      "numericInputs": 2,
+      "numericMissing": 0,
+      "numericMissingList": [],
+      "scrollOverflowX": false
+    },
+    {
+      "label": "side-drawer-sales-expanded",
+      "url": "/（抽屉）",
+      "screens": 1,
+      "clickable": 9,
+      "small": 0,
+      "smallList": [],
+      "tightPairs": 9,
+      "tightPairsWithSmallTarget": 0,
+      "tightList": [
+        "li.el-menu-item.is-active「首页」 ↔ li.el-sub-menu「资料」 0px",
+        "li.el-sub-menu「资料」 ↔ li.el-sub-menu「采购」 0px",
+        "li.el-sub-menu「采购」 ↔ li.el-sub-menu.is-opened「销售 销售订单」 0px",
+        "li.el-sub-menu「采购」 ↔ div.el-sub-menu__title「销售」 0px",
+        "li.el-sub-menu.is-opened「销售 销售订单」 ↔ li.el-sub-menu「库存」 0px",
+        "div.el-sub-menu__title「销售」 ↔ li.el-menu-item「销售订单」 0px",
+        "li.el-menu-item「销售订单」 ↔ li.el-sub-menu「库存」 0px",
+        "li.el-sub-menu「库存」 ↔ li.el-sub-menu「报表」 0px",
+        "li.el-sub-menu「报表」 ↔ li.el-sub-menu「设置」 0px"
+      ],
+      "numericInputs": 0,
+      "numericMissing": 0,
+      "numericMissingList": [],
+      "scrollOverflowX": false
+    },
+    {
+      "label": "sales-order-new-line-expanded",
+      "url": "/sales/orders/new（已选客户与商品）",
+      "screens": 2,
+      "clickable": 23,
+      "small": 5,
+      "smallList": [
+        "span.el-breadcrumb__inner「新增」 28×14",
+        "div.el-select「陈犇」 292×32",
+        "div.el-select「默认仓」 292×32",
+        "div.el-select「深圳市宏达电子有限公司」 292×32",
+        "div.el-select「T-0001 端子 2.54mm」 348×32"
+      ],
+      "tightPairs": 8,
+      "tightPairsWithSmallTarget": 2,
+      "tightList": [
+        "a.el-button.el-button--warning.el-button--small「返回旧版」 ↔ div.zz-tab「销售订单」 4.5px",
+        "a.el-button.el-button--warning.el-button--small「返回旧版」 ↔ div.zz-tab.is-active「新增销售订单」 4.5px",
+        "button.zz-fs-btn.el-tooltip__trigger.el-tooltip__trigger「AA」 ↔ div.zz-tab.is-active「新增销售订单」 4.5px",
+        "i.el-icon.zz-fold「展开侧栏」 ↔ div.zz-tab「首页」 4.5px",
+        "div.zz-tab「首页」 ↔ div.zz-tab「销售订单」 0px",
+        "div.zz-tab「销售订单」 ↔ div.zz-tab.is-active「新增销售订单」 0px",
+        "div.el-select「陈犇」 ↔ div.zz-tab「销售订单」 0px",
+        "div.el-select「陈犇」 ↔ div.zz-tab.is-active「新增销售订单」 0px"
+      ],
+      "numericInputs": 2,
+      "numericMissing": 0,
+      "numericMissingList": [],
+      "scrollOverflowX": false
+    }
+  ],
+  "consoleErrors": []
+}
