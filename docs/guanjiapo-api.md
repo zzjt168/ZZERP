@@ -144,6 +144,7 @@ PY
 ## 6. 已知坑
 
 1. **SSH 全量推库易超时** → 用 `scripts/push_zzerp_db_vps.sh` 的**分块/打包三件套**路径；同步成功后再推；失败勿反复整库 rsync。可用 `GJP_SYNC_PUSH_VPS=0` 只同步不推。
+   - **直连 vps-new 被设备干扰（kex RST / 传输卡死）时走跳板**：`push_zzerp_db_vps.sh`、`deploy_zzerp_dual.sh` 会在直连失败后自动改用 SSH 别名 `vps-new-via-vps`（`ProxyJump vps`，需在 `~/.ssh/config` 配好，示例见 `scripts/lib_vps_fallback.sh` 头部；别名不存在则跳过并写日志；`ZZERP_VPS_FALLBACK=0` 关闭）。
 2. **token 过期** → 跑 `zezong.gjp_main_account_login` / `sync-guanjiapo.sh` 用主账号重登；或只在 Cursor **右侧**浏览器重登后导出到 `gjp_web_session.local.json`。
 3. **APer / 单会话登录** → 管家婆同时只能一处在线。只允许 Cursor 右侧挂 `web.graspishop.com`；禁止另开 Chrome/Safari/微信/`gjp_chrome_cdp.sh` 扫码（会互挤）。细则：`.cursor/rules/gjp-single-login-cursor-side.mdc`。
 4. **列表带日期 filter「系统繁忙」** → 保持空 body + 本地裁日期。

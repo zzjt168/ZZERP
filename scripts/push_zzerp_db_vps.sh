@@ -23,6 +23,9 @@
 #   ZZERP_PUSH_LOG                 日志文件（默认 /tmp/zzerp_push_db.log）
 #   ZZERP_HEALTH_URL / ZZERP_HEALTH_TRIES  start 后健康检查（默认 /api/health，最多 30 秒）
 #   ZZERP_PUSH_UPLOAD_TRIES        上传重试次数（默认 8）
+#   ZZERP_PUSH_FALLBACK_AFTER      直连上传连续失败几次后改走跳板别名（默认 2；见 lib_vps_fallback.sh）
+#   ZZERP_VPS_FALLBACK=0           关闭跳板回退；ZZERP_VPS_FALLBACK_HOST 默认 vps-new-via-vps（ProxyJump vps，别名不存在则跳过并写日志）
+#   ZZERP_PUSH_FAIL_PUT_PRIMARY    1 = 测试：仅直连主机时 rput 失败，回退别名后成功
 #   ZZERP_PUSH_LOCAL_TEST          1 = 测试模式：不走 ssh，在本机 bash 里执行“远端”脚本，上传用 cp（scripts/test_push_zzerp_db_vps.sh 用）
 #
 # 退出码：0 成功 | 2 上传/校验失败（服务未停） | 5 预校验失败（服务未停） | 4 替换失败已回滚 | 其它 = 本机前置错误
@@ -52,6 +55,10 @@ if [[ "$VPS_HOST" == "vps" || "$VPS_HOST" == "vps-ts" || "$VPS_HOST" == "vps-tai
     exit 1
   fi
 fi
+
+# shellcheck source=lib_vps_fallback.sh
+source "$ROOT/scripts/lib_vps_fallback.sh"
+FALLBACK_AFTER="${ZZERP_PUSH_FALLBACK_AFTER:-2}"
 
 log() { printf '[%s] %s\n' "$(date +%Y-%m-%dT%H:%M:%S)" "$*" | tee -a "$LOG" >&2; }
 
@@ -103,6 +110,7 @@ rsh_retry() {
       return 0
     fi
     echo "rsh_retry fail n=${n}" >&2
+    vps_try_fallback || true
     [[ $n -ge $tries ]] && return 1
     sleep $(( (n < 6 ? n : 6) * 3 ))
   done
@@ -111,6 +119,7 @@ rsh_retry() {
 rput() {
   if [[ "$LOCAL_TEST" == "1" ]]; then
     [[ "${ZZERP_PUSH_FAIL_PUT:-0}" == "1" ]] && return 1
+    [[ "${ZZERP_PUSH_FAIL_PUT_PRIMARY:-0}" == "1" && "$VPS_HOST" == "$VPS_HOST_PRIMARY" ]] && return 1
     cp "$1" "$2"
     return
   fi
@@ -176,8 +185,9 @@ for ((i = 1; i <= UPLOAD_TRIES; i++)); do
     log "    校验不一致 attempt=${i} remote='${got}'，删除远端半成品后重试"
     rsh 'rm -f "$1"' "$REMOTE_TGZ" >/dev/null 2>&1 || true
   else
-    log "    上传失败 attempt=${i}/${UPLOAD_TRIES}"
+    log "    上传失败 attempt=${i}/${UPLOAD_TRIES} via=${VPS_HOST}"
   fi
+  if [[ $i -ge $FALLBACK_AFTER ]]; then vps_try_fallback || true; fi
   [[ $i -lt $UPLOAD_TRIES ]] && sleep $(( (i < 6 ? i : 6) * 4 ))
 done
 if [[ "$UPLOAD_OK" != "1" ]]; then

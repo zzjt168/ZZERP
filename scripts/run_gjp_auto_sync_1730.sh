@@ -3,6 +3,7 @@
 # LaunchAgent 可每 15 分钟唤醒本脚本；非窗口且未设 GJP_SYNC_FORCE=1 则直接退出。
 # 失败重试 / 告警由 zezong.gjp_auto_sync 负责（GJP_SYNC_RETRIES、sync_alert.json）。
 # 复制成功后默认把库三件套推到 vps-new（可用 GJP_SYNC_PUSH_VPS=0 关闭）。
+# 本脚本不写死 host，推库交给 push_zzerp_db_vps.sh；直连 vps-new 被设备干扰时它会自动改走 vps-new-via-vps（ProxyJump vps）。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
