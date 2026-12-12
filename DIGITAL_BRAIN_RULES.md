@@ -8,11 +8,11 @@
    — 判断、回答、生成内容须符合该文件；不确定标「未证实」，禁止编造。
 2. **再读本仓约定**：`AGENTS.md`、`DESIGN.md`、`.cursorrules`（改 UI / 管家婆 / 部署等硬规则仍以本仓为准）。
 3. **（可选）HIG 参考**：[`docs/prompts/apple-design-skill-system-prompt.md`](https://github.com/zzjt168/zreodanao/blob/main/docs/prompts/apple-design-skill-system-prompt.md)  
-   — 仅在老板明确要求时参考；**ZZERP / 管家婆 UI 以管家婆标准与本仓 `DESIGN.md` 密度为先，不自动套用**。
+   — 仅在老板明确要求时参考；**泽众智管 UI 以本仓 `DESIGN.md` 密度与自家产品决策为先，不自动套用**；管家婆是其他公司产品，仅作外部对标参考，不是强制规范。
 
 ## Apple HIG 要点（可选参考，非强制）
 
-出处：zreodanao `apple-design-skill` 系统提示。**对 ZZERP / 管家婆（`gjp_web`、`ErpTable` 密度壳）不强制**：管家婆标准为先，以本仓 `DESIGN.md` / `tokens.css` 的密度与冻结列决策为准；**不要**自动套用 apple-design-skill 的字体 / 颜色 / 暗色规则，除非老板明确要求（字体等老板稍后另行说明）。下表仅供老板要求对照时参考：
+出处：zreodanao `apple-design-skill` 系统提示。**对泽众智管（ZZERP，自家产品；`web/` 新壳与 `gjp_web` / `ErpTable` 旧壳都是泽众智管内部壳）不强制**：以本仓 `DESIGN.md` / `tokens.css` 的密度与冻结列决策为准；管家婆是其他公司产品，仅作外部对标参考，不可写成强制规范；**不要**自动套用 apple-design-skill 的字体 / 颜色 / 暗色规则，除非老板明确要求（字体等老板稍后另行说明）。下表仅供老板要求对照时参考：
 
 | 项 | 参考值 |
 |---|---|

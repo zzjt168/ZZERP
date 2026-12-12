@@ -1,6 +1,6 @@
 # 泽众智管 · ZZERP
 
-本项目所有产出严格遵循个人数字大脑全局规则（见 DIGITAL_BRAIN_RULES.md）。UI 以管家婆标准与 `DESIGN.md` 密度为先，Apple HIG 仅为可选参考、不强制。
+本项目所有产出严格遵循个人数字大脑全局规则（见 DIGITAL_BRAIN_RULES.md）。泽众智管 UI 以本仓 `DESIGN.md` 密度与自家产品决策为先；Apple HIG 可选参考、非强制；管家婆仅作外部对标参考。
 
 **GitHub SSOT：** [zzjt168/ZZERP](https://github.com/zzjt168/ZZERP)
 
