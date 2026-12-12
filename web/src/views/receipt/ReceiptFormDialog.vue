@@ -9,6 +9,7 @@ import { notifyError, notifySuccess } from '@/utils/notify';
 import { fmtDate, fmtMoney } from '@/utils';
 import { confirmOrder, searchPartners } from '@/api/saleOrders';
 import { fetchReceipt, fetchReceivable, saveReceipt } from '@/api/receipts';
+import { fetchArchives } from '@/api/archives';
 import { PHASE_TONE, withCurrent } from '@/api/adapters/saleOrder';
 import { blankReceipt, cashKind, receiptEditability, snapshotReceipt, validateReceipt } from '@/api/adapters/receipt';
 import { useAuthStore } from '@/stores/auth';
@@ -22,7 +23,8 @@ const visible = ref(false);
 const loading = ref(false);
 const busy = ref(false);
 const form = reactive(blankReceipt());
-const errors = reactive({ partner: '', amount: '' });
+const errors = reactive({ partner: '', amount: '', accountFrom: '', accountTo: '' });
+const accountOpts = ref([]);
 const baseline = ref('');
 const receivable = ref(null);
 
@@ -60,17 +62,22 @@ const fillOwe = () => {
 
 async function open(id) {
   Object.assign(form, blankReceipt({ user: auth.user, today: fmtDate(new Date()) }));
-  errors.partner = '';
-  errors.amount = '';
+  Object.keys(errors).forEach((k) => (errors[k] = ''));
   receivable.value = null;
   visible.value = true;
   baseline.value = '';
-  searchPartners('', K.partnerKind).then((l) => (partnerOpts.value = l)).catch(() => {});
+  if (K.partnerMode === 'select') searchPartners('', K.partnerKind).then((l) => (partnerOpts.value = l)).catch(() => {});
+  // 结算账户下拉取自「结算账户」档案；没有档案权限就退化成可手填
+  if (K.accountLabel || K.transfer) {
+    fetchArchives('settle')
+      .then((r) => (accountOpts.value = r.rows.filter((a) => !a.disabled).map((a) => a.name)))
+      .catch(() => (accountOpts.value = []));
+  }
   if (id) {
     loading.value = true;
     try {
       Object.assign(form, await fetchReceipt(id, props.kind));
-      if (form.phase === 'draft') onPartnerChange(form.partner);
+      if (form.phase === 'draft' && K.partnerMode === 'select') onPartnerChange(form.partner);
     } catch (e) {
       notifyError(e);
       visible.value = false;
@@ -84,15 +91,14 @@ async function open(id) {
 
 function check() {
   const v = validateReceipt(form, props.kind);
-  errors.partner = v.errors.partner;
-  errors.amount = v.errors.amount;
+  Object.assign(errors, v.errors);
   if (!v.ok) ElMessage.error(v.messages[0]);
   return v.ok;
 }
 
 async function onSave(andConfirm = false) {
   if (busy.value || readonly.value || !check()) return;
-  if (andConfirm && !(await confirmAction({ title: `审核${K.title}`, message: `保存并审核${K.title}（${form.partner}，${fmtMoney(form.amount)}）？审核后记入现金流，不能直接修改（更正走「红冲」）。`, confirmText: '保存并审核' }))) return;
+  if (andConfirm && !(await confirmAction({ title: `审核${K.title}`, message: `保存并审核${K.title}（${K.transfer ? `${form.accountFrom} → ${form.accountTo}` : form.partner || '无往来方'}，${fmtMoney(form.amount)}）？审核后记入现金流，不能直接修改（更正走「红冲」）。`, confirmText: '保存并审核' }))) return;
   busy.value = true;
   let doc = null;
   try {
@@ -144,7 +150,20 @@ defineExpose({ open });
         <StatusTag v-if="form.id" :label="form.statusLabel" :tone="PHASE_TONE[form.phase]" />
         <span v-else class="rf-sub">新单（保存后为草稿）</span>
       </el-form-item>
-      <el-form-item :label="K.partnerLabel" required :error="errors.partner">
+      <el-form-item v-if="K.partnerMode === 'text'" :label="K.partnerLabel" :error="errors.partner">
+        <el-input v-model="form.partner" maxlength="60" :disabled="readonly" placeholder="选填，如供应商 / 单位名称" />
+      </el-form-item>
+      <el-form-item v-if="K.transfer" label="转出账户" required :error="errors.accountFrom">
+        <el-select v-model="form.accountFrom" filterable allow-create default-first-option :disabled="readonly" placeholder="选择或输入转出账户" style="width: 100%">
+          <el-option v-for="a in withCurrent(accountOpts.map((n) => ({ name: n })), form.accountFrom)" :key="a.name" :label="a.name" :value="a.name" />
+        </el-select>
+      </el-form-item>
+      <el-form-item v-if="K.transfer" label="转入账户" required :error="errors.accountTo">
+        <el-select v-model="form.accountTo" filterable allow-create default-first-option :disabled="readonly" placeholder="选择或输入转入账户" style="width: 100%">
+          <el-option v-for="a in withCurrent(accountOpts.map((n) => ({ name: n })), form.accountTo)" :key="a.name" :label="a.name" :value="a.name" />
+        </el-select>
+      </el-form-item>
+      <el-form-item v-if="K.partnerMode === 'select'" :label="K.partnerLabel" required :error="errors.partner">
         <el-select
           v-model="form.partner"
           filterable
@@ -169,6 +188,11 @@ defineExpose({ open });
       </el-form-item>
       <el-form-item :label="K.amtLabel" required :error="errors.amount">
         <el-input-number v-model="form.amount" :min="0" :precision="2" :controls="false" :disabled="readonly" inputmode="decimal" style="width: 100%" />
+      </el-form-item>
+      <el-form-item v-if="K.accountLabel" :label="K.accountLabel">
+        <el-select v-model="form.account" filterable allow-create default-first-option clearable :disabled="readonly" placeholder="选择或输入结算账户（选填）" style="width: 100%">
+          <el-option v-for="a in withCurrent(accountOpts.map((n) => ({ name: n })), form.account)" :key="a.name" :label="a.name" :value="a.name" />
+        </el-select>
       </el-form-item>
       <el-form-item label="业务日期">
         <el-date-picker v-if="form.id" v-model="form.docDate" type="date" value-format="YYYY-MM-DD" :clearable="false" :disabled="readonly" style="width: 100%" />

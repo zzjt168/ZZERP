@@ -77,6 +77,11 @@ test('已重写的 Vue 页直达：商品 / 客户 / 销售订单 / 进货订单
   assert.equal(quickOf('SalesReturns').perms[0], 'erp.sales.return');
   assert.equal(quickOf('Suppliers').to.path, '/suppliers');
   assert.deepEqual(pv('payment'), ['/payments|true']);
+  assert.deepEqual(pv('other_expense'), ['/finance/other-expense|true']);
+  assert.deepEqual(pv('other_income'), ['/finance/other-income|true']);
+  assert.deepEqual(pv('transfer'), ['/finance/transfer|true']);
+  assert.equal(quickOf('Transfer').to.query.add, '1');
+  assert.equal(quickOf('OtherExpense').perms[0], 'erp.finance.write');
   assert.deepEqual(pv('customer_recon'), ['/reports/customer-recon|true']);
   assert.deepEqual(pv('supplier_recon'), ['/reports/supplier-recon|true']);
   assert.deepEqual([...new Set(all.filter((c) => c.title === '超期应收应付查询').map((c) => `${c.path}|${c.view}`))], ['/reports/overdue|true'], '常用 / 报表里的超期应收应付是同一页');
@@ -86,8 +91,9 @@ test('已重写的 Vue 页直达：商品 / 客户 / 销售订单 / 进货订单
   assert.deepEqual(pv('stock_transfer'), ['/stock/transfer|true']);
   assert.deepEqual(pv('stock_check'), ['/stock/check|true']);
   assert.deepEqual(pv('other_out'), ['/stock/other-out|true']);
-  assert.equal(all.find((c) => c.id === 'stock_transfer').quick.legacyNew, true, '库存业务单据：列表是 Vue 页，「+」仍进旧版内嵌新建');
+  assert.equal(all.find((c) => c.id === 'stock_transfer').quick.legacyNew, undefined, '移仓单：新建已是 Vue 开单页');
   assert.equal(all.find((c) => c.id === 'stock_transfer').quick.to, '/stock/transfer/new');
+  assert.equal(all.find((c) => c.id === 'stock_check').quick.legacyNew, true, '盘点单等其余库存业务单据：列表是 Vue 页，「+」仍进旧版内嵌新建');
   assert.equal(quickOf('Payments').to.path, '/payments');
   assert.equal(quickOf('SalesOrders').to, '/sales/orders/new');
   assert.equal(quickOf('PurchaseOrders').to, '/purchase/orders/new');

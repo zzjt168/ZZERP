@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CASH_KINDS, blankReceipt, cashKind, normalizeReceipt, receiptEditability, snapshotReceipt, toReceiptPayload, validateReceipt } from './receipt.js';
+import { CASH_KINDS, blankReceipt, cashKind, toReceiptExtra, normalizeReceipt, receiptEditability, snapshotReceipt, toReceiptPayload, validateReceipt } from './receipt.js';
 
 const doc = {
   id: 9, doc_type: 'receipt', doc_no: 'SKD2612120001', doc_date: '2026-12-12', partner_name: '深圳市宏达电子有限公司',
@@ -59,7 +59,7 @@ test('付款单：同一套适配，往来方是供应商，type=payment', () =>
   assert.equal(K.partnerKind, 'supplier');
   assert.equal(K.listPath, '/payments');
   assert.equal(cashKind('nope').type, 'receipt');
-  assert.deepEqual(Object.keys(CASH_KINDS), ['receipt', 'payment']);
+  assert.deepEqual(Object.keys(CASH_KINDS), ['receipt', 'payment', 'other_expense', 'other_income', 'transfer']);
   const f = { ...blankReceipt({ user: '陈犇', today: '2026-12-12' }), partner: '东莞胶壳厂', amount: 80, remark: '货款' };
   assert.deepEqual(toReceiptPayload(f, 'payment'), {
     path: '/api/erp/docs',
@@ -69,4 +69,40 @@ test('付款单：同一套适配，往来方是供应商，type=payment', () =>
   assert.equal(validateReceipt({ ...f, amount: 0 }, 'payment').errors.amount, '请填写大于 0 的付款金额');
   const posted = normalizeReceipt({ id: 3, status: 'confirmed', gjp_state: '已过账', total_amt: 80 });
   assert.match(receiptEditability(posted, true, 'payment').reason, /付款单不能直接修改.*红冲/);
+});
+
+test('其他费用单 / 其他收入单 / 账户转款单：往来方模式、必填项、补写字段', () => {
+  const ks = Object.values(CASH_KINDS);
+  for (const k of ['listPath', 'routeName', 'menuId', 'tableKey']) assert.equal(new Set(ks.map((x) => x[k])).size, 5, k);
+  assert.equal(cashKind('other_expense').partnerMode, 'text');
+  assert.equal(cashKind('transfer').partnerMode, 'none');
+  assert.equal(cashKind('receipt').partnerMode, 'select');
+
+  const base = { ...blankReceipt({ user: '陈犇', today: '2026-12-12' }), amount: 50 };
+  // 费用 / 收入：往来方选填，只要金额 > 0
+  assert.equal(validateReceipt(base, 'other_expense').ok, true);
+  assert.equal(validateReceipt({ ...base, amount: 0 }, 'other_income').errors.amount, '请填写大于 0 的收入金额');
+  // 收款 / 付款：往来方仍必选
+  assert.equal(validateReceipt(base, 'receipt').errors.partner, '请选择客户');
+  // 转款：转出 / 转入必填且不能相同
+  assert.equal(validateReceipt(base, 'transfer').errors.accountFrom, '请选择转出账户');
+  assert.equal(validateReceipt({ ...base, accountFrom: '现金' }, 'transfer').errors.accountTo, '请选择转入账户');
+  assert.equal(validateReceipt({ ...base, accountFrom: '现金', accountTo: '现金' }, 'transfer').errors.accountTo, '转入账户不能和转出账户相同');
+  assert.equal(validateReceipt({ ...base, accountFrom: '现金', accountTo: '工商银行' }, 'transfer').ok, true);
+
+  // 后端建单接口不收账户字段 → 保存时补写：往来（非选择模式）/ settle_account / warehouse(+_to)
+  assert.deepEqual(toReceiptExtra({ ...base, partner: ' 运输公司 ', account: ' 现金 ' }, 'other_expense'), { partner: '运输公司', settle_account: '现金' });
+  assert.deepEqual(toReceiptExtra({ ...base, accountFrom: ' 现金 ', accountTo: '工商银行' }, 'transfer'), { partner: '', warehouse: '现金', warehouse_to: '工商银行' });
+  assert.deepEqual(toReceiptExtra({ ...base, partner: '甲', account: '微信支付' }, 'receipt'), { settle_account: '微信支付' });
+  assert.deepEqual(toReceiptPayload({ ...base, partner: '', remark: '运费' }, 'other_expense'), {
+    path: '/api/erp/docs',
+    body: { type: 'other_expense', salesperson: '陈犇', partner: '', amount: 50, note: '运费' },
+  });
+
+  // 详情 → 表单：账户字段
+  const r = normalizeReceipt({ id: 5, status: 'draft', total_amt: 80, warehouse: '现金', warehouse_to: '工商银行', settle_account: '招商银行' });
+  assert.equal(r.accountFrom, '现金');
+  assert.equal(r.accountTo, '工商银行');
+  assert.equal(r.account, '招商银行');
+  assert.notEqual(snapshotReceipt(r), snapshotReceipt({ ...r, account: '微信支付' }));
 });

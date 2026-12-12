@@ -26,6 +26,7 @@ export const READ_KINDS = {
     whLabel: '调出仓库',
     hasTo: true,
     qtyLabel: '调拨数量',
+    editKind: 'stock_transfer',
   }),
   stock_check: base({
     type: 'stock_check',

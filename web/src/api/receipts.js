@@ -1,6 +1,6 @@
 import http from './http';
 import { asArray } from '@/utils/safe';
-import { cashKind, normalizeReceipt, toReceiptPayload } from './adapters/receipt';
+import { cashKind, normalizeReceipt, toReceiptExtra, toReceiptPayload } from './adapters/receipt';
 
 function unwrap(j) {
   if (!j || j.ok === false) {
@@ -23,8 +23,18 @@ export async function fetchReceipt(id, kind = 'receipt') {
 /** 新增或改草稿；返回保存后的收款单 */
 export async function saveReceipt(form, kind = 'receipt') {
   const { path, body } = toReceiptPayload(form, kind);
-  const j = unwrap(await http.post(path, body));
-  return normalizeReceipt(j.doc);
+  const extra = toReceiptExtra(form, kind);
+  // 改草稿：一次 update 带上补写字段；新单：先建单，再 update 补写结算账户 / 转出转入账户（建单接口不收）
+  const j = unwrap(await http.post(path, form.id && extra ? { ...body, ...extra } : body));
+  if (form.id || !extra) return normalizeReceipt(j.doc);
+  try {
+    const u = unwrap(await http.post('/api/erp/docs/update', { id: j.doc.id, ...extra }));
+    return normalizeReceipt(u.doc);
+  } catch (e) {
+    e.partialDoc = normalizeReceipt(j.doc);
+    e.message = `${cashKind(kind).title} ${j.doc.doc_no} 已保存为草稿，但补写账户信息失败：${e.message}，请打开这张草稿重新保存`;
+    throw e;
+  }
 }
 
 /** 红冲：生成一张金额为负的对冲收款单，原单保留（后端 /api/erp/docs/red-storno） */

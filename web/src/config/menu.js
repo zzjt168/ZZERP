@@ -3,6 +3,7 @@ import { READ_KINDS } from '../api/adapters/docRead.js';
 import { OPERATOR_PERM } from '../api/adapters/operator.js';
 import { ARCHIVE_KINDS } from '../api/adapters/archive.js';
 import { CATEGORY_KINDS } from '../api/adapters/partnerCategory.js';
+import { CASH_KINDS } from '../api/adapters/receipt.js';
 import {
   House, Star, Monitor, Goods, User, ShoppingCart, Sell, Box, Wallet, DataAnalysis, Files, UserFilled,
   Setting, Service, Medal, Shop, SetUp, Message, InfoFilled, MagicStick,
@@ -11,7 +12,6 @@ import {
 const SALE_WRITE = DOC_KINDS.so.writePerm;
 const CUSTOMER_WRITE = 'erp.customers.write';
 const SUPPLIER_WRITE = 'erp.suppliers.write';
-const FINANCE_WRITE = 'erp.finance.write';
 
 /**
  * 菜单与路由的单一来源。骨架严格对齐旧版 `zezong/erp_menu.py` 的 FULL_MENU（管家婆 iShop 同款：
@@ -33,8 +33,6 @@ const FIXED = {
   so: { path: '/sales/orders', name: 'SalesOrders', view: true },
   customer_list: { path: '/customers', name: 'Customers', view: true },
   supplier_list: { path: '/suppliers', name: 'Suppliers', view: true },
-  receipt: { path: '/receipts', name: 'Receipts', view: true },
-  payment: { path: '/payments', name: 'Payments', view: true },
   stock_query: { path: '/stock', name: 'Stock', view: true },
   customer_recon: { path: '/reports/customer-recon', name: 'CustomerRecon', view: true },
   supplier_recon: { path: '/reports/supplier-recon', name: 'SupplierRecon', view: true },
@@ -73,6 +71,11 @@ for (const k of Object.keys(CATEGORY_KINDS)) {
   FIXED[CATEGORY_KINDS[k].menuId] = { path: CATEGORY_KINDS[k].listPath, name: CATEGORY_KINDS[k].routeName, view: true };
 }
 
+// 资金类单据：路径 / 路由名 / 「+」由 CASH_KINDS 派生
+for (const k of Object.keys(CASH_KINDS)) {
+  FIXED[CASH_KINDS[k].menuId] = { path: CASH_KINDS[k].listPath, name: CASH_KINDS[k].routeName, view: true };
+}
+
 const QUICK = {
   goods_list: { to: { path: '/goods', query: { add: '1' } }, perms: ['erp.products.write', 'erp.archives.write'], text: '新增商品' },
   so: { to: '/sales/orders/new', perms: [SALE_WRITE], text: '新增销售订单' },
@@ -82,10 +85,16 @@ const QUICK = {
       { to: DOC_KINDS[k].newPath, perms: [DOC_KINDS[k].writePerm], text: `新增${DOC_KINDS[k].title}` },
     ]),
   ),
+  // 移仓单：列表是库存业务只读列表（Vue），新建走 Vue 开单页（不再进旧版内嵌）
+  stock_transfer: { to: DOC_KINDS.stock_transfer.newPath, perms: [DOC_KINDS.stock_transfer.writePerm], text: '新增移仓单' },
   customer_list: { to: { path: '/customers', query: { add: '1' } }, perms: [CUSTOMER_WRITE], text: '新增客户' },
   supplier_list: { to: { path: '/suppliers', query: { add: '1' } }, perms: [SUPPLIER_WRITE], text: '新增供应商' },
-  receipt: { to: { path: '/receipts', query: { add: '1' } }, perms: [FINANCE_WRITE], text: '新增收款单' },
-  payment: { to: { path: '/payments', query: { add: '1' } }, perms: [FINANCE_WRITE], text: '新增付款单' },
+  ...Object.fromEntries(
+    Object.keys(CASH_KINDS).map((k) => [
+      CASH_KINDS[k].menuId,
+      { to: { path: CASH_KINDS[k].listPath, query: { add: '1' } }, perms: [CASH_KINDS[k].writePerm], text: `新增${CASH_KINDS[k].title}` },
+    ]),
+  ),
   operator: { to: { path: '/operators', query: { add: '1' } }, perms: [OPERATOR_PERM], text: '新增操作员' },
 };
 

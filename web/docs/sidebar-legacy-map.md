@@ -35,13 +35,13 @@
 | — | 商品信息 | `goods_list` | `/goods` | Vue 页 | + → `/goods?add=1` |
 | — | 套餐商品 | `goods_combo` | `/l/goods_combo` | 内嵌旧版 | + → `/l/goods_combo/new` |
 | 商品管理 | 商品分类 | `goods_category` | `/l/goods_category` | 内嵌旧版 |  |
-| 商品管理 | 品牌管理 | `brand` | `/l/brand` | 内嵌旧版 |  |
-| 商品管理 | 价格等级 | `price_level` | `/l/price_level` | 内嵌旧版 |  |
+| 商品管理 | 品牌管理 | `brand` | `/goods/brand` | Vue 页 |  |
+| 商品管理 | 价格等级 | `price_level` | `/goods/price-level` | Vue 页 |  |
 | 商品管理 | 调价单 | `price_adjust` | `/l/price_adjust` | 内嵌旧版 | + → `/l/price_adjust/new` |
-| 商品管理 | 商品单位 | `goods_unit` | `/l/goods_unit` | 内嵌旧版 |  |
-| 商品管理 | 商品规格 | `goods_spec` | `/l/goods_spec` | 内嵌旧版 |  |
-| 商品管理 | 价格类型 | `price_type` | `/l/price_type` | 内嵌旧版 |  |
-| 商品管理 | 商品性质档案 | `goods_nature` | `/l/goods_nature` | 内嵌旧版 |  |
+| 商品管理 | 商品单位 | `goods_unit` | `/goods/unit` | Vue 页 |  |
+| 商品管理 | 商品规格 | `goods_spec` | `/goods/spec` | Vue 页 |  |
+| 商品管理 | 价格类型 | `price_type` | `/goods/price-type` | Vue 页 |  |
+| 商品管理 | 商品性质档案 | `goods_nature` | `/goods/nature` | Vue 页 |  |
 | 条码管理 | 条码管理 | `barcode_mgr` | `/l/barcode_mgr` | 内嵌旧版 | + → `/l/barcode_mgr/new` |
 | 条码管理 | 条码对照表 | `barcode_map` | `/l/barcode_map` | 内嵌旧版 |  |
 | 条码管理 | 条码方案 | `barcode_plan` | `/l/barcode_plan` | 内嵌旧版 |  |
@@ -116,10 +116,10 @@
 |---|---|---|---|---|---|
 | 财务业务 | 收款单 | `receipt` | `/receipts` | Vue 页 | + → `/receipts?add=1` |
 | 财务业务 | 付款单 | `payment` | `/payments` | Vue 页 | + → `/payments?add=1` |
-| 财务业务 | 其他费用单 | `other_expense` | `/l/other_expense` | 内嵌旧版 | + → `/l/other_expense/new` |
-| 财务业务 | 其他收入单 | `other_income` | `/l/other_income` | 内嵌旧版 | + → `/l/other_income/new` |
+| 财务业务 | 其他费用单 | `other_expense` | `/finance/other-expense` | Vue 页 | + → `/finance/other-expense?add=1` |
+| 财务业务 | 其他收入单 | `other_income` | `/finance/other-income` | Vue 页 | + → `/finance/other-income?add=1` |
 | 财务业务 | 会计凭证 | `voucher` | `/l/voucher` | 内嵌旧版 | + → `/l/voucher/new` |
-| 财务业务 | 账户转款单 | `transfer` | `/l/transfer` | 内嵌旧版 | + → `/l/transfer/new` |
+| 财务业务 | 账户转款单 | `transfer` | `/finance/transfer` | Vue 页 | + → `/finance/transfer?add=1` |
 | 财务业务 | 账户调整单 | `acct_adjust` | `/l/acct_adjust` | 内嵌旧版 | + → `/l/acct_adjust/new` |
 | 单据报表 | 单据综合统计 | `doc_stats` | `/l/doc_stats` | 内嵌旧版 |  |
 | 单据报表 | 业务草稿 | `drafts` | `/l/drafts` | 内嵌旧版 |  |

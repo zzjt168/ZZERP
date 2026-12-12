@@ -374,3 +374,31 @@ test('订单转单：行键取货号（没有就用品名）、本次数量默�
   assert.equal(m.normalizeOrderRow({}).canConvert, false);
   assert.equal(m.normalizeOrderDetail({ can_convert: true, convert_remaining_qty: 7 }).convertRemaining, 7);
 });
+
+test('移仓单：没有往来方 / 单价，要调入仓库（≠调出仓库），已过账可删（反冲库存）', async () => {
+  const m = await import('./saleOrder.js');
+  const K = m.docKind('stock_transfer');
+  assert.equal(K.type, 'stock_transfer');
+  assert.equal(K.editOnly, true);
+  assert.equal(K.noPartner, true);
+  assert.equal(K.noPrice, true);
+  assert.equal(K.toWarehouse, true);
+  assert.equal(K.deletePosted, true);
+  assert.equal(K.writePerm, 'erp.stock_moves.write');
+  assert.equal(K.newPath, '/stock/transfer/new');
+  const opts = { noPartner: true, toWarehouse: true };
+  const line = { ...m.blankLine(), sku: 'T-1', name: '端子', qty: 5 };
+  const form = { ...m.blankOrder({ user: '陈犇', today: '2026-12-12' }), warehouse: '默认仓', lines: [line] };
+  assert.equal(m.validateOrder(form, '', opts).errors.warehouseTo, '请选择调入仓库');
+  assert.equal(m.validateOrder({ ...form, warehouseTo: '默认仓' }, '', opts).errors.warehouseTo, '调入仓库不能和调出仓库相同');
+  assert.equal(m.validateOrder({ ...form, warehouseTo: '二仓' }, '', opts).ok, true, '不要往来方也能过');
+  assert.equal(m.validateOrder({ ...form, warehouseTo: '二仓' }, '客户').errors.partner, '请选择客户', '普通单据仍要往来方');
+  const { path, body } = m.toSavePayload({ ...form, warehouseTo: ' 二仓 ' }, 'stock_transfer');
+  assert.equal(path, '/api/erp/docs');
+  assert.equal(body.type, 'stock_transfer');
+  assert.equal(body.warehouse, '默认仓');
+  assert.equal(body.warehouse_to, '二仓');
+  assert.equal(body.lines.length, 1);
+  assert.equal(m.normalizeOrderDetail({ id: 3, status: 'draft', warehouse: '默认仓', warehouse_to: '二仓', lines: [] }).warehouseTo, '二仓');
+  assert.notEqual(m.snapshot({ ...form, warehouseTo: 'a' }), m.snapshot({ ...form, warehouseTo: 'b' }));
+});

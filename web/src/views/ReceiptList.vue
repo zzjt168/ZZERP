@@ -51,8 +51,15 @@ const columns = [
   { prop: 'seq', label: '序号', width: 70, align: 'center', index: true },
   { prop: 'docDate', label: '业务日期', width: 116, sortable: 'custom' },
   { prop: 'statusLabel', label: '状态', width: 100, align: 'center', sortable: 'custom', noTooltip: true },
-  { prop: 'partner', label: `${K.partnerLabel}名称`, minWidth: 220, sortable: 'custom', card: 'sub' },
+  ...(K.partnerMode === 'none' ? [] : [{ prop: 'partner', label: K.partnerMode === 'select' ? `${K.partnerLabel}名称` : K.partnerLabel, minWidth: 200, sortable: 'custom', card: 'sub' }]),
+  ...(K.transfer
+    ? [
+        { prop: 'warehouse', label: '转出账户', width: 140, sortable: 'custom', card: 'sub' },
+        { prop: 'warehouseTo', label: '转入账户', width: 140, sortable: 'custom' },
+      ]
+    : []),
   { prop: 'totalAmt', label: K.amtLabel, width: 130, align: 'right', sortable: 'custom', card: 'sub', formatter: (r) => fmtMoney(r.totalAmt) },
+  ...(K.accountLabel ? [{ prop: 'settleAccount', label: K.accountLabel, width: 130, sortable: 'custom' }] : []),
   { prop: 'salesperson', label: '经手人', width: 110, sortable: 'custom' },
   { prop: 'remark', label: '单据备注', minWidth: 180 },
   { prop: 'ops', label: '操作', width: 240, locked: 'right', className: 'col-ops', noTooltip: true },
@@ -133,7 +140,7 @@ async function onConfirm(row) {
   load();
 }
 async function onStorno(row) {
-  if (!(await confirmAction({ title: `红冲${K.title}`, message: `确认红冲${K.title}「${row.docNo}」（${fmtMoney(row.totalAmt)}）？将生成一张金额为负的对冲${K.title}，原单保留；这不是退款，只是把这笔${K.type === 'receipt' ? '收款' : '付款'}在账上冲掉。`, confirmText: '红冲', danger: true }))) return;
+  if (!(await confirmAction({ title: `红冲${K.title}`, message: `确认红冲${K.title}「${row.docNo}」（${fmtMoney(row.totalAmt)}）？将生成一张金额为负的对冲${K.title}，原单保留；这不是退款，只是把这笔${K.title.replace(/单$/, '')}在账上冲掉。`, confirmText: '红冲', danger: true }))) return;
   try {
     await redStornoReceipt(row.id);
     notifySuccess(`已红冲，已生成对冲${K.title}`);
@@ -153,8 +160,8 @@ async function onDelete(row) {
   load();
 }
 
-const CSV_HEAD = ['单据编号', '业务日期', '状态', `${K.partnerLabel}名称`, K.amtLabel, '经手人', '单据备注'];
-const csvRow = (r) => [r.docNo, r.docDate, r.statusLabel, r.partner, r.totalAmt, r.salesperson, r.remark];
+const CSV_HEAD = ['单据编号', '业务日期', '状态', ...(K.partnerMode === 'none' ? [] : [K.partnerLabel]), ...(K.transfer ? ['转出账户', '转入账户'] : []), K.amtLabel, ...(K.accountLabel ? [K.accountLabel] : []), '经手人', '单据备注'];
+const csvRow = (r) => [r.docNo, r.docDate, r.statusLabel, ...(K.partnerMode === 'none' ? [] : [r.partner]), ...(K.transfer ? [r.warehouse, r.warehouseTo] : []), r.totalAmt, ...(K.accountLabel ? [r.settleAccount] : []), r.salesperson, r.remark];
 function onExportPicked(picked) {
   downloadCsv(`${K.title}_所选${picked.length}张_${new Date().toISOString().slice(0, 10)}.csv`, CSV_HEAD, picked.map(csvRow));
   notifySuccess(`已导出所选 ${picked.length} 张`);
@@ -190,7 +197,7 @@ useHotkeys({
       v-model:keyword="filters.q"
       v-model:filters="bar"
       v-model:range="customRange"
-      :placeholder="`搜索 单号 / ${K.partnerLabel} / 备注`"
+      :placeholder="`搜索 单号 / ${K.partnerMode === 'none' ? '账户' : K.partnerLabel} / 备注`"
       :groups="barGroups"
       :add-text="`新增${K.title}`"
       :add-disabled="!canWrite"

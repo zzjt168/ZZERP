@@ -144,6 +144,31 @@ export const DOC_KINDS = {
     routeName: 'Outbound',
     group: '销售管理',
   }),
+  // 移仓单：没有往来方 / 单价，多一个「调入仓库」；已过账不能红冲，只能删除（后端先反冲库存再删）。只有开单页，列表在库存业务只读列表里
+  stock_transfer: kind({
+    type: 'stock_transfer',
+    title: '移仓单',
+    editOnly: true,
+    noPartner: true,
+    noPrice: true,
+    toWarehouse: true,
+    deletePosted: true,
+    writePerm: 'erp.stock_moves.write',
+    partnerKind: '',
+    partnerLabel: '',
+    whLabel: '调出仓库',
+    toWhLabel: '调入仓库',
+    perLabel: '经手人',
+    qtyLabel: '调拨数量',
+    amtLabel: '金额',
+    paidLabel: '',
+    priceKey: 'cost',
+    priceSide: 'buy',
+    listPath: '/stock/transfer',
+    deny: '您的岗位无移仓权限',
+    routeName: 'StockTransfer',
+    group: '库存管理',
+  }),
   sales_return: kind({
     type: 'sales_return',
     title: '销售退货单',
@@ -229,6 +254,8 @@ export function normalizeOrderRow(raw) {
     paidAmt: num(r.paid_amt != null ? r.paid_amt : r.deposit_amt),
     createdBy: str(r.created_by),
     canConvert: !!r.can_convert,
+    settleAccount: str(r.settle_account),
+    warehouseTo: str(r.warehouse_to),
   };
 }
 
@@ -345,6 +372,7 @@ export function blankOrder({ user = '', today = '' } = {}) {
     docDate: today,
     salesperson: user,
     warehouse: '默认仓',
+    warehouseTo: '',
     remark: '',
     lines: [blankLine()],
     canUnaudit: false,
@@ -368,6 +396,7 @@ export function normalizeOrderDetail(raw) {
     docDate: str(d.doc_date).slice(0, 10),
     salesperson: str(d.salesperson) || str(d.salesman) || str(d.created_by),
     warehouse: str(d.warehouse) || '默认仓',
+    warehouseTo: str(d.warehouse_to),
     remark: cleanRemark(d.remark),
     lines: lines.length ? lines : [blankLine()],
     canUnaudit: !!d.can_unaudit,
@@ -382,7 +411,7 @@ export function normalizeOrderDetail(raw) {
 export function editability(order, canWrite, kind = 'so') {
   const K = docKind(kind);
   if (order.id && order.phase !== 'draft') {
-    return { editable: false, reason: `「${order.statusLabel}」${K.noun}不能直接修改，${K.recall ? '请先弃审' : '更正请用「红冲」'}` };
+    return { editable: false, reason: `「${order.statusLabel}」${K.noun}不能直接修改，${K.recall ? '请先弃审' : K.deletePosted ? '如需撤销请删除本单（会反冲库存）' : '更正请用「红冲」'}` };
   }
   if (!canWrite) return { editable: false, reason: K.deny };
   return { editable: true, reason: '' };
@@ -464,12 +493,18 @@ export function pickLastPrice(currentPrice, catalogPrice, last) {
  * 开单校验：客户必选；至少一行有效明细（选了商品且数量>0）。
  * 完全空白的行忽略；有数量没选商品、选了商品数量≤0、单价为负都报错并指明行号。
  */
-export function validateOrder(form, partnerLabel = '客户') {
-  const errors = { partner: '', lines: {}, general: '' };
+export function validateOrder(form, partnerLabel = '客户', { noPartner = false, toWarehouse = false } = {}) {
+  const errors = { partner: '', warehouseTo: '', lines: {}, general: '' };
   const messages = [];
-  if (!str(form.partner).trim()) {
+  if (!noPartner && !str(form.partner).trim()) {
     errors.partner = `请选择${partnerLabel}`;
     messages.push(`请选择${partnerLabel}`);
+  }
+  if (toWarehouse) {
+    const to = str(form.warehouseTo).trim();
+    if (!to) errors.warehouseTo = '请选择调入仓库';
+    else if (to === (str(form.warehouse).trim() || '默认仓')) errors.warehouseTo = '调入仓库不能和调出仓库相同';
+    if (errors.warehouseTo) messages.push(errors.warehouseTo);
   }
   let valid = 0;
   (form.lines || []).forEach((l, i) => {
@@ -522,6 +557,7 @@ export function toSavePayload(form, type = DOC_TYPE) {
     note: str(form.remark).trim(),
     lines: toBackendLines(form.lines, str(form.warehouse).trim()),
   };
+  if (docKind(type).toWarehouse) body.warehouse_to = str(form.warehouseTo).trim();
   if (form.id) return { path: '/api/erp/docs/update', body: { id: form.id, ...body } };
   return { path: '/api/erp/docs', body: { type, salesperson: str(form.salesperson).trim(), ...body } };
 }
@@ -534,6 +570,7 @@ export function snapshot(form) {
     docDate: form.docDate,
     salesperson: form.salesperson,
     warehouse: form.warehouse,
+    warehouseTo: form.warehouseTo,
     remark: form.remark,
     lines: (form.lines || [])
       .filter((l) => l.sku || num(l.qty) > 0 || str(l.note).trim())
