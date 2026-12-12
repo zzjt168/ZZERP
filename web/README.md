@@ -233,3 +233,16 @@ src/
 - **通用扩展档案 9 页（`/api/erp/addon`，`ARCHIVE_KINDS` 配置）**：套餐商品 `/goods/combo`、条码对照表 `/goods/barcode-map`、条码方案 `/goods/barcode-plan`、商品协议价格 `/goods/agree`、会员等级 `/members/levels`、设备管理 `/settings/devices`、自定义字段 `/settings/fields`、正文模板 `/sms/templates`、签名管理 `/sms/signs`；另有 **条码管理 `/goods/barcode` 只读**。侧栏「+」进列表并弹出新增（`quick`）。这些都是**登记表**（数据存在系统设置里），不会触发真实业务：不会拆套餐出库、不会真发短信、协议价是否带入开单要看取价规则。
   - **后端行为（已核实，页面按它处理）**：① 条码管理列表每次用「商品档案里有条码的商品」整体覆盖，手工新增的行存下了也不显示，所以页面只读、「+」改为去新增商品；② 设备管理的「类型」字段和接口的 `kind` 路由键同名，提交会冲掉路由键，所以「类型」只读展示、不能改；③ 新增的行排在最前，但列表很长时请用搜索框定位。
 - 验证：`node scripts/e2e-batch9.mjs <前端> <后端>`——写操作页逐步用 API 回读落库与库存（其他入库 +40 → 红冲回 0；其他出库 50 → 30 → 草稿不动库存 → 审核 25；库存调整 −5 / +8 / 红冲 → 38；退换货率保存 / 刷新；隐藏后单据与库存不变；9 个 addon 页新增 / 编辑 / 删除都用 `GET /api/erp/addon?kind=` 回读）。脚本骨架由本机 Qwen3-Coder 起草（103 秒），人工修正了辅助函数（点标签 vs 点按钮、确认框选择器）、API 回读写成了 POST、addon 循环、选择器等。
+
+## 迁移第十批：盘点单新建 / 账户调整单·会计凭证 / 剩余扩展档案 / 地址管理
+
+- **盘点单新建 `/stock/check/new`**（`DOC_KINDS.stock_check`：`editOnly` / `noPartner` / `stocktake` / `deletePosted`，权限 `erp.stocktake.write`）：复用 `SaleOrderEdit`，数量 = **实盘数量**，多「账面数」「差异」两列（窄屏卡片摘要「账面 → 实盘（差异 ±N）」）。账面数：草稿时取当前库存（`/api/erp/inventory` 按仓库），**过账后用单据上锁定的 `book_qty`**（后端过账瞬间以库存表为准重算账面数并按差额调库存，盘盈入 / 盘亏出）。
+  - **导入全仓商品**：按所选仓库一次导入账面 > 0 的全部商品，实盘数量先填账面数（只改有差异的），单价取成本均价；已有明细会先确认。换仓库后重新取账面。
+  - 已过账不能红冲（后端不支持），只能「删除」（后端先反冲库存再删）；库存业务只读列表的「新增 / 点行」、侧栏「+」、经营历程点行都改进这个开单页。
+  - **后端限制**：盘点明细数量必须 > 0，**盘到 0 录不进去**（请用库存调整单减库存）；页面校验也按这个提示。
+- **账户调整单 `/finance/acct-adjust`、会计凭证 `/finance/voucher`**：并入 `CASH_KINDS`（`ReceiptList` / `ReceiptFormDialog`，`partnerMode:'none'`，带结算账户）。账户调整单金额可正可负（`signedAmount`，不能为 0）；会计凭证已过账不支持红冲，只能「作废」（`undo:'void'`，调 `/api/erp/docs/void`）。新单保存后紧跟一次 `/docs/update` 补写结算账户（同其它资金单）。
+  - **后端行为（已核实）**：① 这两类单据过账**不影响现金流量表 / 账户余额**（只记单据）；② 对**负数**账户调整单红冲会生成同号（仍为负）的对冲单，等于再减一次，所以页面对负数调整单**不给红冲**，更正请再开一张正数调整；③ 会计凭证只是带金额的单，没有借贷分录 / 平衡校验。
+- **剩余通用扩展档案 17 页（`ARCHIVE_KINDS` + `/api/erp/addon`，登记表，不触发真实业务）**：网店 6 页（网店列表 `/ws/list`、商品下载与对应 `/ws/map`、网店订单 `/ws/orders`、售后单 `/ws/after`、出库单 `/ws/out`、入库单 `/ws/in`）、短信 6 页（设置 `/sms/settings` 单例只能改、套餐 `/sms/packages`、推送规则 `/sms/push`、群发 `/sms/mass`、发送明细 `/sms/detail` 只读、发送量统计 `/sms/volume` 只读）、跨账套迁移及打印模板 `/settings/migrate`、支付通对账单 `/reports/paytong`、以及只读展示的 购买/续期 `/services/buy`、官方商城 `/services/mall`、RFID 报表 `/stock/rfid`。新增 `noAdd` / `noDelete`（单例）、`createOnly`（群发创建后只读，避免改一次重拆一次明细）、`noDefaultStatus`（网店单据状态是自由文本，不默认「启用」）。「+」只给旧版带「+」的页（条码对照表 / 条码方案 / 短信设置 / 套餐 / 支付通等不带）。
+  - **群发联动（e2e 核对）**：新增时后端按手机号拆成逐条明细，并累加短信套餐「已用」量、计入发送量统计；页面不真发短信。
+- **地址管理 `/archives/address`**：`REPORT_KINDS.address_book`，往来单位通讯录（`/api/erp/address-book`）只读，带「类型」标签。
+- 验证：`node scripts/e2e-batch10.mjs <前端> <后端>`（`SKIP_CHECK=1` 可跳过耗时最长的盘点单一段）。盘点单逐步用 API 回读：盘盈 10→12（`book_qty` 锁 10）→ 详情页账面数仍显示 10 → 删除后库存回 10；盘亏 20→15；数量为空报错不新增；导入全仓行数 = 仓库内账面 > 0 的行数，只改 PC 一行后只有 PC 库存变（8→6）；换二仓导入。脚本骨架由本机 Qwen3-Coder 起草（135 秒），人工修正了不少：臆造的 `[data-cell="0|book"]` 选择器、`memo` 字段（接口里是 `remark`）、`ws_orders` 写错 kind、主按钮点成「保存并审核」、导入后的覆盖确认框、短信设置 / 群发块、窄屏路径。

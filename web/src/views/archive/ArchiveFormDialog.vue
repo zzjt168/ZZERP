@@ -18,7 +18,8 @@ const saving = ref(false);
 const K = archiveKind(props.kind);
 const form = reactive(blankArchive(K.key));
 const errors = reactive({});
-const readonly = computed(() => !props.canWrite);
+// createOnly（群发短信）：创建后不能再改，再打开只看
+const readonly = computed(() => !props.canWrite || (!!K.createOnly && !!form.id));
 const auth = useAuthStore();
 // 只读汇总（品牌 / 价格等级…）的弹窗里 form:false 的字段也要能看；可编辑档案里 form:false 的（如当前余额）不出现
 const formFields = computed(() => visibleFields(K.key, auth.canViewCost).filter((f) => f.form !== false || readonly.value));

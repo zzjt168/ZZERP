@@ -42,6 +42,11 @@ export async function redStornoReceipt(id) {
   return unwrap(await http.post('/api/erp/docs/red-storno', { id }));
 }
 
+/** 作废（会计凭证不支持红冲，已过账只能作废；后端 /api/erp/docs/void） */
+export async function voidReceipt(id) {
+  return unwrap(await http.post('/api/erp/docs/void', { id }));
+}
+
 /** 往来余额（客户应收 / 供应商应付，按名称），用来在新增收款时提示「该客户当前欠款」；取不到当没有 */
 export async function fetchReceivable(name, partnerKind = 'customer') {
   try {

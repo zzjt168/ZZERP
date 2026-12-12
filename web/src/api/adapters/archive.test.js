@@ -27,18 +27,19 @@ const wh = normalizeArchiveRows(
   'warehouse',
 );
 
-test('ARCHIVE_KINDS：二十二种档案，路径 / 路由名 / 菜单 id 不重复；可编辑的都有必填名称，只读的不能有写入口', () => {
+test('ARCHIVE_KINDS：三十九种档案，路径 / 路由名 / 菜单 id 不重复；可编辑的都有必填名称，只读的不能有写入口', () => {
   const kinds = Object.values(ARCHIVE_KINDS);
-  assert.equal(kinds.length, 22);
-  for (const k of ['listPath', 'routeName', 'menuId', 'tableKey']) assert.equal(new Set(kinds.map((x) => x[k])).size, 22, k);
+  assert.equal(kinds.length, 39);
+  for (const k of ['listPath', 'routeName', 'menuId', 'tableKey']) assert.equal(new Set(kinds.map((x) => x[k])).size, 39, k);
   for (const K of kinds) {
     // 通用扩展档案（quick）的主键字段不一定叫 name（条码 / 字段名 / 签名），其余档案必须有必填 name
-    if (!K.quick) assert.ok(K.fields.find((f) => f.prop === 'name'), `${K.key} 缺名称字段`);
+    const isAddon = K.listApi === '/api/erp/addon';
+    if (!isAddon) assert.ok(K.fields.find((f) => f.prop === 'name'), `${K.key} 缺名称字段`);
     if (!K.readonly) assert.ok(K.fields.find((f) => f.required), `${K.key} 缺必填项`);
-    if (!K.readonly && !K.quick) assert.ok(K.fields.find((f) => f.prop === 'name' && f.required), `${K.key} 缺必填名称`);
+    if (!K.readonly && !isAddon) assert.ok(K.fields.find((f) => f.prop === 'name' && f.required), `${K.key} 缺必填名称`);
     assert.ok(K.fields.find((f) => f.card === 'title') || K.readonly, `${K.key} 没有卡片标题列`);
   }
-  assert.deepEqual(kinds.filter((k) => k.readonly).map((k) => k.key).sort(), ['barcode_mgr', 'brand', 'goods_nature', 'goods_spec', 'price_level']);
+  assert.deepEqual(kinds.filter((k) => k.readonly).map((k) => k.key).sort(), ['barcode_mgr', 'brand', 'goods_nature', 'goods_spec', 'price_level', 'rfid', 'sms_detail', 'sms_vol', 'svc_buy', 'svc_mall']);
   assert.equal(ARCHIVE_KINDS.salesperson.listApi, '/api/erp/salespeople');
   assert.equal(ARCHIVE_KINDS.salesperson.writePerm, 'erp.operators');
   assert.equal(ARCHIVE_KINDS.warehouse.deleteApi, '/api/erp/archives/warehouse/delete');
@@ -143,4 +144,31 @@ test('groupBrands：品牌空用供应商，都空算「未填品牌」，按商
   assert.deepEqual(rows, [{ brand: '乙牌', cnt: 3 }, { brand: '甲牌', cnt: 2 }, { brand: '东莞厂', cnt: 1 }, { brand: '未填品牌', cnt: 2 }].sort((a, b) => b.cnt - a.cnt || a.brand.localeCompare(b.brand, 'zh-CN')));
   assert.deepEqual(groupBrands([]), []);
   assert.equal(archiveKind('brand').source, 'products-brand');
+});
+
+test('第十批：剩余扩展档案配置（单例 / 创建后只读 / 只读展示 / 带「+」的才有 quick）', () => {
+  const A = ARCHIVE_KINDS;
+  assert.equal(A.sms_set.noAdd, true);
+  assert.equal(A.sms_set.noDelete, true);
+  assert.equal(A.sms_mass.createOnly, true);
+  assert.ok(A.sms_mass.fields.find((x) => x.prop === 'phones' && x.required));
+  assert.equal(A.sms_mass.fields.find((x) => x.prop === 'created_at').form, false);
+  for (const k of ['sms_detail', 'sms_vol', 'svc_buy', 'svc_mall', 'rfid']) assert.equal(A[k].readonly, true, k);
+  for (const k of ['ws_list', 'ws_map', 'ws_order', 'ws_after', 'ws_out', 'ws_in', 'sms_push', 'sms_mass', 's_migrate']) assert.equal(A[k].quick, true, `${k} 旧版带「+」`);
+  for (const k of ['sms_set', 'sms_pkg', 'barcode_map', 'barcode_plan', 'r_paytong']) assert.equal(A[k].quick, false, `${k} 旧版没有「+」`);
+  // 表单只提交表单项；设备管理「类型」只读（与接口 kind 路由键重名）
+  assert.equal(A.s_device.fields.find((x) => x.prop === 'kind').form, false);
+  const payload = toArchivePayload({ id: 'x1', phones: '13800000000, 13900000000', sign: '润邦', content: '你好', status: '已记账', created_at: '2026', note: '' }, 'sms_mass');
+  assert.deepEqual(Object.keys(payload).sort(), ['content', 'id', 'note', 'phones', 'sign']);
+  // 同名拦截只对按名称唯一的页
+  assert.equal(validateArchive({ id: '', name: '甲', rate: '' }, 'ws_map', [{ id: '1', name: '甲' }]).ok, false, 'ws_map 缺必填「网店货号」');
+  assert.equal(validateArchive({ id: '', remote_sku: 'R1', name: '甲' }, 'ws_map', [{ id: '1', name: '甲' }]).ok, true, '品名重复不拦');
+  assert.equal(validateArchive({ id: '', name: '本机浏览器' }, 's_device', [{ id: '1', name: '本机浏览器' }]).ok, false, '设备名重复被拦');
+});
+
+test('第十批：网店单据类的「状态」是自由文本，新增时不默认「启用」', () => {
+  assert.equal(blankArchive('ws_order').status, '');
+  assert.equal(blankArchive('ws_list').status, '启用');
+  assert.equal(normalizeArchiveRow({ id: 'x', order_no: 'W1' }, 'ws_order', 0).status, '');
+  assert.equal(normalizeArchiveRow({ id: 'x', name: '店' }, 'ws_list', 0).status, '启用');
 });

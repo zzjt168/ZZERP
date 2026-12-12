@@ -98,7 +98,7 @@ function check() {
 
 async function onSave(andConfirm = false) {
   if (busy.value || readonly.value || !check()) return;
-  if (andConfirm && !(await confirmAction({ title: `审核${K.title}`, message: `保存并审核${K.title}（${K.transfer ? `${form.accountFrom} → ${form.accountTo}` : form.partner || '无往来方'}，${fmtMoney(form.amount)}）？审核后记入现金流，不能直接修改（更正走「红冲」）。`, confirmText: '保存并审核' }))) return;
+  if (andConfirm && !(await confirmAction({ title: `审核${K.title}`, message: `保存并审核${K.title}（${K.transfer ? `${form.accountFrom} → ${form.accountTo}` : form.partner || '无往来方'}，${fmtMoney(form.amount)}）？审核后${K.effect}，不能直接修改（更正走「${K.undo === 'void' ? '作废' : '红冲'}」）。`, confirmText: '保存并审核' }))) return;
   busy.value = true;
   let doc = null;
   try {
@@ -187,7 +187,7 @@ defineExpose({ open });
         </div>
       </el-form-item>
       <el-form-item :label="K.amtLabel" required :error="errors.amount">
-        <el-input-number v-model="form.amount" :min="0" :precision="2" :controls="false" :disabled="readonly" inputmode="decimal" style="width: 100%" />
+        <el-input-number v-model="form.amount" :min="K.signedAmount ? -999999999 : 0" :precision="2" :controls="false" :disabled="readonly" inputmode="decimal" style="width: 100%" />
       </el-form-item>
       <el-form-item v-if="K.accountLabel" :label="K.accountLabel">
         <el-select v-model="form.account" filterable allow-create default-first-option clearable :disabled="readonly" placeholder="选择或输入结算账户（选填）" style="width: 100%">

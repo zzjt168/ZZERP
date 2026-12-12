@@ -43,8 +43,8 @@
 | 商品管理 | 价格类型 | `price_type` | `/goods/price-type` | Vue 页 |  |
 | 商品管理 | 商品性质档案 | `goods_nature` | `/goods/nature` | Vue 页 |  |
 | 条码管理 | 条码管理 | `barcode_mgr` | `/goods/barcode` | Vue 页 | + → `/goods?add=1` |
-| 条码管理 | 条码对照表 | `barcode_map` | `/goods/barcode-map` | Vue 页 | + → `/goods/barcode-map?add=1` |
-| 条码管理 | 条码方案 | `barcode_plan` | `/goods/barcode-plan` | Vue 页 | + → `/goods/barcode-plan?add=1` |
+| 条码管理 | 条码对照表 | `barcode_map` | `/goods/barcode-map` | Vue 页 |  |
+| 条码管理 | 条码方案 | `barcode_plan` | `/goods/barcode-plan` | Vue 页 |  |
 | — | 商品协议价格管理 | `goods_agree` | `/goods/agree` | Vue 页 | + → `/goods/agree?add=1` |
 
 ## 客户（`customer`）
@@ -101,7 +101,7 @@
 | 库存报表 | 历史库存查询 | `stock_history` | `/stock/history` | Vue 页 |  |
 | 库存报表 | 库存分布表 | `stock_dist` | `/stock/dist` | Vue 页 |  |
 | 库存报表 | 仓库库存汇总 | `warehouse_summary` | `/stock/warehouse-summary` | Vue 页 |  |
-| 库存报表 | RFID报表 | `rfid` | `/l/rfid` | 内嵌旧版 |  |
+| 库存报表 | RFID报表 | `rfid` | `/stock/rfid` | Vue 页 |  |
 | 库存报表 | 库存周转率报表 | `turnover` | `/stock/turnover` | Vue 页 |  |
 | 库存报表 | 库存库龄分析 | `stock_aging` | `/stock/aging` | Vue 页 |  |
 | 库存报表 | 库存ABC分析 | `stock_abc` | `/stock/abc` | Vue 页 |  |
@@ -118,9 +118,9 @@
 | 财务业务 | 付款单 | `payment` | `/payments` | Vue 页 | + → `/payments?add=1` |
 | 财务业务 | 其他费用单 | `other_expense` | `/finance/other-expense` | Vue 页 | + → `/finance/other-expense?add=1` |
 | 财务业务 | 其他收入单 | `other_income` | `/finance/other-income` | Vue 页 | + → `/finance/other-income?add=1` |
-| 财务业务 | 会计凭证 | `voucher` | `/l/voucher` | 内嵌旧版 | + → `/l/voucher/new` |
+| 财务业务 | 会计凭证 | `voucher` | `/finance/voucher` | Vue 页 | + → `/finance/voucher?add=1` |
 | 财务业务 | 账户转款单 | `transfer` | `/finance/transfer` | Vue 页 | + → `/finance/transfer?add=1` |
-| 财务业务 | 账户调整单 | `acct_adjust` | `/l/acct_adjust` | 内嵌旧版 | + → `/l/acct_adjust/new` |
+| 财务业务 | 账户调整单 | `acct_adjust` | `/finance/acct-adjust` | Vue 页 | + → `/finance/acct-adjust?add=1` |
 | 单据报表 | 单据综合统计 | `doc_stats` | `/reports/doc-stats` | Vue 页 |  |
 | 单据报表 | 业务草稿 | `drafts` | `/drafts` | Vue 页 |  |
 | 单据报表 | 经营历程 | `history` | `/history` | Vue 页 |  |
@@ -175,7 +175,7 @@
 | 库存 | 库存库龄分析 | `stock_aging` | `/stock/aging` | Vue 页 |  |
 | 库存 | 库存ABC分析 | `stock_abc` | `/stock/abc` | Vue 页 |  |
 | 库存 | 滞销/未销售分析 | `slow_moving` | `/stock/slow-moving` | Vue 页 |  |
-| 库存 | RFID报表 | `rfid` | `/l/rfid` | 内嵌旧版 |  |
+| 库存 | RFID报表 | `rfid` | `/stock/rfid` | Vue 页 |  |
 | 库存 | 成本重算报告 | `cost_report` | `/stock/cost-report` | Vue 页 |  |
 | 财务 | 资产负债表 | `r_balance` | `/reports/finance-balance` | Vue 页 |  |
 | 财务 | 利润表 | `r_pl` | `/reports/finance-pl` | Vue 页 |  |
@@ -189,7 +189,7 @@
 | 财务 | 付款统计 | `r_payment_stats` | `/reports/payment-stats` | Vue 页 |  |
 | 财务 | 费用报表 | `r_expense` | `/reports/expense` | Vue 页 |  |
 | 财务 | 收入报表 | `r_income` | `/reports/income` | Vue 页 |  |
-| 财务 | 支付通对账单 | `r_paytong` | `/l/r_paytong` | 内嵌旧版 |  |
+| 财务 | 支付通对账单 | `r_paytong` | `/reports/paytong` | Vue 页 |  |
 | 业务报表 | 业务草稿 | `drafts` | `/drafts` | Vue 页 |  |
 | 业务报表 | 经营历程 | `history` | `/history` | Vue 页 |  |
 | 业务报表 | 单据综合统计 | `doc_stats` | `/reports/doc-stats` | Vue 页 |  |
@@ -212,7 +212,7 @@
 | 科目档案 | 会计科目 | `a_acct` | `/l/a_acct` | 内嵌旧版 |  |
 | 其他档案 | 仓库档案 | `a_wh` | `/archives/warehouse` | Vue 页 |  |
 | 其他档案 | 物流商档案 | `a_logistics` | `/archives/logistics` | Vue 页 |  |
-| 其他档案 | 地址管理 | `a_addr` | `/l/a_addr` | 内嵌旧版 |  |
+| 其他档案 | 地址管理 | `a_addr` | `/archives/address` | Vue 页 |  |
 
 ## 员工（`staff`）
 
@@ -228,7 +228,7 @@
 | 系统设置 | 基础设置 | `s_basic` | `/l/s_basic` | 内嵌旧版 |  |
 | 系统设置 | 单据设置 | `s_doc` | `/l/s_doc` | 内嵌旧版 |  |
 | 系统设置 | 设备管理 | `s_device` | `/settings/devices` | Vue 页 | + → `/settings/devices?add=1` |
-| 系统设置 | 跨账套迁移及打印模板 | `s_migrate` | `/l/s_migrate` | 内嵌旧版 | + → `/l/s_migrate/new` |
+| 系统设置 | 跨账套迁移及打印模板 | `s_migrate` | `/settings/migrate` | Vue 页 | + → `/settings/migrate?add=1` |
 | 系统设置 | 界面设置（字号）（新版独有） | `ui_settings` | `/settings` | Vue 页 |  |
 | 其他管理 | 系统初始化 | `s_init` | `/l/s_init` | 内嵌旧版 |  |
 | 其他管理 | 数据备份/还原 | `s_backup` | `/l/s_backup` | 内嵌旧版 |  |
@@ -238,8 +238,8 @@
 
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
-| 服务 | 购买/续期/加用户 | `svc_buy` | `/l/svc_buy` | 内嵌旧版 |  |
-| 服务 | 官方商城 | `svc_mall` | `/l/svc_mall` | 内嵌旧版 |  |
+| 服务 | 购买/续期/加用户 | `svc_buy` | `/services/buy` | Vue 页 |  |
+| 服务 | 官方商城 | `svc_mall` | `/services/mall` | Vue 页 |  |
 | 服务 | 新手入门 | `svc_guide` | `/l/svc_guide` | 内嵌旧版 |  |
 
 ## 会员（`member`）
@@ -252,12 +252,12 @@
 
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
-| 网店业务 | 网店订单 | `ws_order` | `/l/ws_order` | 内嵌旧版 | + → `/l/ws_order/new` |
-| 网店业务 | 网店售后单 | `ws_after` | `/l/ws_after` | 内嵌旧版 | + → `/l/ws_after/new` |
-| 网店业务 | 网店出库单 | `ws_out` | `/l/ws_out` | 内嵌旧版 | + → `/l/ws_out/new` |
-| 网店业务 | 网店入库单 | `ws_in` | `/l/ws_in` | 内嵌旧版 | + → `/l/ws_in/new` |
-| 基础设置 | 网店列表 | `ws_list` | `/l/ws_list` | 内嵌旧版 | + → `/l/ws_list/new` |
-| 基础设置 | 商品下载与对应 | `ws_map` | `/l/ws_map` | 内嵌旧版 | + → `/l/ws_map/new` |
+| 网店业务 | 网店订单 | `ws_order` | `/ws/orders` | Vue 页 | + → `/ws/orders?add=1` |
+| 网店业务 | 网店售后单 | `ws_after` | `/ws/after` | Vue 页 | + → `/ws/after?add=1` |
+| 网店业务 | 网店出库单 | `ws_out` | `/ws/out` | Vue 页 | + → `/ws/out?add=1` |
+| 网店业务 | 网店入库单 | `ws_in` | `/ws/in` | Vue 页 | + → `/ws/in?add=1` |
+| 基础设置 | 网店列表 | `ws_list` | `/ws/list` | Vue 页 | + → `/ws/list?add=1` |
+| 基础设置 | 商品下载与对应 | `ws_map` | `/ws/map` | Vue 页 | + → `/ws/map?add=1` |
 
 ## 组装（`assembly`）
 
@@ -270,14 +270,14 @@
 
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
-| 短信业务 | 群发短信 | `sms_mass` | `/l/sms_mass` | 内嵌旧版 | + → `/l/sms_mass/new` |
-| 短信业务 | 短信推送 | `sms_push` | `/l/sms_push` | 内嵌旧版 | + → `/l/sms_push/new` |
+| 短信业务 | 群发短信 | `sms_mass` | `/sms/mass` | Vue 页 | + → `/sms/mass?add=1` |
+| 短信业务 | 短信推送 | `sms_push` | `/sms/push` | Vue 页 | + → `/sms/push?add=1` |
 | 短信业务 | 签名管理 | `sms_sign` | `/sms/signs` | Vue 页 | + → `/sms/signs?add=1` |
 | 短信业务 | 正文模板管理 | `sms_tpl` | `/sms/templates` | Vue 页 | + → `/sms/templates?add=1` |
-| 短信业务 | 短信套餐 | `sms_pkg` | `/l/sms_pkg` | 内嵌旧版 |  |
-| 短信业务 | 短信设置 | `sms_set` | `/l/sms_set` | 内嵌旧版 |  |
-| 短信报表 | 短信发送量统计 | `sms_vol` | `/l/sms_vol` | 内嵌旧版 |  |
-| 短信报表 | 短信发送明细 | `sms_detail` | `/l/sms_detail` | 内嵌旧版 |  |
+| 短信业务 | 短信套餐 | `sms_pkg` | `/sms/packages` | Vue 页 |  |
+| 短信业务 | 短信设置 | `sms_set` | `/sms/settings` | Vue 页 |  |
+| 短信报表 | 短信发送量统计 | `sms_vol` | `/sms/volume` | Vue 页 |  |
+| 短信报表 | 短信发送明细 | `sms_detail` | `/sms/detail` | Vue 页 |  |
 
 ## 信息（`info`）
 

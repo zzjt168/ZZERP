@@ -26,6 +26,10 @@ import {
   LIST_LIMIT,
   DOC_KINDS,
   calcTotals,
+  bookMapOf,
+  stocktakeDiff,
+  stocktakeImportLines,
+  normalizeLine,
 } from './saleOrder.js';
 
 // 夹具取自本地后端（空库 + 演示数据）的真实响应字段，裁掉无关列
@@ -462,4 +466,39 @@ test('第九批：其他入库 / 其他出库 / 库存调整单 配置，库存�
   assert.equal(toBackendLines([{ sku: 'A', qty: -2, price: 1, discount: 1 }], '默认仓', true)[0].qty, -2);
   assert.deepEqual(calcTotals([{ sku: 'A', qty: -2, price: 1, discount: 1 }, { sku: 'B', qty: 5, price: 1, discount: 1 }], true), { count: 2, totalQty: 3, totalAmt: 5 });
   assert.equal(toSavePayload({ id: 0, partner: '', warehouse: '默认仓', docDate: '', lines: [{ sku: 'A', qty: -1, price: 0, discount: 1 }] }, 'stock_adjust').body.lines[0].qty, -1);
+});
+
+test('第十批：盘点单配置 / 账面数 / 差异 / 导入全仓 / 校验', () => {
+  const K = DOC_KINDS.stock_check;
+  assert.equal(K.editOnly, true);
+  assert.equal(K.noPartner, true);
+  assert.equal(K.stocktake, true);
+  assert.equal(K.deletePosted, true);
+  assert.equal(K.writePerm, 'erp.stocktake.write');
+  assert.equal(K.listPath, '/stock/check');
+
+  const stock = [
+    { sku: 'B', name: '乙', unit: 'PCS', warehouse: '默认仓', qty: 5, cost: 0.5, productId: 2 },
+    { sku: 'A', name: '甲', unit: 'PCS', warehouse: '默认仓', qty: 10, cost: 1.2, productId: 1 },
+    { sku: 'A', name: '甲', unit: 'PCS', warehouse: '二仓', qty: 3, cost: 1.2, productId: 1 },
+    { sku: 'Z', name: '零', unit: 'PCS', warehouse: '默认仓', qty: 0, cost: 1 },
+    { sku: 'N', name: '负', unit: 'PCS', warehouse: '默认仓', qty: -2, cost: 1 },
+  ];
+  assert.equal(bookMapOf(stock, '默认仓').get('A'), 10);
+  assert.equal(bookMapOf(stock, '二仓').get('A'), 3);
+  assert.equal(bookMapOf(stock, '').get('B'), 5);
+  const lines = stocktakeImportLines(stock, '默认仓');
+  assert.deepEqual(lines.map((l) => l.sku), ['A', 'B']);
+  assert.equal(lines[0].qty, 10);
+  assert.equal(lines[0].bookQty, 10);
+  assert.equal(lines[0].price, 1.2);
+  assert.equal(stocktakeDiff(12, 10), 2);
+  assert.equal(stocktakeDiff(7, 10), -3);
+  assert.equal(stocktakeDiff(0.1 + 0.2, 0.3), 0);
+
+  const bad = validateOrder({ partner: '', lines: [{ sku: 'A', qty: 0 }] }, '', { noPartner: true, stocktake: true });
+  assert.equal(bad.ok, false);
+  assert.match(bad.messages[0], /库存调整单/);
+  assert.equal(normalizeLine({ sku: 'A', qty: 4, book_qty: 6 }).bookQty, 6);
+  assert.equal(normalizeLine({ sku: 'A', qty: 4 }).bookQty, null);
 });

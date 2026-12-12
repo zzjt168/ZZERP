@@ -839,6 +839,20 @@ Object.assign(REPORT_KINDS, {
   }),
 });
 
+// ===== 第十批：地址管理（往来单位通讯录，只读，/api/erp/address-book）=====
+Object.assign(REPORT_KINDS, {
+  address_book: base({
+    key: 'address_book', menuId: 'a_addr', title: '地址管理', group: '档案', listPath: '/archives/address', routeName: 'ArchiveAddress',
+    api: '/api/erp/address-book', periodAware: false,
+    params: () => ({}),
+    transform: (rows) => rows.map((r) => ({ ...r, kind: { customer: '客户', supplier: '供应商', both: '客户 / 供应商' }[str(r.kind)] || str(r.kind) })),
+    chips: [{ key: 'kind', label: '类型', options: [{ value: '客户', label: '客户' }, { value: '供应商', label: '供应商' }], test: (r, v) => r.kind.includes(v) }],
+    totals: [t('往来单位', 'name', 'int', { count: true })],
+    hint: '客户 / 供应商的联系人、电话、地址一览（只读；要改请到客户 / 供应商档案里改）。',
+    columns: () => [c('name', '往来单位', { width: 240, locked: 'left', card: 'title' }), c('kind', '类型', { width: 110, card: 'sub' }), c('contact', '联系人', { width: 120 }), c('phone', '电话', { width: 140 }), c('address', '地址 / 备注', { width: 320 })],
+  }),
+});
+
 export const reportKind = (k) => REPORT_KINDS[k] || REPORT_KINDS.sales_analysis;
 
 /** 没有「成本查看」权限时去掉成本类列 / 合计项 */

@@ -77,6 +77,7 @@ test('经营历程：全部类型混排（不带 type 参数），类别筛选 +
   assert.equal(docOpenPath('other_expense', 1), '/finance/other-expense');
   assert.equal(docOpenPath('other_in', 1), '/stock/other-in/1');
   assert.equal(docOpenPath('stock_adjust', 3), '/stock/adjust/3');
-  assert.equal(docOpenPath('stock_check', 3), '/stock/check');
-  assert.equal(docOpenPath('voucher', 1), '');
+  assert.equal(docOpenPath('stock_check', 3), '/stock/check/3');
+  assert.equal(docOpenPath('voucher', 1), '/finance/voucher');
+  assert.equal(docOpenPath('writeoff', 1), '');
 });

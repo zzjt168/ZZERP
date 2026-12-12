@@ -233,6 +233,30 @@ export const DOC_KINDS = {
     routeName: 'StockAdjust',
     group: '库存管理',
   }),
+  // 盘点单：数量 = 实盘数量；过账瞬间后端以库存表为准重算账面数并按差额调库存（盘盈入 / 盘亏出）。
+  // 后端不收 0 或负的明细数量（盘到 0 请用库存调整单减库存）；已过账不能红冲，只能「删除」（后端先反冲库存再删）
+  stock_check: kind({
+    type: 'stock_check',
+    title: '盘点单',
+    editOnly: true,
+    noPartner: true,
+    stocktake: true,
+    deletePosted: true,
+    writePerm: 'erp.stocktake.write',
+    partnerKind: '',
+    partnerLabel: '',
+    whLabel: '盘点仓库',
+    perLabel: '经手人',
+    qtyLabel: '实盘数量',
+    amtLabel: '盘点金额',
+    paidLabel: '',
+    priceKey: 'cost',
+    priceSide: 'buy',
+    listPath: '/stock/check',
+    deny: '您的岗位无盘点权限',
+    routeName: 'StockCheck',
+    group: '库存管理',
+  }),
   sales_return: kind({
     type: 'sales_return',
     title: '销售退货单',
@@ -405,6 +429,7 @@ export function blankLine() {
     discount: 1,
     isGift: false,
     note: '',
+    bookQty: null,
   };
 }
 
@@ -422,6 +447,7 @@ export function normalizeLine(raw) {
     discount: l.discount == null ? 1 : normDiscount(l.discount),
     isGift: !!num(l.is_gift),
     note: str(l.note),
+    bookQty: l.book_qty == null ? null : num(l.book_qty),
   };
 }
 
@@ -577,13 +603,37 @@ export function stepValue(current, delta, min = 0) {
   return next < min ? min : next;
 }
 
+/* ───────── 盘点单：账面数 / 差异 / 导入全仓 ───────── */
+
+/** 某仓库的账面库存：sku → 数量（fetchStock 的行；仓库空按默认仓） */
+export function bookMapOf(stockRows, warehouse) {
+  const wh = str(warehouse).trim() || '默认仓';
+  const m = new Map();
+  for (const r of stockRows || []) {
+    if ((str(r.warehouse) || '默认仓') === wh && r.sku) m.set(r.sku, num(r.qty));
+  }
+  return m;
+}
+
+/** 导入全仓：该仓所有账面 > 0 的商品，实盘数量先填账面数（盘点时只改有差异的），单价取成本均价 */
+export function stocktakeImportLines(stockRows, warehouse) {
+  const wh = str(warehouse).trim() || '默认仓';
+  return (stockRows || [])
+    .filter((r) => (str(r.warehouse) || '默认仓') === wh && r.sku && num(r.qty) > 0)
+    .sort((a, b) => a.sku.localeCompare(b.sku, 'zh-CN'))
+    .map((r) => ({ productId: r.productId == null ? null : Number(r.productId), sku: r.sku, name: str(r.name), unit: str(r.unit), qty: num(r.qty), price: num(r.cost), bookQty: num(r.qty) }));
+}
+
+/** 差异 = 实盘 − 账面（四位小数）；> 0 盘盈，< 0 盘亏 */
+export const stocktakeDiff = (actual, book) => Math.round((num(actual) - num(book)) * 10000) / 10000;
+
 /* ───────── 校验 / 保存 ───────── */
 
 /**
  * 开单校验：客户必选；至少一行有效明细（选了商品且数量>0）。
  * 完全空白的行忽略；有数量没选商品、选了商品数量≤0、单价为负都报错并指明行号。
  */
-export function validateOrder(form, partnerLabel = '客户', { noPartner = false, toWarehouse = false, signedQty = false } = {}) {
+export function validateOrder(form, partnerLabel = '客户', { noPartner = false, toWarehouse = false, signedQty = false, stocktake = false } = {}) {
   const errors = { partner: '', warehouseTo: '', lines: {}, general: '' };
   const messages = [];
   if (!noPartner && !str(form.partner).trim()) {
@@ -602,7 +652,7 @@ export function validateOrder(form, partnerLabel = '客户', { noPartner = false
     const q = num(l.qty);
     let msg = '';
     if (!hasSku && q !== 0 && (signedQty || q > 0)) msg = '未选择商品';
-    else if (hasSku && (signedQty ? q === 0 : !(q > 0))) msg = signedQty ? '数量不能为 0（正数调增、负数调减）' : '数量必须大于 0';
+    else if (hasSku && (signedQty ? q === 0 : !(q > 0))) msg = signedQty ? '数量不能为 0（正数调增、负数调减）' : stocktake ? '实盘数量必须大于 0（盘到 0 请用库存调整单减库存）' : '数量必须大于 0';
     else if (hasSku && num(l.price) < 0) msg = '单价不能为负数';
     if (msg) {
       errors.lines[i] = msg;

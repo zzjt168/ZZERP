@@ -32,11 +32,14 @@ import {
   applyProductToLine,
   blankLine,
   blankOrder,
+  bookMapOf,
   docKind,
   editability,
   matchScanCode,
   pickLastPrice,
   snapshot,
+  stocktakeDiff,
+  stocktakeImportLines,
   validateOrder,
   withCurrent,
   PRICE_STEP,
@@ -44,6 +47,7 @@ import {
   QUICK_QTYS,
   stepValue,
 } from '@/api/adapters/saleOrder';
+import { fetchStock } from '@/api/stock';
 import { clearDraft, draftKey, loadDraft, saveDraft } from '@/utils/orderDraft';
 import { useAuthStore } from '@/stores/auth';
 import { useTabsStore } from '@/stores/tabs';
@@ -156,6 +160,40 @@ async function loadDropdowns() {
   if (w.status === 'fulfilled') whOpts.value = w.value;
   if (s.status === 'fulfilled') spOpts.value = s.value;
 }
+
+/* ───────── 盘点单：账面数（过账前取当前库存，过账后用单据上锁定的账面数）/ 差异 / 导入全仓 ───────── */
+
+const stockRows = ref([]);
+const bookMap = computed(() => bookMapOf(stockRows.value, form.warehouse));
+const bookLoading = ref(false);
+async function loadBook() {
+  if (!K.stocktake) return;
+  bookLoading.value = true;
+  try {
+    stockRows.value = await fetchStock();
+  } catch (e) {
+    notifyError(e);
+  } finally {
+    bookLoading.value = false;
+  }
+}
+const bookOf = (row) => (form.phase === 'posted' && row.bookQty != null ? row.bookQty : (bookMap.value.get(row.sku) ?? 0));
+const diffOf = (row) => stocktakeDiff(row.qty, bookOf(row));
+const diffText = (n) => (n > 0 ? `+${n}` : String(n));
+const diffClass = (n) => (n > 0 ? 'diff-up' : n < 0 ? 'diff-down' : '');
+const fmtQty = (n) => Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
+async function onImportAll() {
+  if (readonly.value || bookLoading.value) return;
+  await loadBook();
+  const lines = stocktakeImportLines(stockRows.value, form.warehouse);
+  if (!lines.length) return ElMessage.warning(`「${form.warehouse || '默认仓'}」没有账面库存大于 0 的商品`);
+  const filled = form.lines.some((l) => l.sku);
+  if (filled && !(await confirmAction({ title: '导入全仓商品', message: `将用「${form.warehouse || '默认仓'}」的 ${lines.length} 个商品替换当前明细（实盘数量先填账面数，请只改有差异的）。`, confirmText: '导入并替换' }))) return;
+  form.lines = lines.map((l) => prep({ ...blankLine(), ...l }));
+  if (!wide.value && form.lines.length) form.lines[0]._exp = true;
+  ElMessage.success(`已导入 ${lines.length} 个商品，请把实盘数量改成实际盘到的数`);
+}
+if (K.stocktake) watch(() => form.warehouse, () => form.phase !== 'posted' && loadBook());
 
 /* ───────── 明细：商品搜索 / 扫码 ───────── */
 
@@ -284,7 +322,7 @@ function removeLine(ri) {
 
 const lineTitle = (row) => row.name || '未选择商品';
 const lineSub = (row) =>
-  row.sku ? (K.noPrice ? `${row.sku} · ${row.qty || 0}${row.unit || ''}` : `${row.sku} · ${row.qty || 0}${row.unit || ''} × ${fmtMoney(row.price)}`) : '点开选择商品 / 扫码';
+  row.sku && K.stocktake ? `${row.sku} · 账面 ${fmtQty(bookOf(row))} → 实盘 ${fmtQty(row.qty)}（差异 ${diffText(diffOf(row))}）` : row.sku ? (K.noPrice ? `${row.sku} · ${row.qty || 0}${row.unit || ''}` : `${row.sku} · ${row.qty || 0}${row.unit || ''} × ${fmtMoney(row.price)}`) : '点开选择商品 / 扫码';
 
 function goNext(ri, col) {
   const ci = COLS.indexOf(col);
@@ -367,7 +405,7 @@ function afterSaved(doc) {
 /* ───────── 校验 / 保存 / 审核 / 弃审 / 删除 ───────── */
 
 function check() {
-  const v = validateOrder(form, K.partnerLabel, { noPartner: K.noPartner, toWarehouse: K.toWarehouse, signedQty: K.signedQty });
+  const v = validateOrder(form, K.partnerLabel, { noPartner: K.noPartner, toWarehouse: K.toWarehouse, signedQty: K.signedQty, stocktake: K.stocktake });
   errors.partner = v.errors.partner;
   errors.warehouseTo = v.errors.warehouseTo;
   errors.lines = v.errors.lines;
@@ -534,7 +572,7 @@ onMounted(async () => {
   window.addEventListener('beforeunload', onBeforeUnload);
   window.addEventListener('pagehide', persistDraft);
   document.addEventListener('visibilitychange', onHidden);
-  await Promise.all([load(), loadDropdowns()]);
+  await Promise.all([load(), loadDropdowns(), loadBook()]);
   if (isNew && !form.partner) nextTick(() => root.value && root.value.querySelector('[data-field="partner"] input')?.focus());
 });
 onBeforeUnmount(() => {
@@ -628,6 +666,7 @@ onBeforeUnmount(() => {
         <strong>商品明细</strong>
         <span class="hint">回车 / Tab 跳到下一格；备注格回车自动新增一行；扫码枪扫条码后回车直接带入商品</span>
         <span class="spacer" />
+        <el-button v-if="K.stocktake" :disabled="readonly" :loading="bookLoading" data-act="import-all" @click="onImportAll">导入全仓商品</el-button>
         <el-button :icon="Plus" :disabled="readonly" @click="addLine()">添加行</el-button>
       </div>
       <el-alert v-if="errors.general" :title="errors.general" type="error" show-icon :closable="false" />
@@ -695,6 +734,12 @@ onBeforeUnmount(() => {
                 />
               </div>
             </template>
+          </el-table-column>
+          <el-table-column v-if="K.stocktake" label="账面数" width="100" align="right">
+            <template #default="{ row }"><span class="book">{{ row.sku ? fmtQty(bookOf(row)) : '' }}</span></template>
+          </el-table-column>
+          <el-table-column v-if="K.stocktake" label="差异" width="90" align="right">
+            <template #default="{ row }"><span v-if="row.sku" class="diff" :class="diffClass(diffOf(row))">{{ diffText(diffOf(row)) }}</span></template>
           </el-table-column>
           <el-table-column v-if="!K.noPrice" label="单价" width="130" align="right">
             <template #default="{ row, $index }">
@@ -942,4 +987,8 @@ onBeforeUnmount(() => {
   .soe-foot .el-button { flex: 1; min-width: 0; margin: 0; }
   :global(.soe-product-pop) { min-width: 0 !important; width: calc(100vw - var(--zz-space-16)) !important; }
 }
+.book { font-variant-numeric: tabular-nums; color: var(--zz-text-secondary); }
+.diff { font-variant-numeric: tabular-nums; font-weight: 600; }
+.diff-up { color: var(--zz-success-text, #2e7d32); }
+.diff-down { color: var(--zz-warn-text); }
 </style>

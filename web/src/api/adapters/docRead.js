@@ -37,6 +37,7 @@ export const READ_KINDS = {
     whLabel: '盘点仓库',
     qtyLabel: '盘点数量',
     lineExtra: true,
+    editKind: 'stock_check',
   }),
   stock_adjust: base({
     type: 'stock_adjust',
