@@ -1,0 +1,64 @@
+@import '../../../zezong/static/tokens.css';
+
+/* 壳层专用（DESIGN.md 未定义深色侧栏，取自旧壳 gjp_web.css 的 --gjp-nav 系） */
+:root {
+  --zz-nav-bg: #2b333e;
+  --zz-nav-bg-deep: #252933;
+  --zz-nav-text: #d1d5db;
+  --zz-nav-hover: #3b4350;
+  --zz-side-w: 200px;
+  --zz-side-w-collapsed: 64px;
+  --zz-topbar-h: 50px;
+  --zz-tabs-h: 36px;
+
+  /* Element Plus 主题对齐 tokens：主色 #1890ff、直角 ≤4px、无渐变 */
+  --el-color-primary: var(--zz-primary);
+  --el-color-primary-light-3: #5cb0ff;
+  --el-color-primary-light-5: #8cc8ff;
+  --el-color-primary-light-7: #bfe0ff;
+  --el-color-primary-light-8: #d1e9ff;
+  --el-color-primary-light-9: #e6f4ff;
+  --el-color-primary-dark-2: #1473cc;
+  --el-color-success: var(--zz-success-text);
+  --el-color-warning: var(--zz-warn-text);
+  --el-color-danger: var(--zz-danger);
+  --el-color-info: var(--zz-muted-text);
+  --el-text-color-primary: var(--zz-text);
+  --el-text-color-regular: var(--zz-text);
+  --el-text-color-secondary: var(--zz-text-secondary);
+  --el-border-color: var(--zz-border);
+  --el-border-color-light: var(--zz-border);
+  --el-border-color-lighter: var(--zz-border);
+  --el-bg-color-page: var(--zz-page-bg);
+  --el-fill-color-light: var(--zz-row-hover);
+  --el-fill-color-lighter: var(--zz-head-bg);
+  --el-border-radius-base: 2px;
+  --el-border-radius-small: 2px;
+  --el-font-size-base: var(--zz-fs-14);
+  --el-font-size-small: var(--zz-fs-13);
+  --el-component-size: 32px;
+  --el-box-shadow-light: none;
+  --el-menu-item-height: var(--zz-nav-item-h);
+  --el-menu-sub-item-height: var(--zz-tap-min);
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  font-size: var(--zz-fs-14);
+  color: var(--zz-text);
+  background: var(--zz-page-bg);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+* {
+  box-sizing: border-box;
+}
