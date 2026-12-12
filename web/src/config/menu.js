@@ -3,6 +3,7 @@ import { READ_KINDS } from '../api/adapters/docRead.js';
 import { OPERATOR_PERM } from '../api/adapters/operator.js';
 import { ARCHIVE_KINDS } from '../api/adapters/archive.js';
 import { CATEGORY_KINDS } from '../api/adapters/partnerCategory.js';
+import { REPORT_KINDS } from '../api/adapters/report.js';
 import { CASH_KINDS } from '../api/adapters/receipt.js';
 import {
   House, Star, Monitor, Goods, User, ShoppingCart, Sell, Box, Wallet, DataAnalysis, Files, UserFilled,
@@ -38,7 +39,6 @@ const FIXED = {
   supplier_recon: { path: '/reports/supplier-recon', name: 'SupplierRecon', view: true },
   overdue_arap: { path: '/reports/overdue', name: 'OverdueArap', view: true },
   operator: { path: '/operators', name: 'Operators', view: true },
-  sales_analysis: { path: '/reports/sales', name: 'ReportSales' },
 };
 
 /** 旧版里同一面板的别名：合并成一个标签，避免同一页开两份 iframe */
@@ -69,6 +69,11 @@ for (const k of Object.keys(ARCHIVE_KINDS)) {
 
 for (const k of Object.keys(CATEGORY_KINDS)) {
   FIXED[CATEGORY_KINDS[k].menuId] = { path: CATEGORY_KINDS[k].listPath, name: CATEGORY_KINDS[k].routeName, view: true };
+}
+
+// 报表类（销售 / 进货分析、明细、日报、排行、仓库库存汇总、利润分析）：路径 / 路由名由 REPORT_KINDS 派生
+for (const k of Object.keys(REPORT_KINDS)) {
+  FIXED[REPORT_KINDS[k].menuId] = { path: REPORT_KINDS[k].listPath, name: REPORT_KINDS[k].routeName, view: true };
 }
 
 // 资金类单据：路径 / 路由名 / 「+」由 CASH_KINDS 派生

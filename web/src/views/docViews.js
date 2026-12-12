@@ -47,3 +47,9 @@ export const categoryListView = (name, kind) => () =>
   import('./CategoryList.vue').then((m) => ({
     default: defineComponent({ name, render: () => h(m.default, { kind }) }),
   }));
+
+/** 报表类（销售 / 进货分析、明细、日报、排行、库存汇总、利润）共用 ReportList */
+export const reportListView = (name, kind) => () =>
+  import('./ReportList.vue').then((m) => ({
+    default: defineComponent({ name, render: () => h(m.default, { kind }) }),
+  }));

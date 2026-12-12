@@ -1,9 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { menuConfig, routeItems } from '@/config/menu';
 import { DOC_KINDS } from '@/api/adapters/saleOrder';
-import { archiveListView, cashListView, categoryListView, docEditView, docListView, partnerListView, readListView, reconListView } from '@/views/docViews';
+import { archiveListView, cashListView, categoryListView, reportListView, docEditView, docListView, partnerListView, readListView, reconListView } from '@/views/docViews';
 import { ARCHIVE_KINDS } from '@/api/adapters/archive';
 import { CATEGORY_KINDS } from '@/api/adapters/partnerCategory';
+import { REPORT_KINDS } from '@/api/adapters/report';
 import { READ_KINDS } from '@/api/adapters/docRead';
 import { CASH_KINDS } from '@/api/adapters/receipt';
 import LegacyStub from '@/views/legacyStub';
@@ -34,6 +35,8 @@ for (const k of Object.keys(CASH_KINDS)) realViews[CASH_KINDS[k].routeName] = ca
 for (const k of Object.keys(READ_KINDS)) realViews[READ_KINDS[k].routeName] = readListView(READ_KINDS[k].routeName, k);
 // 档案类：一份配置驱动的列表 + 新增编辑弹窗
 for (const k of Object.keys(ARCHIVE_KINDS)) realViews[ARCHIVE_KINDS[k].routeName] = archiveListView(ARCHIVE_KINDS[k].routeName, k);
+// 报表类：一份配置驱动的只读报表页
+for (const k of Object.keys(REPORT_KINDS)) realViews[REPORT_KINDS[k].routeName] = reportListView(REPORT_KINDS[k].routeName, k);
 // 客户分类 / 供应商分类：树形列表
 for (const k of Object.keys(CATEGORY_KINDS)) realViews[CATEGORY_KINDS[k].routeName] = categoryListView(CATEGORY_KINDS[k].routeName, k);
 
