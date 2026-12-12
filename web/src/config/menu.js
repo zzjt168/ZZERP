@@ -5,6 +5,7 @@ import { ARCHIVE_KINDS } from '../api/adapters/archive.js';
 import { CATEGORY_KINDS } from '../api/adapters/partnerCategory.js';
 import { REPORT_KINDS } from '../api/adapters/report.js';
 import { CASH_KINDS } from '../api/adapters/receipt.js';
+import { STOCK_HISTORY_PAGE } from '../api/adapters/stockHistory.js';
 import {
   House, Star, Monitor, Goods, User, ShoppingCart, Sell, Box, Wallet, DataAnalysis, Files, UserFilled,
   Setting, Service, Medal, Shop, SetUp, Message, InfoFilled, MagicStick,
@@ -50,6 +51,8 @@ const ALIAS = {
   r_po_exec: 'po_exec',
   r_so_exec: 'so_exec',
   r_overdue: 'overdue_arap',
+  r_so_track: 'so_exec',
+  r_po_track: 'po_exec',
 };
 
 // 开单类单据（进货订单 / 进货单 / 进货退货单 / 销售单 / 销售退货单）的路径、路由名、「+」都由 DOC_KINDS 派生
@@ -75,6 +78,9 @@ for (const k of Object.keys(CATEGORY_KINDS)) {
 for (const k of Object.keys(REPORT_KINDS)) {
   FIXED[REPORT_KINDS[k].menuId] = { path: REPORT_KINDS[k].listPath, name: REPORT_KINDS[k].routeName, view: true };
 }
+
+// 历史库存查询：按商品查出入库流水
+FIXED[STOCK_HISTORY_PAGE.menuId] = { path: STOCK_HISTORY_PAGE.listPath, name: STOCK_HISTORY_PAGE.routeName, view: true };
 
 // 资金类单据：路径 / 路由名 / 「+」由 CASH_KINDS 派生
 for (const k of Object.keys(CASH_KINDS)) {

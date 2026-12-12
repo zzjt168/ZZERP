@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  applyChips,
   DEFAULT_PERIOD,
   PERIOD_OPTIONS,
   REPORT_KINDS,
@@ -24,10 +25,10 @@ const salesRows = [
 ];
 const salesData = { ok: true, kpis: { sales_amt: 32, sales_cost: 15, gross_profit: 17, margin_pct: 53.12, receipt_amt: 0 }, totals: { sales_amt: 99 }, rows: salesRows };
 
-test('REPORT_KINDS：8 种报表，路径 / 路由名 / 菜单 id 不重复，每种都有接口、列、默认维度合法', () => {
+test('REPORT_KINDS：15 种报表，路径 / 路由名 / 菜单 id 不重复，每种都有接口、列、默认维度合法', () => {
   const ks = Object.values(REPORT_KINDS);
-  assert.equal(ks.length, 8);
-  for (const p of ['listPath', 'routeName', 'menuId', 'key']) assert.equal(new Set(ks.map((x) => x[p])).size, 8, p);
+  assert.equal(ks.length, 15);
+  for (const p of ['listPath', 'routeName', 'menuId', 'key']) assert.equal(new Set(ks.map((x) => x[p])).size, 15, p);
   for (const K of ks) {
     assert.ok(K.api.startsWith('/api/erp/'), K.key);
     const dim = defaultDim(K.key);
@@ -130,4 +131,69 @@ test('isTruncated：只有明细类报表触顶 limit 才提示', () => {
   assert.equal(isTruncated('sales_detail', new Array(2000).fill({})), true);
   assert.equal(isTruncated('sales_detail', new Array(10).fill({})), false);
   assert.equal(isTruncated('profit', new Array(500).fill({})), false);
+});
+
+test('订单执行表：销售 / 进货共用列，type 区分，行点击进订单，前端「未完成 / 已完成」筛选', () => {
+  assert.deepEqual(buildParams('so_exec'), { type: 'so', limit: 2000 });
+  assert.deepEqual(buildParams('po_exec', { period: 'year' }), { type: 'po', limit: 2000 });
+  assert.equal(reportKind('so_exec').columns('').find((x) => x.prop === 'partner_name').label, '客户');
+  assert.equal(reportKind('po_exec').columns('').find((x) => x.prop === 'partner_name').label, '供应商');
+  assert.equal(reportKind('so_exec').periodAware, false);
+  const rows = normalizeReportRows(
+    [
+      { order_id: 17, doc_no: 'XSDD1', partner_name: '甲', order_qty: 10, fulfilled_qty: 10, open_qty: 0, order_amt: 10, exec_pct: 100, exec_state: '已完成' },
+      { order_id: 18, doc_no: 'XSDD2', partner_name: '乙', order_qty: 10, fulfilled_qty: 4, open_qty: 6, order_amt: 10, open_amt: 6, exec_pct: 40, exec_state: '部分调用' },
+    ],
+    'so_exec',
+    '',
+  );
+  assert.equal(rows[1].order_id, 18);
+  assert.equal(reportKind('so_exec').rowPath(rows[1]), '/sales/orders/18');
+  assert.equal(reportKind('po_exec').rowPath(rows[1]), '/purchase/orders/18');
+  assert.deepEqual(applyChips(rows, 'so_exec', { state: 'open' }).map((r) => r.doc_no), ['XSDD2']);
+  assert.deepEqual(applyChips(rows, 'so_exec', { state: 'done' }).map((r) => r.doc_no), ['XSDD1']);
+  assert.equal(applyChips(rows, 'so_exec', {}).length, 2);
+  assert.equal(applyChips(rows, 'so_exec', { state: '' }).length, 2);
+  assert.deepEqual(reportTotals('so_exec', {}, rows, true).map((x) => [x.label, x.value]), [['订货金额', 20], ['已转金额', 0], ['未转金额', 6], ['未转数量', 6]]);
+  assert.equal(isTruncated('so_exec', new Array(2000).fill({})), true);
+});
+
+test('库存预警 / 预警统计 / 负库存 / 零库存', () => {
+  assert.deepEqual(buildParams('stock_warning'), { limit: 2000 });
+  assert.deepEqual(buildParams('negative_stock'), { kind: 'negative_stock', limit: 500 });
+  assert.deepEqual(buildParams('zero_stock'), { kind: 'zero_stock', limit: 500 });
+  const low = [
+    { sku: 'A', name: '甲', warehouse: '默认仓', unit: 'PCS', stock_qty: 3, warn_qty: 10, stock_amt: 1.5 },
+    { sku: 'B', name: '乙', warehouse: '默认仓', stock_qty: 8, warn_qty: 10, stock_amt: 4 },
+    { sku: 'C', name: '丙', warehouse: '二仓', stock_qty: 1, warn_qty: 10, stock_amt: 0.5 },
+  ];
+  const w = normalizeReportRows(low, 'stock_warning', '');
+  assert.deepEqual(w.map((r) => r.gap), [7, 2, 9]);
+  assert.deepEqual(reportTotals('stock_warning', {}, w, true).map((x) => [x.label, x.value]), [['预警商品', 3], ['预警库存合计', 12], ['存货金额', 6]]);
+  assert.deepEqual(reportTotals('stock_warning', {}, w, false).map((x) => x.label), ['预警商品', '预警库存合计']);
+  const g = normalizeReportRows(low, 'stock_warn_stats', '');
+  assert.deepEqual(g.map((r) => [r.warehouse, r.sku_count, r.stock_qty, r.min_qty]), [['默认仓', 2, 11, 3], ['二仓', 1, 1, 1]]);
+  assert.deepEqual(normalizeReportRows([], 'stock_warn_stats', ''), []);
+  const neg = normalizeReportRows([{ sku: 'N1', name: '负商品', warehouse: '默认仓', qty: -5, unit_cost: 0.5, cost_amt: -2.5, unit: 'PCS', brand: '', spec: '' }], 'negative_stock', '');
+  assert.equal(neg[0].qty, -5);
+  assert.equal(reportTotals('negative_stock', { totals: { sku_cnt: 1, qty: -5, cost_amt: -2.5 } }, neg, true).length, 3);
+  assert.deepEqual(visibleColumns('negative_stock', '', false).map((c) => c.prop).filter((p) => ['unit_cost', 'cost_amt'].includes(p)), []);
+  const zero = normalizeReportRows([{ sku: 'Z1', name: '零商品', qty: 0, last_biz_date: '2026-08-01 00:00:00', idle_days: 133, category: '', brand: '', spec: '', unit: 'PCS' }], 'zero_stock', '');
+  assert.equal(zero[0].idle_days, 133);
+  assert.equal(formatCell('date', zero[0].last_biz_date), '2026-08-01');
+});
+
+test('未完成订单表：biz-report，行点击按单据类型进销售 / 进货订单（原始 id 存 rawId，不盖行键）', () => {
+  assert.deepEqual(buildParams('open_orders'), { kind: 'r_open_orders', limit: 500 });
+  const rows = normalizeReportRows(
+    [
+      { id: 41, doc_no: 'JHDD1', doc_type: 'po', doc_date: '2026-12-12', partner_name: '厂', state: '已过账', qty: 10, amt: 3, type_label: '进货订单' },
+      { id: 7, doc_no: 'XSDD1', doc_type: 'so', doc_date: '2026-12-11', partner_name: '客', state: '部分调用', qty: 5, amt: 9, type_label: '销售订单' },
+    ],
+    'open_orders',
+    '',
+  );
+  assert.deepEqual(rows.map((r) => r.id), ['r0', 'r1']);
+  assert.deepEqual(rows.map((r) => reportKind('open_orders').rowPath(r)), ['/purchase/orders/41', '/sales/orders/7']);
+  assert.deepEqual(reportTotals('open_orders', {}, rows, true).map((x) => [x.label, x.value]), [['订单数', 2], ['金额', 12]]);
 });

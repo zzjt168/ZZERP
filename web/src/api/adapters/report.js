@@ -35,7 +35,56 @@ const SALES_DIMS = [
 ];
 const DIM_NAME = { partner: '客户名称', product: '商品名称', salesperson: '业务员', partner_category: '客户分类' };
 
-const base = (o) => ({ group: '报表', periodAware: true, dim: null, limit: 500, hint: '', totalsFrom: 'totals', totals: [], ...o });
+const base = (o) => ({
+  group: '报表',
+  periodAware: true,
+  dim: null,
+  limit: 500,
+  hint: '',
+  totalsFrom: 'totals',
+  totals: [],
+  // 前端筛选标签：[{ key, label, options: [{ value, label }], test(row, value) }]；选「全部」不过滤
+  chips: [],
+  // 接口行 → 页面行之前的整体转换（如按仓库汇总预警）
+  transform: null,
+  // 列表行点击跳转（有 rowPath 才可点）；extraProps 是不显示但 rowPath 要用的字段
+  rowPath: null,
+  extraProps: [],
+  // 触顶 limit 时提示缩小范围
+  truncatable: false,
+  ...o,
+});
+
+// 订单执行表（销售 / 进货共用列）：执行进度来自后端 order-exec
+const execCols = (partnerLabel) => [
+  c('doc_no', '订单编号', { width: 170, locked: 'left', card: 'title' }),
+  c('doc_date', '业务日期', { width: 116, type: 'date' }),
+  c('partner_name', partnerLabel, { width: 180, card: 'sub' }),
+  c('salesperson', '业务员', { width: 100 }),
+  c('warehouse', '仓库', { width: 100 }),
+  c('exec_state', '执行状态', { width: 100 }),
+  qty('order_qty', '订货数量'),
+  qty('fulfilled_qty', '已转数量'),
+  qty('open_qty', '未转数量', { card: 'sub' }),
+  money('order_amt', '订货金额'),
+  money('fulfilled_amt', '已转金额'),
+  money('open_amt', '未转金额'),
+  int('days_open', '未结天数'),
+  int('bill_count', '转单数'),
+  pct('exec_pct', '执行进度'),
+];
+const execChips = [
+  {
+    key: 'state',
+    label: '执行',
+    options: [
+      { value: 'open', label: '未完成' },
+      { value: 'done', label: '已完成' },
+    ],
+    test: (r, v) => (v === 'open' ? r.open_qty > 0.0001 : r.open_qty <= 0.0001),
+  },
+];
+const execTotals = [t('订货金额', 'order_amt', 'money', { sum: true }), t('已转金额', 'fulfilled_amt', 'money', { sum: true }), t('未转金额', 'open_amt', 'money', { sum: true }), t('未转数量', 'open_qty', 'qty', { sum: true })];
 
 export const REPORT_KINDS = {
   sales_analysis: base({
@@ -293,6 +342,188 @@ export const REPORT_KINDS = {
   }),
 };
 
+Object.assign(REPORT_KINDS, {
+  so_exec: base({
+    key: 'so_exec',
+    menuId: 'so_exec',
+    title: '销售订单执行表',
+    group: '销售管理',
+    listPath: '/reports/so-exec',
+    routeName: 'ReportSoExec',
+    api: '/api/erp/order-exec',
+    periodAware: false,
+    limit: 2000,
+    truncatable: true,
+    params: ({ limit }) => ({ type: 'so', limit }),
+    chips: execChips,
+    totals: execTotals,
+    extraProps: ['order_id'],
+    rowPath: (r) => `/sales/orders/${r.order_id}`,
+    hint: '销售订单的执行进度：已转销售单数量 / 金额、未转剩余、未结天数。点行打开订单。「未完成」= 还有未转数量。',
+    columns: () => execCols('客户'),
+  }),
+  po_exec: base({
+    key: 'po_exec',
+    menuId: 'po_exec',
+    title: '进货订单执行表',
+    group: '进货管理',
+    listPath: '/reports/po-exec',
+    routeName: 'ReportPoExec',
+    api: '/api/erp/order-exec',
+    periodAware: false,
+    limit: 2000,
+    truncatable: true,
+    params: ({ limit }) => ({ type: 'po', limit }),
+    chips: execChips,
+    totals: execTotals,
+    extraProps: ['order_id'],
+    rowPath: (r) => `/purchase/orders/${r.order_id}`,
+    hint: '进货订单的执行进度：已转进货单数量 / 金额、未转剩余、未结天数。点行打开订单。',
+    columns: () => execCols('供应商'),
+  }),
+  open_orders: base({
+    key: 'open_orders',
+    menuId: 'r_open_orders',
+    title: '未完成订单表',
+    group: '报表中心',
+    listPath: '/reports/open-orders',
+    routeName: 'ReportOpenOrders',
+    api: '/api/erp/biz-report',
+    periodAware: false,
+    truncatable: true,
+    params: ({ limit }) => ({ kind: 'r_open_orders', limit }),
+    extraProps: ['doc_type', 'id'],
+    rowPath: (r) => (r.doc_type === 'po' ? `/purchase/orders/${r.rawId}` : `/sales/orders/${r.rawId}`),
+    totals: [t('订单数', 'count', 'int', { count: true }), t('金额', 'amt', 'money', { sum: true })],
+    hint: '销售订单 + 进货订单里还没转完的（已过账 / 部分调用）。点行打开订单。',
+    columns: () => [
+      c('doc_no', '订单编号', { width: 170, locked: 'left', card: 'title' }),
+      c('type_label', '类型', { width: 100 }),
+      c('doc_date', '业务日期', { width: 116, type: 'date' }),
+      c('partner_name', '往来', { width: 180, card: 'sub' }),
+      c('warehouse', '仓库', { width: 100 }),
+      c('salesperson', '业务员', { width: 100 }),
+      c('state', '状态', { width: 100 }),
+      qty('qty', '数量'),
+      money('amt', '金额', { card: 'sub' }),
+      c('remark', '备注', { width: 180 }),
+    ],
+  }),
+  stock_warning: base({
+    key: 'stock_warning',
+    menuId: 'stock_warning',
+    title: '库存预警',
+    group: '库存管理',
+    listPath: '/stock/warning',
+    routeName: 'StockWarning',
+    api: '/api/erp/low-stock',
+    periodAware: false,
+    limit: 2000,
+    truncatable: true,
+    params: ({ limit }) => ({ limit }),
+    transform: (rows) => rows.map((r) => ({ ...r, gap: Math.max(0, num(r.warn_qty) - num(r.stock_qty)) })),
+    totals: [t('预警商品', 'sku', 'int', { count: true }), t('预警库存合计', 'stock_qty', 'qty', { sum: true }), t('存货金额', 'stock_amt', 'money', { sum: true, cost: true })],
+    hint: '库存大于 0 且低于预警线（后端固定为 10，暂不可设）的商品 × 仓库，缺口 = 预警线 − 现有库存。',
+    columns: () => [
+      c('name', '商品名称', { width: 240, locked: 'left', card: 'title' }),
+      c('sku', '商品编号', { width: 140, card: 'sub' }),
+      c('warehouse', '仓库', { width: 110 }),
+      c('unit', '单位', { width: 70 }),
+      c('brand', '品牌', { width: 110 }),
+      c('spec', '规格', { width: 110 }),
+      qty('stock_qty', '现有库存', { card: 'sub' }),
+      qty('warn_qty', '预警线'),
+      qty('gap', '缺口'),
+      money('stock_amt', '存货金额', { cost: true }),
+    ],
+  }),
+  stock_warn_stats: base({
+    key: 'stock_warn_stats',
+    menuId: 'stock_warn_stats',
+    title: '库存预警统计',
+    group: '库存管理',
+    listPath: '/stock/warning-stats',
+    routeName: 'StockWarnStats',
+    api: '/api/erp/low-stock',
+    periodAware: false,
+    limit: 2000,
+    truncatable: true,
+    params: ({ limit }) => ({ limit }),
+    transform: (rows) => {
+      const m = new Map();
+      for (const r of rows) {
+        const w = str(r.warehouse) || '默认仓';
+        const g = m.get(w) || { warehouse: w, sku_count: 0, stock_qty: 0, min_qty: Infinity, stock_amt: 0 };
+        g.sku_count += 1;
+        g.stock_qty += num(r.stock_qty);
+        g.min_qty = Math.min(g.min_qty, num(r.stock_qty));
+        g.stock_amt += num(r.stock_amt);
+        m.set(w, g);
+      }
+      return [...m.values()].map((g) => ({ ...g, min_qty: g.min_qty === Infinity ? 0 : g.min_qty })).sort((a, b) => b.sku_count - a.sku_count);
+    },
+    totals: [t('预警商品', 'sku_count', 'int', { sum: true }), t('预警库存合计', 'stock_qty', 'qty', { sum: true }), t('存货金额', 'stock_amt', 'money', { sum: true, cost: true })],
+    hint: '把「库存预警」按仓库汇总：每个仓有多少个商品低于预警线（后端固定 10）。',
+    columns: () => [
+      c('warehouse', '仓库', { width: 200, locked: 'left', card: 'title' }),
+      int('sku_count', '预警商品数', { card: 'sub' }),
+      qty('stock_qty', '预警库存合计', { card: 'sub' }),
+      qty('min_qty', '最低库存'),
+      money('stock_amt', '存货金额', { cost: true }),
+    ],
+  }),
+  negative_stock: base({
+    key: 'negative_stock',
+    menuId: 'negative_stock',
+    title: '负库存查询',
+    group: '库存管理',
+    listPath: '/stock/negative',
+    routeName: 'NegativeStock',
+    api: '/api/erp/biz-report',
+    periodAware: false,
+    truncatable: true,
+    params: ({ limit }) => ({ kind: 'negative_stock', limit }),
+    totals: [t('商品数', 'sku_cnt', 'int'), t('负库存合计', 'qty', 'qty'), t('金额', 'cost_amt', 'money', { cost: true })],
+    hint: '账面数量小于 0 的 仓库 × 商品；多因红冲 / 盘点 / 历史导入不一致，需盘点或调整对平。',
+    columns: () => [
+      c('name', '商品名称', { width: 240, locked: 'left', card: 'title' }),
+      c('sku', '商品编号', { width: 140, card: 'sub' }),
+      c('warehouse', '仓库', { width: 110 }),
+      c('unit', '单位', { width: 70 }),
+      c('brand', '品牌', { width: 110 }),
+      c('spec', '规格', { width: 110 }),
+      qty('qty', '负库存数量', { card: 'sub' }),
+      money('unit_cost', '成本均价', { cost: true }),
+      money('cost_amt', '库存金额', { cost: true }),
+    ],
+  }),
+  zero_stock: base({
+    key: 'zero_stock',
+    menuId: 'zero_stock',
+    title: '零库存查询',
+    group: '库存管理',
+    listPath: '/stock/zero',
+    routeName: 'ZeroStock',
+    api: '/api/erp/biz-report',
+    periodAware: false,
+    truncatable: true,
+    params: ({ limit }) => ({ kind: 'zero_stock', limit }),
+    totals: [t('商品数', 'sku_cnt', 'int')],
+    hint: '未停用且各仓合计库存为 0 的商品；空库天数 = 距最近一次出入库的天数（没有业务记录的排在最后）。',
+    columns: () => [
+      c('name', '商品名称', { width: 240, locked: 'left', card: 'title' }),
+      c('sku', '商品编号', { width: 140, card: 'sub' }),
+      c('category', '分类', { width: 120 }),
+      c('brand', '品牌', { width: 110 }),
+      c('spec', '规格', { width: 110 }),
+      c('unit', '单位', { width: 70 }),
+      qty('qty', '账面库存'),
+      c('last_biz_date', '最近业务日', { width: 120, type: 'date' }),
+      int('idle_days', '空库天数', { card: 'sub' }),
+    ],
+  }),
+});
+
 export const reportKind = (k) => REPORT_KINDS[k] || REPORT_KINDS.sales_analysis;
 
 /** 没有「成本查看」权限时去掉成本类列 / 合计项 */
@@ -312,16 +543,30 @@ export function buildParams(kind, { period = '', dim = '' } = {}) {
 
 /** 后端行 → 前端行：只取列里声明的字段（from 取别名），数字类转数字，文本转字符串；行键用序号 */
 export function normalizeReportRows(rows, kind, dim) {
-  const cols = reportKind(kind).columns(dim || defaultDim(kind));
-  return objList(rows).map((raw, i) => {
+  const K = reportKind(kind);
+  const cols = K.columns(dim || defaultDim(kind));
+  const list = objList(rows);
+  return (K.transform ? K.transform(list) : list).map((raw, i) => {
     const r = asObj(raw);
     const out = { id: `r${i}` };
     for (const col of cols) {
       const v = r[col.from || col.prop];
       out[col.prop] = ['money', 'qty', 'int', 'pct'].includes(col.type) ? num(v) : str(v);
     }
+    // 额外字段（行点击跳转要用）：原始 id 另存成 rawId，免得盖掉行键 id
+    for (const p of K.extraProps) out[p === 'id' ? 'rawId' : p] = r[p];
     return out;
   });
+}
+
+/** 前端筛选标签：chipState = { [key]: value }，'' / 未选不过滤 */
+export function applyChips(rows, kind, chipState = {}) {
+  let list = rows || [];
+  for (const chip of reportKind(kind).chips) {
+    const v = chipState[chip.key];
+    if (v) list = list.filter((r) => chip.test(r, v));
+  }
+  return list;
 }
 
 /** 单元格显示（纯函数，页面 formatter / CSV 共用口径）：money 两位小数、qty 最多 4 位、pct 带 %、date 取前 10 位 */
@@ -350,7 +595,8 @@ export function reportTotals(kind, data, rows, canViewCost = true) {
   const out = [];
   for (const item of visibleTotals(kind, canViewCost)) {
     let v;
-    if (item.sum) v = (rows || []).reduce((s, r) => s + num(r[item.from]), 0);
+    if (item.count) v = (rows || []).length;
+    else if (item.sum) v = (rows || []).reduce((s, r) => s + num(r[item.from]), 0);
     else if (src[item.from] != null) v = num(src[item.from]);
     else if (item.type !== 'pct' && (rows || []).some((r) => r[item.from] != null)) v = (rows || []).reduce((s, r) => s + num(r[item.from]), 0);
     else continue;
@@ -360,4 +606,7 @@ export function reportTotals(kind, data, rows, canViewCost = true) {
 }
 
 /** 明细类报表被 limit 截断时提示 */
-export const isTruncated = (kind, rows) => ['sales_detail', 'purchase_detail'].includes(reportKind(kind).key) && (rows || []).length >= reportKind(kind).limit;
+export const isTruncated = (kind, rows) => {
+  const K = reportKind(kind);
+  return (K.truncatable || ['sales_detail', 'purchase_detail'].includes(K.key)) && (rows || []).length >= K.limit;
+};

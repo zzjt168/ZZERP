@@ -1,6 +1,7 @@
 <script setup>
 // 报表通用只读页（kind 决定）：期间 / 维度变化才重新请求后端，搜索 / 排序 / 翻页在前端；形态同销售订单（≥1024 表格 + 分页，<1024 表格 + 一行筛选条 + 高级查询抽屉）。
 import { computed, onActivated, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import AppList from '@/components/list/AppList.vue';
 import ListFilterBar from '@/components/list/ListFilterBar.vue';
 import LoadMore from '@/components/list/LoadMore.vue';
@@ -13,6 +14,7 @@ import {
   periodLabel,
   visibleColumns,
   formatCell,
+  applyChips,
   filterReportRows,
   reportTotals,
   isTruncated,
@@ -34,7 +36,9 @@ const K = reportKind(props.kind);
 const auth = useAuthStore();
 const wide = useIsWide();
 
+const router = useRouter();
 const keyword = ref('');
+const onRow = (row) => K.rowPath && router.push(K.rowPath(row));
 const all = ref([]);
 const data = ref(null);
 const loading = ref(false);
@@ -49,6 +53,8 @@ if (K.periodAware) {
 if (K.dim) {
   barGroups.push({ key: 'dim', label: K.dim.label, options: K.dim.options });
 }
+// 前端筛选标签（如订单执行表的「未完成 / 已完成」）：不触发重新请求
+for (const chip of K.chips) barGroups.push({ key: chip.key, label: chip.label, options: chip.options });
 
 // 初始 bar 值
 const initialBar = {};
@@ -69,6 +75,7 @@ const ok = (g, v) => {
 const bar = ref({
   period: K.periodAware ? ok('period', saved.period) || DEFAULT_PERIOD : '',
   dim: K.dim ? ok('dim', saved.dim) || defaultDim(K.key) : '',
+  ...Object.fromEntries(K.chips.map((chip) => [chip.key, ok(chip.key, saved[chip.key])])),
 });
 
 // 监听 bar 变化保存
@@ -83,7 +90,7 @@ const tags = computed(() => {
 });
 
 // 过滤逻辑
-const filtered = computed(() => filterReportRows(all.value, K.key, bar.value.dim, keyword.value));
+const filtered = computed(() => applyChips(filterReportRows(all.value, K.key, bar.value.dim, keyword.value), K.key, bar.value));
 const list = useClientPage(filtered, wide);
 const { rows, page, pageSize } = list;
 
@@ -124,7 +131,7 @@ function clearTag(key) {
   onSearch();
 }
 function clearTags() {
-  bar.value = { period: K.periodAware ? DEFAULT_PERIOD : '', dim: K.dim ? defaultDim(K.key) : '' };
+  bar.value = { period: K.periodAware ? DEFAULT_PERIOD : '', dim: K.dim ? defaultDim(K.key) : '', ...Object.fromEntries(K.chips.map((chip) => [chip.key, ''])) };
   onSearch();
 }
 
@@ -211,7 +218,8 @@ useHotkeys({ F5: () => load() });
         :loading="loading"
         row-key="id"
         selection
-        :table-click="false"
+        :table-click="!!K.rowPath"
+        @row-click="onRow"
         empty-text="没有符合条件的数据"
         @sort-change="list.onSort"
       >

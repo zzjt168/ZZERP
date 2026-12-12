@@ -9,20 +9,20 @@
 
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
-| 常用功能 | 经营历程 | `history` | `/l/history` | 内嵌旧版 |  |
+| 常用功能 | 经营历程 | `history` | `/history` | Vue 页 |  |
 | 常用功能 | 价格跟踪报表 | `r_price_track` | `/l/r_price_track` | 内嵌旧版 |  |
 | 常用功能 | 库存查询 | `stock_query` | `/stock` | Vue 页 |  |
 | 常用功能 | 超期应收应付查询 | `r_overdue` | `/reports/overdue` | Vue 页 |  |
 | 常用功能 | 毛利排行报表 | `r_gross_rank` | `/l/r_gross_rank` | 内嵌旧版 |  |
-| 常用功能 | 未完成订单表 | `r_open_orders` | `/l/r_open_orders` | 内嵌旧版 |  |
-| 常用功能 | 销售订单跟踪表 | `r_so_track` | `/l/r_so_track` | 内嵌旧版 |  |
+| 常用功能 | 未完成订单表 | `r_open_orders` | `/reports/open-orders` | Vue 页 |  |
+| 常用功能 | 销售订单跟踪表 | `r_so_track` | `/reports/so-exec` | Vue 页 |  |
 | 常用功能 | 客户分层管理 | `r_tier` | `/l/r_tier` | 内嵌旧版 |  |
 | 常用功能 | 操作员日报 | `r_op_daily` | `/l/r_op_daily` | 内嵌旧版 |  |
 | 常用功能 | 商品信息 | `goods_list` | `/goods` | Vue 页 | + → `/goods?add=1` |
 | 常用功能 | 进销存综合分析 | `r_psi` | `/l/r_psi` | 内嵌旧版 |  |
 | 常用功能 | 利润分析 | `r_profit_analysis` | `/reports/profit` | Vue 页 |  |
-| 常用功能 | 历史库存查询 | `stock_history` | `/l/stock_history` | 内嵌旧版 |  |
-| 常用功能 | 进货订单执行表 | `po_exec` | `/l/po_exec` | 内嵌旧版 |  |
+| 常用功能 | 历史库存查询 | `stock_history` | `/stock/history` | Vue 页 |  |
+| 常用功能 | 进货订单执行表 | `po_exec` | `/reports/po-exec` | Vue 页 |  |
 
 ## 概况（`overview`）
 
@@ -66,7 +66,7 @@
 | 进货业务 | 付款单 | `payment` | `/payments` | Vue 页 | + → `/payments?add=1` |
 | 进货报表 | 供应商对账 | `supplier_recon` | `/reports/supplier-recon` | Vue 页 |  |
 | 进货报表 | 进货分析 | `purchase_analysis` | `/reports/purchase` | Vue 页 |  |
-| 进货报表 | 进货订单执行表 | `po_exec` | `/l/po_exec` | 内嵌旧版 |  |
+| 进货报表 | 进货订单执行表 | `po_exec` | `/reports/po-exec` | Vue 页 |  |
 
 ## 销售（`sales`）
 
@@ -80,7 +80,7 @@
 | 销售业务 | 合同盖章new | `contract_seal_new` | `/l/contract_seal_new` | 内嵌旧版 |  |
 | 销售报表 | 客户对账 | `customer_recon` | `/reports/customer-recon` | Vue 页 |  |
 | 销售报表 | 销售分析 | `sales_analysis` | `/reports/sales` | Vue 页 |  |
-| 销售报表 | 销售订单执行表 | `so_exec` | `/l/so_exec` | 内嵌旧版 |  |
+| 销售报表 | 销售订单执行表 | `so_exec` | `/reports/so-exec` | Vue 页 |  |
 
 ## 库存（`inventory`）
 
@@ -94,11 +94,11 @@
 | 库存业务 | 其他出库单 | `other_out` | `/stock/other-out` | Vue 页 | + → `/stock/other-out/new` |
 | 库存业务 | 分量盘点单 | `batch_check` | `/l/batch_check` | 内嵌旧版 | + → `/l/batch_check/new` |
 | 库存报表 | 库存查询 | `stock_query` | `/stock` | Vue 页 |  |
-| 库存报表 | 库存预警 | `stock_warning` | `/l/stock_warning` | 内嵌旧版 |  |
-| 库存报表 | 库存预警统计 | `stock_warn_stats` | `/l/stock_warn_stats` | 内嵌旧版 |  |
-| 库存报表 | 负库存查询 | `negative_stock` | `/l/negative_stock` | 内嵌旧版 |  |
-| 库存报表 | 零库存查询 | `zero_stock` | `/l/zero_stock` | 内嵌旧版 |  |
-| 库存报表 | 历史库存查询 | `stock_history` | `/l/stock_history` | 内嵌旧版 |  |
+| 库存报表 | 库存预警 | `stock_warning` | `/stock/warning` | Vue 页 |  |
+| 库存报表 | 库存预警统计 | `stock_warn_stats` | `/stock/warning-stats` | Vue 页 |  |
+| 库存报表 | 负库存查询 | `negative_stock` | `/stock/negative` | Vue 页 |  |
+| 库存报表 | 零库存查询 | `zero_stock` | `/stock/zero` | Vue 页 |  |
+| 库存报表 | 历史库存查询 | `stock_history` | `/stock/history` | Vue 页 |  |
 | 库存报表 | 库存分布表 | `stock_dist` | `/l/stock_dist` | 内嵌旧版 |  |
 | 库存报表 | 仓库库存汇总 | `warehouse_summary` | `/stock/warehouse-summary` | Vue 页 |  |
 | 库存报表 | RFID报表 | `rfid` | `/l/rfid` | 内嵌旧版 |  |
@@ -123,7 +123,7 @@
 | 财务业务 | 账户调整单 | `acct_adjust` | `/l/acct_adjust` | 内嵌旧版 | + → `/l/acct_adjust/new` |
 | 单据报表 | 单据综合统计 | `doc_stats` | `/l/doc_stats` | 内嵌旧版 |  |
 | 单据报表 | 业务草稿 | `drafts` | `/l/drafts` | 内嵌旧版 |  |
-| 单据报表 | 经营历程 | `history` | `/l/history` | 内嵌旧版 |  |
+| 单据报表 | 经营历程 | `history` | `/history` | Vue 页 |  |
 
 ## 报表（`reports`）
 
@@ -137,10 +137,10 @@
 | 进货 | 供应商排行报表 | `r_supplier_rank` | `/l/r_supplier_rank` | 内嵌旧版 |  |
 | 进货 | 进货退货排行 | `r_purchase_return_rank` | `/l/r_purchase_return_rank` | 内嵌旧版 |  |
 | 进货 | 进货明细表 | `r_purchase_detail` | `/reports/purchase-detail` | Vue 页 |  |
-| 进货 | 进货订单执行表 | `r_po_exec` | `/l/po_exec` | 内嵌旧版 |  |
-| 进货 | 未完成订单表 | `r_open_orders` | `/l/r_open_orders` | 内嵌旧版 |  |
+| 进货 | 进货订单执行表 | `r_po_exec` | `/reports/po-exec` | Vue 页 |  |
+| 进货 | 未完成订单表 | `r_open_orders` | `/reports/open-orders` | Vue 页 |  |
 | 进货 | 进货单统计 | `r_inbound_stats` | `/l/r_inbound_stats` | 内嵌旧版 |  |
-| 进货 | 进货订单跟踪表 | `r_po_track` | `/l/r_po_track` | 内嵌旧版 |  |
+| 进货 | 进货订单跟踪表 | `r_po_track` | `/reports/po-exec` | Vue 页 |  |
 | 销售 | 客户对账 | `customer_recon` | `/reports/customer-recon` | Vue 页 |  |
 | 销售 | 销售日报 | `r_sales_daily` | `/reports/sales-daily` | Vue 页 |  |
 | 销售 | 销售分析 | `sales_analysis` | `/reports/sales` | Vue 页 |  |
@@ -153,20 +153,20 @@
 | 销售 | 进货退货排行 | `r_purchase_return_rank` | `/l/r_purchase_return_rank` | 内嵌旧版 |  |
 | 销售 | 销售明细表 | `r_sales_detail` | `/reports/sales-detail` | Vue 页 |  |
 | 销售 | 销售单统计 | `r_outbound_stats` | `/l/r_outbound_stats` | 内嵌旧版 |  |
-| 销售 | 销售订单执行表 | `r_so_exec` | `/l/so_exec` | 内嵌旧版 |  |
-| 销售 | 未完成订单表 | `r_open_orders` | `/l/r_open_orders` | 内嵌旧版 |  |
+| 销售 | 销售订单执行表 | `r_so_exec` | `/reports/so-exec` | Vue 页 |  |
+| 销售 | 未完成订单表 | `r_open_orders` | `/reports/open-orders` | Vue 页 |  |
 | 销售 | 业务员业绩分析 | `r_sales_perf` | `/l/r_sales_perf` | 内嵌旧版 |  |
 | 销售 | 销售利润分析 | `r_sale_profit` | `/l/r_sale_profit` | 内嵌旧版 |  |
 | 销售 | 销售综合统计 | `r_sale_multi` | `/l/r_sale_multi` | 内嵌旧版 |  |
 | 销售 | 复购率统计 | `r_repurchase` | `/l/r_repurchase` | 内嵌旧版 |  |
 | 销售 | 铺货分析 | `r_dist_analysis` | `/l/r_dist_analysis` | 内嵌旧版 |  |
-| 销售 | 销售订单跟踪表 | `r_so_track` | `/l/r_so_track` | 内嵌旧版 |  |
+| 销售 | 销售订单跟踪表 | `r_so_track` | `/reports/so-exec` | Vue 页 |  |
 | 库存 | 库存查询 | `r_stock` | `/stock` | Vue 页 |  |
-| 库存 | 库存预警 | `stock_warning` | `/l/stock_warning` | 内嵌旧版 |  |
-| 库存 | 库存预警统计 | `stock_warn_stats` | `/l/stock_warn_stats` | 内嵌旧版 |  |
-| 库存 | 负库存查询 | `negative_stock` | `/l/negative_stock` | 内嵌旧版 |  |
-| 库存 | 零库存查询 | `zero_stock` | `/l/zero_stock` | 内嵌旧版 |  |
-| 库存 | 历史库存查询 | `r_stock_hist` | `/l/stock_history` | 内嵌旧版 |  |
+| 库存 | 库存预警 | `stock_warning` | `/stock/warning` | Vue 页 |  |
+| 库存 | 库存预警统计 | `stock_warn_stats` | `/stock/warning-stats` | Vue 页 |  |
+| 库存 | 负库存查询 | `negative_stock` | `/stock/negative` | Vue 页 |  |
+| 库存 | 零库存查询 | `zero_stock` | `/stock/zero` | Vue 页 |  |
+| 库存 | 历史库存查询 | `r_stock_hist` | `/stock/history` | Vue 页 |  |
 | 库存 | 移仓单统计 | `r_transfer` | `/l/r_transfer` | 内嵌旧版 |  |
 | 库存 | 其他入库单统计 | `r_other_in_stats` | `/l/r_other_in_stats` | 内嵌旧版 |  |
 | 库存 | 其他出库单统计 | `r_other_out_stats` | `/l/r_other_out_stats` | 内嵌旧版 |  |
@@ -191,7 +191,7 @@
 | 财务 | 收入报表 | `r_income` | `/l/r_income` | 内嵌旧版 |  |
 | 财务 | 支付通对账单 | `r_paytong` | `/l/r_paytong` | 内嵌旧版 |  |
 | 业务报表 | 业务草稿 | `drafts` | `/l/drafts` | 内嵌旧版 |  |
-| 业务报表 | 经营历程 | `history` | `/l/history` | 内嵌旧版 |  |
+| 业务报表 | 经营历程 | `history` | `/history` | Vue 页 |  |
 | 业务报表 | 单据综合统计 | `doc_stats` | `/l/doc_stats` | 内嵌旧版 |  |
 | 业务报表 | 进销存综合分析 | `r_psi` | `/l/r_psi` | 内嵌旧版 |  |
 | 业务报表 | 操作员日报 | `r_op_daily` | `/l/r_op_daily` | 内嵌旧版 |  |
