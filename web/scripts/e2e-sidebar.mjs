@@ -80,10 +80,10 @@ async function waitFrame(page, id) {
   await page.waitForURL('**/sales/orders');
   check((await page.locator('iframe.zz-legacy-frame:visible').count()) === 0, '销售订单是 Vue 页，没有 iframe');
 
-  // 收款单：旧版内嵌
-  await sideItem(page, '收款单').first().click();
-  await page.waitForURL('**/l/receipt');
-  const fr = await waitFrame(page, 'receipt');
+  // 销售单：旧版内嵌
+  await sideItem(page, '销售单').first().click();
+  await page.waitForURL('**/l/outbound');
+  const fr = await waitFrame(page, 'outbound');
   const vis = await fr.evaluate(() => ({
     top: getComputedStyle(document.querySelector('.topbar')).display,
     side: getComputedStyle(document.querySelector('#side')).display,
@@ -94,40 +94,40 @@ async function waitFrame(page, id) {
   }));
   check(vis.top === 'none' && vis.side === 'none' && vis.tabs === 'none', `旧版壳隐藏：顶栏/侧栏/标签 ${vis.top}/${vis.side}/${vis.tabs}`);
   check(vis.login === 'none' && !!vis.on, `免登录直达面板：panel=${vis.on}「${vis.txt.replace(/\s+/g, ' ')}」`);
-  const box = await page.locator('iframe[data-legacy="receipt"]').boundingBox();
+  const box = await page.locator('iframe[data-legacy="outbound"]').boundingBox();
   const main = await page.locator('.zz-content').boundingBox();
   check(Math.abs(box.width - main.width) < 2 && Math.abs(box.height - main.height) < 2, `iframe 占满内容区 ${Math.round(box.width)}×${Math.round(box.height)}`);
-  await page.screenshot({ path: `${out}/desktop-receipt.png` });
+  await page.screenshot({ path: `${out}/desktop-outbound.png` });
 
   // 切标签不重载
   await fr.evaluate(() => { window.__keep = 'alive'; });
   await page.locator('.zz-tab', { hasText: '销售订单' }).click();
   await page.waitForURL('**/sales/orders');
-  check(!(await page.locator('iframe[data-legacy="receipt"]').isVisible()), '切走后 iframe 隐藏');
-  await page.locator('.zz-tab', { hasText: '收款单' }).click();
-  check((await frameOf(page, 'receipt').evaluate(() => window.__keep)) === 'alive', '切回来 iframe 没重载（旧版里的状态还在）');
+  check(!(await page.locator('iframe[data-legacy="outbound"]').isVisible()), '切走后 iframe 隐藏');
+  await page.locator('.zz-tab', { hasText: '销售单' }).click();
+  check((await frameOf(page, 'outbound').evaluate(() => window.__keep)) === 'alive', '切回来 iframe 没重载（旧版里的状态还在）');
   // 刷新标签 → 重载
-  await page.locator('.zz-tab', { hasText: '收款单' }).click({ button: 'right' });
+  await page.locator('.zz-tab', { hasText: '销售单' }).click({ button: 'right' });
   await page.locator('.zz-ctx div', { hasText: '刷新' }).click();
   await page.waitForTimeout(600);
-  const fr2 = await waitFrame(page, 'receipt');
+  const fr2 = await waitFrame(page, 'outbound');
   check((await fr2.evaluate(() => window.__keep)) !== 'alive', '右键「刷新」重载 iframe');
 
-  // + 新增：收款单
-  await sideItem(page, '收款单').first().hover();
-  await sideItem(page, '收款单').first().locator('.zz-menu-plus').click();
-  await page.waitForURL('**/l/receipt/new');
-  const frn = await waitFrame(page, 'receipt');
+  // + 新增：销售单
+  await sideItem(page, '销售单').first().hover();
+  await sideItem(page, '销售单').first().locator('.zz-menu-plus').click();
+  await page.waitForURL('**/l/outbound/new');
+  const frn = await waitFrame(page, 'outbound');
   await page.waitForTimeout(1500);
   const tabsText = await page.locator('.zz-tab').allInnerTexts();
-  check(tabsText.some((t) => t.includes('新增收款单')), `「+」开「新增收款单」标签：${tabsText.map((t) => t.trim()).join('/')}`);
+  check(tabsText.some((t) => t.includes('新增销售单')), `「+」开「新增销售单」标签：${tabsText.map((t) => t.trim()).join('/')}`);
   const newTxt = await frn.evaluate(() => document.body.innerText.slice(0, 200).replace(/\s+/g, ' '));
-  await page.screenshot({ path: `${out}/desktop-receipt-new.png` });
-  console.log('     新增收款单内嵌页：', newTxt.slice(0, 100));
+  await page.screenshot({ path: `${out}/desktop-outbound-new.png` });
+  console.log('     新增销售单内嵌页：', newTxt.slice(0, 100));
 
   // 关标签卸载 iframe
-  await page.locator('.zz-tab', { hasText: '新增收款单' }).locator('.x').click();
-  check((await page.locator('iframe[data-legacy="receipt"]').count()) === 1, '关闭「新增收款单」标签后只剩 1 个收款单 iframe');
+  await page.locator('.zz-tab', { hasText: '新增销售单' }).locator('.x').click();
+  check((await page.locator('iframe[data-legacy="outbound"]').count()) === 1, '关闭「新增销售单」标签后只剩 1 个销售单 iframe');
 
   // 报表组：分列
   await page.locator('.zz-side .el-sub-menu__title', { hasText: '报表' }).first().click();
@@ -168,12 +168,12 @@ for (const vp of [{ w: 390, h: 844 }]) {
   const fsz = await fly.locator('.zz-fly-item').first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
   check(fsz === 14, `${tag} 弹层子项字号 ${fsz}`);
   const plus = await fly.locator('.zz-fly-add').count();
-  check(plus >= 4, `${tag} 弹层里有 ${plus} 个「+ 新增」（销售订单/销售单/销售退货单/收款单）`);
+  check(plus >= 4, `${tag} 弹层里有 ${plus} 个「+ 新增」（销售订单/销售单/销售退货单/销售单）`);
   await page.screenshot({ path: `${out}/narrow-fly-sales.png` });
-  await fly.locator('.zz-fly-item', { hasText: '收款单' }).tap();
-  await page.waitForURL('**/l/receipt');
+  await fly.locator('.zz-fly-item', { hasText: '销售单' }).tap();
+  await page.waitForURL('**/l/outbound');
   check((await page.locator('.zz-side.is-open').count()) === 0 && (await page.locator('.zz-fly').count()) === 0, `${tag} 点子项 → 抽屉与弹层收起`);
-  const fr = await waitFrame(page, 'receipt');
+  const fr = await waitFrame(page, 'outbound');
   await page.waitForTimeout(1200);
   const shell = await fr.evaluate(() => ({
     top: getComputedStyle(document.querySelector('.topbar')).display,
@@ -184,7 +184,7 @@ for (const vp of [{ w: 390, h: 844 }]) {
   }));
   check(shell.top === 'none' && shell.tabbar === 'none', `${tag} 窄屏内嵌页隐藏旧版顶栏/底栏：${shell.top}/${shell.tabbar}`);
   console.log(`     ${tag} 内嵌页宽 ${shell.iw} 内容宽 ${shell.sw}：${shell.txt}`);
-  await page.screenshot({ path: `${out}/narrow-receipt.png` });
+  await page.screenshot({ path: `${out}/narrow-outbound.png` });
   await page.locator('.zz-fold').tap();
   await page.locator('.zz-nav-item', { hasText: '报表' }).tap();
   const rcols = await page.locator('.zz-fly .zz-fly-col').allInnerTexts();

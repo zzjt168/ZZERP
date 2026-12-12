@@ -83,9 +83,9 @@ async function open(viewport, path, extra = {}) {
 }
 {
   const { ctx, page } = await open({ width: 390, height: 844 }, '/customers', { hasTouch: true, isMobile: true });
-  await page.waitForSelector('iframe[data-legacy="customer_list"]');
-  check((await page.locator('.zz-soon').count()) === 0 && (await page.locator('iframe[data-legacy="customer_list"]').getAttribute('src')).includes('embed=1#open=customer_list'), '客户页不再是占位：内嵌旧版「客户」面板');
-  await page.screenshot({ path: `${out}/customers-embed-390x844.png` });
+  await page.waitForSelector('.zz-applist');
+  check((await page.locator('iframe[data-legacy="customer_list"]').count()) === 0 && (await page.locator('.lfb').count()) === 1, '客户页是新版 Vue 页（一行筛选条 + 表格），不再内嵌旧版');
+  await page.screenshot({ path: `${out}/customers-390x844.png` });
   await ctx.close();
 }
 

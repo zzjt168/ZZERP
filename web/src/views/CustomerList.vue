@@ -1,0 +1,241 @@
+<script>
+export default { name: 'Customers' };
+</script>
+
+<script setup>
+// 客户资料：前端持有整批客户（后端 /api/erp/partners 无分页），搜索 / 筛选 / 排序 / 翻页都在前端；
+// 形态同商品页：≥1024 表格 + 分页，<1024 默认表格 + 一行筛选条 + 高级查询抽屉。
+import { computed, nextTick, onActivated, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import AppList from '@/components/list/AppList.vue';
+import ListFilterBar from '@/components/list/ListFilterBar.vue';
+import LoadMore from '@/components/list/LoadMore.vue';
+import { buildGroupTags } from '@/components/list/filterBar';
+import { fetchCustomers } from '@/api/partners';
+import {
+  CUSTOMER_WRITE_PERM,
+  KIND_OPTIONS,
+  OWE_OPTIONS,
+  filterCustomers,
+  summarizePartners,
+} from '@/api/adapters/partner';
+import { DOC_KINDS } from '@/api/adapters/saleOrder';
+import { matchKeyword } from '@/utils/tableSort';
+import { useClientPage } from '@/composables/useClientPage';
+import { useIsWide } from '@/composables/useIsWide';
+import { useHotkeys } from '@/composables/useHotkeys';
+import { useAuthStore } from '@/stores/auth';
+import { loadFilter, saveFilter } from '@/utils/filterMemory';
+import { downloadCsv } from '@/utils/csv';
+import { notifyError, notifySuccess } from '@/utils/notify';
+import { fmtMoney } from '@/utils';
+import CustomerFormDialog from './customer/CustomerFormDialog.vue';
+
+const MEMORY_KEY = 'customers';
+const auth = useAuthStore();
+const route = useRoute();
+const router = useRouter();
+const wide = useIsWide();
+
+const canWrite = computed(() => auth.can(CUSTOMER_WRITE_PERM));
+const canSale = computed(() => auth.can(DOC_KINDS.so.writePerm));
+
+const keyword = ref('');
+const book = ref([]);
+const all = ref([]);
+const loading = ref(false);
+const loadError = ref('');
+let seq = 0;
+
+const barGroups = [
+  { key: 'kind', label: '类型', options: KIND_OPTIONS },
+  { key: 'owe', label: '应收', options: OWE_OPTIONS },
+];
+const bar = ref({ kind: '', owe: '' });
+{
+  const saved = loadFilter(auth.user, MEMORY_KEY) || {};
+  const ok = (g, v) => (barGroups.find((x) => x.key === g).options.some((o) => o.value === v) ? v : '');
+  bar.value = { kind: ok('kind', saved.kind), owe: ok('owe', saved.owe) };
+}
+watch(bar, () => saveFilter(auth.user, MEMORY_KEY, { ...bar.value }), { deep: true });
+const tags = computed(() => buildGroupTags(barGroups, bar.value));
+
+const filtered = computed(() =>
+  filterCustomers(all.value, bar.value).filter((p) => matchKeyword(p, keyword.value, ['name', 'contact', 'phone', 'note'])),
+);
+const list = useClientPage(filtered, wide);
+const totals = computed(() => summarizePartners(filtered.value));
+const emptyText = computed(() =>
+  keyword.value || tags.value.length ? '没有符合条件的客户，可点「高级查询」→「重置」' : '暂无客户，点右上角「新增客户」建档',
+);
+
+const columns = [
+  { prop: 'name', label: '客户名称', minWidth: 200, locked: 'left', sortable: 'custom', card: 'title' },
+  { prop: 'seq', label: '序号', width: 70, align: 'center', index: true },
+  { prop: 'contact', label: '联系人', width: 100, sortable: 'custom' },
+  { prop: 'phone', label: '电话', width: 130, sortable: 'custom', card: 'sub' },
+  { prop: 'kindLabel', label: '类型', width: 80, align: 'center', sortable: 'custom' },
+  { prop: 'balance', label: '应收余额', width: 130, align: 'right', sortable: 'custom', card: 'sub', formatter: (r) => fmtMoney(r.balance) },
+  { prop: 'note', label: '备注', minWidth: 160 },
+  { prop: 'createdAt', label: '建档日期', width: 110, sortable: 'custom' },
+  { prop: 'ops', label: '操作', width: 170, locked: 'right', className: 'col-ops', noTooltip: true },
+];
+
+async function load() {
+  const my = ++seq;
+  loading.value = true;
+  loadError.value = '';
+  try {
+    const r = await fetchCustomers();
+    if (my !== seq) return;
+    book.value = r.book;
+    all.value = r.customers;
+    list.clamp();
+  } catch (e) {
+    if (my !== seq) return;
+    all.value = [];
+    loadError.value = e.message;
+  } finally {
+    if (my === seq) loading.value = false;
+  }
+}
+
+function onSearch() {
+  list.reset();
+}
+function clearTag(key) {
+  bar.value = { ...bar.value, [key]: '' };
+  onSearch();
+}
+function clearTags() {
+  bar.value = { kind: '', owe: '' };
+  onSearch();
+}
+
+const formRef = ref(null);
+const openNew = () => {
+  if (!canWrite.value) return notifyError(new Error('无客户建档权限'));
+  formRef.value.open();
+};
+const openEdit = (row) => formRef.value.open(row);
+const openSale = (row) => router.push({ path: DOC_KINDS.so.newPath, query: { partner: row.name } });
+
+const CSV_HEAD = ['客户名称', '联系人', '电话', '类型', '应收余额', '备注', '建档日期'];
+const csvRow = (r) => [r.name, r.contact, r.phone, r.kindLabel, r.balance, r.note, r.createdAt];
+function onExportPicked(picked) {
+  downloadCsv(`客户资料_所选${picked.length}户_${new Date().toISOString().slice(0, 10)}.csv`, CSV_HEAD, picked.map(csvRow));
+  notifySuccess(`已导出所选 ${picked.length} 户`);
+}
+function onExport() {
+  if (!filtered.value.length) return notifyError(new Error('当前没有可导出的客户'));
+  downloadCsv(`客户资料_${new Date().toISOString().slice(0, 10)}.csv`, CSV_HEAD, list.sorted.value.map(csvRow));
+  notifySuccess(`已导出 ${filtered.value.length} 户`);
+}
+
+// 侧栏「+」/ 首页卡片：带 ?add=1 进来，直接弹新增客户
+function consumeQuickAdd() {
+  if (route.path !== '/customers' || route.query.add !== '1') return;
+  router.replace({ path: '/customers' });
+  nextTick(openNew);
+}
+watch(() => route.query.add, consumeQuickAdd);
+
+onActivated(() => {
+  load();
+  consumeQuickAdd();
+});
+
+useHotkeys({
+  F1: () => (canWrite.value ? openNew() : false),
+  F5: () => load(),
+});
+
+const { rows, page, pageSize } = list;
+</script>
+
+<template>
+  <div class="so">
+    <ListFilterBar
+      v-model:keyword="keyword"
+      v-model:filters="bar"
+      placeholder="搜索 客户名称 / 联系人 / 电话 / 备注"
+      :groups="barGroups"
+      add-text="新增客户"
+      :add-disabled="!canWrite"
+      :add-tip="canWrite ? '' : '无客户建档权限'"
+      :show-scan="false"
+      :tags="tags"
+      @search="onSearch"
+      @clear-tag="clearTag"
+      @clear-tags="clearTags"
+      @add="openNew"
+      @export="onExport"
+    />
+
+    <div class="so-table">
+      <el-alert v-if="loadError" :title="loadError" type="error" show-icon :closable="false" />
+      <AppList
+        table-key="customers"
+        :columns="columns"
+        :data="rows"
+        :loading="loading"
+        row-key="id"
+        selection
+        :empty-text="emptyText"
+        @row-click="openEdit"
+        @sort-change="list.onSort"
+      >
+        <template #col-name="{ row }">
+          <el-link type="primary" underline="never" @click.stop="openEdit(row)">{{ row.name }}</el-link>
+        </template>
+        <template #col-seq="{ $index }">{{ (page - 1) * pageSize + $index + 1 }}</template>
+        <template #col-phone="{ row }">
+          <a v-if="row.phone" class="cl-tel" :href="`tel:${row.phone}`" @click.stop>{{ row.phone }}</a>
+        </template>
+        <template #col-balance="{ row }">
+          <span :class="{ 'cl-owe': row.balance > 0.005 }">{{ fmtMoney(row.balance) }}</span>
+        </template>
+        <template #batch="{ rows: picked }">
+          <el-button class="zz-op" plain type="primary" @click="onExportPicked(picked)">导出所选</el-button>
+        </template>
+        <template #col-ops="{ row }">
+          <el-button class="zz-op" plain type="primary" :disabled="!canSale" @click.stop="openSale(row)">开单</el-button>
+          <el-button class="zz-op" plain type="primary" @click.stop="openEdit(row)">{{ canWrite ? '编辑' : '详情' }}</el-button>
+        </template>
+      </AppList>
+    </div>
+
+    <div class="so-pager">
+      <span v-if="loadError" class="so-total"><em class="warn">加载失败，列表为空</em>　<el-link type="primary" underline="never" @click="load">重试</el-link></span>
+      <span v-else-if="loading && !all.length" class="so-total">加载中…</span>
+      <span v-else class="so-total">合计（当前筛选 {{ totals.count }} 户）　应收欠款合计 {{ fmtMoney(totals.owe) }}</span>
+      <LoadMore v-if="!wide" :shown="rows.length" :total="totals.count" :loading="loading" @more="list.onMore" />
+      <el-pagination
+        v-else
+        background
+        :pager-count="7"
+        layout="total, sizes, prev, pager, next, jumper"
+        :page-sizes="[20, 50, 100]"
+        :page-size="pageSize"
+        :total="totals.count"
+        :current-page="page"
+        @current-change="(p) => (page = p)"
+        @size-change="list.onSize"
+      />
+    </div>
+
+    <CustomerFormDialog ref="formRef" :book="book" :can-write="canWrite" @saved="load" />
+  </div>
+</template>
+
+<style scoped>
+.so { display: flex; flex-direction: column; height: 100%; min-height: 0; margin: calc(-1 * var(--zz-page-pad-x)); background: #fff; }
+.so-table { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.so-table > .bt { flex: 1; }
+.so-pager { flex-shrink: 0; position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--zz-space-12); padding: var(--zz-space-8) var(--zz-page-pad-x); border-top: 1px solid var(--zz-border); background: #fff; }
+.so-total { font-size: var(--zz-fs-13); color: var(--zz-text-secondary); }
+.so-total .warn { color: var(--zz-warn-text); font-style: normal; }
+.so-table :deep(.el-table__body td.el-table__cell) { font-variant-numeric: tabular-nums; }
+.cl-tel { color: var(--zz-primary); text-decoration: none; }
+.cl-owe { color: var(--zz-danger); font-weight: 600; }
+</style>

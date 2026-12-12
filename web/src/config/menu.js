@@ -1,8 +1,13 @@
-import { WRITE_PERM as SALE_WRITE } from '../api/adapters/saleOrder.js';
+import { DOC_KINDS } from '../api/adapters/saleOrder.js';
 import {
   House, Star, Monitor, Goods, User, ShoppingCart, Sell, Box, Wallet, DataAnalysis, Files, UserFilled,
   Setting, Service, Medal, Shop, SetUp, Message, InfoFilled, MagicStick,
 } from '@element-plus/icons-vue';
+
+const SALE_WRITE = DOC_KINDS.so.writePerm;
+const PO_WRITE = DOC_KINDS.po.writePerm;
+const CUSTOMER_WRITE = 'erp.customers.write';
+const FINANCE_WRITE = 'erp.finance.write';
 
 /**
  * 菜单与路由的单一来源。骨架严格对齐旧版 `zezong/erp_menu.py` 的 FULL_MENU（管家婆 iShop 同款：
@@ -10,7 +15,7 @@ import {
  * 每组分「列」（业务 / 报表 / 数据处理…），列标题在桌面手风琴里是小标题，窄屏右侧弹层里同样分段。
  *
  * 入口两类：
- *  - view：新版已重写的 Vue 页（商品、销售订单、界面设置），直达；
+ *  - view：新版已重写的 Vue 页（商品、销售订单、进货订单、客户、收款单、库存查询、界面设置），直达；
  *  - 其余：新版壳内嵌旧版对应面板（iframe 同源 `/?embed=1#open=<旧版菜单项 id>`，见 views/LegacyHost.vue），登录态共用 zezong_token。
  * 每个菜单项的 `id` 就是旧版 /api/erp/menu 里的项 id；`legacy` 是内嵌时发给旧版 openItem 的 id。
  *
@@ -22,10 +27,11 @@ import {
 const FIXED = {
   goods_list: { path: '/goods', name: 'Goods', view: true },
   so: { path: '/sales/orders', name: 'SalesOrders', view: true },
-  customer_list: { path: '/customers', name: 'Customers' },
+  customer_list: { path: '/customers', name: 'Customers', view: true },
   supplier_list: { path: '/suppliers', name: 'Suppliers' },
-  po: { path: '/purchase/orders', name: 'PurchaseOrders' },
-  stock_query: { path: '/stock', name: 'Stock' },
+  po: { path: '/purchase/orders', name: 'PurchaseOrders', view: true },
+  receipt: { path: '/receipts', name: 'Receipts', view: true },
+  stock_query: { path: '/stock', name: 'Stock', view: true },
   sales_analysis: { path: '/reports/sales', name: 'ReportSales' },
 };
 
@@ -43,6 +49,9 @@ const ALIAS = {
 const QUICK = {
   goods_list: { to: { path: '/goods', query: { add: '1' } }, perms: ['erp.products.write', 'erp.archives.write'], text: '新增商品' },
   so: { to: '/sales/orders/new', perms: [SALE_WRITE], text: '新增销售订单' },
+  po: { to: '/purchase/orders/new', perms: [PO_WRITE], text: '新增进货订单' },
+  customer_list: { to: { path: '/customers', query: { add: '1' } }, perms: [CUSTOMER_WRITE], text: '新增客户' },
+  receipt: { to: { path: '/receipts', query: { add: '1' } }, perms: [FINANCE_WRITE], text: '新增收款单' },
 };
 
 /**

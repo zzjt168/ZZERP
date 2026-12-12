@@ -3,7 +3,7 @@ export default { name: 'SaleOrderEdit' };
 </script>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { ArrowDown, ArrowUp, Delete, Plus } from '@element-plus/icons-vue';
@@ -26,10 +26,10 @@ import {
 } from '@/api/saleOrders';
 import {
   PHASE_TONE,
-  WRITE_PERM,
   applyProductToLine,
   blankLine,
   blankOrder,
+  docKind,
   editability,
   matchScanCode,
   pickLastPrice,
@@ -41,6 +41,10 @@ import { useAuthStore } from '@/stores/auth';
 import { useTabsStore } from '@/stores/tabs';
 import { calcLineAmount, calcTotals, fmtDate, fmtMoney } from '@/utils';
 
+// 销售订单 / 进货订单共用本页：kind 决定单据类型、往来方（客户 / 供应商）、默认取价与路由
+const props = defineProps({ kind: { type: String, default: 'so' } });
+const K = docKind(props.kind);
+
 const route = useRoute();
 const router = useRouter();
 const tabs = useTabsStore();
@@ -49,7 +53,7 @@ const auth = useAuthStore();
 // keep-alive 下 useRoute() 会跟着当前激活的标签变，所以进来时就把自己的路径/单号定下来
 const tabPath = route.path;
 const orderId = Number(route.params.id || 0);
-const LIST_PATH = '/sales/orders';
+const LIST_PATH = K.listPath;
 const COLS = ['product', 'qty', 'price', 'note'];
 
 const wide = useIsWide();
@@ -61,8 +65,8 @@ const loadError = ref('');
 const busy = ref(false);
 const errors = reactive({ partner: '', lines: {}, general: '' });
 
-const canWrite = computed(() => auth.can(WRITE_PERM));
-const ed = computed(() => editability(form, canWrite.value));
+const canWrite = computed(() => auth.can(K.writePerm));
+const ed = computed(() => editability(form, canWrite.value, props.kind));
 const readonly = computed(() => !ed.value.editable);
 const dirty = computed(() => !!baseline.value && snapshot(form) !== baseline.value);
 const totals = computed(() => calcTotals(form.lines));
@@ -88,7 +92,7 @@ function onPartnerQuery(q) {
   partnerTimer = setTimeout(async () => {
     partnerLoading.value = true;
     try {
-      partnerOpts.value = await searchPartners(q.trim());
+      partnerOpts.value = await searchPartners(q.trim(), K.partnerKind);
     } catch (e) {
       notifyError(e);
     } finally {
@@ -98,7 +102,7 @@ function onPartnerQuery(q) {
 }
 
 async function loadDropdowns() {
-  const [p, w, s] = await Promise.allSettled([searchPartners(''), fetchWarehouses(), fetchSalespeople()]);
+  const [p, w, s] = await Promise.allSettled([searchPartners('', K.partnerKind), fetchWarehouses(), fetchSalespeople()]);
   if (p.status === 'fulfilled') partnerOpts.value = p.value;
   else notifyError(p.reason);
   if (w.status === 'fulfilled') whOpts.value = w.value;
@@ -109,7 +113,7 @@ async function loadDropdowns() {
 
 const rowChoices = (row) => {
   if (row.sku && !row._opts.some((p) => p.sku === row.sku)) {
-    return [{ id: row.productId, sku: row.sku, name: row.name, unit: row.unit, price: row.price, stock: null }, ...row._opts];
+    return [{ id: row.productId, sku: row.sku, name: row.name, unit: row.unit, price: row.price, cost: row.price, stock: null }, ...row._opts];
   }
   return row._opts;
 };
@@ -182,16 +186,16 @@ function onProductChange(row, ri, sku) {
 }
 
 function pickProduct(row, ri, p) {
-  applyProductToLine(row, p);
+  applyProductToLine(row, p, K.priceKey);
   // 扫码路径绕过了 el-select 自己的选中流程：换 key 重建下拉，收起弹层并清掉输入框里残留的条码
   row._rev += 1;
   row._open = false;
   row._opts = [p, ...row._opts.filter((x) => x.sku !== p.sku)];
   row._lq = row._q;
-  // 自动带单价：先放档案销售价，再异步换成该客户最近成交价（不覆盖手改价）
-  const catalog = p.price;
+  // 自动带单价：先放档案价（销售价 / 采购价），再异步换成该往来最近成交价（不覆盖手改价）
+  const catalog = p[K.priceKey];
   if (form.partner) {
-    fetchLastPrice(form.partner, p.sku).then((last) => {
+    fetchLastPrice(form.partner, p.sku, K.priceSide).then((last) => {
       const price = pickLastPrice(row.price, catalog, last);
       if (price != null && row.sku === p.sku) row.price = price;
     });
@@ -263,8 +267,8 @@ async function load() {
     loading.value = true;
     loadError.value = '';
     try {
-      Object.assign(form, await fetchOrder(orderId));
-      tabs.setTitle(tabPath, `销售订单 ${form.docNo}`);
+      Object.assign(form, await fetchOrder(orderId, props.kind));
+      tabs.setTitle(tabPath, `${K.title} ${form.docNo}`);
     } catch (e) {
       loadError.value = e.message;
     } finally {
@@ -301,13 +305,13 @@ function afterSaved(doc) {
   Object.assign(form, doc);
   form.lines.forEach(prep);
   baseline.value = snapshot(form);
-  tabs.setTitle(tabPath, `销售订单 ${form.docNo}`);
+  tabs.setTitle(tabPath, `${K.title} ${form.docNo}`);
 }
 
 /* ───────── 校验 / 保存 / 审核 / 弃审 / 删除 ───────── */
 
 function check() {
-  const v = validateOrder(form);
+  const v = validateOrder(form, K.partnerLabel);
   errors.partner = v.errors.partner;
   errors.lines = v.errors.lines;
   errors.general = v.errors.general;
@@ -334,7 +338,7 @@ async function onSave() {
   if (busy.value || readonly.value || !check()) return;
   busy.value = true;
   try {
-    const doc = await saveOrder(form);
+    const doc = await saveOrder(form, props.kind);
     notifySuccess(`已保存 ${doc.docNo}`);
     afterSaved(doc);
   } catch (e) {
@@ -352,7 +356,7 @@ async function onSaveAndConfirm() {
   busy.value = true;
   let doc = null;
   try {
-    doc = await saveOrder(form);
+    doc = await saveOrder(form, props.kind);
   } catch (e) {
     notifyError(e);
     busy.value = false;
@@ -370,7 +374,7 @@ async function onSaveAndConfirm() {
 }
 
 async function onRecall() {
-  if (!(await confirmAction({ title: '弃审订单', message: `确认弃审订单「${form.docNo}」？订单将回到草稿；已转出销售单的订单不能弃审。`, confirmText: '弃审', danger: true }))) return;
+  if (!(await confirmAction({ title: '弃审订单', message: `确认弃审订单「${form.docNo}」？订单将回到草稿；已转出下游单据的订单不能弃审。`, confirmText: '弃审', danger: true }))) return;
   busy.value = true;
   try {
     afterSaved(await recallOrder(form.id));
@@ -407,7 +411,7 @@ async function onReload() {
 
 // F1 新增单据 / F2 保存 / F5 刷新本单 / Esc 取消；弹窗、下拉打开时 Esc 先留给它们
 useHotkeys({
-  F1: () => (isNew ? false : router.push('/sales/orders/new')),
+  F1: () => (isNew ? false : router.push(K.newPath)),
   F2: () => onSave(),
   F5: () => onReload(),
   // 让出本次按键：否则确认框刚挂载就会被同一个 Esc 关掉
@@ -418,11 +422,28 @@ const onBeforeUnload = (e) => {
   if (dirty.value) e.preventDefault();
 };
 
+/**
+ * 从客户列表「开单」进来：路径带 ?partner=客户名，新单且客户还空着就直接带入。
+ * 标签 keep-alive 时这个新单标签可能早就开着，所以每次激活都看一眼；用完立刻清掉 query，免得刷新重复带入。
+ */
+function applyQueryPartner() {
+  if (!isNew || route.path !== tabPath) return;
+  const name = String(route.query.partner || '').trim();
+  if (!name) return;
+  router.replace({ path: tabPath });
+  if (readonly.value || form.partner) return;
+  const clean = !dirty.value;
+  form.partner = name;
+  if (clean && baseline.value) baseline.value = snapshot(form);
+  nextTick(() => focusCell(0, 'product'));
+}
+onActivated(applyQueryPartner);
+
 onMounted(async () => {
   tabs.setGuard(tabPath, confirmDiscard);
   window.addEventListener('beforeunload', onBeforeUnload);
   await Promise.all([load(), loadDropdowns()]);
-  if (isNew) nextTick(() => root.value && root.value.querySelector('[data-field="partner"] input')?.focus());
+  if (isNew && !form.partner) nextTick(() => root.value && root.value.querySelector('[data-field="partner"] input')?.focus());
 });
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', onBeforeUnload);
@@ -474,7 +495,7 @@ onBeforeUnmount(() => {
             <el-option v-for="w in whChoices" :key="w.name" :label="w.name" :value="w.name" />
           </el-select>
         </el-form-item>
-        <el-form-item label="客户" required :error="errors.partner" class="span2" data-field="partner">
+        <el-form-item :label="K.partnerLabel" required :error="errors.partner" class="span2" data-field="partner">
           <el-select
             v-model="form.partner"
             filterable
@@ -483,7 +504,7 @@ onBeforeUnmount(() => {
             :remote-method="onPartnerQuery"
             :loading="partnerLoading"
             :disabled="readonly"
-            placeholder="输入客户名称搜索并选择"
+            :placeholder="`输入${K.partnerLabel}名称搜索并选择`"
             style="width: 100%"
             @change="() => nextTick(() => focusCell(0, 'product'))"
           >
@@ -547,7 +568,7 @@ onBeforeUnmount(() => {
                     <span class="opt-sku">{{ p.sku }}</span>
                     <span class="opt-name">{{ p.name }}</span>
                     <span v-if="p.stock != null" class="opt-sub">库存 {{ p.stock }}</span>
-                    <span class="opt-price">{{ fmtMoney(p.price) }}</span>
+                    <span class="opt-price">{{ fmtMoney(p[K.priceKey]) }}</span>
                   </el-option>
                 </el-select>
                 <div v-if="errors.lines[$index]" class="row-msg">{{ errors.lines[$index] }}</div>
@@ -649,7 +670,7 @@ onBeforeUnmount(() => {
                     <span class="opt-sku">{{ p.sku }}</span>
                     <span class="opt-name">{{ p.name }}</span>
                     <span v-if="p.stock != null" class="opt-sub">库存 {{ p.stock }}</span>
-                    <span class="opt-price">{{ fmtMoney(p.price) }}</span>
+                    <span class="opt-price">{{ fmtMoney(p[K.priceKey]) }}</span>
                   </el-option>
                 </el-select>
               </div>

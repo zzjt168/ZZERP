@@ -2,6 +2,7 @@ import http from './http';
 import { asArray } from '@/utils/safe';
 import {
   DOC_TYPE,
+  docKind,
   listParams,
   normalizeOrderDetail,
   normalizeOrderRow,
@@ -31,16 +32,17 @@ export async function fetchOrders(filters) {
   return { rows, truncated: rows.length >= params.limit };
 }
 
-export async function fetchOrder(id) {
+export async function fetchOrder(id, kind = DOC_TYPE) {
+  const K = docKind(kind);
   const j = unwrap(await http.get(`/api/erp/docs/${id}`));
   if (!j.doc || typeof j.doc !== 'object') throw new Error('单据不存在或已被删除');
-  if (j.doc && j.doc.doc_type && j.doc.doc_type !== DOC_TYPE) throw new Error('该单据不是销售订单');
+  if (j.doc && j.doc.doc_type && j.doc.doc_type !== K.type) throw new Error(`该单据不是${K.title}`);
   return normalizeOrderDetail(j.doc);
 }
 
 /** 新增或改草稿；返回保存后的完整订单（表单形态） */
-export async function saveOrder(form) {
-  const { path, body } = toSavePayload(form);
+export async function saveOrder(form, kind = DOC_TYPE) {
+  const { path, body } = toSavePayload(form, docKind(kind).type);
   const j = unwrap(await http.post(path, body));
   return normalizeOrderDetail(j.doc);
 }
@@ -62,8 +64,8 @@ export async function deleteOrder(id) {
   return unwrap(await http.post('/api/erp/docs/force-delete', { id }));
 }
 
-export async function searchPartners(q = '') {
-  const j = unwrap(await http.get('/api/erp/partners', { params: { kind: 'customer', q }, silentLoading: true }));
+export async function searchPartners(q = '', partnerKind = 'customer') {
+  const j = unwrap(await http.get('/api/erp/partners', { params: { kind: partnerKind, q }, silentLoading: true }));
   return asArray(j.rows).slice(0, 50).map(normalizePartner);
 }
 
@@ -87,10 +89,10 @@ export async function searchProducts(q = '', limit = 20) {
   return asArray(j.rows).map(normalizeProductHit);
 }
 
-/** 该客户最近一笔已过账销售单价；失败/未启用都当没有 */
-export async function fetchLastPrice(partner, sku) {
+/** 该往来最近一笔已过账销售 / 进货单价；失败/未启用都当没有 */
+export async function fetchLastPrice(partner, sku, side = 'sell') {
   try {
-    return unwrap(await http.get('/api/erp/last-price', { params: { side: 'sell', sku, partner }, silent: true, silentLoading: true }));
+    return unwrap(await http.get('/api/erp/last-price', { params: { side, sku, partner }, silent: true, silentLoading: true }));
   } catch (_) {
     return null;
   }

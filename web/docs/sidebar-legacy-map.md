@@ -11,7 +11,7 @@
 |---|---|---|---|---|---|
 | 常用功能 | 经营历程 | `history` | `/l/history` | 内嵌旧版 |  |
 | 常用功能 | 价格跟踪报表 | `r_price_track` | `/l/r_price_track` | 内嵌旧版 |  |
-| 常用功能 | 库存查询 | `stock_query` | `/stock` | 内嵌旧版 |  |
+| 常用功能 | 库存查询 | `stock_query` | `/stock` | Vue 页 |  |
 | 常用功能 | 超期应收应付查询 | `r_overdue` | `/l/overdue_arap` | 内嵌旧版 |  |
 | 常用功能 | 毛利排行报表 | `r_gross_rank` | `/l/r_gross_rank` | 内嵌旧版 |  |
 | 常用功能 | 未完成订单表 | `r_open_orders` | `/l/r_open_orders` | 内嵌旧版 |  |
@@ -51,7 +51,7 @@
 
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
-| 客户 | 客户 | `customer_list` | `/customers` | 内嵌旧版 | + → `/customers/new` |
+| 客户 | 客户 | `customer_list` | `/customers` | Vue 页 | + → `/customers?add=1` |
 | 客户 | 客户分类 | `customer_category` | `/l/customer_category` | 内嵌旧版 |  |
 | 供应商 | 供应商 | `supplier_list` | `/suppliers` | 内嵌旧版 | + → `/suppliers/new` |
 | 供应商 | 供应商分类 | `supplier_category` | `/l/supplier_category` | 内嵌旧版 |  |
@@ -60,7 +60,7 @@
 
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
-| 进货业务 | 进货订单 | `po` | `/purchase/orders` | 内嵌旧版 | + → `/purchase/orders/new` |
+| 进货业务 | 进货订单 | `po` | `/purchase/orders` | Vue 页 | + → `/purchase/orders/new` |
 | 进货业务 | 进货单 | `inbound` | `/l/inbound` | 内嵌旧版 | + → `/l/inbound/new` |
 | 进货业务 | 进货退货单 | `purchase_return` | `/l/purchase_return` | 内嵌旧版 | + → `/l/purchase_return/new` |
 | 进货业务 | 付款单 | `payment` | `/l/payment` | 内嵌旧版 | + → `/l/payment/new` |
@@ -75,7 +75,7 @@
 | 销售业务 | 销售订单 | `so` | `/sales/orders` | Vue 页 | + → `/sales/orders/new` |
 | 销售业务 | 销售单 | `outbound` | `/l/outbound` | 内嵌旧版 | + → `/l/outbound/new` |
 | 销售业务 | 销售退货单 | `sales_return` | `/l/sales_return` | 内嵌旧版 | + → `/l/sales_return/new` |
-| 销售业务 | 收款单 | `receipt` | `/l/receipt` | 内嵌旧版 | + → `/l/receipt/new` |
+| 销售业务 | 收款单 | `receipt` | `/receipts` | Vue 页 | + → `/receipts?add=1` |
 | 销售业务 | 退换货率设置 | `return_rate` | `/l/return_rate` | 内嵌旧版 |  |
 | 销售业务 | 合同盖章new | `contract_seal_new` | `/l/contract_seal_new` | 内嵌旧版 |  |
 | 销售报表 | 客户对账 | `customer_recon` | `/l/customer_recon` | 内嵌旧版 |  |
@@ -93,7 +93,7 @@
 | 库存业务 | 其他入库单 | `other_in` | `/l/other_in` | 内嵌旧版 | + → `/l/other_in/new` |
 | 库存业务 | 其他出库单 | `other_out` | `/l/other_out` | 内嵌旧版 | + → `/l/other_out/new` |
 | 库存业务 | 分量盘点单 | `batch_check` | `/l/batch_check` | 内嵌旧版 | + → `/l/batch_check/new` |
-| 库存报表 | 库存查询 | `stock_query` | `/stock` | 内嵌旧版 |  |
+| 库存报表 | 库存查询 | `stock_query` | `/stock` | Vue 页 |  |
 | 库存报表 | 库存预警 | `stock_warning` | `/l/stock_warning` | 内嵌旧版 |  |
 | 库存报表 | 库存预警统计 | `stock_warn_stats` | `/l/stock_warn_stats` | 内嵌旧版 |  |
 | 库存报表 | 负库存查询 | `negative_stock` | `/l/negative_stock` | 内嵌旧版 |  |
@@ -114,7 +114,7 @@
 
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
-| 财务业务 | 收款单 | `receipt` | `/l/receipt` | 内嵌旧版 | + → `/l/receipt/new` |
+| 财务业务 | 收款单 | `receipt` | `/receipts` | Vue 页 | + → `/receipts?add=1` |
 | 财务业务 | 付款单 | `payment` | `/l/payment` | 内嵌旧版 | + → `/l/payment/new` |
 | 财务业务 | 其他费用单 | `other_expense` | `/l/other_expense` | 内嵌旧版 | + → `/l/other_expense/new` |
 | 财务业务 | 其他收入单 | `other_income` | `/l/other_income` | 内嵌旧版 | + → `/l/other_income/new` |
@@ -161,7 +161,7 @@
 | 销售 | 复购率统计 | `r_repurchase` | `/l/r_repurchase` | 内嵌旧版 |  |
 | 销售 | 铺货分析 | `r_dist_analysis` | `/l/r_dist_analysis` | 内嵌旧版 |  |
 | 销售 | 销售订单跟踪表 | `r_so_track` | `/l/r_so_track` | 内嵌旧版 |  |
-| 库存 | 库存查询 | `r_stock` | `/stock` | 内嵌旧版 |  |
+| 库存 | 库存查询 | `r_stock` | `/stock` | Vue 页 |  |
 | 库存 | 库存预警 | `stock_warning` | `/l/stock_warning` | 内嵌旧版 |  |
 | 库存 | 库存预警统计 | `stock_warn_stats` | `/l/stock_warn_stats` | 内嵌旧版 |  |
 | 库存 | 负库存查询 | `negative_stock` | `/l/negative_stock` | 内嵌旧版 |  |

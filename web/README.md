@@ -101,7 +101,7 @@ src/
 
 - `src/components/list/AppList.vue`：`mode=auto`，视口 ≥1024 桌面表格；<1024 默认**触控表格**（管家婆手机同款：横向左滑，首列组「齿轮序号 + 勾选」左冻结，`BaseTable frozen`），顶部「表格｜卡片」开关可切卡片流（`useListView()`，存 `localStorage['zz:list-view']`）；列配置 `card: 'title' | 'sub'` 决定上卡片的字段（1 标题 + 2 副字段 + 状态 Tag），`index: true` 标记被冻结序号列取代的「序号」列。纯函数在 `cardModel.js`（有单测）。
 - 窄屏按钮视觉 28（`--zz-btn-h`）、热区靠 `::after` 外扩到 40；侧栏抽屉里一级项点开是右侧弹层（`SideMenu.vue` + `.zz-fly`）。验证：`scripts/e2e-narrow.mjs`（390×844、820×1180、桌面回归），量尺 `scripts/measure-narrow.mjs`，热区量测 `scripts/hit.mjs`。
-- 已接入：商品 `ProductList`、销售订单 `SaleOrderList`；窄屏商品分类改为顶部下拉，编辑入口在商品详情弹窗里。客户/供应商/采购/库存/报表/设置仍是「即将上线」占位页。
+- 已接入：商品 `ProductList`、销售订单 `SaleOrderList`；窄屏商品分类改为顶部下拉，编辑入口在商品详情弹窗里。其余菜单项见下文「侧栏」：未重写的内嵌旧版面板。
 - `scripts/e2e-cards.mjs`（`playwright-core` + 本机 Chrome）：窄屏截图 390×844、宽屏 1920×1080。
 
 ## 筛选条 / 字号 / 开单窄屏
@@ -114,8 +114,22 @@ src/
 ## 侧栏 = 管家婆全量菜单 + 内嵌旧版面板
 
 - 骨架对齐旧版 `zezong/erp_menu.py` 的 `FULL_MENU`（常用 / 概况 / 商品 / 客户 / 进货 / 销售 / 库存 / 财务 / 报表 / 档案 / 员工 / 设置 / 服务 / 会员 / 网店 / 组装 / 短信 / 信息 / AI智管），分「列」（业务 / 报表 / 数据处理…）；桌面手风琴里列标题是小标题，窄屏右侧弹层同样分段。完整对照表：[`docs/sidebar-legacy-map.md`](docs/sidebar-legacy-map.md)（`node scripts/gen-sidebar-map.mjs` 重新生成）。
-- 菜单项 `id` 就是旧版菜单项 id。已重写的 Vue 页（商品信息 `/goods`、销售订单 `/sales/orders`、界面设置 `/settings`）直达；其余全部**新版壳内嵌旧版对应面板**：`/l/<id>` → `layouts/components/LegacyHost.vue` 里的 iframe，地址 `/?embed=1#open=<id>`（同源，`zezong_token` 共用，免登录）。每个旧版标签一个常驻 iframe（切标签不重载，右键「刷新」才重载，关标签卸载）。
+- 菜单项 `id` 就是旧版菜单项 id。已重写的 Vue 页（商品信息 `/goods`、销售订单 `/sales/orders`、进货订单 `/purchase/orders`、客户 `/customers`、收款单 `/receipts`、库存查询 `/stock`、界面设置 `/settings`）直达；其余全部**新版壳内嵌旧版对应面板**：`/l/<id>` → `layouts/components/LegacyHost.vue` 里的 iframe，地址 `/?embed=1#open=<id>`（同源，`zezong_token` 共用，免登录）。每个旧版标签一个常驻 iframe（切标签不重载，右键「刷新」才重载，关标签卸载）。
 - 「+ 新增」：Vue 页走原来的直达；内嵌项开 `…/new` 标签（`#open=<id>&new=1`，旧版直接进开单 / 新建）。是否显示以旧版后端 `/api/erp/menu` 按岗位裁剪的 `can_new` 为准。
 - 权限同旧版：`stores/menu.js` 取 `/api/erp/menu`，旧版没给的组 / 项（如无操作员权限的「员工」）新版不显示；取不到时退回完整静态菜单。
 - 旧版端 embed 约定（`zezong/static/gjp_web.js` 的 `embedReq` / `openEmbedReq` / `openItemNew`、`gjp_web.css` 的 `html.zz-embed`）：只留内容区，隐藏顶栏 / 侧栏 / 标签 / 手机底栏；窄屏也走桌面布局；不请求全屏。旧版菜单增减后跑 `python3 web/scripts/dump-legacy-menu.py` 更新快照，`npm test` 会校验新版没有漏项。
 - 联调：`VITE_BASE=/web/ npm run build` 后由后端 `/web/` 托管，与旧版 `/` 同源；`node scripts/e2e-sidebar.mjs <站点根>` 跑侧栏 e2e 并把每个旧版项在内嵌页里打开一遍（`SWEEP=0` 跳过全量巡检）。
+
+## 迁移第一批：客户 / 进货订单 / 库存查询 / 收款单
+
+对标商品页、销售订单页的同一套件（`AppList` + `BaseTable` + `ListFilterBar`；字号 14/12；窄屏默认表格 + 一行筛选条 + 高级查询抽屉；≥1024 表格 + 分页不回退）。**只走现有 `/api/erp/*`，不写管家婆。**
+
+| 页 | 路由 | 接口 | 要点 |
+|---|---|---|---|
+| 客户 | `/customers`（`?add=1` 直接弹新增） | `GET/POST /api/erp/partners`、`GET /api/erp/partner-balances`（应收，取不到按 0） | 前端持有整批客户：搜索 / 类型 / 有欠款 / 排序 / 翻页都在前端。新建 / 改名前先查全部往来（含供应商）同名——后端 `upsert` 会按名合并覆盖，所以同名一律拦。行内「开单」→ `/sales/orders/new?partner=<名>` 带入客户 |
+| 进货订单 | `/purchase/orders`、`/purchase/orders/new`、`/purchase/orders/:id` | `/api/erp/docs`（`type=po`）、`/docs/confirm\|recall\|force-delete`、`/partners?kind=supplier`、`/last-price?side=buy` | 与销售订单**共用** `SaleOrderList` / `SaleOrderEdit`（`kind` 参数，配置在 `adapters/saleOrder.js` 的 `DOC_KINDS`）：往来方=供应商、仓库=入库仓库、默认单价=档案采购价（再换成该供应商最近进价）、权限 `erp.purchase.write` |
+| 库存查询 | `/stock`（只读） | `GET /api/erp/inventory` | 商品 × 仓库全量，前端筛选（关键字 / 负库存 / 有订单占用 / 可用不足 / 仓库多选）+ 排序 + 翻页；成本 / 金额列受 `cost_view` 控制 |
+| 收款单（简化） | `/receipts`（`?add=1`） | `/api/erp/docs`（`type=receipt`）、`/partner-balances` | 新增 / 编辑走弹窗：客户 + 金额 + 备注，选客户时提示当前应收，可「保存」草稿或「保存并审核」。后端收款类单据创建时不收业务日期 / 结算账户，所以这两项本批不做；草稿可改 / 审核 / 删除（沿用订单同一套接口）；已过账的不能弃审或删（后端只有订单支持弃审），更正走「红冲」（`/api/erp/docs/red-storno`，生成负数对冲单） |
+
+- 公共：`composables/useClientPage.js` + `utils/tableSort.js`（排序 / 分页 / 关键字，有单测）。
+- 验证：`npm test`；`node scripts/e2e-batch1.mjs <前端> <后端>`（客户 / 进货订单 / 库存 / 收款单主路径 + 窄屏一行筛选条，只写一次性库）。

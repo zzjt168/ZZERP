@@ -1,0 +1,100 @@
+// 往来单位（客户 / 供应商）：后端字段 <-> 前端字段的纯函数适配层（无依赖，可 node --test）。
+// 后端：zezong/erp_api.py `/api/erp/partners`（partners 表），应收余额来自 `/api/erp/partner-balances`。
+import { asObj, objList, toNum as num, toStr as str } from '../../utils/safe.js';
+
+export const CUSTOMER_WRITE_PERM = 'erp.customers.write';
+
+export const KIND_LABEL = { customer: '客户', supplier: '供应商', both: '客商' };
+/** 客户页新增 / 编辑可选的类型（客商 = 既是客户又是供应商） */
+export const CUSTOMER_KIND_OPTIONS = [
+  { value: 'customer', label: '客户' },
+  { value: 'both', label: '客商（兼供应商）' },
+];
+
+export function normalizePartnerRow(raw) {
+  const r = asObj(raw);
+  const kind = ['customer', 'supplier', 'both'].includes(r.kind) ? r.kind : 'customer';
+  return {
+    id: r.id == null ? null : r.id,
+    name: str(r.name).trim(),
+    kind,
+    kindLabel: KIND_LABEL[kind],
+    contact: str(r.contact),
+    phone: str(r.phone),
+    note: str(r.note),
+    createdAt: str(r.created_at).slice(0, 10),
+    balance: 0,
+  };
+}
+
+export const isCustomer = (p) => p.kind === 'customer' || p.kind === 'both';
+
+/** 把 partner-balances（按客户汇总的应收）按名称并进客户行；没有往来的客户余额为 0 */
+export function withBalances(rows, balanceRows) {
+  const map = new Map();
+  for (const b of objList(balanceRows)) map.set(str(b.name).trim(), num(b.balance));
+  return (rows || []).map((p) => ({ ...p, balance: map.has(p.name) ? map.get(p.name) : 0 }));
+}
+
+export function summarizePartners(rows) {
+  let owe = 0;
+  for (const r of rows || []) if (r.balance > 0) owe += r.balance;
+  return { count: (rows || []).length, owe: Math.round(owe * 100) / 100 };
+}
+
+export const OWE_OPTIONS = [{ value: 'owe', label: '有欠款' }];
+export const KIND_OPTIONS = [
+  { value: 'customer', label: '客户' },
+  { value: 'both', label: '客商' },
+];
+
+/** 客户页筛选：kind（客户 / 客商）、owe（有欠款） */
+export function filterCustomers(rows, { kind = '', owe = '' } = {}) {
+  return (rows || []).filter((p) => (!kind || p.kind === kind) && (owe !== 'owe' || p.balance > 0.005));
+}
+
+export function blankPartner(kind = 'customer') {
+  return { id: 0, name: '', kind, contact: '', phone: '', note: '' };
+}
+
+/** 同名（忽略大小写 / 首尾空格）的已有往来；selfId 是正在编辑的那条 */
+export function findSameName(all, name, selfId = 0) {
+  const n = str(name).trim().toLowerCase();
+  if (!n) return null;
+  return (all || []).find((p) => p.name.toLowerCase() === n && Number(p.id) !== Number(selfId)) || null;
+}
+
+/**
+ * 保存前校验。后端新建同名会「合并覆盖」已有档案（upsert），所以新建 / 改名时前端必须先挡同名，
+ * 尤其是已被登记成供应商的名字（直接保存会把它改成客户）。
+ */
+export function validatePartner(form, all, label = '客户') {
+  const errors = { name: '', phone: '' };
+  const name = str(form.name).trim();
+  if (!name) errors.name = `请填写${label}名称`;
+  else {
+    const dup = findSameName(all, name, form.id);
+    if (dup) {
+      errors.name =
+        dup.kind === 'supplier'
+          ? `「${name}」已是供应商，不能再新建同名${label}（可到供应商里改为客商）`
+          : `已有同名${label}「${dup.name}」，请直接编辑它`;
+    }
+  }
+  const phone = str(form.phone).trim();
+  if (phone && !/^[0-9+\-()\s#,;、/]{3,40}$/.test(phone)) errors.phone = '电话只能含数字、+ - ( ) 空格';
+  const messages = Object.values(errors).filter(Boolean);
+  return { ok: messages.length === 0, errors, messages };
+}
+
+export function toPartnerPayload(form) {
+  const out = {
+    name: str(form.name).trim(),
+    kind: ['customer', 'supplier', 'both'].includes(form.kind) ? form.kind : 'customer',
+    contact: str(form.contact).trim(),
+    phone: str(form.phone).trim(),
+    note: str(form.note).trim(),
+  };
+  if (form.id) out.id = form.id;
+  return out;
+}

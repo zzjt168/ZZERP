@@ -4,6 +4,51 @@ import { calcLineAmount, calcNetPrice, calcTotals, isValidLine, normDiscount, ro
 
 export const DOC_TYPE = 'so';
 export const WRITE_PERM = 'erp.sales.write';
+
+/**
+ * 订单类单据（销售订单 / 进货订单）共用同一套列表 + 开单页，差异收在这里：
+ * 单据类型、权限、往来方（客户 / 供应商）、默认取价（销售价 / 采购价）、路由与文案。
+ */
+export const DOC_KINDS = {
+  so: {
+    type: 'so',
+    title: '销售订单',
+    writePerm: WRITE_PERM,
+    partnerKind: 'customer',
+    partnerLabel: '客户',
+    whLabel: '出库仓库',
+    perLabel: '业务员',
+    amtLabel: '订货金额',
+    paidLabel: '收款金额',
+    priceKey: 'price',
+    priceSide: 'sell',
+    listPath: '/sales/orders',
+    newPath: '/sales/orders/new',
+    tableKey: 'sale-orders',
+    addText: '新增订单',
+    deny: '您的岗位无销售开单权限',
+  },
+  po: {
+    type: 'po',
+    title: '进货订单',
+    writePerm: 'erp.purchase.write',
+    partnerKind: 'supplier',
+    partnerLabel: '供应商',
+    whLabel: '入库仓库',
+    perLabel: '经手人',
+    amtLabel: '订货金额',
+    paidLabel: '付款金额',
+    priceKey: 'cost',
+    priceSide: 'buy',
+    listPath: '/purchase/orders',
+    newPath: '/purchase/orders/new',
+    tableKey: 'purchase-orders',
+    addText: '新增订单',
+    deny: '您的岗位无进货开单权限',
+  },
+};
+
+export const docKind = (k) => DOC_KINDS[k] || DOC_KINDS.so;
 /** 列表一次最多取多少张：后端 /api/erp/docs 只认 limit（无 offset/total），分页在前端做 */
 export const LIST_LIMIT = 2000;
 
@@ -72,8 +117,8 @@ export function normalizeOrderRow(raw) {
 }
 
 /** 列表查询参数：日期区间 / 客户 / 状态 / 关键字；status 值见 STATUS_OPTIONS */
-export function listParams({ range, partner, status, q, limit = LIST_LIMIT } = {}) {
-  const p = { type: DOC_TYPE, limit };
+export function listParams({ range, partner, status, q, limit = LIST_LIMIT, type = DOC_TYPE } = {}) {
+  const p = { type, limit };
   if (Array.isArray(range) && range[0]) p.d0 = range[0];
   if (Array.isArray(range) && range[1]) p.d1 = range[1];
   if (str(partner).trim()) p.partner = str(partner).trim();
@@ -216,9 +261,9 @@ export function normalizeOrderDetail(raw) {
 }
 
 /** 表单是否可编辑：仅草稿（后端 update_draft_document 只认 draft）且有开单权限 */
-export function editability(order, canWrite) {
+export function editability(order, canWrite, kind = 'so') {
   if (order.id && order.phase !== 'draft') return { editable: false, reason: `「${order.statusLabel}」订单不能直接修改，请先弃审` };
-  if (!canWrite) return { editable: false, reason: '您的岗位无销售开单权限' };
+  if (!canWrite) return { editable: false, reason: docKind(kind).deny };
   return { editable: true, reason: '' };
 }
 
@@ -258,6 +303,7 @@ export function normalizeProductHit(raw) {
     barcode: str(p.barcode),
     memCode: str(p.mem_code),
     spec: str(p.spec),
+    cost: num(p.cost),
   };
 }
 
@@ -271,12 +317,12 @@ export function matchScanCode(products, code) {
 }
 
 /** 选中商品 → 回填行：货号/品名/单位/单价（销售价），数量为 0 时置 1（同旧壳 dnAddLine qty:1） */
-export function applyProductToLine(line, p) {
+export function applyProductToLine(line, p, priceKey = 'price') {
   line.productId = p.id == null ? null : Number(p.id);
   line.sku = p.sku;
   line.name = p.name;
   line.unit = p.unit || line.unit || 'PCS';
-  line.price = p.price;
+  line.price = num(p[priceKey]);
   if (!(num(line.qty) > 0)) line.qty = 1;
   return line;
 }
@@ -297,12 +343,12 @@ export function pickLastPrice(currentPrice, catalogPrice, last) {
  * 开单校验：客户必选；至少一行有效明细（选了商品且数量>0）。
  * 完全空白的行忽略；有数量没选商品、选了商品数量≤0、单价为负都报错并指明行号。
  */
-export function validateOrder(form) {
+export function validateOrder(form, partnerLabel = '客户') {
   const errors = { partner: '', lines: {}, general: '' };
   const messages = [];
   if (!str(form.partner).trim()) {
-    errors.partner = '请选择客户';
-    messages.push('请选择客户');
+    errors.partner = `请选择${partnerLabel}`;
+    messages.push(`请选择${partnerLabel}`);
   }
   let valid = 0;
   (form.lines || []).forEach((l, i) => {
@@ -347,7 +393,7 @@ export function toBackendLines(lines, warehouse) {
  * 保存入参。新单 → POST /api/erp/docs（type=so，可带 salesperson）；
  * 已有草稿 → POST /api/erp/docs/update（后端 update 不处理 salesperson，故不发送）。
  */
-export function toSavePayload(form) {
+export function toSavePayload(form, type = DOC_TYPE) {
   const body = {
     partner: str(form.partner).trim(),
     warehouse: str(form.warehouse).trim() || '默认仓',
@@ -356,7 +402,7 @@ export function toSavePayload(form) {
     lines: toBackendLines(form.lines, str(form.warehouse).trim()),
   };
   if (form.id) return { path: '/api/erp/docs/update', body: { id: form.id, ...body } };
-  return { path: '/api/erp/docs', body: { type: DOC_TYPE, salesperson: str(form.salesperson).trim(), ...body } };
+  return { path: '/api/erp/docs', body: { type, salesperson: str(form.salesperson).trim(), ...body } };
 }
 
 /** 表单快照（脏检查用）：只取会提交的字段，忽略行 key、下拉缓存等 */

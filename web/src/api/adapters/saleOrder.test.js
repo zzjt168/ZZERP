@@ -296,3 +296,23 @@ test('runConfirmFlow：用户取消 → cancelled；普通错误原样抛；轮�
     /次数过多/,
   );
 });
+
+test('进货订单（po）：同一套适配，类型 / 往来方 / 取价口径不同', async () => {
+  const m = await import('./saleOrder.js');
+  assert.equal(m.docKind('po').type, 'po');
+  assert.equal(m.docKind('po').writePerm, 'erp.purchase.write');
+  assert.equal(m.docKind('nope').type, 'so', '未知 kind 回落销售订单');
+  assert.equal(m.listParams({ type: 'po', q: 'x' }).type, 'po');
+  assert.equal(m.listParams({}).type, 'so');
+  const { path, body } = m.toSavePayload({ id: 0, partner: '东莞胶壳厂', warehouse: '默认仓', docDate: '2026-12-12', salesperson: '陈犇', remark: '', lines: [] }, 'po');
+  assert.equal(path, '/api/erp/docs');
+  assert.equal(body.type, 'po');
+  assert.equal(m.toSavePayload({ id: 5, partner: 'x', lines: [] }, 'po').path, '/api/erp/docs/update');
+  assert.equal(m.validateOrder({ partner: '', lines: [] }, '供应商').errors.partner, '请选择供应商');
+  const hit = m.normalizeProductHit({ id: 1, sku: 'A', name: 'a', price: 5, cost: 3 });
+  assert.equal(hit.cost, 3);
+  assert.equal(m.applyProductToLine(m.blankLine(), hit, 'cost').price, 3, '进货取采购价');
+  assert.equal(m.applyProductToLine(m.blankLine(), hit).price, 5, '销售取销售价');
+  assert.equal(m.editability({ id: 0, phase: 'draft' }, false, 'po').reason, '您的岗位无进货开单权限');
+  assert.equal(m.editability({ id: 0, phase: 'draft' }, false).reason, '您的岗位无销售开单权限');
+});
