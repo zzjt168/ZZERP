@@ -64,8 +64,8 @@
       "id": "US-007",
       "title": "输入方式去键盘化（inputmode + 扫码入口）",
       "priority": 7,
-      "passes": false,
-      "notes": "PR#82 部分：数量单价 inputmode；摄像头扫码仍 TODO"
+      "passes": true,
+      "notes": "完成（摄像头解码需真机复测）。inputmode：开单数量/单价、商品弹窗采购价/销售价/批发价均 inputmode=decimal（审计：数字输入缺 inputmode 1→0；条码可能含字母，按设计不强制数字键盘并移出审计口径）。扫码入口：搜索框旁「扫码」→ 扫码枪输入框 + 新增「摄像头扫码」（CameraScanDialog：getUserMedia 后置镜头 + 浏览器原生 BarcodeDetector，识别后自动带入搜索；需 https/localhost，不支持/无权限给出原因并引导扫码枪/手输）。证据 e2e-picks：fake 摄像头取流成功(video 播放)、注入 BarcodeDetector 返回编码 → 弹窗自动关闭 + 搜索框带入 + 列表筛出 1 条；不支持 BarcodeDetector 时提示文案。未验：真机条码解码精度/对焦（headless 无实物条码）；erp.zzjt.net 为 https 可用，局域网 http 不可用摄像头（浏览器限制）。新建销售单点击/键盘聚焦数本 story 未改（基线 10 次/3 次，留给 US-018 对比）。"
     },
     {
       "id": "US-008",

@@ -5,6 +5,7 @@ import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { Camera, Close, Download, Plus, Search } from '@element-plus/icons-vue';
 import { useIsWide } from '@/composables/useIsWide';
 import { SEARCH_DEBOUNCE_MS, createDebouncer, toggleChip, validRange } from './filterBar';
+import CameraScanDialog from './CameraScanDialog.vue';
 
 const props = defineProps({
   keyword: { type: String, default: '' },
@@ -73,6 +74,12 @@ function applyRange() {
   emit('search');
 }
 
+const camOpen = ref(false);
+function onCamScan(code) {
+  emit('scan', code);
+  scanOpen.value = false;
+}
+
 const scanOpen = ref(false);
 const scanCode = ref('');
 const scanEl = ref(null);
@@ -117,9 +124,7 @@ function onScanEnter() {
             @keyup.enter="onScanEnter"
             @keyup.esc="scanOpen = false"
           />
-          <el-tooltip content="TODO：摄像头扫码即将上线，目前请用 USB / 蓝牙扫码枪" placement="bottom">
-            <span><el-button class="lfb-btn lfb-cam" disabled>摄像头扫码（即将上线）</el-button></span>
-          </el-tooltip>
+          <el-button class="lfb-btn lfb-cam" :icon="Camera" @click="camOpen = true">摄像头扫码</el-button>
         </div>
       </span>
       <div class="lfb-actions">
@@ -161,6 +166,8 @@ function onScanEnter() {
         </button>
       </div>
     </div>
+
+    <CameraScanDialog v-model="camOpen" @scan="onCamScan" />
 
     <el-drawer
       v-model="rangeOpen"

@@ -174,11 +174,11 @@ const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
   await input.fill('');
   await page.locator('.lfb-search .el-input__clear').click({ trial: true }).catch(() => {});
 
-  // 扫码：聚焦输入框 + 摄像头占位置灰
+  // 扫码：聚焦输入框 + 摄像头扫码入口可用
   await page.locator('.lfb-row .el-button', { hasText: '扫码' }).tap();
   await page.locator('.lfb-scan').waitFor();
   check(await page.evaluate(() => !!document.activeElement.closest('.lfb-scan')), '扫码：扫码枪输入框已聚焦');
-  check(await page.locator('.lfb-cam').isDisabled(), '摄像头扫码入口置灰（TODO 占位）');
+  check(!(await page.locator('.lfb-cam').isDisabled()), '摄像头扫码入口可点（US-007）');
   await page.screenshot({ path: `${out}/filterbar-scan-390x844.png` });
   await page.keyboard.type('XSDD2612100001');
   await page.keyboard.press('Enter');
