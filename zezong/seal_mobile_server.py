@@ -23,6 +23,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from .auth_passwords import passwords_enabled, verify_password
 from .config import load_config
+from .session_store import SessionStore
 from .seal_stamp import (
     list_company_seals,
     list_seals,
@@ -81,8 +82,8 @@ def _require_module(user: str, module_id: str, cfg: dict[str, Any]) -> str | Non
 
 class SealMobileHandler(BaseHTTPRequestHandler):
     server_version = "ZezongZhiguan/1.0"
-    # token -> user
-    sessions: dict[str, str] = {}
+    # token -> user：滑动续期（空闲 7 天）+ 落盘，重启不掉线，见 session_store.py
+    sessions = SessionStore()
 
     def log_message(self, fmt: str, *args: Any) -> None:  # quieter
         print("[zezong-mobile]", fmt % args)
