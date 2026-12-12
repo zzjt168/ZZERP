@@ -19,6 +19,8 @@
 #   ZZERP_SYNC_WEB                 默认 1：新版网页端（web/dist → ${ZZERP_VPS_ROOT}/web/dist/，由 :8765 在 /web/ 下只读托管）
 #                                  有 node 则先 bash scripts/build_web.sh 构建；没有 node 就跳过构建并提示，
 #                                  已有 web/dist 且基路径正确则照推；0 = 完全不碰 web/
+#   ZZERP_VPS_FALLBACK             默认 1：直连 vps-new 传输失败/超时 → 自动改用 SSH 别名 vps-new-via-vps（ProxyJump vps）重试；
+#                                  别名不存在则跳过并写日志；0 = 关闭（见 scripts/lib_vps_fallback.sh）
 #
 # 勿把密码 / Token / 会话内容写入仓库；本脚本只 rsync 本机已有本地文件到 VPS。
 set -euo pipefail
@@ -42,8 +44,10 @@ SYNC_WEB="${ZZERP_SYNC_WEB:-1}"
 PUSH_DB="${ZZERP_PUSH_DB:-1}"
 NEED_RESTART=0
 DID_SERVICE_CYCLE=0
-SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=12)
-RSYNC_SSH="ssh -o BatchMode=yes -o ConnectTimeout=12"
+SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=12 -o ServerAliveInterval=8 -o ServerAliveCountMax=3)
+RSYNC_SSH="ssh -o BatchMode=yes -o ConnectTimeout=12 -o ServerAliveInterval=8 -o ServerAliveCountMax=3"
+# shellcheck source=lib_vps_fallback.sh
+source "$ROOT/scripts/lib_vps_fallback.sh"
 
 if [[ "$VPS_HOST" == "vps" || "$VPS_HOST" == "vps-ts" || "$VPS_HOST" == "vps-tailnet" ]]; then
   if [[ "${ZZERP_ALLOW_OLD_VPS:-0}" != "1" ]]; then
@@ -82,21 +86,16 @@ for f in "${STATIC_FILES[@]}"; do
   test -f "$f" || { echo "missing $f"; exit 1; }
 done
 
-echo "==> 检查 SSH ${VPS_HOST}"
-if ! ssh "${SSH_OPTS[@]}" "$VPS_HOST" "test -d ${VPS_ROOT}/zezong/static"; then
-  echo "VPS: SSH 不可用或缺少 ${VPS_ROOT}/zezong/static（Host=${VPS_HOST}），中止" >&2
-  exit 1
-fi
-
-echo "==> 同步静态 → ${VPS_HOST}:${VPS_ROOT}"
-for f in "${STATIC_FILES[@]}"; do
-  scp "${SSH_OPTS[@]}" "$f" "${VPS_HOST}:${VPS_ROOT}/${f}"
-done
-echo "VPS: 静态已更新"
-
-if [[ "$SYNC_CODE" == "1" ]]; then
-  echo "==> 同步必要代码 zezong/（排除缓存）→ ${VPS_HOST}:${VPS_ROOT}/zezong/"
-  rsync -az \
+# 以下函数在调用时才读 $VPS_HOST，配合 with_fallback 可在直连失败后切到跳板别名重试
+vps_check_ssh() { ssh "${SSH_OPTS[@]}" "$VPS_HOST" "test -d ${VPS_ROOT}/zezong/static"; }
+vps_push_static() {
+  local f
+  for f in "${STATIC_FILES[@]}"; do
+    scp "${SSH_OPTS[@]}" "$f" "${VPS_HOST}:${VPS_ROOT}/${f}" || return 1
+  done
+}
+vps_push_code() {
+  rsync -az --partial --timeout=60 \
     --exclude '__pycache__/' \
     --exclude '*.pyc' \
     --exclude '.DS_Store' \
@@ -106,6 +105,26 @@ if [[ "$SYNC_CODE" == "1" ]]; then
     -e "$RSYNC_SSH" \
     "$ROOT/zezong/" \
     "${VPS_HOST}:${VPS_ROOT}/zezong/"
+}
+vps_push_web() {
+  ssh "${SSH_OPTS[@]}" "$VPS_HOST" "mkdir -p ${VPS_ROOT}/web/dist" \
+    && rsync -az --partial --timeout=60 --delete -e "$RSYNC_SSH" "$ROOT/web/dist/" "${VPS_HOST}:${VPS_ROOT}/web/dist/"
+}
+vps_restart() { ssh "${SSH_OPTS[@]}" "$VPS_HOST" "systemctl restart zzerp && systemctl is-active zzerp"; }
+
+echo "==> 检查 SSH ${VPS_HOST}"
+if ! with_fallback vps_check_ssh; then
+  echo "VPS: SSH 不可用或缺少 ${VPS_ROOT}/zezong/static（Host=${VPS_HOST}），中止" >&2
+  exit 1
+fi
+
+echo "==> 同步静态 → ${VPS_HOST}:${VPS_ROOT}"
+with_fallback vps_push_static
+echo "VPS: 静态已更新"
+
+if [[ "$SYNC_CODE" == "1" ]]; then
+  echo "==> 同步必要代码 zezong/（排除缓存）→ ${VPS_HOST}:${VPS_ROOT}/zezong/"
+  with_fallback vps_push_code
   NEED_RESTART=1
   echo "VPS: 代码已更新"
 fi
@@ -124,8 +143,7 @@ if [[ "$SYNC_WEB" == "1" ]]; then
   if [[ "$SYNC_WEB" == "1" ]]; then
     if [[ -f "$ROOT/web/dist/index.html" ]] && grep -q 'src="/web/assets/' "$ROOT/web/dist/index.html"; then
       # dist 是纯构建产物，--delete 只清理这个目录里的旧 hash 文件；失败只提示，不拖垮整次部署
-      if ssh "${SSH_OPTS[@]}" "$VPS_HOST" "mkdir -p ${VPS_ROOT}/web/dist" \
-        && rsync -az --delete -e "$RSYNC_SSH" "$ROOT/web/dist/" "${VPS_HOST}:${VPS_ROOT}/web/dist/"; then
+      if with_fallback vps_push_web; then
         echo "VPS: 新版网页端已更新 → https://erp.zzjt.net/web/（静态，无需重启）"
       else
         echo "提示：新版网页端同步失败（旧版与后端部署不受影响），可稍后单独重试" >&2
@@ -150,7 +168,7 @@ fi
 
 if [[ "$DID_SERVICE_CYCLE" != "1" && ( "$NEED_RESTART" == "1" || "${ZZERP_RESTART:-0}" == "1" ) ]]; then
   echo "==> systemctl restart zzerp"
-  ssh "${SSH_OPTS[@]}" "$VPS_HOST" "systemctl restart zzerp && systemctl is-active zzerp"
+  with_fallback vps_restart
   NEED_RESTART=1
 fi
 
