@@ -9,6 +9,7 @@ import { useMenuStore } from '@/stores/menu';
 const realViews = {
   Goods: () => import('@/views/ProductList.vue'),
   SalesOrders: () => import('@/views/SaleOrderList.vue'),
+  Customers: () => import('@/views/CustomerList.vue'),
   Settings: () => import('@/views/SettingsView.vue'),
 };
 

@@ -22,7 +22,7 @@ import {
 const FIXED = {
   goods_list: { path: '/goods', name: 'Goods', view: true },
   so: { path: '/sales/orders', name: 'SalesOrders', view: true },
-  customer_list: { path: '/customers', name: 'Customers' },
+  customer_list: { path: '/customers', name: 'Customers', view: true },
   supplier_list: { path: '/suppliers', name: 'Suppliers' },
   po: { path: '/purchase/orders', name: 'PurchaseOrders' },
   stock_query: { path: '/stock', name: 'Stock' },
