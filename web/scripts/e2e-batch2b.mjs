@@ -107,7 +107,7 @@ const docs = async (type, partner = '') => ((await call(`/api/erp/docs?type=${ty
   await page.waitForTimeout(600);
   await page.locator('.el-select-dropdown__item:visible', { hasText: SUP }).first().click();
   await page.locator('.el-dialog:visible .el-input-number input').fill('1');
-  await page.locator('.el-dialog:visible .el-button', { hasText: /^保存 \(F2\)$/ }).click();
+  await page.locator('.el-dialog:visible .el-button', { hasText: /^保存$/ }).click();
   await page.waitForTimeout(1200);
   check((await page.locator('.so-table').innerText()).includes('草稿'), '付款单保存为草稿');
 

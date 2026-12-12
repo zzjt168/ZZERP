@@ -29,7 +29,7 @@ await page.waitForURL(/\/sales\/orders\/3$/);
 await page.waitForSelector('.soe-table .el-table__row');
 await sleep(500);
 check('点行打开详情标签', (await page.locator('.zz-tab', { hasText: 'XSDD2612120001' }).count()) === 1);
-check('草稿可编辑（保存按钮在）', (await page.getByRole('button', { name: /保存 \(F2\)/ }).count()) === 1);
+check('草稿可编辑（保存按钮在）', (await page.getByRole('button', { name: /^保存$/ }).count()) === 1);
 await shot('03-edit-draft');
 
 // 已过账：只读
@@ -147,7 +147,7 @@ await click(page.locator('.el-message-box').getByRole('button', { name: '保存�
 await sleep(1200);
 const doc2 = (await (await fetch(API + '/api/erp/docs/' + newId, { headers: { 'X-Zezong-Token': login.token } })).json()).doc;
 check('后端：已审核', doc2.status === 'confirmed', doc2.gjp_state);
-check('页面转只读', (await page.getByRole('button', { name: /保存 \(F2\)/ }).count()) === 0);
+check('页面转只读', (await page.getByRole('button', { name: /^保存$/ }).count()) === 0);
 await shot('10-posted');
 
 // 弃审
