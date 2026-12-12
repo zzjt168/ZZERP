@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   blankPartner,
-  filterCustomers,
+  filterPartners,
   findSameName,
   isCustomer,
+  isPartnerOf,
+  partnerPage,
   normalizePartnerRow,
   summarizePartners,
   toPartnerPayload,
@@ -35,15 +37,15 @@ test('isCustomer：客户 + 客商算客户，纯供应商不算', () => {
   assert.deepEqual(rows.filter(isCustomer).map((r) => r.id), [1, 3, 4, null]);
 });
 
-test('withBalances / summarizePartners / filterCustomers', () => {
+test('withBalances / summarizePartners / filterPartners', () => {
   const list = withBalances(rows.filter(isCustomer), [{ name: '深圳市宏达电子有限公司', balance: 1600.5 }, { name: '惠州联营', balance: -20 }]);
   assert.equal(list[0].balance, 1600.5);
   assert.equal(list[1].balance, -20);
   assert.equal(list[2].balance, 0);
   assert.deepEqual(summarizePartners(list), { count: 4, owe: 1600.5 });
-  assert.deepEqual(filterCustomers(list, { owe: 'owe' }).map((r) => r.id), [1]);
-  assert.deepEqual(filterCustomers(list, { kind: 'both' }).map((r) => r.id), [3]);
-  assert.equal(filterCustomers(list).length, 4);
+  assert.deepEqual(filterPartners(list, { owe: 'owe' }).map((r) => r.id), [1]);
+  assert.deepEqual(filterPartners(list, { kind: 'both' }).map((r) => r.id), [3]);
+  assert.equal(filterPartners(list).length, 4);
 });
 
 test('findSameName：忽略大小写 / 首尾空格；排除自己', () => {
@@ -68,4 +70,18 @@ test('toPartnerPayload：新增不带 id；编辑带 id；kind 非法回落客�
   });
   assert.equal(toPartnerPayload({ id: 7, name: '乙', kind: 'x' }).id, 7);
   assert.equal(toPartnerPayload({ id: 7, name: '乙', kind: 'x' }).kind, 'customer');
+});
+
+test('供应商页：isPartnerOf / partnerPage 口径', () => {
+  assert.deepEqual(rows.filter((r) => isPartnerOf(r, 'supplier')).map((r) => r.id), [2, 3]);
+  assert.deepEqual(rows.filter((r) => isPartnerOf(r, 'customer')).map((r) => r.id), [1, 3, 4, null]);
+  const S = partnerPage('supplier');
+  assert.equal(S.writePerm, 'erp.suppliers.write');
+  assert.equal(S.docKind, 'po');
+  assert.equal(S.balanceLabel, '应付余额');
+  assert.equal(partnerPage('nope').kind, 'customer');
+  const f = blankPartner('supplier');
+  assert.equal(f.kind, 'supplier');
+  assert.match(validatePartner({ ...f, name: '深圳市宏达电子有限公司' }, rows, '供应商').errors.name, /已有同名供应商/);
+  assert.equal(validatePartner({ ...f, name: '全新供应商' }, rows, '供应商').ok, true);
 });

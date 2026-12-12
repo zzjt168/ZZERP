@@ -68,6 +68,14 @@ test('已重写的 Vue 页直达：商品 / 客户 / 销售订单 / 进货订单
   assert.deepEqual(pv('customer_list'), ['/customers|true']);
   assert.deepEqual(pv('receipt'), ['/receipts|true']);
   assert.deepEqual(pv('stock_query'), ['/stock|true']);
+  assert.deepEqual(pv('supplier_list'), ['/suppliers|true']);
+  assert.deepEqual(pv('inbound'), ['/purchase/inbound|true']);
+  assert.deepEqual(pv('purchase_return'), ['/purchase/returns|true']);
+  assert.deepEqual(pv('outbound'), ['/sales/outbound|true']);
+  assert.deepEqual(pv('sales_return'), ['/sales/returns|true']);
+  assert.equal(quickOf('Outbound').to, '/sales/outbound/new');
+  assert.equal(quickOf('SalesReturns').perms[0], 'erp.sales.return');
+  assert.equal(quickOf('Suppliers').to.path, '/suppliers');
   assert.equal(all.find((c) => c.id === 'payment').view, false);
   assert.equal(all.find((c) => c.id === 'payment').legacy, 'payment');
   assert.equal(quickOf('SalesOrders').to, '/sales/orders/new');

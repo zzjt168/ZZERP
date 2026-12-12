@@ -1,0 +1,19 @@
+import { defineComponent, h } from 'vue';
+
+/**
+ * 开单类单据共用 SaleOrderList / SaleOrderEdit，每种单据套一层具名壳（名字 = keep-alive 缓存名）并写死 kind。
+ * 返回路由用的懒加载函数；每个路由记录只调用一次，所以壳组件天然只建一次。
+ */
+const shell = (file, name, kind) => () =>
+  (file === 'list' ? import('./SaleOrderList.vue') : import('./SaleOrderEdit.vue')).then((m) => ({
+    default: defineComponent({ name, render: () => h(m.default, { kind }) }),
+  }));
+
+export const docListView = (name, kind) => shell('list', name, kind);
+export const docEditView = (name, kind) => shell('edit', name, kind);
+
+/** 客户 / 供应商共用 PartnerList */
+export const partnerListView = (name, kind) => () =>
+  import('./PartnerList.vue').then((m) => ({
+    default: defineComponent({ name, render: () => h(m.default, { kind }) }),
+  }));

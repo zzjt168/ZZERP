@@ -6,18 +6,41 @@ export const DOC_TYPE = 'so';
 export const WRITE_PERM = 'erp.sales.write';
 
 /**
- * 订单类单据（销售订单 / 进货订单）共用同一套列表 + 开单页，差异收在这里：
+ * 开单类单据（订单 + 进货单 / 销售单 / 两种退货单）共用同一套列表 + 开单页，差异收在这里：
  * 单据类型、权限、往来方（客户 / 供应商）、默认取价（销售价 / 采购价）、路由与文案。
+ * order=true 的是订单（可弃审、不可红冲）；其余是正式单（不可弃审，已过账更正走「红冲」）。
  */
+const kind = (o) => ({
+  order: false,
+  recall: false,
+  noun: o.title,
+  qtyLabel: '数量',
+  amtLabel: '金额',
+  addText: `新增${o.title}`,
+  tableKey: o.type,
+  listPath: o.listPath,
+  newPath: `${o.listPath}/new`,
+  statusOptions: [
+    { value: 'draft', label: '草稿' },
+    { value: 'posted', label: '已过账' },
+    { value: 'red', label: '已红冲' },
+  ],
+  ...o,
+});
+
 export const DOC_KINDS = {
   so: {
     type: 'so',
     title: '销售订单',
+    order: true,
+    recall: true,
+    noun: '订单',
     writePerm: WRITE_PERM,
     partnerKind: 'customer',
     partnerLabel: '客户',
     whLabel: '出库仓库',
     perLabel: '业务员',
+    qtyLabel: '订货数量',
     amtLabel: '订货金额',
     paidLabel: '收款金额',
     priceKey: 'price',
@@ -27,15 +50,27 @@ export const DOC_KINDS = {
     tableKey: 'sale-orders',
     addText: '新增订单',
     deny: '您的岗位无销售开单权限',
+    routeName: 'SalesOrders',
+    group: '销售管理',
+    statusOptions: [
+      { value: 'draft', label: '草稿' },
+      { value: 'posted', label: '已过账' },
+      { value: 'partial', label: '部分调用' },
+      { value: 'done', label: '已完成' },
+    ],
   },
   po: {
     type: 'po',
     title: '进货订单',
+    order: true,
+    recall: true,
+    noun: '订单',
     writePerm: 'erp.purchase.write',
     partnerKind: 'supplier',
     partnerLabel: '供应商',
     whLabel: '入库仓库',
     perLabel: '经手人',
+    qtyLabel: '订货数量',
     amtLabel: '订货金额',
     paidLabel: '付款金额',
     priceKey: 'cost',
@@ -45,7 +80,83 @@ export const DOC_KINDS = {
     tableKey: 'purchase-orders',
     addText: '新增订单',
     deny: '您的岗位无进货开单权限',
+    routeName: 'PurchaseOrders',
+    group: '进货管理',
+    statusOptions: [
+      { value: 'draft', label: '草稿' },
+      { value: 'posted', label: '已过账' },
+      { value: 'partial', label: '部分调用' },
+      { value: 'done', label: '已完成' },
+    ],
   },
+  inbound: kind({
+    type: 'inbound',
+    title: '进货单',
+    writePerm: 'erp.purchase.receive',
+    partnerKind: 'supplier',
+    partnerLabel: '供应商',
+    whLabel: '入库仓库',
+    perLabel: '经手人',
+    amtLabel: '进货金额',
+    paidLabel: '付款金额',
+    priceKey: 'cost',
+    priceSide: 'buy',
+    listPath: '/purchase/inbound',
+    deny: '您的岗位无进货入库权限',
+    routeName: 'Inbound',
+    group: '进货管理',
+  }),
+  purchase_return: kind({
+    type: 'purchase_return',
+    title: '进货退货单',
+    writePerm: 'erp.purchase.receive',
+    partnerKind: 'supplier',
+    partnerLabel: '供应商',
+    whLabel: '出库仓库',
+    perLabel: '经手人',
+    amtLabel: '退货金额',
+    paidLabel: '收款金额',
+    priceKey: 'cost',
+    priceSide: 'buy',
+    listPath: '/purchase/returns',
+    deny: '您的岗位无进货退货权限',
+    routeName: 'PurchaseReturns',
+    group: '进货管理',
+  }),
+  outbound: kind({
+    type: 'outbound',
+    title: '销售单',
+    writePerm: 'erp.sales.ship',
+    partnerKind: 'customer',
+    partnerLabel: '客户',
+    whLabel: '出库仓库',
+    perLabel: '业务员',
+    amtLabel: '销售金额',
+    paidLabel: '收款金额',
+    priceKey: 'price',
+    priceSide: 'sell',
+    listPath: '/sales/outbound',
+    deny: '您的岗位无销售出库权限',
+    routeName: 'Outbound',
+    group: '销售管理',
+  }),
+  sales_return: kind({
+    type: 'sales_return',
+    title: '销售退货单',
+    writePerm: 'erp.sales.return',
+    partnerKind: 'customer',
+    partnerLabel: '客户',
+    whLabel: '退入仓库',
+    perLabel: '业务员',
+    amtLabel: '退货金额',
+    paidLabel: '退款金额',
+    priceKey: 'price',
+    priceSide: 'sell',
+    listPath: '/sales/returns',
+    deny: '您的岗位无销售退货权限',
+    routeName: 'SalesReturns',
+    group: '销售管理',
+  }),
 };
 
 export const docKind = (k) => DOC_KINDS[k] || DOC_KINDS.so;
@@ -85,7 +196,7 @@ export function orderPhase(label) {
   if (label === '草稿') return 'draft';
   if (label === '已过账') return 'posted';
   if (label === '部分调用') return 'partial';
-  if (label === '已完成' || label === '全部调用') return 'done';
+  if (label === '已完成' || label === '全部调用' || label === '已结算') return 'done';
   if (label === '已红冲' || label === '红冲单') return 'void';
   return 'other';
 }
@@ -262,8 +373,11 @@ export function normalizeOrderDetail(raw) {
 
 /** 表单是否可编辑：仅草稿（后端 update_draft_document 只认 draft）且有开单权限 */
 export function editability(order, canWrite, kind = 'so') {
-  if (order.id && order.phase !== 'draft') return { editable: false, reason: `「${order.statusLabel}」订单不能直接修改，请先弃审` };
-  if (!canWrite) return { editable: false, reason: docKind(kind).deny };
+  const K = docKind(kind);
+  if (order.id && order.phase !== 'draft') {
+    return { editable: false, reason: `「${order.statusLabel}」${K.noun}不能直接修改，${K.recall ? '请先弃审' : '更正请用「红冲」'}` };
+  }
+  if (!canWrite) return { editable: false, reason: K.deny };
   return { editable: true, reason: '' };
 }
 

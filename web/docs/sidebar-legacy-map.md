@@ -53,7 +53,7 @@
 |---|---|---|---|---|---|
 | 客户 | 客户 | `customer_list` | `/customers` | Vue 页 | + → `/customers?add=1` |
 | 客户 | 客户分类 | `customer_category` | `/l/customer_category` | 内嵌旧版 |  |
-| 供应商 | 供应商 | `supplier_list` | `/suppliers` | 内嵌旧版 | + → `/suppliers/new` |
+| 供应商 | 供应商 | `supplier_list` | `/suppliers` | Vue 页 | + → `/suppliers?add=1` |
 | 供应商 | 供应商分类 | `supplier_category` | `/l/supplier_category` | 内嵌旧版 |  |
 
 ## 进货（`purchase`）
@@ -61,8 +61,8 @@
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
 | 进货业务 | 进货订单 | `po` | `/purchase/orders` | Vue 页 | + → `/purchase/orders/new` |
-| 进货业务 | 进货单 | `inbound` | `/l/inbound` | 内嵌旧版 | + → `/l/inbound/new` |
-| 进货业务 | 进货退货单 | `purchase_return` | `/l/purchase_return` | 内嵌旧版 | + → `/l/purchase_return/new` |
+| 进货业务 | 进货单 | `inbound` | `/purchase/inbound` | Vue 页 | + → `/purchase/inbound/new` |
+| 进货业务 | 进货退货单 | `purchase_return` | `/purchase/returns` | Vue 页 | + → `/purchase/returns/new` |
 | 进货业务 | 付款单 | `payment` | `/l/payment` | 内嵌旧版 | + → `/l/payment/new` |
 | 进货报表 | 供应商对账 | `supplier_recon` | `/l/supplier_recon` | 内嵌旧版 |  |
 | 进货报表 | 进货分析 | `purchase_analysis` | `/l/purchase_analysis` | 内嵌旧版 |  |
@@ -73,8 +73,8 @@
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
 | 销售业务 | 销售订单 | `so` | `/sales/orders` | Vue 页 | + → `/sales/orders/new` |
-| 销售业务 | 销售单 | `outbound` | `/l/outbound` | 内嵌旧版 | + → `/l/outbound/new` |
-| 销售业务 | 销售退货单 | `sales_return` | `/l/sales_return` | 内嵌旧版 | + → `/l/sales_return/new` |
+| 销售业务 | 销售单 | `outbound` | `/sales/outbound` | Vue 页 | + → `/sales/outbound/new` |
+| 销售业务 | 销售退货单 | `sales_return` | `/sales/returns` | Vue 页 | + → `/sales/returns/new` |
 | 销售业务 | 收款单 | `receipt` | `/receipts` | Vue 页 | + → `/receipts?add=1` |
 | 销售业务 | 退换货率设置 | `return_rate` | `/l/return_rate` | 内嵌旧版 |  |
 | 销售业务 | 合同盖章new | `contract_seal_new` | `/l/contract_seal_new` | 内嵌旧版 |  |

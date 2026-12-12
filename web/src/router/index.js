@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { menuConfig, routeItems } from '@/config/menu';
+import { DOC_KINDS } from '@/api/adapters/saleOrder';
+import { docEditView, docListView, partnerListView } from '@/views/docViews';
 import LegacyStub from '@/views/legacyStub';
 import { useAuthStore } from '@/stores/auth';
 import { useTabsStore } from '@/stores/tabs';
@@ -9,12 +11,16 @@ import { useMenuStore } from '@/stores/menu';
 const realViews = {
   Goods: () => import('@/views/ProductList.vue'),
   SalesOrders: () => import('@/views/SaleOrderList.vue'),
-  PurchaseOrders: () => import('@/views/PurchaseOrderList.vue'),
-  Customers: () => import('@/views/CustomerList.vue'),
+  Customers: partnerListView('Customers', 'customer'),
+  Suppliers: partnerListView('Suppliers', 'supplier'),
   Receipts: () => import('@/views/ReceiptList.vue'),
   Stock: () => import('@/views/StockList.vue'),
   Settings: () => import('@/views/SettingsView.vue'),
 };
+
+// 进货订单 / 进货单 / 进货退货单 / 销售单 / 销售退货单：共用开单列表与开单页（kind 见 DOC_KINDS）
+const docKindIds = Object.keys(DOC_KINDS).filter((k) => k !== 'so');
+for (const k of docKindIds) realViews[DOC_KINDS[k].routeName] = docListView(DOC_KINDS[k].routeName, k);
 
 // 不在菜单里的详情/编辑页：每张单据一个标签（path 即标签 key），共用组件名 SaleOrderEdit 作 keep-alive 缓存
 const saleOrderEditRoutes = [
@@ -37,25 +43,26 @@ const saleOrderEditRoutes = [
   },
 ];
 
-const purchaseOrderEditRoutes = [
-  {
-    path: 'purchase/orders/new',
-    name: 'PurchaseOrderNew',
-    component: () => import('@/views/PurchaseOrderEdit.vue'),
-    meta: { title: '新增进货订单', cacheName: 'PurchaseOrderEdit', activeMenu: '/purchase/orders', crumbs: ['进货管理', '进货订单', '新增'] },
-  },
-  {
-    path: 'purchase/orders/:id(\\d+)',
-    name: 'PurchaseOrderEdit',
-    component: () => import('@/views/PurchaseOrderEdit.vue'),
-    meta: {
-      title: (r) => `进货订单 #${r.params.id}`,
-      cacheName: 'PurchaseOrderEdit',
-      activeMenu: '/purchase/orders',
-      crumbs: ['进货管理', '进货订单', '详情'],
+const docEditRoutes = docKindIds.flatMap((k) => {
+  const K = DOC_KINDS[k];
+  const cacheName = `${K.routeName}Edit`;
+  const component = docEditView(cacheName, k);
+  const base = K.listPath.slice(1);
+  return [
+    {
+      path: `${base}/new`,
+      name: `${K.routeName}New`,
+      component,
+      meta: { title: `新增${K.title}`, cacheName, activeMenu: K.listPath, crumbs: [K.group, K.title, '新增'] },
     },
-  },
-];
+    {
+      path: `${base}/:id(\\d+)`,
+      name: cacheName,
+      component,
+      meta: { title: (r) => `${K.title} #${r.params.id}`, cacheName, activeMenu: K.listPath, crumbs: [K.group, K.title, '详情'] },
+    },
+  ];
+});
 
 function childRoutes() {
   const out = [];
@@ -84,7 +91,7 @@ function childRoutes() {
       });
     }
   }
-  return [...out, ...saleOrderEditRoutes, ...purchaseOrderEditRoutes];
+  return [...out, ...saleOrderEditRoutes, ...docEditRoutes];
 }
 
 const routes = [

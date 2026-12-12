@@ -5,8 +5,8 @@ import {
 } from '@element-plus/icons-vue';
 
 const SALE_WRITE = DOC_KINDS.so.writePerm;
-const PO_WRITE = DOC_KINDS.po.writePerm;
 const CUSTOMER_WRITE = 'erp.customers.write';
+const SUPPLIER_WRITE = 'erp.suppliers.write';
 const FINANCE_WRITE = 'erp.finance.write';
 
 /**
@@ -28,8 +28,7 @@ const FIXED = {
   goods_list: { path: '/goods', name: 'Goods', view: true },
   so: { path: '/sales/orders', name: 'SalesOrders', view: true },
   customer_list: { path: '/customers', name: 'Customers', view: true },
-  supplier_list: { path: '/suppliers', name: 'Suppliers' },
-  po: { path: '/purchase/orders', name: 'PurchaseOrders', view: true },
+  supplier_list: { path: '/suppliers', name: 'Suppliers', view: true },
   receipt: { path: '/receipts', name: 'Receipts', view: true },
   stock_query: { path: '/stock', name: 'Stock', view: true },
   sales_analysis: { path: '/reports/sales', name: 'ReportSales' },
@@ -46,11 +45,22 @@ const ALIAS = {
   r_overdue: 'overdue_arap',
 };
 
+// 开单类单据（进货订单 / 进货单 / 进货退货单 / 销售单 / 销售退货单）的路径、路由名、「+」都由 DOC_KINDS 派生
+for (const k of ['po', 'inbound', 'purchase_return', 'outbound', 'sales_return']) {
+  FIXED[k] = { path: DOC_KINDS[k].listPath, name: DOC_KINDS[k].routeName, view: true };
+}
+
 const QUICK = {
   goods_list: { to: { path: '/goods', query: { add: '1' } }, perms: ['erp.products.write', 'erp.archives.write'], text: '新增商品' },
   so: { to: '/sales/orders/new', perms: [SALE_WRITE], text: '新增销售订单' },
-  po: { to: '/purchase/orders/new', perms: [PO_WRITE], text: '新增进货订单' },
+  ...Object.fromEntries(
+    ['po', 'inbound', 'purchase_return', 'outbound', 'sales_return'].map((k) => [
+      k,
+      { to: DOC_KINDS[k].newPath, perms: [DOC_KINDS[k].writePerm], text: `新增${DOC_KINDS[k].title}` },
+    ]),
+  ),
   customer_list: { to: { path: '/customers', query: { add: '1' } }, perms: [CUSTOMER_WRITE], text: '新增客户' },
+  supplier_list: { to: { path: '/suppliers', query: { add: '1' } }, perms: [SUPPLIER_WRITE], text: '新增供应商' },
   receipt: { to: { path: '/receipts', query: { add: '1' } }, perms: [FINANCE_WRITE], text: '新增收款单' },
 };
 

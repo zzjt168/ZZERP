@@ -20,6 +20,7 @@ import {
   fetchSalespeople,
   fetchWarehouses,
   recallOrder,
+  redStornoOrder,
   saveOrder,
   searchPartners,
   searchProducts,
@@ -352,7 +353,7 @@ const askForce = (tip) => confirmAction({ title: '审核确认', message: tip, c
 
 async function onSaveAndConfirm() {
   if (busy.value || readonly.value || !check()) return;
-  if (!(await confirmAction({ title: '审核订单', message: '保存并审核该订单？审核后不能直接修改，需先弃审。', confirmText: '保存并审核' }))) return;
+  if (!(await confirmAction({ title: `审核${K.noun}`, message: `保存并审核该${K.title}？审核后不能直接修改，${K.recall ? '需先弃审' : '更正走「红冲」'}。`, confirmText: '保存并审核' }))) return;
   busy.value = true;
   let doc = null;
   try {
@@ -386,8 +387,22 @@ async function onRecall() {
   }
 }
 
+async function onStorno() {
+  if (!(await confirmAction({ title: `红冲${K.title}`, message: `确认红冲${K.title}「${form.docNo}」？将生成一张数量金额取反的红字单并同步冲回库存 / 往来，原单保留并标为「已红冲」；这不是退货，红冲后不能撤销。`, confirmText: '红冲', danger: true }))) return;
+  busy.value = true;
+  try {
+    await redStornoOrder(form.id);
+    notifySuccess('已红冲，已生成红字单');
+    await load();
+  } catch (e) {
+    notifyError(e);
+  } finally {
+    busy.value = false;
+  }
+}
+
 async function onDelete() {
-  if (!(await confirmAction({ title: '删除订单', message: `确定删除订单「${form.docNo}」？删除后不可恢复。`, danger: true }))) return;
+  if (!(await confirmAction({ title: `删除${K.noun}`, message: `确定删除${K.noun}「${form.docNo}」？删除后不可恢复。`, danger: true }))) return;
   busy.value = true;
   try {
     await deleteOrder(form.id);
@@ -730,7 +745,8 @@ onBeforeUnmount(() => {
       <span class="spacer" />
       <template v-if="readonly">
         <el-button v-if="form.id && form.phase === 'posted' && form.canUnaudit" :disabled="!canWrite || busy" @click="onRecall">弃审</el-button>
-        <el-button v-if="form.id && form.canForceDelete" type="danger" plain :disabled="!canWrite || busy" @click="onDelete">删除</el-button>
+        <el-button v-if="form.id && form.phase === 'posted' && !K.order" type="danger" plain :disabled="!canWrite || busy" @click="onStorno">红冲</el-button>
+        <el-button v-if="form.id && form.canForceDelete && K.order" type="danger" plain :disabled="!canWrite || busy" @click="onDelete">删除</el-button>
         <el-button @click="onCancel">关闭 (Esc)</el-button>
       </template>
       <template v-else>

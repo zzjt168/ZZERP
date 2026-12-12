@@ -59,6 +59,11 @@ export async function recallOrder(id) {
   return normalizeOrderDetail(j.doc);
 }
 
+/** 红冲（正式单已过账后的更正）：生成一张数量金额取反的红字单，原单保留并标「已红冲」；订单不支持 */
+export async function redStornoOrder(id) {
+  return unwrap(await http.post('/api/erp/docs/red-storno', { id }));
+}
+
 /** 删除：后端「强制删除」，无转出销售单时可删草稿/已过账 */
 export async function deleteOrder(id) {
   return unwrap(await http.post('/api/erp/docs/force-delete', { id }));

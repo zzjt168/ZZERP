@@ -1,6 +1,6 @@
 import http from './http';
 import { asArray } from '@/utils/safe';
-import { isCustomer, normalizePartnerRow, toPartnerPayload, withBalances } from './adapters/partner';
+import { isPartnerOf, normalizePartnerRow, toPartnerPayload, withBalances } from './adapters/partner';
 
 function unwrap(j) {
   if (!j || j.ok === false) {
@@ -13,26 +13,26 @@ function unwrap(j) {
 
 /**
  * 全部往来单位（客户 + 供应商）：新建 / 改名前要用它查同名，避免后端 upsert 把别人的档案冲掉。
- * 应收余额取不到（无财务查看权限等）不影响列表，余额按 0 显示。
+ * 应收 / 应付余额取不到（无财务查看权限等）不影响列表，余额按 0 显示。
  */
 export async function fetchPartnerBook() {
   const j = unwrap(await http.get('/api/erp/partners'));
   return asArray(j.rows).map(normalizePartnerRow).filter((p) => p.name);
 }
 
-export async function fetchCustomerBalances() {
+export async function fetchBalances(kind) {
   try {
-    const j = unwrap(await http.get('/api/erp/partner-balances', { params: { kind: 'customer' }, silent: true }));
+    const j = unwrap(await http.get('/api/erp/partner-balances', { params: { kind }, silent: true }));
     return asArray(j.rows);
   } catch (_) {
     return [];
   }
 }
 
-/** 客户页数据：{ book: 全部往来, customers: 客户（含应收余额） } */
-export async function fetchCustomers() {
-  const [book, bal] = await Promise.all([fetchPartnerBook(), fetchCustomerBalances()]);
-  return { book, customers: withBalances(book.filter(isCustomer), bal) };
+/** 客户 / 供应商页数据（kind=customer|supplier）：{ book: 全部往来, rows: 本类往来（含应收 / 应付余额） } */
+export async function fetchPartners(kind) {
+  const [book, bal] = await Promise.all([fetchPartnerBook(), fetchBalances(kind)]);
+  return { book, rows: withBalances(book.filter((p) => isPartnerOf(p, kind)), bal) };
 }
 
 /** 新增 / 改档（有 id 按 id 改，不串档） */

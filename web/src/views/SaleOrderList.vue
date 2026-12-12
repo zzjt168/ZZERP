@@ -18,8 +18,8 @@ import StatusTag from '@/components/StatusTag.vue';
 import { useHotkeys } from '@/composables/useHotkeys';
 import { confirmAction } from '@/utils/confirmAction';
 import { notifyError, notifySuccess } from '@/utils/notify';
-import { confirmOrder, deleteOrder, fetchOrders, fetchWarehouses, recallOrder } from '@/api/saleOrders';
-import { LIST_LIMIT, PHASE_TONE, STATUS_OPTIONS, docKind, paginate, sortRows, summarize } from '@/api/adapters/saleOrder';
+import { confirmOrder, deleteOrder, fetchOrders, fetchWarehouses, recallOrder, redStornoOrder } from '@/api/saleOrders';
+import { LIST_LIMIT, PHASE_TONE, docKind, paginate, sortRows, summarize } from '@/api/adapters/saleOrder';
 import { useAuthStore } from '@/stores/auth';
 import { fmtMoney } from '@/utils';
 
@@ -75,7 +75,7 @@ const columns = [
   { prop: 'totalAmt', label: K.amtLabel, width: 130, align: 'right', sortable: 'custom', card: 'sub', formatter: (r) => fmtMoney(r.totalAmt) },
   { prop: 'warehouse', label: K.whLabel, width: 120, sortable: 'custom' },
   { prop: 'salesperson', label: K.perLabel, width: 110, sortable: 'custom' },
-  { prop: 'totalQty', label: '订货数量', width: 110, align: 'right', sortable: 'custom' },
+  { prop: 'totalQty', label: K.qtyLabel, width: 110, align: 'right', sortable: 'custom' },
   { prop: 'paidAmt', label: K.paidLabel, width: 130, align: 'right', sortable: 'custom' },
   { prop: 'ops', label: '操作', width: 240, locked: 'right', className: 'col-ops', noTooltip: true },
 ];
@@ -84,7 +84,7 @@ const columns = [
 const bar = ref({ date: '', status: '' });
 const barGroups = [
   { key: 'date', label: '日期', options: DATE_OPTIONS, custom: true },
-  { key: 'status', label: '状态', options: STATUS_OPTIONS.filter((o) => o.value) },
+  { key: 'status', label: '状态', options: K.statusOptions },
 ];
 const customRange = ref([]);
 
@@ -125,7 +125,7 @@ function onScan(code) {
   onSearch();
 }
 
-const CSV_HEAD = ['单据编号', '业务日期', '状态', `${K.partnerLabel}名称`, K.amtLabel, '订货数量', K.paidLabel, K.whLabel, K.perLabel, '单据备注'];
+const CSV_HEAD = ['单据编号', '业务日期', '状态', `${K.partnerLabel}名称`, K.amtLabel, K.qtyLabel, K.paidLabel, K.whLabel, K.perLabel, '单据备注'];
 const csvRow = (r) => [r.docNo, r.docDate, r.statusLabel, r.partner, r.totalAmt, r.totalQty, r.paidAmt, r.warehouse, r.salesperson, r.remark];
 
 function onExportPicked(picked) {
@@ -188,7 +188,7 @@ const statusTone = (row) => PHASE_TONE[row.phase];
 const onRowClick = (row) => openOrder(row.id);
 
 async function onConfirm(row) {
-  if (!(await confirmAction({ title: '审核订单', message: `确认审核订单「${row.docNo}」？审核后不能直接修改，需先弃审。`, confirmText: '审核' }))) return;
+  if (!(await confirmAction({ title: `审核${K.noun}`, message: `确认审核${K.noun}「${row.docNo}」？审核后不能直接修改，${K.recall ? '需先弃审' : '更正走「红冲」'}。`, confirmText: '审核' }))) return;
   try {
     await confirmOrder(row.id, (tip) => confirmAction({ title: '审核确认', message: tip, confirmText: '继续审核' }));
     notifySuccess('已审核');
@@ -209,8 +209,19 @@ async function onRecall(row) {
   load();
 }
 
+async function onStorno(row) {
+  if (!(await confirmAction({ title: `红冲${K.title}`, message: `确认红冲${K.title}「${row.docNo}」？将生成一张数量金额取反的红字单并同步冲回库存 / 往来，原单保留并标为「已红冲」；这不是退货，红冲后不能撤销。`, confirmText: '红冲', danger: true }))) return;
+  try {
+    await redStornoOrder(row.id);
+    notifySuccess('已红冲，已生成红字单');
+  } catch (e) {
+    notifyError(e);
+  }
+  load();
+}
+
 async function onDelete(row) {
-  if (!(await confirmAction({ title: '删除订单', message: `确定删除订单「${row.docNo}」？删除后不可恢复，已转出下游单据的订单系统会拒绝。`, danger: true }))) return;
+  if (!(await confirmAction({ title: `删除${K.noun}`, message: `确定删除${K.noun}「${row.docNo}」？删除后不可恢复${K.order ? '，已转出下游单据的订单系统会拒绝' : ''}。`, danger: true }))) return;
   try {
     await deleteOrder(row.id);
     notifySuccess('已删除');
@@ -289,8 +300,9 @@ useHotkeys({
           </template>
           <template v-else>
             <el-button class="zz-op" plain type="primary" @click.stop="openOrder(row.id)">详情</el-button>
-            <el-button v-if="row.phase === 'posted'" class="zz-op" plain type="primary" :disabled="!canWrite" @click.stop="onRecall(row)">弃审</el-button>
-            <el-button v-if="row.phase === 'posted'" class="zz-op" plain type="danger" :disabled="!canWrite" @click.stop="onDelete(row)">删除</el-button>
+            <el-button v-if="row.phase === 'posted' && K.recall" class="zz-op" plain type="primary" :disabled="!canWrite" @click.stop="onRecall(row)">弃审</el-button>
+            <el-button v-if="row.phase === 'posted' && K.recall" class="zz-op" plain type="danger" :disabled="!canWrite" @click.stop="onDelete(row)">删除</el-button>
+            <el-button v-if="row.phase === 'posted' && !K.order" class="zz-op" plain type="danger" :disabled="!canWrite" @click.stop="onStorno(row)">红冲</el-button>
           </template>
         </template>
       </AppList>
@@ -300,7 +312,7 @@ useHotkeys({
       <span v-if="loadError" class="so-total"><em class="warn">加载失败，列表为空</em>　<el-link type="primary" underline="never" @click="load">重试</el-link></span>
       <span v-else-if="loading && !all.length" class="so-total">加载中…</span>
       <span v-else class="so-total">
-        合计（当前筛选 {{ totals.count }} 张）　订货数量 {{ qty(totals.totalQty) }}　订货金额 {{ fmtMoney(totals.totalAmt) }}
+        合计（当前筛选 {{ totals.count }} 张）　{{ K.qtyLabel }} {{ qty(totals.totalQty) }}　{{ K.amtLabel }} {{ fmtMoney(totals.totalAmt) }}
         <template v-if="truncated">　<em class="warn">仅显示最近 {{ LIST_LIMIT }} 张，请缩小日期范围</em></template>
       </span>
       <LoadMore v-if="!wide" :shown="rows.length" :total="totals.count" :loading="loading" @more="onMore" />
