@@ -10,6 +10,7 @@ import ListFilterBar from '@/components/list/ListFilterBar.vue';
 import LoadMore from '@/components/list/LoadMore.vue';
 import { DATE_OPTIONS, buildGroupTags, presetRange, sanitizeSelection } from '@/components/list/filterBar';
 import { sliceUpTo } from '@/components/list/loadMore';
+import { buildPickerTags } from '@/components/list/pickSheet';
 import { loadFilter, saveFilter } from '@/utils/filterMemory';
 import { downloadCsv } from '@/utils/csv';
 import { useIsWide } from '@/composables/useIsWide';
@@ -17,7 +18,7 @@ import StatusTag from '@/components/StatusTag.vue';
 import { useHotkeys } from '@/composables/useHotkeys';
 import { confirmAction } from '@/utils/confirmAction';
 import { notifyError, notifySuccess } from '@/utils/notify';
-import { confirmOrder, deleteOrder, fetchOrders, recallOrder } from '@/api/saleOrders';
+import { confirmOrder, deleteOrder, fetchOrders, fetchWarehouses, recallOrder } from '@/api/saleOrders';
 import { LIST_LIMIT, PHASE_TONE, STATUS_OPTIONS, WRITE_PERM, paginate, sortRows, summarize } from '@/api/adapters/saleOrder';
 import { useAuthStore } from '@/stores/auth';
 import { fmtMoney } from '@/utils';
@@ -37,12 +38,25 @@ const loading = ref(false);
 const loadError = ref('');
 let seq = 0;
 
-const sorted = computed(() => sortRows(all.value, sort.prop, sort.order));
+// 仓库多选（弹窗「已选 N 个」）：后端订单列表没有仓库参数，前端按已载入的订单过滤
+const picked = ref({ wh: [] });
+const whNames = ref([]);
+const whOptions = computed(() => {
+  const set = new Set([...whNames.value, ...all.value.map((r) => r.warehouse).filter(Boolean), ...picked.value.wh]);
+  return [...set].map((v) => ({ value: v, label: v }));
+});
+fetchWarehouses()
+  .then((list) => (whNames.value = list.map((w) => w.name).filter(Boolean)))
+  .catch(() => {});
+const pickers = computed(() => [{ key: 'wh', label: '仓库', title: '选择出库仓库（可多选）', options: whOptions.value }]);
+const shown = computed(() => (picked.value.wh.length ? all.value.filter((r) => picked.value.wh.includes(r.warehouse)) : all.value));
+
+const sorted = computed(() => sortRows(shown.value, sort.prop, sort.order));
 // 窄屏：「加载更多」每次多露 NARROW_STEP 张（page 是已露出的段数）；宽屏：按页码翻页
 const NARROW_STEP = 20;
 const step = computed(() => (wide.value ? pageSize.value : NARROW_STEP));
 const rows = computed(() => (wide.value ? paginate(sorted.value, page.value, pageSize.value) : sliceUpTo(sorted.value, page.value, NARROW_STEP)));
-const totals = computed(() => summarize(all.value));
+const totals = computed(() => summarize(shown.value));
 const qty = (n) => Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
 
 // 列与旧壳 soDocsColumns 一致：选择 / 单据编号（左锁，最多两列）… 操作（右 sticky，th/td 同宽 240）
@@ -76,17 +90,23 @@ const MEMORY_KEY = 'sale-orders';
   const restored = sanitizeSelection(barGroups, { filters: saved.bar, range: saved.range });
   bar.value = restored.filters;
   customRange.value = restored.range;
+  // 仓库选项取自已载入订单，此时还没数据，先按记忆原样放行，载入后若选项不存在也只是过滤出 0 条并回显标签，可一键清除
+  picked.value = { wh: Array.isArray(saved.wh) ? saved.wh.filter((v) => typeof v === 'string') : [] };
 }
-watch([bar, customRange], () => saveFilter(auth.user, MEMORY_KEY, { bar: bar.value, range: customRange.value }), { deep: true });
-const tags = computed(() => buildGroupTags(barGroups, bar.value, customRange.value));
+watch([bar, customRange, picked], () => saveFilter(auth.user, MEMORY_KEY, { bar: bar.value, range: customRange.value, wh: picked.value.wh }), { deep: true });
+const tags = computed(() => [...buildGroupTags(barGroups, bar.value, customRange.value), ...buildPickerTags(pickers.value, picked.value)]);
 function clearTag(key) {
-  bar.value = { ...bar.value, [key]: '' };
-  if (key === 'date') customRange.value = [];
+  if (key === 'wh') picked.value = { wh: [] };
+  else {
+    bar.value = { ...bar.value, [key]: '' };
+    if (key === 'date') customRange.value = [];
+  }
   onSearch();
 }
 function clearTags() {
   bar.value = { date: '', status: '' };
   customRange.value = [];
+  picked.value = { wh: [] };
   onSearch();
 }
 
@@ -109,13 +129,13 @@ function onExportPicked(picked) {
 }
 
 function onExport() {
-  if (!all.value.length) return notifyError(new Error('当前没有可导出的订单'));
+  if (!shown.value.length) return notifyError(new Error('当前没有可导出的订单'));
   downloadCsv(
     `销售订单_${new Date().toISOString().slice(0, 10)}.csv`,
     CSV_HEAD,
     sorted.value.map(csvRow),
   );
-  notifySuccess(`已导出 ${all.value.length} 张`);
+  notifySuccess(`已导出 ${shown.value.length} 张`);
 }
 
 async function load() {
@@ -127,7 +147,7 @@ async function load() {
     if (my !== seq) return;
     all.value = r.rows;
     truncated.value = r.truncated;
-    const pages = Math.max(1, Math.ceil(r.rows.length / step.value));
+    const pages = Math.max(1, Math.ceil(shown.value.length / step.value));
     if (page.value > pages) page.value = pages;
   } catch (e) {
     if (my !== seq) return;
@@ -214,6 +234,8 @@ useHotkeys({
       v-model:keyword="filters.q"
       v-model:filters="bar"
       v-model:range="customRange"
+      v-model:picked="picked"
+      :pickers="pickers"
       placeholder="搜索 单号 / 客户 / 备注 / 商品"
       :groups="barGroups"
       add-text="新增订单"
