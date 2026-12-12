@@ -147,7 +147,7 @@ const transparent = (bg) => bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent';
 }
 
 /* ───────── 第三批新页（操作员 / 档案 / 分类）也走 44/8 + sticky 操作列 ───────── */
-for (const [path, name] of [['/operators', '操作员'], ['/archives/warehouse', '仓库档案'], ['/archives/customer-category', '客户分类']]) {
+for (const [path, name] of [['/operators', '操作员'], ['/archives/warehouse', '仓库档案'], ['/archives/customer-category', '客户分类'], ['/goods/unit', '商品单位档案'], ['/goods/brand', '商品品牌档案']]) {
   const t = await open({ width: 820, height: 1180 }, path);
   await t.page.waitForSelector('.zz-applist .el-table__body tr', { timeout: 15000 }).catch(() => {});
   const rows = await t.page.locator('.zz-applist .el-table__body tr').count();
@@ -178,6 +178,22 @@ for (const [path, name] of [['/operators', '操作员'], ['/archives/warehouse',
   for (let i = 0; i < (await sbtn.count()); i++) sb.push(await box(sbtn.nth(i)));
   check(sb.length >= 2 && sb.every((b) => b.h >= 44) && gapsOk(sb, 8), `390 ${name}：面板 ${sb.length} 钮 ≥44 高、间距 ≥8`);
   await p.ctx.close();
+}
+
+/* ───────── 第五批报表页：无行内操作，批量条「导出所选」是 .zz-op，也要 ≥44；窄屏不横向撑页、无对手品牌 ───────── */
+for (const [path, name] of [['/reports/sales', '销售分析'], ['/reports/sales-detail', '销售明细'], ['/reports/profit', '利润分析']]) {
+  const { ctx, page } = await open({ width: 390, height: 844 }, path);
+  await page.waitForSelector('.zz-applist', { timeout: 15000 });
+  await page.waitForTimeout(800);
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `390 ${name}：页面无横向滚动`);
+  check(!(await page.locator('body').innerText()).includes('管家婆'), `390 ${name}：页面文本不含「管家婆」`);
+  if (await page.locator('.zz-applist .el-table__body tr td.zz-sel-col').count()) {
+    await page.locator('.zz-applist .el-table__body tr td.zz-sel-col').first().click();
+    await page.waitForSelector('.zz-batch');
+    const bb = await box(page.locator('.zz-batch .zz-op').first());
+    check(bb.h >= 44 && bb.w >= 44 && !transparent(bb.bg), `390 ${name}：批量条「导出所选」${bb.w.toFixed(0)}x${bb.h.toFixed(0)} ≥44 有背景`);
+  } else check(true, `390 ${name}：本页无数据行（跳过批量条）`);
+  await ctx.close();
 }
 
 /* ───────── 桌面 ≥1024 不回退 ───────── */
