@@ -1,6 +1,6 @@
 # web/ — 泽众智管 Vue 新版（Phase 1 脚手架）
 
-Vite + Vue 3 + vue-router + pinia + axios。当前只有脚手架：没有 Element Plus，没有 Layout，业务页面尚未迁移。
+Vite + Vue 3 + vue-router + pinia + axios + Element Plus（unplugin 按需引入）。已有登录页与 Layout 壳层（侧栏 / 顶栏 / 标签页），业务页面均为占位，尚未迁移。
 
 ## 双轨说明
 
@@ -35,6 +35,12 @@ npm test         # utils 纯函数单测（node --test）
 - dev proxy：`/api`、`/static` → `VITE_API_TARGET`
 - `manualChunks`：`vendor-vue`（vue / vue-router / pinia）、`vendor-axios`、其余 `vendor`
 - 别名 `@` → `src/`
+
+## 壳层（Phase 2）
+
+- 登录：沿用旧后端 `GET /api/users`（账号列表 + `require_password`）、`POST /api/login`（`{user, password}` → `{token, user}`）、`GET /api/me`（校验会话）。token 存 `localStorage.zezong_token`，请求头 `X-Zezong-Token`，与旧 gjp_web 同源共用。后端无 logout 接口，退出 = 清本地会话。
+- 菜单与路由同源：`src/config/menu.js`；占位页组件 name = 路由 cacheName，供 `<KeepAlive :include>`；标签状态在 `stores/tabs.js`（右键：刷新 / 关闭其他）。
+- 样式：`styles/theme.css` 直接 `@import zezong/static/tokens.css`（DESIGN.md 的 SSOT），并把 Element Plus 变量映射到这些 token。顶栏 50px 按任务要求（DESIGN.md 写 56px，待统一）。
 
 ## 目录
 

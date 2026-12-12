@@ -1,3 +1,7 @@
+<script>
+export default { name: 'Home' };
+</script>
+
 <script setup>
 import { useAppStore } from '@/stores/app';
 import { fmtMoney } from '@/utils';
@@ -6,10 +10,10 @@ const app = useAppStore();
 </script>
 
 <template>
-  <main style="padding: 24px; font-family: system-ui, sans-serif">
-    <h1>泽众智管 · Vue 新版（Phase 1 脚手架）</h1>
-    <p>示例金额格式化：{{ fmtMoney(1234567.891) }}</p>
-    <button @click="app.checkHealth()">检查 /api/health</button>
-    <pre v-if="app.health">{{ app.health }}</pre>
-  </main>
+  <div class="zz-page">
+    <h2 class="zz-page-title">首页</h2>
+    <p class="zz-page-hint">Vue 新版壳层（Phase 2）。示例金额格式化：{{ fmtMoney(1234567.891) }}</p>
+    <el-button type="primary" @click="app.checkHealth()">检查 /api/health</el-button>
+    <pre v-if="app.health" style="font-size: 12px">{{ app.health }}</pre>
+  </div>
 </template>
