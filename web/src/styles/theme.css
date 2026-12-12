@@ -14,8 +14,9 @@
   /* 管家婆实测（iPhone 17 Pro 无缩放）正文 14 / 次要 12，没有 16 档：fs-16 与正文同大，层级靠加粗 */
   --zz-fs-16: var(--font-base);
 
-  --row-h: calc(48px * var(--zz-size-k));
-  --head-h: calc(44px * var(--zz-size-k));
+  /* 表格行高：管家婆手机实测行距 32–35、表头 ≈28–32；桌面 ≥1024 同密度（郑总 12-12 确认） */
+  --row-h: calc(34px * var(--zz-size-k));
+  --head-h: calc(34px * var(--zz-size-k));
   --zz-nav-item-h: calc(40px * var(--zz-size-k));
   /* 触控 token：热区可大、字不撑大。按管家婆手机实测收紧：最小热区 40、相邻可点间距 6、列表行最小高 44。<1024 一律按此；≥1024 保持管家婆密度不引用 */
   --tap-min: 40px;

@@ -75,7 +75,7 @@ for (const [w, h] of [[1280, 800], [1920, 1080]]) {
   check(Math.abs(th.x - td.x) <= 1 && Math.abs(th.width - td.width) <= 1, `${tag} 操作列 th/td 同宽同位 ${th.width.toFixed(0)}`);
 
   const sel = await box(page.locator('.el-table__body-wrapper tbody tr:first-child td.zz-sel-col'));
-  check(sel.width >= 40 && sel.height >= 40, `${tag} 勾选格 ${sel.width.toFixed(0)}×${sel.height.toFixed(0)} ≥ 40`);
+  check(sel.width >= 40 && sel.height >= 32, `${tag} 勾选格 ${sel.width.toFixed(0)}×${sel.height.toFixed(0)} ≥ 40×32（桌面密集表）`);
   // 点格子边缘（不是复选框本体）也能切换
   await page.mouse.click(sel.x + 4, sel.y + 4);
   check((await page.locator('.zz-applist .el-table__body .el-checkbox.is-checked').count()) === 1, `${tag} 点勾选格边缘 → 勾选`);
@@ -86,9 +86,9 @@ for (const [w, h] of [[1280, 800], [1920, 1080]]) {
 
   const btns = await page.locator('.el-table__body-wrapper tbody tr:first-child td.col-ops .zz-op').all();
   const bbs = await Promise.all(btns.map((b) => b.boundingBox()));
-  check(bbs.length >= 2 && bbs.every((b) => b.width >= 40 && b.height >= 40), `${tag} 操作钮 ${bbs.map((b) => `${b.width.toFixed(0)}×${b.height.toFixed(0)}`).join(' ')} ≥ 40`);
+  check(bbs.length >= 2 && bbs.every((b) => b.width >= 40 && b.height >= 24), `${tag} 操作钮 ${bbs.map((b) => `${b.width.toFixed(0)}×${b.height.toFixed(0)}`).join(' ')} ≥ 40×24（桌面紧凑钮）`);
   const gaps = bbs.slice(1).map((b, i) => b.x - (bbs[i].x + bbs[i].width));
-  check(gaps.every((g) => g >= 6), `${tag} 操作钮间距 ${gaps.map((g) => g.toFixed(0)).join(',')} ≥ 6`);
+  check(gaps.every((g) => g >= 4), `${tag} 操作钮间距 ${gaps.map((g) => g.toFixed(0)).join(',')} ≥ 4`);
   const tdr = await box(page.locator('.el-table__body-wrapper tbody tr:first-child td.col-ops'));
   check(bbs.every((b) => b.x >= tdr.x - 1 && b.x + b.width <= tdr.x + tdr.width + 1), `${tag} 操作钮都在操作列内（不溢出）`);
 

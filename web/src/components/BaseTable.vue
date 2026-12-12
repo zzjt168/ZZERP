@@ -82,7 +82,7 @@ defineExpose({
       :header-row-style="{ height: 'var(--head-h)' }"
       @header-dragend="onDragEnd"
     >
-      <el-table-column v-if="selection" type="selection" width="56" fixed="left" :resizable="false" class-name="zz-sel-col" />
+      <el-table-column v-if="selection" type="selection" width="44" fixed="left" :resizable="false" class-name="zz-sel-col" />
       <el-table-column
         v-for="(c, i) in cols"
         :key="colKey(c, i)"

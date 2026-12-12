@@ -200,10 +200,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .pl-total { font-size: var(--zz-fs-13); color: var(--zz-text-secondary); }
 .src-tag { margin-left: var(--zz-space-8); vertical-align: middle; }
 
-.zz-table .el-table { --el-table-header-bg-color: var(--zz-head-bg); --el-table-row-hover-bg-color: var(--zz-row-hover); --el-table-border-color: var(--zz-border); font-size: var(--zz-fs-13); }
-.zz-table .el-table th.el-table__cell { height: var(--head-h); padding: 0; background: var(--zz-head-bg); color: var(--zz-text-secondary); font-size: var(--zz-fs-12); font-weight: 600; }
+.zz-table .el-table { --el-table-header-bg-color: var(--zz-head-bg); --el-table-row-hover-bg-color: var(--zz-row-hover); --el-table-border-color: var(--zz-border); font-size: var(--zz-fs-14); }
+.zz-table .el-table th.el-table__cell { height: var(--head-h); padding: 0; background: var(--zz-head-bg); color: var(--zz-text); font-size: var(--zz-fs-14); font-weight: 500; }
 .zz-table .el-table td.el-table__cell { height: var(--row-h); padding: 0; }
-.zz-table .el-table .cell { padding: var(--cell-pad); }
+.zz-table .el-table .cell { padding: var(--cell-pad); line-height: 20px; }
 .zz-table .el-table .el-button.is-link { padding: 0 var(--zz-space-4); height: auto; }
 
 .zz-topbar a.el-button { text-decoration: none; }
@@ -223,6 +223,14 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 .el-button.zz-op + .el-button.zz-op { margin-left: 0; }
 .el-button.zz-op:active { transform: scale(0.97); }
+
+/* ≥1024 桌面表格：行内操作钮收成 24px 紧凑钮（字 13px），热区交给卡片/触屏；<1024 仍走上面的 --tap-min */
+@media (min-width: 1024px) {
+  .zz-table .el-button.zz-op { --el-button-size: 24px; min-width: 0; height: 24px; padding: 0 var(--zz-space-8); font-size: var(--zz-fs-13); }
+  .zz-table .el-table .col-ops .cell { gap: var(--zz-space-4); }
+  .zz-table .el-table .zz-sel-col .el-checkbox__inner { width: 14px; height: 14px; }
+  .zz-table .el-table .zz-sel-col .el-checkbox__inner::after { height: 6px; left: 4px; top: 1px; }
+}
 
 /* 操作列（右 sticky，由 BaseTable 的 fixed="right" 提供）：单元格内横排，钮间距 8；th/td 同宽才不挤偏中间列 */
 .zz-table .el-table .col-ops .cell { display: flex; align-items: center; gap: var(--zz-op-gap); padding: 0 var(--zz-space-8); overflow: visible; text-overflow: clip; }

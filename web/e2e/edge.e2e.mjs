@@ -12,7 +12,7 @@ await page.goto(BASE + '/sales/orders');
 await page.waitForSelector('.so-table .el-table__body-wrapper .el-table__row');
 await sleep(400);
 const rowH = await page.locator('.so-table .el-table__body-wrapper .el-table__row').evaluateAll((els) => Math.max(...els.map((e) => e.getBoundingClientRect().height)));
-check('超长备注/客户名不撑高行（≤ 49px）', rowH <= 49, String(Math.round(rowH)));
+check('超长备注/客户名不撑高行（≤ 36px）', rowH <= 36, String(Math.round(rowH)));
 const html = await page.locator('.so-table .el-table__body-wrapper').innerText();
 check('特殊字符客户名按文本显示', html.includes('特殊字符<客户>&"co"'));
 check('列表无 JS 弹窗', dialogs === 0);
@@ -57,7 +57,7 @@ await page.getByPlaceholder('搜索商品名称 / 编号').fill('EDGE'); await p
 const prow = page.locator('.pl-table .el-table__body-wrapper .el-table__row');
 check('EDGE 商品 7 条', (await prow.count()) === 7, String(await prow.count()));
 const ph = await prow.evaluateAll((els) => Math.max(...els.map((e) => e.getBoundingClientRect().height)));
-check('商品长名称不撑高行', ph <= 49, String(Math.round(ph)));
+check('商品长名称不撑高行', ph <= 36, String(Math.round(ph)));
 const ptxt = await page.locator('.pl-table .el-table__body-wrapper').innerText();
 // 注：该商品名已被后端“订单行名称回写档案”改成了 <script>x</script>（见 PR 差距清单），这里只验证按文本显示
 check('商品 HTML 名称按文本显示、不执行', ptxt.includes('<script>x</script>') || ptxt.includes('<script>alert(1)</script>'));
