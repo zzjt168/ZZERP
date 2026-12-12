@@ -7,7 +7,29 @@ import { useTabsStore } from '@/stores/tabs';
 // 已实现的真实页面；其余菜单项仍用占位页
 const realViews = {
   Goods: () => import('@/views/ProductList.vue'),
+  SalesOrders: () => import('@/views/SaleOrderList.vue'),
 };
+
+// 不在菜单里的详情/编辑页：每张单据一个标签（path 即标签 key），共用组件名 SaleOrderEdit 作 keep-alive 缓存
+const saleOrderEditRoutes = [
+  {
+    path: 'sales/orders/new',
+    name: 'SalesOrderNew',
+    component: () => import('@/views/SaleOrderEdit.vue'),
+    meta: { title: '新增销售订单', cacheName: 'SaleOrderEdit', activeMenu: '/sales/orders', crumbs: ['销售管理', '销售订单', '新增'] },
+  },
+  {
+    path: 'sales/orders/:id(\\d+)',
+    name: 'SalesOrderEdit',
+    component: () => import('@/views/SaleOrderEdit.vue'),
+    meta: {
+      title: (r) => `销售订单 #${r.params.id}`,
+      cacheName: 'SaleOrderEdit',
+      activeMenu: '/sales/orders',
+      crumbs: ['销售管理', '销售订单', '详情'],
+    },
+  },
+];
 
 function childRoutes() {
   const out = [];
@@ -30,7 +52,7 @@ function childRoutes() {
       });
     }
   }
-  return out;
+  return [...out, ...saleOrderEditRoutes];
 }
 
 const routes = [

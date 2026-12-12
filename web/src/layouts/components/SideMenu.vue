@@ -7,7 +7,7 @@ import logo from '../../../../zezong/static/brand/zezong-logo.png';
 defineProps({ collapsed: Boolean });
 const route = useRoute();
 const router = useRouter();
-const active = computed(() => route.path);
+const active = computed(() => route.meta.activeMenu || route.path);
 const go = (p) => router.push(p);
 </script>
 

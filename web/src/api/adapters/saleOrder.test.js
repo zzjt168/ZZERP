@@ -1,0 +1,298 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  orderStatusLabel,
+  orderPhase,
+  normalizeOrderRow,
+  listParams,
+  sortRows,
+  paginate,
+  summarize,
+  cleanRemark,
+  blankOrder,
+  blankLine,
+  normalizeOrderDetail,
+  editability,
+  withCurrent,
+  normalizeProductHit,
+  matchScanCode,
+  applyProductToLine,
+  pickLastPrice,
+  validateOrder,
+  toBackendLines,
+  toSavePayload,
+  snapshot,
+  runConfirmFlow,
+  LIST_LIMIT,
+} from './saleOrder.js';
+
+// 夹具取自本地后端（空库 + 演示数据）的真实响应字段，裁掉无关列
+const rowDraft = {
+  id: 3, doc_type: 'so', doc_no: 'XSDD2612120001', doc_date: '2026-12-12', partner_name: '演示客户（测试）',
+  status: 'draft', gjp_state: null, total_qty: 30, total_amt: 264, warehouse: '默认仓', remark: '待确认',
+  created_by: '陈犇', salesperson: '陈犇', paid_amt: 0,
+};
+const rowPosted = { ...rowDraft, id: 1, doc_no: 'XSDD2612100001', status: 'confirmed', gjp_state: '已过账', total_qty: 2500, total_amt: 1600, paid_amt: 200 };
+const docPosted = {
+  id: 1, doc_type: 'so', doc_no: 'XSDD2612100001', doc_date: '2026-12-10', partner_name: '深圳市宏达电子有限公司',
+  status: 'confirmed', gjp_state: '已过账', warehouse: '默认仓', salesperson: '陈犇', salesman: '陈犇', created_by: '陈犇',
+  remark: '12月首批\n[改单 by 陈犇 2026-12-10 09:00:00]', can_unaudit: true, can_force_delete: true, child_bill_nos: [],
+  lines: [
+    { id: 1, product_id: 1, sku: 'T-0001', product_name: '端子 2.54mm 公头', unit: 'PCS', qty: 2000, price: 0.5, discount: 1, amount: 1000, note: '', is_gift: 0 },
+    { id: 2, product_id: 3, sku: 'H-0003', product_name: '胶壳 4P 白色', unit: 'PCS', qty: 500, price: 1.2, discount: 0.9, amount: 540, note: '加急', is_gift: 0 },
+  ],
+};
+
+test('状态文案：口径同旧壳 statusText（订单）', () => {
+  assert.equal(orderStatusLabel('draft', null), '草稿');
+  assert.equal(orderStatusLabel('draft', '已过账'), '草稿');
+  assert.equal(orderStatusLabel('confirmed', '已过账'), '已过账');
+  assert.equal(orderStatusLabel('confirmed', '部分调用'), '部分调用');
+  assert.equal(orderStatusLabel('confirmed', '全部调用'), '全部调用');
+  assert.equal(orderStatusLabel('confirmed', ''), '已过账');
+  assert.equal(orderStatusLabel('void', ''), '已红冲');
+  assert.equal(orderStatusLabel('confirmed', '已作废'), '已红冲');
+  assert.equal(orderStatusLabel('', ''), '草稿');
+});
+
+test('状态阶段', () => {
+  assert.equal(orderPhase('草稿'), 'draft');
+  assert.equal(orderPhase('已过账'), 'posted');
+  assert.equal(orderPhase('部分调用'), 'partial');
+  assert.equal(orderPhase('已完成'), 'done');
+  assert.equal(orderPhase('全部调用'), 'done');
+  assert.equal(orderPhase('已红冲'), 'void');
+  assert.equal(orderPhase('其它'), 'other');
+});
+
+test('normalizeOrderRow', () => {
+  const r = normalizeOrderRow(rowPosted);
+  assert.equal(r.docNo, 'XSDD2612100001');
+  assert.equal(r.phase, 'posted');
+  assert.equal(r.totalAmt, 1600);
+  assert.equal(r.paidAmt, 200);
+  assert.equal(r.salesperson, '陈犇');
+  const d = normalizeOrderRow({ ...rowDraft, salesperson: '', deposit_amt: 50, paid_amt: undefined, doc_date: '2026-12-12 10:00:00' });
+  assert.equal(d.salesperson, '陈犇');
+  assert.equal(d.paidAmt, 50);
+  assert.equal(d.docDate, '2026-12-12');
+  assert.equal(d.phase, 'draft');
+});
+
+test('listParams：type=so，日期区间/客户/状态/关键字，空值不带', () => {
+  assert.deepEqual(listParams({}), { type: 'so', limit: LIST_LIMIT });
+  assert.deepEqual(
+    listParams({ range: ['2026-12-01', '2026-12-12'], partner: ' 宏达 ', status: 'posted', q: ' 端子 ', limit: 100 }),
+    { type: 'so', limit: 100, d0: '2026-12-01', d1: '2026-12-12', partner: '宏达', status: 'posted', q: '端子' },
+  );
+  assert.deepEqual(listParams({ range: [], partner: '  ', status: '', q: '' }), { type: 'so', limit: LIST_LIMIT });
+});
+
+test('sortRows：数字/文本/稳定/取消排序；paginate；summarize', () => {
+  const rows = [
+    { docNo: 'B', totalAmt: 10, partner: '乙', totalQty: 1, paidAmt: 0 },
+    { docNo: 'A', totalAmt: 30, partner: '甲', totalQty: 2, paidAmt: 5 },
+    { docNo: 'C', totalAmt: 20, partner: '丙', totalQty: 3, paidAmt: 0 },
+    { docNo: 'D', totalAmt: 20, partner: '丁', totalQty: 4, paidAmt: 0 },
+  ];
+  assert.deepEqual(sortRows(rows, 'totalAmt', 'desc').map((r) => r.docNo), ['A', 'C', 'D', 'B']);
+  assert.deepEqual(sortRows(rows, 'totalAmt', 'asc').map((r) => r.docNo), ['B', 'C', 'D', 'A']);
+  assert.deepEqual(sortRows(rows, 'docNo', 'asc').map((r) => r.docNo), ['A', 'B', 'C', 'D']);
+  assert.equal(sortRows(rows, 'docNo', ''), rows);
+  assert.equal(sortRows(rows, 'nope', 'asc'), rows);
+  assert.deepEqual(paginate(rows, 2, 3).map((r) => r.docNo), ['D']);
+  assert.deepEqual(paginate(rows, 1, 0).length, 4);
+  assert.deepEqual(summarize(rows), { count: 4, totalQty: 10, totalAmt: 80, paidAmt: 5 });
+  assert.deepEqual(summarize([]), { count: 0, totalQty: 0, totalAmt: 0, paidAmt: 0 });
+});
+
+test('cleanRemark 去掉后端追加的改单/弃审标记', () => {
+  assert.equal(cleanRemark('备注\n[改单 by 陈犇 2026-12-10 09:00:00]'), '备注');
+  assert.equal(cleanRemark('[改单 by x y]'), '');
+  assert.equal(cleanRemark('a\n[弃审 @ 2026-12-12 by 陈犇]'), 'a');
+  assert.equal(cleanRemark(null), '');
+});
+
+test('normalizeOrderDetail：行字段、折扣、权限位', () => {
+  const o = normalizeOrderDetail(docPosted);
+  assert.equal(o.phase, 'posted');
+  assert.equal(o.remark, '12月首批');
+  assert.equal(o.lines.length, 2);
+  assert.equal(o.lines[1].discount, 0.9);
+  assert.equal(o.lines[1].note, '加急');
+  assert.equal(o.lines[0].productId, 1);
+  assert.equal(o.canUnaudit, true);
+  assert.equal(o.salesperson, '陈犇');
+  const empty = normalizeOrderDetail({ ...docPosted, lines: [] });
+  assert.equal(empty.lines.length, 1);
+  assert.equal(empty.lines[0].sku, '');
+});
+
+test('blankOrder 默认值：日期今天、经手人当前用户、仓库默认仓、一行空明细', () => {
+  const o = blankOrder({ user: '陈犇', today: '2026-12-12' });
+  assert.equal(o.docDate, '2026-12-12');
+  assert.equal(o.salesperson, '陈犇');
+  assert.equal(o.warehouse, '默认仓');
+  assert.equal(o.partner, '');
+  assert.equal(o.lines.length, 1);
+  assert.notEqual(blankLine().key, blankLine().key);
+});
+
+test('editability：仅草稿 + 有权限可编辑', () => {
+  const draft = normalizeOrderDetail({ ...docPosted, status: 'draft', gjp_state: null });
+  assert.equal(editability(draft, true).editable, true);
+  assert.equal(editability(draft, false).editable, false);
+  assert.match(editability(draft, false).reason, /权限/);
+  const posted = normalizeOrderDetail(docPosted);
+  assert.equal(editability(posted, true).editable, false);
+  assert.match(editability(posted, true).reason, /弃审/);
+  assert.equal(editability(blankOrder({}), true).editable, true);
+});
+
+test('withCurrent：当前值不在档案里也保留，避免下拉空白', () => {
+  const opts = [{ name: 'A' }, { name: 'B' }];
+  assert.deepEqual(withCurrent(opts, 'B').map((o) => o.name), ['A', 'B']);
+  assert.deepEqual(withCurrent(opts, 'Z').map((o) => o.name), ['Z', 'A', 'B']);
+  assert.deepEqual(withCurrent(opts, '').map((o) => o.name), ['A', 'B']);
+  assert.deepEqual(withCurrent(null, 'Z').map((o) => o.name), ['Z']);
+});
+
+const goods = [
+  normalizeProductHit({ id: 1, sku: 'T-0001', name: '端子 公头', unit: 'PCS', price: 0.5, stock_qty: 10, barcode: '6900000000011' }),
+  normalizeProductHit({ id: 2, sku: 'T-0002', name: '端子 母座', unit: 'PCS', price: '0.6', barcode: '6900000000028', mem_code: 'DZMZ' }),
+];
+
+test('matchScanCode：条码/货号/助记码精确命中；唯一结果；否则 null', () => {
+  assert.equal(matchScanCode(goods, '6900000000028').id, 2);
+  assert.equal(matchScanCode(goods, 't-0001').id, 1);
+  assert.equal(matchScanCode(goods, 'dzmz').id, 2);
+  assert.equal(matchScanCode(goods, '端子'), null);
+  assert.equal(matchScanCode([goods[0]], '端').id, 1);
+  assert.equal(matchScanCode([], '1'), null);
+  assert.equal(matchScanCode(goods, '  '), null);
+});
+
+test('applyProductToLine：带货号/品名/单位/销售价，数量空时置 1', () => {
+  const l = applyProductToLine(blankLine(), goods[1]);
+  assert.deepEqual([l.productId, l.sku, l.name, l.unit, l.price, l.qty], [2, 'T-0002', '端子 母座', 'PCS', 0.6, 1]);
+  const l2 = blankLine();
+  l2.qty = 5;
+  assert.equal(applyProductToLine(l2, goods[0]).qty, 5);
+});
+
+test('pickLastPrice：仅在行价为空/仍是档案价时覆盖，不覆盖手改价', () => {
+  assert.equal(pickLastPrice(0.6, 0.6, { found: true, price: 0.55 }), 0.55);
+  assert.equal(pickLastPrice(0, 0.6, { found: true, price: 0.55 }), 0.55);
+  assert.equal(pickLastPrice(0.7, 0.6, { found: true, price: 0.55 }), null);
+  assert.equal(pickLastPrice(0.6, 0.6, { found: false }), null);
+  assert.equal(pickLastPrice(0.6, 0.6, null), null);
+  assert.equal(pickLastPrice(0.6, 0.6, { found: true, price: 0 }), null);
+});
+
+const okLine = (o = {}) => ({ ...blankLine(), sku: 'T-0001', name: '端子', unit: 'PCS', qty: 2, price: 0.5, ...o });
+
+test('validateOrder：客户必选', () => {
+  const v = validateOrder({ partner: ' ', lines: [okLine()] });
+  assert.equal(v.ok, false);
+  assert.equal(v.errors.partner, '请选择客户');
+  assert.deepEqual(v.messages, ['请选择客户']);
+});
+
+test('validateOrder：至少一行有效明细（空行被忽略）', () => {
+  const v = validateOrder({ partner: '甲', lines: [blankLine(), blankLine()] });
+  assert.equal(v.ok, false);
+  assert.match(v.errors.general, /至少填写一行有效明细/);
+  assert.equal(validateOrder({ partner: '甲', lines: [] }).ok, false);
+  assert.equal(validateOrder({ partner: '甲', lines: [blankLine(), okLine()] }).ok, true);
+});
+
+test('validateOrder：行级错误带行号', () => {
+  const v = validateOrder({
+    partner: '甲',
+    lines: [okLine(), okLine({ qty: 0 }), { ...blankLine(), qty: 3 }, okLine({ price: -1 })],
+  });
+  assert.equal(v.ok, false);
+  assert.deepEqual(v.errors.lines, { 1: '数量必须大于 0', 2: '未选择商品', 3: '单价不能为负数' });
+  assert.deepEqual(v.messages, ['第 2 行数量必须大于 0', '第 3 行未选择商品', '第 4 行单价不能为负数']);
+  assert.equal(v.errors.general, '');
+});
+
+test('toBackendLines：只发有效行，金额=数量×单价，仓库取表头', () => {
+  const lines = toBackendLines([blankLine(), okLine({ qty: 3, price: 12.5, note: ' 急 ' }), okLine({ sku: '', qty: 2 })], '默认仓');
+  assert.equal(lines.length, 1);
+  assert.deepEqual(lines[0], {
+    sku: 'T-0001', product_name: '端子', unit: 'PCS', qty: 3, price: 12.5, discount: 1, discount_price: 12.5,
+    amount: 37.5, is_gift: 0, warehouse: '默认仓', note: '急',
+  });
+  const disc = toBackendLines([okLine({ qty: 10, price: 10.5, discount: 0.9 })], '');
+  assert.equal(disc[0].discount_price, 9.45);
+  assert.equal(disc[0].amount, 94.5);
+  assert.equal(disc[0].warehouse, '默认仓');
+});
+
+test('toSavePayload：新单 POST /api/erp/docs（含 type/salesperson）；老单走 update（不发 salesperson）', () => {
+  const form = { ...blankOrder({ user: '陈犇', today: '2026-12-12' }), partner: ' 宏达 ', remark: ' 备注 ', lines: [okLine({ qty: 4, price: 2.5 })] };
+  const c = toSavePayload(form);
+  assert.equal(c.path, '/api/erp/docs');
+  assert.deepEqual(
+    { ...c.body, lines: undefined },
+    { type: 'so', salesperson: '陈犇', partner: '宏达', warehouse: '默认仓', doc_date: '2026-12-12', note: '备注', lines: undefined },
+  );
+  assert.equal(c.body.lines[0].amount, 10);
+  const u = toSavePayload({ ...form, id: 7 });
+  assert.equal(u.path, '/api/erp/docs/update');
+  assert.equal(u.body.id, 7);
+  assert.equal('salesperson' in u.body, false);
+  assert.equal('type' in u.body, false);
+});
+
+test('snapshot：忽略空行/行 key/下拉缓存，改任一提交字段即变化', () => {
+  const a = { ...blankOrder({ user: 'u', today: '2026-12-12' }), lines: [okLine(), blankLine()] };
+  const base = snapshot(a);
+  const b = JSON.parse(JSON.stringify(a));
+  b.lines[0].key = 'other';
+  b.lines[0]._opts = [1, 2, 3];
+  b.lines.push({ ...blankLine() });
+  assert.equal(snapshot(b), base);
+  b.lines[0].qty = 3;
+  assert.notEqual(snapshot(b), base);
+  const c = JSON.parse(JSON.stringify(a));
+  c.partner = '甲';
+  assert.notEqual(snapshot(c), base);
+});
+
+test('runConfirmFlow：直接成功', async () => {
+  const calls = [];
+  const j = await runConfirmFlow(async (f) => (calls.push(f), { ok: true, doc: { id: 1 } }), async () => true);
+  assert.deepEqual(calls, [{}]);
+  assert.equal(j.doc.id, 1);
+});
+
+test('runConfirmFlow：need_confirm → 询问 → 带 force_<kind> 重试', async () => {
+  const calls = [];
+  const asks = [];
+  const j = await runConfirmFlow(
+    async (f) => {
+      calls.push({ ...f });
+      if (!f.force_zero_amount) return { ok: false, need_confirm: 'zero_amount', error: '有 1 行金额为 0' };
+      if (!f.force_below_cost) return { ok: false, need_confirm: 'below_cost', error: '低于成本' };
+      return { ok: true, doc: { id: 9 } };
+    },
+    async (tip, kind) => (asks.push([tip, kind]), true),
+  );
+  assert.equal(j.doc.id, 9);
+  assert.deepEqual(asks, [['有 1 行金额为 0', 'zero_amount'], ['低于成本', 'below_cost']]);
+  assert.deepEqual(calls[2], { force_zero_amount: true, force_below_cost: true });
+});
+
+test('runConfirmFlow：用户取消 → cancelled；普通错误原样抛；轮数上限', async () => {
+  await assert.rejects(
+    runConfirmFlow(async () => ({ ok: false, need_confirm: 'zero_amount', error: 'x' }), async () => false),
+    (e) => e.cancelled === true && /已取消/.test(e.message),
+  );
+  await assert.rejects(runConfirmFlow(async () => ({ ok: false, error: '无权限' }), async () => true), /无权限/);
+  await assert.rejects(
+    runConfirmFlow(async () => ({ ok: false, need_confirm: 'k', error: 'x' }), async () => true, 3),
+    /次数过多/,
+  );
+});
