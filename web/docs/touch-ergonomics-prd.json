@@ -29,8 +29,8 @@
       "id": "US-002",
       "title": "触控设计 token 与全局最小热区",
       "priority": 2,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "tokens：web/src/styles/theme.css 新增 --tap-min:44px / --tap-gap:8px / --row-min:56px（--zz-op-min/gap 改指向新 token；--zz-tap-min 48 为舒适档保留，来自共享 tokens.css 未动）。layout.css(<1024 媒体查询内)：el-select/input/日期/数字框 min-height=--tap-min、el-switch 高 44、窄屏面包屑当前页不可点(pointer-events:none)、顶栏高=48+8、标签行 gap=8、筛选 chip 行距=8；工具类 .zz-hit 伪元素外扩热区到 44（审计按有效热区计）。卡片 min-height=--row-min。≥1024 零改动（单测断言 el-select 抬高只在窄屏媒体查询内）。审计(auditVersion 2，390x844，同口径重测基线)：<44 目标 15→0；间距<8px 对 38→7（剩 7 对为侧栏抽屉整行菜单 0px 贴合，属 US-013）；含<44目标的紧邻对 0→0。验证：npm test 121 pass；e2e-cards 66、e2e-touch 69、e2e-p1 90 全过（桌面 1280/1920 断言含在内）。"
     },
     {
       "id": "US-003",

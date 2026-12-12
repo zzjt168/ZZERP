@@ -1,7 +1,8 @@
 {
   "story": "US-001",
+  "auditVersion": 2,
   "label": "baseline@8e380ef",
-  "generatedAt": "2026-12-12T07:37:56.231Z",
+  "generatedAt": "2026-12-12T07:43:13.501Z",
   "viewport": "390x844",
   "thresholds": {
     "tapMinPx": 44,
@@ -14,10 +15,10 @@
   },
   "totals": {
     "pages": 7,
-    "clickable": 163,
+    "clickable": 181,
     "smallTargets": 15,
-    "tightPairs": 48,
-    "tightPairsWithSmallTarget": 3,
+    "tightPairs": 38,
+    "tightPairsWithSmallTarget": 0,
     "numericInputs": 8,
     "numericMissingInputmode": 1
   },
@@ -70,7 +71,7 @@
     ],
     "saved": true,
     "saveSkipped": false,
-    "savedDocNo": "XSDD2612110006",
+    "savedDocNo": "XSDD2612110009",
     "error": "",
     "keyboardInputs": [
       {
@@ -104,7 +105,7 @@
       "label": "home",
       "url": "/",
       "screens": 1,
-      "clickable": 7,
+      "clickable": 10,
       "small": 1,
       "smallList": [
         "span.el-breadcrumb__inner「首页」 28×14"
@@ -128,12 +129,13 @@
       "smallList": [
         "span.el-breadcrumb__inner「商品」 28×14"
       ],
-      "tightPairs": 3,
+      "tightPairs": 4,
       "tightPairsWithSmallTarget": 0,
       "tightList": [
-        "a.el-button.el-button--warning.el-button--small「返回旧版」 ↔ div.zz-tab.is-active「商品」 4.5px",
+        "a.el-button.el-button--warning.el-button--small「返回旧版」 ↔ button.x「关闭 商品」 5.5px",
+        "a.el-button.el-button--warning.el-button--small「返回旧版」 ↔ div.zz-tab.is-active.has-x「商品」 4.5px",
         "i.el-icon.zz-fold「展开侧栏」 ↔ div.zz-tab「首页」 4.5px",
-        "div.zz-tab「首页」 ↔ div.zz-tab.is-active「商品」 0px"
+        "div.zz-tab「首页」 ↔ div.zz-tab.is-active.has-x「商品」 0px"
       ],
       "numericInputs": 0,
       "numericMissing": 0,
@@ -163,16 +165,17 @@
     {
       "label": "sales-order-list",
       "url": "/sales/orders",
-      "screens": 4,
-      "clickable": 50,
+      "screens": 7,
+      "clickable": 62,
       "small": 1,
       "smallList": [
         "span.el-breadcrumb__inner「销售订单」 56×14"
       ],
-      "tightPairs": 23,
+      "tightPairs": 11,
       "tightPairsWithSmallTarget": 0,
       "tightList": [
-        "a.el-button.el-button--warning.el-button--small「返回旧版」 ↔ div.zz-tab.is-active「销售订单」 4.5px",
+        "a.el-button.el-button--warning.el-button--small「返回旧版」 ↔ button.x「关闭 销售订单」 5.5px",
+        "a.el-button.el-button--warning.el-button--small「返回旧版」 ↔ div.zz-tab.is-active.has-x「销售订单」 4.5px",
         "button.lfb-chip.is-on「全部」 ↔ button.lfb-chip.is-on「全部」 4px",
         "button.lfb-chip「今天」 ↔ button.lfb-chip「草稿」 4px",
         "button.lfb-chip「近7天」 ↔ button.lfb-chip「已过账」 4px",
@@ -180,21 +183,8 @@
         "button.lfb-chip「本周」 ↔ button.lfb-chip「部分调用」 4px",
         "button.lfb-chip「本月」 ↔ button.lfb-chip「部分调用」 4px",
         "button.lfb-chip「本月」 ↔ button.lfb-chip「已完成」 4px",
-        "div.zz-card「XSDD2612110004 草」 ↔ li.is-active.number「1」 0px",
         "i.el-icon.zz-fold「展开侧栏」 ↔ div.zz-tab「首页」 4.5px",
-        "div.zz-tab「首页」 ↔ div.zz-tab.is-active「销售订单」 0px",
-        "button.lfb-chip.is-on「全部」 ↔ div.zz-card「XSDD2612110004 草」 0px",
-        "button.lfb-chip「草稿」 ↔ div.zz-card「XSDD2612110004 草」 0px",
-        "button.lfb-chip「已过账」 ↔ div.zz-card「XSDD2612110004 草」 0px",
-        "button.lfb-chip「部分调用」 ↔ div.zz-card「XSDD2612110004 草」 0px",
-        "button.lfb-chip「已完成」 ↔ div.zz-card「XSDD2612110004 草」 0px",
-        "button.lfb-chip.is-on「全部」 ↔ button.el-button.el-button--primary.is-plain「编辑」 4px",
-        "button.lfb-chip「草稿」 ↔ button.el-button.el-button--primary.is-plain「编辑」 4px",
-        "button.lfb-chip「草稿」 ↔ button.el-button.el-button--primary.is-plain「审核」 4px",
-        "button.lfb-chip「已过账」 ↔ button.el-button.el-button--primary.is-plain「审核」 4px",
-        "button.lfb-chip「已过账」 ↔ button.el-button.el-button--danger.is-plain「删除」 4px",
-        "button.lfb-chip「部分调用」 ↔ button.el-button.el-button--danger.is-plain「删除」 4px",
-        "button.lfb-chip「已完成」 ↔ button.el-button.el-button--danger.is-plain「删除」 6.4px"
+        "div.zz-tab「首页」 ↔ div.zz-tab.is-active.has-x「销售订单」 0px"
       ],
       "numericInputs": 0,
       "numericMissing": 0,
@@ -205,7 +195,7 @@
       "label": "sales-order-new",
       "url": "/sales/orders/new",
       "screens": 2,
-      "clickable": 22,
+      "clickable": 23,
       "small": 5,
       "smallList": [
         "span.el-breadcrumb__inner「新增」 28×14",
@@ -215,12 +205,12 @@
         "div.el-select「名称 / 货号 / 条码，或扫码」 348×32"
       ],
       "tightPairs": 4,
-      "tightPairsWithSmallTarget": 1,
+      "tightPairsWithSmallTarget": 0,
       "tightList": [
-        "a.el-button.el-button--warning.el-button--small「返回旧版」 ↔ div.zz-tab.is-active「新增销售订单」 4.5px",
+        "a.el-button.el-button--warning.el-button--small「返回旧版」 ↔ button.x「关闭 新增销售订单」 5.5px",
+        "a.el-button.el-button--warning.el-button--small「返回旧版」 ↔ div.zz-tab.is-active.has-x「新增销售订单」 4.5px",
         "i.el-icon.zz-fold「展开侧栏」 ↔ div.zz-tab「首页」 4.5px",
-        "div.zz-tab「首页」 ↔ div.zz-tab.is-active「新增销售订单」 0px",
-        "div.el-select「陈犇」 ↔ div.zz-tab.is-active「新增销售订单」 0px"
+        "div.zz-tab「首页」 ↔ div.zz-tab.is-active.has-x「新增销售订单」 0px"
       ],
       "numericInputs": 2,
       "numericMissing": 0,
@@ -234,16 +224,14 @@
       "clickable": 9,
       "small": 0,
       "smallList": [],
-      "tightPairs": 9,
+      "tightPairs": 7,
       "tightPairsWithSmallTarget": 0,
       "tightList": [
         "li.el-menu-item.is-active「首页」 ↔ li.el-sub-menu「资料」 0px",
         "li.el-sub-menu「资料」 ↔ li.el-sub-menu「采购」 0px",
         "li.el-sub-menu「采购」 ↔ li.el-sub-menu.is-opened「销售 销售订单」 0px",
-        "li.el-sub-menu「采购」 ↔ div.el-sub-menu__title「销售」 0px",
+        "li.el-sub-menu「采购」 ↔ div.el-sub-menu__title「销售」 1px",
         "li.el-sub-menu.is-opened「销售 销售订单」 ↔ li.el-sub-menu「库存」 0px",
-        "div.el-sub-menu__title「销售」 ↔ li.el-menu-item「销售订单」 0px",
-        "li.el-menu-item「销售订单」 ↔ li.el-sub-menu「库存」 0px",
         "li.el-sub-menu「库存」 ↔ li.el-sub-menu「报表」 0px",
         "li.el-sub-menu「报表」 ↔ li.el-sub-menu「设置」 0px"
       ],
@@ -256,7 +244,7 @@
       "label": "sales-order-new-line-expanded",
       "url": "/sales/orders/new（已选客户与商品）",
       "screens": 2,
-      "clickable": 23,
+      "clickable": 25,
       "small": 5,
       "smallList": [
         "span.el-breadcrumb__inner「新增」 28×14",
@@ -265,17 +253,20 @@
         "div.el-select「深圳市宏达电子有限公司」 292×32",
         "div.el-select「T-0001 端子 2.54mm」 348×32"
       ],
-      "tightPairs": 8,
-      "tightPairsWithSmallTarget": 2,
+      "tightPairs": 11,
+      "tightPairsWithSmallTarget": 0,
       "tightList": [
-        "a.el-button.el-button--warning.el-button--small「返回旧版」 ↔ div.zz-tab「销售订单」 4.5px",
-        "a.el-button.el-button--warning.el-button--small「返回旧版」 ↔ div.zz-tab.is-active「新增销售订单」 4.5px",
-        "button.zz-fs-btn.el-tooltip__trigger.el-tooltip__trigger「AA」 ↔ div.zz-tab.is-active「新增销售订单」 4.5px",
+        "a.el-button.el-button--warning.el-button--small「返回旧版」 ↔ button.x「关闭 销售订单」 5.5px",
+        "a.el-button.el-button--warning.el-button--small「返回旧版」 ↔ div.zz-tab.has-x「销售订单」 4.5px",
+        "a.el-button.el-button--warning.el-button--small「返回旧版」 ↔ div.zz-tab.is-active.has-x「新增销售订单」 4.5px",
+        "button.zz-fs-btn.el-tooltip__trigger.el-tooltip__trigger「AA」 ↔ button.x「关闭 新增销售订单」 5.5px",
+        "button.zz-fs-btn.el-tooltip__trigger.el-tooltip__trigger「AA」 ↔ div.zz-tab.is-active.has-x「新增销售订单」 4.5px",
+        "button.el-button.el-button--small「退出」 ↔ button.x「关闭 新增销售订单」 5.5px",
+        "button.el-button.el-button--small「退出」 ↔ div.zz-tab.is-active.has-x「新增销售订单」 4.5px",
+        "button.x「关闭 销售订单」 ↔ div.zz-tab.is-active.has-x「新增销售订单」 0px",
         "i.el-icon.zz-fold「展开侧栏」 ↔ div.zz-tab「首页」 4.5px",
-        "div.zz-tab「首页」 ↔ div.zz-tab「销售订单」 0px",
-        "div.zz-tab「销售订单」 ↔ div.zz-tab.is-active「新增销售订单」 0px",
-        "div.el-select「陈犇」 ↔ div.zz-tab「销售订单」 0px",
-        "div.el-select「陈犇」 ↔ div.zz-tab.is-active「新增销售订单」 0px"
+        "div.zz-tab「首页」 ↔ div.zz-tab.has-x「销售订单」 0px",
+        "div.zz-tab.has-x「销售订单」 ↔ div.zz-tab.is-active.has-x「新增销售订单」 0px"
       ],
       "numericInputs": 2,
       "numericMissing": 0,

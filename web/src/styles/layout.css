@@ -251,14 +251,16 @@
   .zz-side-mask { position: fixed; inset: 0; z-index: 2000; background: rgba(0, 0, 0, 0.35); }
   .zz-fold { width: var(--zz-tap-min); height: var(--zz-tap-min); padding: 0; justify-content: center; align-items: center; font-size: 22px; touch-action: manipulation; }
   .zz-fold:active { background: var(--zz-tap-active-bg); }
-  .zz-topbar { gap: var(--zz-space-8); padding: 0 var(--zz-space-8); }
+  .zz-topbar { --zz-topbar-h: calc(var(--zz-tap-min) + var(--tap-gap)); gap: var(--tap-gap); padding: 0 var(--zz-space-8); }
   .zz-topbar .el-breadcrumb { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+  /* 窄屏只剩当前页名（不可跳转）：不是点击目标 */
+  .zz-topbar .el-breadcrumb__inner { pointer-events: none; }
   .zz-topbar .el-breadcrumb__item:not(:last-child) { display: none; }
   .zz-topbar .spacer,
   .zz-user span { display: none; }
   .zz-tab { height: var(--zz-tap-min); padding: 0 var(--zz-space-16); }
   .zz-tab.has-x { padding-right: 0; }
-  .zz-tabs { height: calc(var(--zz-tap-min) + 4px); }
+  .zz-tabs { height: calc(var(--zz-tap-min) + var(--tap-gap)); gap: var(--tap-gap); }
   .zz-content { padding: var(--zz-space-8); }
   /* 列表/开单页用负外边距贴边：补回上下两端，底部栏才能贴住视口底 */
   .zz-content > .so,
@@ -279,8 +281,28 @@
   .el-dialog.zz-dlg .pf-grid { grid-template-columns: 1fr; }
 
   .el-button:not(.is-link) { --el-button-size: var(--zz-tap-min); height: var(--zz-tap-min); }
+  /* 表单控件：Element Plus 的 select / 日期 / 数字框 / 开关自带 32px，窄屏统一抬到 --tap-min */
+  .el-select__wrapper,
+  .el-input__wrapper,
+  .el-input-number .el-input__wrapper { min-height: var(--tap-min); }
+  .el-select,
+  .el-date-editor.el-input,
+  .el-input-number { min-height: var(--tap-min); }
+  .el-switch { height: var(--tap-min); }
   .el-button,
   .el-menu-item,
   .el-sub-menu__title { touch-action: manipulation; }
   .el-button:active { background: var(--zz-tap-active-bg); }
+}
+
+/* 扩热区工具类（US-002）：视觉尺寸不变，用伪元素把可点区域撑到至少 --tap-min × --tap-min（只在小于 44 的那一维外扩）。
+   用法：给小图标/小开关加 class="zz-hit"；父级需留出 ≥ --tap-gap 间距，否则热区会互相盖住 */
+.zz-hit { position: relative; touch-action: manipulation; }
+.zz-hit::after {
+  content: '';
+  position: absolute;
+  top: calc(-1 * max(0px, (var(--tap-min) - 100%) / 2));
+  bottom: calc(-1 * max(0px, (var(--tap-min) - 100%) / 2));
+  left: calc(-1 * max(0px, (var(--tap-min) - 100%) / 2));
+  right: calc(-1 * max(0px, (var(--tap-min) - 100%) / 2));
 }

@@ -296,7 +296,7 @@ function onScanEnter() {
   .lfb-actions > span { width: 100%; }
   .lfb-add.el-button { height: var(--zz-tap-min); }
   .lfb-scan { position: fixed; left: var(--zz-space-8); right: var(--zz-space-8); top: auto; width: auto; max-width: none; }
-  .lfb-chips { padding: 0 var(--zz-space-8) var(--zz-space-8); }
+  .lfb-chips { gap: var(--tap-gap); padding: 0 var(--zz-space-8) var(--zz-space-8); }
   .lfb-chip { height: var(--zz-tap-min); padding: 0 var(--zz-space-16); font-size: var(--zz-fs-14); }
   .lfb-tags { padding: 0 var(--zz-space-8) var(--zz-space-8); }
   .lfb-tag { height: var(--zz-tap-min); padding: 0 var(--zz-space-8) 0 var(--zz-space-16); font-size: var(--zz-fs-14); }

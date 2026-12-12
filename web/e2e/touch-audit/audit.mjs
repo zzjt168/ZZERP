@@ -160,10 +160,30 @@ async function scanInPage({ tapMin, gapMin }) {
       if (ix.r - ix.l < 1 || ix.b - ix.t < 1) continue;
       if (clippedX(el, r)) continue;
       if (el.tagName === 'INPUT' && /checkbox|radio/.test(el.type) && el.closest('label')) continue;
-      const hit = document.elementFromPoint((ix.l + ix.r) / 2, (ix.t + ix.b) / 2);
-      if (!hit || !(hit === el || el.contains(hit) || hit.contains(el))) continue;
+      // 当前屏上整块可见：中心 + 四角内缩 2px 都命中自己/祖先/后代（被固定栏盖住一半的，等滚到别的位置再算）
+      const probes = [
+        [(ix.l + ix.r) / 2, (ix.t + ix.b) / 2],
+        [ix.l + Math.min(2, (ix.r - ix.l) / 2), ix.t + Math.min(2, (ix.b - ix.t) / 2)],
+        [ix.r - Math.min(2, (ix.r - ix.l) / 2), ix.t + Math.min(2, (ix.b - ix.t) / 2)],
+        [ix.l + Math.min(2, (ix.r - ix.l) / 2), ix.b - Math.min(2, (ix.b - ix.t) / 2)],
+        [ix.r - Math.min(2, (ix.r - ix.l) / 2), ix.b - Math.min(2, (ix.b - ix.t) / 2)],
+      ];
+      const clear = probes.every(([x, y]) => {
+        const hit = document.elementFromPoint(x, y);
+        return hit && (hit === el || el.contains(hit) || hit.contains(el));
+      });
+      if (!clear || r.top < 0 || r.bottom > vh + 0.5) continue;
       if (el.parentElement && el.parentElement.closest(WRAP) && el.parentElement.closest(WRAP) !== el && cands.has(el.parentElement.closest(WRAP))) continue;
-      items.push({ el, r, name: describe(el) });
+      // 带 .zz-hit 的元素：伪元素把热区外扩到 tapMin，按「有效热区」计
+      let er = r;
+      if (el.classList.contains('zz-hit')) {
+        const w = Math.max(r.width, tapMin);
+        const h = Math.max(r.height, tapMin);
+        const cx = (r.left + r.right) / 2;
+        const cy = (r.top + r.bottom) / 2;
+        er = { left: cx - w / 2, right: cx + w / 2, top: cy - h / 2, bottom: cy + h / 2, width: w, height: h };
+      }
+      items.push({ el, r: er, name: describe(el) });
     }
     items = items.filter((a) => !items.some((b) => b !== a && b.el.contains(a.el) && Math.abs(b.r.width - a.r.width) <= 2 && Math.abs(b.r.height - a.r.height) <= 2));
     for (const it of items) {
@@ -220,12 +240,12 @@ async function scanInPage({ tapMin, gapMin }) {
   let y = 0;
   let shots = 0;
   setTop(0);
-  while (shots < 12) {
+  while (shots < 24) {
     await new Promise((r) => setTimeout(r, 120));
     snapshot();
     shots += 1;
     if (y >= maxTop) break;
-    y = Math.min(maxTop, y + Math.max(120, view - 60));
+    y = Math.min(maxTop, y + Math.max(120, Math.round(view * 0.5)));
     setTop(y);
   }
   setTop(0);
@@ -372,6 +392,7 @@ flow.keyboardInputs = await kbList();
 const sum = (k) => pages.reduce((n, p) => n + p[k], 0);
 const result = {
   story: 'US-001',
+  auditVersion: 2,
   label: LABEL,
   generatedAt: new Date().toISOString(),
   viewport: `${VIEWPORT.width}x${VIEWPORT.height}`,
