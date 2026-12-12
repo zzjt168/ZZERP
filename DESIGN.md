@@ -85,6 +85,10 @@
 | 编辑 | 表格与卡片都**禁止单元格内联编辑**；编辑走路由详情（标签页）或弹窗/底部抽屉 |
 | 壳层 | `<1024`：侧栏变抽屉（点顶栏菜单钮），控件高度 `--el-component-size` = `--zz-tap-min`，分页钮 ≥ `--zz-tap-min`，弹窗近满屏 |
 | 触控 CSS | `touch-action: manipulation`；卡片 `:active` 底 `--zz-tap-active-bg`（`--zz-tap-feedback-ms`）；滚动后 `--zz-scroll-guard-ms` 内忽略点击 |
+| 触控 token（US-002） | `web/src/styles/theme.css`：`--tap-min`（44，最小热区）/ `--tap-gap`（8，相邻可点间距）/ `--row-min`（56，列表行最小高）；`--zz-op-min/gap` 指向它们；`--zz-tap-min`（48）为舒适档。select / 输入 / 日期 / 数字框 / 开关在 `<1024` 抬到 `--tap-min`；小图标用 `.zz-hit` 伪元素外扩热区，不改视觉 |
+| 多选筛选（US-008/009） | `MultiSelectSheet`：窄屏底部抽屉 / 宽屏右侧抽屉，整行可点（≥ `--row-min`，行距 `--tap-gap`），底栏「已选 N 个」+ 取消 / 确定（确定才生效）；`ListFilterBar` 的 `pickers` 把它挂成标签行里的一个钮，生效后顶部出回显标签、按账号记忆 |
+| 摄像头扫码（US-007） | `CameraScanDialog`：`getUserMedia` 后置镜头 + 浏览器原生 `BarcodeDetector`；需 https / localhost，不支持时给原因并引导扫码枪 / 手输 |
+| 触控审计 | `cd web && npm run audit:touch`（`web/e2e/touch-audit/`）：390×844 量化 <44 目标 / 间距 <8 / 数字输入缺 `inputmode` / 新建销售单点击数与键盘聚焦数，基线与对比见该目录 JSON |
 
 ## 字体大小三档（`--font-base`）
 

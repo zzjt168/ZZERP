@@ -148,6 +148,13 @@ async function onDelete(row) {
 
 const exporting = ref(false);
 
+const csvHead = () => ['商品编号', '名称', '分类', '单位', ...(auth.canViewCost ? ['采购价'] : []), '销售价', '库存'];
+const csvRow = (p) => [p.code, p.name, p.category, p.unit, ...(auth.canViewCost ? [p.costPrice] : []), p.salePrice, p.stock];
+function onExportPicked(picked) {
+  downloadCsv(`商品资料_所选${picked.length}条_${new Date().toISOString().slice(0, 10)}.csv`, csvHead(), picked.map(csvRow));
+  notifySuccess(`已导出所选 ${picked.length} 条`);
+}
+
 async function onExport() {
   exporting.value = true;
   try {
@@ -155,13 +162,7 @@ async function onExport() {
     const all = nodes.length > 1
       ? (await fetchProductsByNodes({ q: keyword.value, nodes, page: 1, pageSize: 1e9 })).rows
       : await fetchAllProducts({ q: keyword.value, node: nodes[0] });
-    const showCost = auth.canViewCost;
-    const head = ['商品编号', '名称', '分类', '单位', ...(showCost ? ['采购价'] : []), '销售价', '库存'];
-    downloadCsv(
-      `商品资料_${new Date().toISOString().slice(0, 10)}.csv`,
-      head,
-      all.map((p) => [p.code, p.name, p.category, p.unit, ...(showCost ? [p.costPrice] : []), p.salePrice, p.stock]),
-    );
+    downloadCsv(`商品资料_${new Date().toISOString().slice(0, 10)}.csv`, csvHead(), all.map(csvRow));
     notifySuccess(`已导出 ${all.length} 条`);
   } catch (e) {
     notifyError(e);
@@ -193,17 +194,26 @@ const listRows = computed(() =>
 );
 const sourceTone = (row) => (row.source === 'gjp' ? 'info' : 'success');
 
-// 窄屏没有左侧分类树：一级分类改成标签按钮点选（值用字符串，避免「未分类」id=0 被当成空）
+// 窄屏没有左侧分类树：「分类」一个按钮，点开底部抽屉多选（树形缩进，值用字符串，避免「未分类」id=0 被当成空）
 const filters = ref({ cat: '' });
-const groups = computed(() =>
-  wide.value
-    ? []
-    : [{ key: 'cat', label: '分类', options: categories.value.map((c) => ({ value: String(c.id), label: c.label })) }],
-);
-watch(wide, (w) => {
+const groups = [];
+const flatCats = (nodes, depth = 0) => (nodes || []).flatMap((n) => [{ value: String(n.id), label: n.label, depth }, ...flatCats(n.children, depth + 1)]);
+const pickers = computed(() => (wide.value ? [] : [{ key: 'cat', label: '分类', title: '选择商品分类（可多选）', options: flatCats(categories.value) }]));
+const picked = computed({
+  get: () => ({ cat: checkedNodes.value.map((n) => String(n.id)) }),
+  set: (v) => {
+    checkedNodes.value = (v.cat || []).map((id) => findCategory(categories.value, id)).filter(Boolean);
+    currentNode.value = treeData.value[0];
+  },
+});
+watch(wide, async (w) => {
   if (w && filters.value.cat) filters.value = { cat: '' };
   page.value = 1;
   load();
+  if (w) {
+    await nextTick();
+    treeRef.value && treeRef.value.setCheckedKeys(checkedNodes.value.map((n) => n.id));
+  }
 });
 
 // 筛选记忆（按账号）：勾选的分类 + 点选的节点；进页自动恢复，没恢复完之前不写回，免得把旧记忆冲掉
@@ -219,18 +229,18 @@ watch([checkedNodes, currentNode], () => {
 async function restoreFilter(saved) {
   const checked = (saved.checked || []).map((id) => findCategory(categories.value, id)).filter(Boolean);
   const cur = findCategory(categories.value, saved.current);
-  if (wide.value && checked.length) {
+  if (checked.length) {
     checkedNodes.value = checked;
     currentNode.value = treeData.value[0];
     await nextTick();
     treeRef.value && treeRef.value.setCheckedKeys(checked.map((n) => n.id));
   } else if (cur) {
-    currentNode.value = cur;
     if (wide.value) {
+      currentNode.value = cur;
       await nextTick();
       treeRef.value && treeRef.value.setCurrentKey(cur.id);
-    } else if (categories.value.includes(cur)) {
-      filters.value = { cat: String(cur.id) };
+    } else {
+      checkedNodes.value = [cur];
     }
   }
 }
@@ -297,8 +307,10 @@ onMounted(async () => {
       <ListFilterBar
         v-model:keyword="keyword"
         v-model:filters="filters"
+        v-model:picked="picked"
         placeholder="搜索 编号 / 名称 / 条码 / 助记码"
         :groups="groups"
+        :pickers="pickers"
         :tags="tags"
         add-text="新增商品"
         :add-disabled="addState.disabled"
@@ -320,11 +332,15 @@ onMounted(async () => {
           :data="listRows"
           :loading="loading"
           row-key="id"
+          selection
           status-field="sourceLabel"
           :status-tone="sourceTone"
           empty-text="暂无商品"
           @row-click="(row) => detailRef.open(row.id)"
         >
+          <template #batch="{ rows: picked }">
+            <el-button class="zz-op" plain type="primary" @click="onExportPicked(picked)">导出所选</el-button>
+          </template>
           <template #col-name="{ row }">
             <span class="pl-name" :title="row.name">{{ row.name }}</span>
             <el-tag v-if="row.source === 'gjp'" size="small" type="info" class="src-tag">管家婆</el-tag>

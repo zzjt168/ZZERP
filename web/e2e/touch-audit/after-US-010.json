@@ -1,0 +1,219 @@
+{
+  "story": "US-001",
+  "auditVersion": 2,
+  "label": "after-US-010",
+  "generatedAt": "2026-12-12T08:43:15.214Z",
+  "viewport": "390x844",
+  "thresholds": {
+    "tapMinPx": 44,
+    "gapMinPx": 8
+  },
+  "target": {
+    "base": "http://127.0.0.1:5175",
+    "api": "http://127.0.0.1:8766",
+    "stack": "Vite 8 + Vue 3.5 + Element Plus 2.14 + Pinia + vue-router (web/)"
+  },
+  "totals": {
+    "pages": 7,
+    "clickable": 277,
+    "smallTargets": 0,
+    "tightPairs": 7,
+    "tightPairsWithSmallTarget": 0,
+    "numericInputs": 7,
+    "numericMissingInputmode": 0
+  },
+  "flowNewSaleOrder": {
+    "startAt": "/（首页）",
+    "taps": 10,
+    "keyboardFocuses": 3,
+    "typedChars": 3,
+    "steps": [
+      {
+        "step": "打开侧栏（☰）",
+        "taps": 1,
+        "keyboardFocuses": 0
+      },
+      {
+        "step": "展开「销售」",
+        "taps": 1,
+        "keyboardFocuses": 0
+      },
+      {
+        "step": "进入「销售订单」",
+        "taps": 1,
+        "keyboardFocuses": 0
+      },
+      {
+        "step": "点「新增订单」",
+        "taps": 1,
+        "keyboardFocuses": 1
+      },
+      {
+        "step": "选客户（点下拉 → 点选项）",
+        "taps": 2,
+        "keyboardFocuses": 1
+      },
+      {
+        "step": "选商品（点下拉 → 点选项）",
+        "taps": 2,
+        "keyboardFocuses": 1
+      },
+      {
+        "step": "输入数量（点格 → 键入 100）",
+        "taps": 1,
+        "keyboardFocuses": 0
+      },
+      {
+        "step": "点「保存」",
+        "taps": 1,
+        "keyboardFocuses": 0
+      }
+    ],
+    "saved": true,
+    "saveSkipped": false,
+    "savedDocNo": "XSDD2612120004",
+    "error": "",
+    "keyboardInputs": [
+      {
+        "tag": "input",
+        "type": "text",
+        "inputmode": "",
+        "placeholder": "",
+        "role": "combobox",
+        "cls": "el-select__input"
+      },
+      {
+        "tag": "input",
+        "type": "text",
+        "inputmode": "",
+        "placeholder": "",
+        "role": "combobox",
+        "cls": "el-select__input"
+      },
+      {
+        "tag": "input",
+        "type": "number",
+        "inputmode": "decimal",
+        "placeholder": "0",
+        "role": "spinbutton",
+        "cls": "el-input__inner"
+      }
+    ]
+  },
+  "pages": [
+    {
+      "label": "home",
+      "url": "/",
+      "screens": 1,
+      "clickable": 9,
+      "small": 0,
+      "smallList": [],
+      "tightPairs": 0,
+      "tightPairsWithSmallTarget": 0,
+      "tightList": [],
+      "numericInputs": 0,
+      "numericMissing": 0,
+      "numericMissingList": [],
+      "scrollOverflowX": false
+    },
+    {
+      "label": "goods-list",
+      "url": "/goods",
+      "screens": 9,
+      "clickable": 93,
+      "small": 0,
+      "smallList": [],
+      "tightPairs": 0,
+      "tightPairsWithSmallTarget": 0,
+      "tightList": [],
+      "numericInputs": 0,
+      "numericMissing": 0,
+      "numericMissingList": [],
+      "scrollOverflowX": false
+    },
+    {
+      "label": "goods-form-dialog",
+      "url": "/goods（新增商品弹窗）",
+      "screens": 2,
+      "clickable": 17,
+      "small": 0,
+      "smallList": [],
+      "tightPairs": 0,
+      "tightPairsWithSmallTarget": 0,
+      "tightList": [],
+      "numericInputs": 3,
+      "numericMissing": 0,
+      "numericMissingList": [],
+      "scrollOverflowX": false
+    },
+    {
+      "label": "sales-order-list",
+      "url": "/sales/orders",
+      "screens": 18,
+      "clickable": 103,
+      "small": 0,
+      "smallList": [],
+      "tightPairs": 0,
+      "tightPairsWithSmallTarget": 0,
+      "tightList": [],
+      "numericInputs": 0,
+      "numericMissing": 0,
+      "numericMissingList": [],
+      "scrollOverflowX": false
+    },
+    {
+      "label": "sales-order-new",
+      "url": "/sales/orders/new",
+      "screens": 2,
+      "clickable": 22,
+      "small": 0,
+      "smallList": [],
+      "tightPairs": 0,
+      "tightPairsWithSmallTarget": 0,
+      "tightList": [],
+      "numericInputs": 2,
+      "numericMissing": 0,
+      "numericMissingList": [],
+      "scrollOverflowX": false
+    },
+    {
+      "label": "side-drawer-sales-expanded",
+      "url": "/（抽屉）",
+      "screens": 1,
+      "clickable": 9,
+      "small": 0,
+      "smallList": [],
+      "tightPairs": 7,
+      "tightPairsWithSmallTarget": 0,
+      "tightList": [
+        "li.el-menu-item.is-active「首页」 ↔ li.el-sub-menu「资料」 0px",
+        "li.el-sub-menu「资料」 ↔ li.el-sub-menu「采购」 0px",
+        "li.el-sub-menu「采购」 ↔ li.el-sub-menu.is-opened「销售 销售订单」 0px",
+        "li.el-sub-menu「采购」 ↔ div.el-sub-menu__title「销售」 1px",
+        "li.el-sub-menu.is-opened「销售 销售订单」 ↔ li.el-sub-menu「库存」 0px",
+        "li.el-sub-menu「库存」 ↔ li.el-sub-menu「报表」 0px",
+        "li.el-sub-menu「报表」 ↔ li.el-sub-menu「设置」 0px"
+      ],
+      "numericInputs": 0,
+      "numericMissing": 0,
+      "numericMissingList": [],
+      "scrollOverflowX": false
+    },
+    {
+      "label": "sales-order-new-line-expanded",
+      "url": "/sales/orders/new（已选客户与商品）",
+      "screens": 2,
+      "clickable": 24,
+      "small": 0,
+      "smallList": [],
+      "tightPairs": 0,
+      "tightPairsWithSmallTarget": 0,
+      "tightList": [],
+      "numericInputs": 2,
+      "numericMissing": 0,
+      "numericMissingList": [],
+      "scrollOverflowX": false
+    }
+  ],
+  "consoleErrors": []
+}

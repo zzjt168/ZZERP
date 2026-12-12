@@ -214,7 +214,7 @@ function onTableRow(row, column, event) {
   flex-shrink: 0;
   display: flex;
   align-items: stretch;
-  min-height: var(--zz-tap-min);
+  min-height: var(--row-min);
   padding: var(--zz-space-12);
   background: #fff;
   border: 1px solid var(--zz-border);

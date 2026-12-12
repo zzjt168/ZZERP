@@ -23,6 +23,8 @@
 
 - [x] Vue 新版 P1 压层级与密度（`web/`）：首页工作台卡片内嵌「新增销售订单 / 新增商品」直达；侧栏商品、销售订单右侧「+」；二级菜单项高 48 / 间距 8 + 分组分隔；标签页「×」44×44；商品 / 销售订单筛选按账号记忆（`localStorage`）+ 顶部可点回显标签（点标签清除、多个时「清空」）；自定义时间改抽屉（原生日期输入）；窄屏分页改「加载更多」，页码 / 跳转仅宽屏。`npm test` 115 + `npm run e2e`（cards + touch + p1，390 / 1920）通过
 
+- [x] Vue 新版触控改造批次（`web/`，分支 `ralph/touch-ergonomics`，PRD 状态机 US-001～US-010）：自动审计 `npm run audit:touch`（基线 + 对比 JSON）；触控 token `--tap-min/--tap-gap/--row-min` + `.zz-hit`，<44 目标 15→0；商品列表勾选 + 批量「导出所选」；摄像头扫码（`BarcodeDetector`，需 https）；通用多选弹窗「已选 N 个」（窄屏商品分类、销售订单仓库）；e2e 新增 `scripts/e2e-picks.mjs`。US-005（批量改价 / 打印）未完成。
+
 ## 下一轮（本轮刻意不做）
 
 - [ ] 「客户」目前是占位页，侧栏「+」/ 首页卡片待客户页上线后再接（`config/menu.js` 给 `quick` 即可）

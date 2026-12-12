@@ -153,7 +153,7 @@ for (const [w, h] of [[1280, 800], [1920, 1080]]) {
   const { ctx, page } = await open({ width: 1920, height: 1080 }, '/goods');
   await page.waitForSelector('.zz-applist .el-table tbody tr');
   await page.waitForSelector('.pl-tree .el-checkbox');
-  const rowsOf = async () => (await page.locator('.zz-applist .el-table__body-wrapper tbody tr td:nth-child(1)').allInnerTexts()).map((s) => s.trim()).sort();
+  const rowsOf = async () => (await page.locator('.zz-applist .el-table__body-wrapper tbody tr td:nth-child(2)').allInnerTexts()).map((s) => s.trim()).sort();
   const base = await rowsOf();
   check(base.length === 5, `商品全部 ${base.length} 条`);
 

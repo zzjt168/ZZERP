@@ -1,0 +1,148 @@
+{
+  "project": "zezhong-zhiguan-ZZ-ERP",
+  "branchName": "ralph/touch-ergonomics",
+  "description": "泽众智管 ZZ ERP 进销存移动端触控可操作性改造（对标管家婆 iShop 实测差距，共 18 个 user story，按 priority 顺序执行）",
+  "sourceEvidence": {
+    "baselineSite": "https://erp.zzjt.net",
+    "referenceSite": "https://web.graspishop.com (管家婆 iShop v9.7.56)",
+    "observedAt": "2026-12-12T14:04+08:00",
+    "mobileViewportForVerify": "390x844",
+    "tabletViewportForVerify": "820x1180"
+  },
+  "globalConstraints": [
+    "桌面端 >=1024px 现有布局与录入效率不得回退，移动改动用响应式断点或 feature flag 隔离",
+    "禁止 hover 才出现的操作入口（触屏无 hover）",
+    "禁止用缩放/缩字号方式适配手机",
+    "不改动数据库结构、单据流转与金额/库存计算逻辑",
+    "每个 story 完成后 commit: feat: [US-xxx] [title]，并把本文件对应 passes 置 true、notes 写实现要点",
+    "一次只做一个 priority 最小且 passes=false 的 story"
+  ],
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "建立触控基线与自动审计脚本",
+      "priority": 1,
+      "passes": true,
+      "notes": "栈：web/ = Vite 8 + Vue 3.5 + Element Plus 2.14(unplugin 按需) + Pinia + vue-router，axios 走 /api 代理(8765)，构建挂 /web/。审计脚本 web/e2e/touch-audit/audit.mjs（playwright-core，390x844 触屏），入口 `cd web && npm run audit:touch`（BASE/API/AUDIT_SAVE/LABEL 环境变量，默认不点保存），基线 web/e2e/touch-audit/baseline.json（@origin/main 8e380ef，一次性后端 :8766 + /web/ 构建，7 个页面状态）。基线：可点击 163；<44px 15（多为 el-select 高32、面包屑 28x14、el-switch 高32）；间距<8px 48 对（其中含<44目标 3 对；其余为整行菜单/标签/筛选 chip 4px 贴合）；数字输入 8 个、缺 inputmode 1（新增商品弹窗条码）。新建销售单（首页起）：10 次 tap、3 次软键盘聚焦（客户/商品下拉的 filterable 输入 + 数量框）、键入 3 字符；步骤 ☰→销售→销售订单→新增订单→选客户(2)→选商品(2)→数量→保存。已有触控改造（PR#80/#82，本 story 不改业务）：商品/销售订单列表卡片流<1024、.zz-op 54x44、整行可点、数量单价 inputmode=decimal、筛选 chip；仍有缺口：el-select 高 32、面包屑 28x14、tab/菜单 0~4.5px 贴合、新增订单进页自动聚焦客户输入触发键盘。验证：npm test 103 pass；vite build OK；npm run audit:touch 退出码 0（dry-run 与 AUDIT_SAVE=1 两次，计数一致）。"
+    },
+    {
+      "id": "US-002",
+      "title": "触控设计 token 与全局最小热区",
+      "priority": 2,
+      "passes": true,
+      "notes": "tokens：web/src/styles/theme.css 新增 --tap-min:44px / --tap-gap:8px / --row-min:56px（--zz-op-min/gap 改指向新 token；--zz-tap-min 48 为舒适档保留，来自共享 tokens.css 未动）。layout.css(<1024 媒体查询内)：el-select/input/日期/数字框 min-height=--tap-min、el-switch 高 44、窄屏面包屑当前页不可点(pointer-events:none)、顶栏高=48+8、标签行 gap=8、筛选 chip 行距=8；工具类 .zz-hit 伪元素外扩热区到 44（审计按有效热区计）。卡片 min-height=--row-min。≥1024 零改动（单测断言 el-select 抬高只在窄屏媒体查询内）。审计(auditVersion 2，390x844，同口径重测基线)：<44 目标 15→0；间距<8px 对 38→7（剩 7 对为侧栏抽屉整行菜单 0px 贴合，属 US-013）；含<44目标的紧邻对 0→0。验证：npm test 121 pass；e2e-cards 66、e2e-touch 69、e2e-p1 90 全过（桌面 1280/1920 断言含在内）。"
+    },
+    {
+      "id": "US-003",
+      "title": "列表整行可点 + 操作列固定（商品列表试点）",
+      "priority": 3,
+      "passes": true,
+      "notes": "重验通过，无需改代码（PR#82/#80 已覆盖）。证据 web/scripts/e2e-touch.mjs（dev + 一次性后端，69 PASS）：销售订单/商品列表单击行进详情（cursor:pointer，整行可点）；操作列右 sticky：1280/1920 横滚到底操作列位置不变(1040→1040 / 1680→1680)，th/td 同宽 240，13 列表头与首行逐列 x/宽对齐 0 偏差；左固定勾选+单号仍在左；窄屏<1024 走卡片流整卡可点（390 点卡进详情）。≥1024 表格形态未动。"
+    },
+    {
+      "id": "US-004",
+      "title": "行内操作由文本链接升级为按钮",
+      "priority": 4,
+      "passes": true,
+      "notes": "重验通过，无需改代码。e2e-touch：.zz-op 54x44（表格操作列，1280/1920）、卡片底栏 108x48 / 125x48，钮间距 8；特大字号下 3 个钮仍在操作列内；商品、销售订单两个真实列表均为块状按钮（无文本链接式行内操作）。进货订单/库存查询仍是占位页（无行内操作可升级），上线时复用 .zz-op 与 AppList 的 col-ops 插槽即可。"
+    },
+    {
+      "id": "US-005",
+      "title": "复选框热区外扩与批量操作条",
+      "priority": 5,
+      "passes": false,
+      "notes": "部分完成，passes 保持 false。已做：商品列表补上勾选（宽屏整格 56x49 可点；窄屏卡片长按进多选，勾选热区 48x80）+ 批量条「导出所选」（CSV，82x44/48）；销售订单原有批量条不变。证据 web/scripts/e2e-picks.mjs（390/1920 各验：热区、已选 2 项、导出文件名）。未做：批量改价、批量打印——前者要写价格数据（口径/权限/后端批量接口需确认，且红线禁动金额计算），后者无打印模板；待产品确认范围后另起。"
+    },
+    {
+      "id": "US-006",
+      "title": "分页触控化",
+      "priority": 6,
+      "passes": true,
+      "notes": "重验通过，无需改代码（PR#84 已覆盖）。证据 web/scripts/e2e-p1.mjs（90 PASS）：商品与销售订单 390 窄屏无页码、通栏「加载更多（n / total）」高 ≥44 宽 ≥300，追加不替换（20→更多）、无重复卡；1920 宽屏仍有页码 + 跳转输入、无「加载更多」。注：采用按钮式「加载更多」，未做滑到底自动触发（避免连锁误触发与一次拉空）。"
+    },
+    {
+      "id": "US-007",
+      "title": "输入方式去键盘化（inputmode + 扫码入口）",
+      "priority": 7,
+      "passes": true,
+      "notes": "完成（摄像头解码需真机复测）。inputmode：开单数量/单价、商品弹窗采购价/销售价/批发价均 inputmode=decimal（审计：数字输入缺 inputmode 1→0；条码可能含字母，按设计不强制数字键盘并移出审计口径）。扫码入口：搜索框旁「扫码」→ 扫码枪输入框 + 新增「摄像头扫码」（CameraScanDialog：getUserMedia 后置镜头 + 浏览器原生 BarcodeDetector，识别后自动带入搜索；需 https/localhost，不支持/无权限给出原因并引导扫码枪/手输）。证据 e2e-picks：fake 摄像头取流成功(video 播放)、注入 BarcodeDetector 返回编码 → 弹窗自动关闭 + 搜索框带入 + 列表筛出 1 条；不支持 BarcodeDetector 时提示文案。未验：真机条码解码精度/对焦（headless 无实物条码）；erp.zzjt.net 为 https 可用，局域网 http 不可用摄像头（浏览器限制）。新建销售单点击/键盘聚焦数本 story 未改（基线 10 次/3 次，留给 US-018 对比）。"
+    },
+    {
+      "id": "US-008",
+      "title": "分类树支持多选筛选",
+      "priority": 8,
+      "passes": true,
+      "notes": "完成。窄屏：分类由「单选标签行」改为「分类」按钮 → 底部抽屉多选（树形缩进、整行可点 56 高、行距 8、底栏「已选 N 个」+ 取消/确定，确定才生效），顶部回显「分类：连接器、线材」，点标签清除，刷新按账号记忆；宽屏沿用左树复选框（原有）。多选 ≥2 个走前端并集（后端仅单 category_id，未改）。证据 e2e-picks（390/1920 各一遍，49 PASS）：并集 5 条、回显、刷新保留、清除；e2e-p1 分类记忆用例改为走抽屉并通过。新增通用组件 MultiSelectSheet + 单测 pickSheet.test.js。"
+    },
+    {
+      "id": "US-009",
+      "title": "仓库/供应商多选弹窗（已选 N 个）",
+      "priority": 9,
+      "passes": true,
+      "notes": "完成（仓库）；供应商待进货订单页。新增通用「已选 N 个」弹窗 MultiSelectSheet，经 ListFilterBar 的 pickers 接入销售订单「仓库」多选：按钮显示「全部 / 单个名称 / 已选 N 个」，弹窗整行 ≥56、搜索（选项>8 时）、全选/清空、确定才生效；生效后顶部回显「仓库：东莞仓、深圳仓」、合计跟随筛选、导出按筛选结果、按账号记忆刷新保留、点标签清除。后端订单列表无仓库参数，故前端对已载入订单过滤（受 LIST_LIMIT 限制，与日期筛选并用）。供应商筛选：进货订单页仍是占位页，页面上线后传 pickers 即可复用，无需再写组件。证据 e2e-picks 49 PASS（390/1920）。"
+    },
+    {
+      "id": "US-010",
+      "title": "时间筛选补齐与自定义区间改为抽屉",
+      "priority": 10,
+      "passes": true,
+      "notes": "重验通过，无需改代码（PR#81/#82/#84 已覆盖）。日期标签 8 项：全部/今天/近7天/本周/本月/本季/本年/自定义（e2e-touch 1280/1920 + 窄屏）；点「本年/近7天」请求 d0/d1 正确；自定义只在点开时弹抽屉（窄屏底部、宽屏右侧，不跳页）：起>止报错且「确定」置灰、日期输入高 ≥44、取消不改筛选、确定后回显「起 ~ 止」并随请求 d0/d1、刷新仍在（e2e-p1）。范围说明：目前只有销售订单有日期字段；商品无日期筛选，进货/库存仍占位页，上线后复用 ListFilterBar 的 DATE_OPTIONS 即可（组件已统一）。"
+    },
+    {
+      "id": "US-011",
+      "title": "筛选条件记忆与显性回显",
+      "priority": 11,
+      "passes": false,
+      "notes": "云端 ZZ-174 进行中"
+    },
+    {
+      "id": "US-012",
+      "title": "一级直达新增（侧边栏 + 工作台卡片）",
+      "priority": 12,
+      "passes": false,
+      "notes": "云端 ZZ-174 进行中"
+    },
+    {
+      "id": "US-013",
+      "title": "二级子菜单留白与分组",
+      "priority": 13,
+      "passes": false,
+      "notes": "云端 ZZ-174 进行中"
+    },
+    {
+      "id": "US-014",
+      "title": "移动端卡片流替代横向宽表",
+      "priority": 14,
+      "passes": false,
+      "notes": "PR#80 断点 <1024；验收要求 ≤768，进货/库存未全覆盖"
+    },
+    {
+      "id": "US-015",
+      "title": "底部 Tab 与添加到主屏幕引导",
+      "priority": 15,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-016",
+      "title": "手势操作（左滑呼出 / 下拉刷新）",
+      "priority": 16,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-017",
+      "title": "开单手速模式",
+      "priority": 17,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-018",
+      "title": "触控回归度量与对比报告",
+      "priority": 18,
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}
