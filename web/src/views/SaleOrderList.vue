@@ -39,7 +39,7 @@ const rows = computed(() => paginate(sorted.value, page.value, pageSize.value));
 const totals = computed(() => summarize(all.value));
 const qty = (n) => Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
 
-// 列与旧壳 soDocsColumns 一致：选择 / 单据编号（左锁）… 操作（右锁，不 sticky）
+// 列与旧壳 soDocsColumns 一致：选择 / 单据编号（左锁，最多两列）… 操作（右 sticky，th/td 同宽 240）
 const columns = [
   { prop: 'docNo', label: '单据编号', width: 190, locked: 'left', sortable: 'custom', card: 'title' },
   { prop: 'seq', label: '序号', width: 70, align: 'center' },
@@ -52,7 +52,7 @@ const columns = [
   { prop: 'salesperson', label: '业务员', width: 110, sortable: 'custom' },
   { prop: 'totalQty', label: '订货数量', width: 110, align: 'right', sortable: 'custom' },
   { prop: 'paidAmt', label: '收款金额', width: 130, align: 'right', sortable: 'custom' },
-  { prop: 'ops', label: '操作', width: 200, locked: 'right', className: 'col-ops', noTooltip: true },
+  { prop: 'ops', label: '操作', width: 240, locked: 'right', className: 'col-ops', noTooltip: true },
 ];
 
 // 筛选条：日期 / 状态用标签点选；日期「自定义」时起止由日期选择器给出
@@ -72,12 +72,20 @@ function onScan(code) {
   onSearch();
 }
 
+const CSV_HEAD = ['单据编号', '业务日期', '状态', '客户名称', '订货金额', '订货数量', '收款金额', '出库仓库', '业务员', '单据备注'];
+const csvRow = (r) => [r.docNo, r.docDate, r.statusLabel, r.partner, r.totalAmt, r.totalQty, r.paidAmt, r.warehouse, r.salesperson, r.remark];
+
+function onExportPicked(picked) {
+  downloadCsv(`销售订单_所选${picked.length}张_${new Date().toISOString().slice(0, 10)}.csv`, CSV_HEAD, picked.map(csvRow));
+  notifySuccess(`已导出所选 ${picked.length} 张`);
+}
+
 function onExport() {
   if (!all.value.length) return notifyError(new Error('当前没有可导出的订单'));
   downloadCsv(
     `销售订单_${new Date().toISOString().slice(0, 10)}.csv`,
-    ['单据编号', '业务日期', '状态', '客户名称', '订货金额', '订货数量', '收款金额', '出库仓库', '业务员', '单据备注'],
-    sorted.value.map((r) => [r.docNo, r.docDate, r.statusLabel, r.partner, r.totalAmt, r.totalQty, r.paidAmt, r.warehouse, r.salesperson, r.remark]),
+    CSV_HEAD,
+    sorted.value.map(csvRow),
   );
   notifySuccess(`已导出 ${all.value.length} 张`);
 }
@@ -206,16 +214,19 @@ useHotkeys({
         <template #col-totalAmt="{ row }">{{ fmtMoney(row.totalAmt) }}</template>
         <template #col-totalQty="{ row }">{{ qty(row.totalQty) }}</template>
         <template #col-paidAmt="{ row }">{{ fmtMoney(row.paidAmt) }}</template>
+        <template #batch="{ rows: picked }">
+          <el-button class="zz-op" plain type="primary" @click="onExportPicked(picked)">导出所选</el-button>
+        </template>
         <template #col-ops="{ row }">
           <template v-if="row.phase === 'draft'">
-            <el-button link type="primary" @click="openOrder(row.id)">编辑</el-button>
-            <el-button link type="primary" :disabled="!canWrite" @click="onConfirm(row)">审核</el-button>
-            <el-button link type="danger" :disabled="!canWrite" @click="onDelete(row)">删除</el-button>
+            <el-button class="zz-op" plain type="primary" @click.stop="openOrder(row.id)">编辑</el-button>
+            <el-button class="zz-op" plain type="primary" :disabled="!canWrite" @click.stop="onConfirm(row)">审核</el-button>
+            <el-button class="zz-op" plain type="danger" :disabled="!canWrite" @click.stop="onDelete(row)">删除</el-button>
           </template>
           <template v-else>
-            <el-button link type="primary" @click="openOrder(row.id)">详情</el-button>
-            <el-button v-if="row.phase === 'posted'" link type="primary" :disabled="!canWrite" @click="onRecall(row)">弃审</el-button>
-            <el-button v-if="row.phase === 'posted'" link type="danger" :disabled="!canWrite" @click="onDelete(row)">删除</el-button>
+            <el-button class="zz-op" plain type="primary" @click.stop="openOrder(row.id)">详情</el-button>
+            <el-button v-if="row.phase === 'posted'" class="zz-op" plain type="primary" :disabled="!canWrite" @click.stop="onRecall(row)">弃审</el-button>
+            <el-button v-if="row.phase === 'posted'" class="zz-op" plain type="danger" :disabled="!canWrite" @click.stop="onDelete(row)">删除</el-button>
           </template>
         </template>
       </AppList>

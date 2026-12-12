@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  unionProducts,
+  pageSlice,
   normalizeProduct,
   editState,
   toBackendProduct,
@@ -71,4 +73,16 @@ test('categoryQuery / listQuery', () => {
     category_id: 1001, limit: 20, offset: 40, q: '笔',
   });
   assert.deepEqual(listQuery({ q: '', node: null, page: 1, pageSize: 20 }), { limit: 20, offset: 0 });
+});
+
+test('unionProducts：按 id 去重、保留首次顺序；pageSlice 本地分页', () => {
+  const a = [{ id: 1 }, { id: 2 }];
+  const b = [{ id: 2 }, { id: 3 }];
+  assert.deepEqual(unionProducts([a, b]).map((p) => p.id), [1, 2, 3]);
+  assert.deepEqual(unionProducts([]), []);
+  assert.deepEqual(unionProducts(null), []);
+  const rows = [1, 2, 3, 4, 5].map((id) => ({ id }));
+  assert.deepEqual(pageSlice(rows, 2, 2).map((p) => p.id), [3, 4]);
+  assert.deepEqual(pageSlice(rows, 3, 2).map((p) => p.id), [5]);
+  assert.deepEqual(pageSlice(rows, 9, 2), []);
 });

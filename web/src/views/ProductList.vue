@@ -4,7 +4,7 @@ export default { name: 'Goods' };
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
-import { fetchCategoryTree, fetchProducts, fetchAllProducts, deleteProduct } from '@/api/products';
+import { fetchCategoryTree, fetchProductsByNodes, fetchAllProducts, deleteProduct } from '@/api/products';
 import { editState } from '@/api/adapters/product';
 import { useAuthStore } from '@/stores/auth';
 import AppList from '@/components/list/AppList.vue';
@@ -26,6 +26,9 @@ const treeRef = ref(null);
 const categories = ref([]);
 const treeData = computed(() => [{ id: 'all', label: '全部商品', children: categories.value }]);
 const currentNode = ref({ id: 'all', label: '全部商品' });
+// 分类树复选框多选：勾选 ≥1 个分类时按勾选过滤（≥2 个走前端并集），无勾选回到「点节点」单选
+const checkedNodes = ref([]);
+const activeNodes = computed(() => (checkedNodes.value.length ? checkedNodes.value : currentNode.value.id === 'all' ? [] : [currentNode.value]));
 
 const keyword = ref('');
 const page = ref(1);
@@ -46,7 +49,7 @@ async function load() {
   loading.value = true;
   loadError.value = '';
   try {
-    const r = await fetchProducts({ q: keyword.value, node: currentNode.value, page: page.value, pageSize: PAGE_SIZE });
+    const r = await fetchProductsByNodes({ q: keyword.value, nodes: activeNodes.value, page: page.value, pageSize: PAGE_SIZE });
     if (my !== seq) return;
     rows.value = r.rows;
     total.value = r.total;
@@ -61,7 +64,19 @@ async function load() {
 }
 
 function onNodeClick(node) {
+  if (checkedNodes.value.length) {
+    checkedNodes.value = [];
+    treeRef.value && treeRef.value.setCheckedKeys([]);
+  }
   currentNode.value = node;
+  page.value = 1;
+  load();
+}
+
+function onNodeCheck() {
+  checkedNodes.value = treeRef.value ? treeRef.value.getCheckedNodes() : [];
+  currentNode.value = treeData.value[0];
+  treeRef.value && treeRef.value.setCurrentKey(null);
   page.value = 1;
   load();
 }
@@ -99,7 +114,10 @@ const exporting = ref(false);
 async function onExport() {
   exporting.value = true;
   try {
-    const all = await fetchAllProducts({ q: keyword.value, node: currentNode.value });
+    const nodes = activeNodes.value;
+    const all = nodes.length > 1
+      ? (await fetchProductsByNodes({ q: keyword.value, nodes, page: 1, pageSize: 1e9 })).rows
+      : await fetchAllProducts({ q: keyword.value, node: nodes[0] });
     const showCost = auth.canViewCost;
     const head = ['商品编号', '名称', '分类', '单位', ...(showCost ? ['采购价'] : []), '销售价', '库存'];
     downloadCsv(
@@ -115,7 +133,7 @@ async function onExport() {
   }
 }
 
-// 表格列：编号左锁、操作右锁；本页内排序（后端商品列表无排序参数，排序只作用于当前页）
+// 表格列：编号左锁、操作右 sticky；本页内排序（后端商品列表无排序参数，排序只作用于当前页）
 const columns = computed(() => [
   { prop: 'code', label: '商品编号', width: 180, locked: 'left', sortable: true },
   { prop: 'name', label: '名称', minWidth: 260, sortable: true, noTooltip: true, card: 'title' },
@@ -124,7 +142,7 @@ const columns = computed(() => [
   { prop: 'costPrice', label: '采购价', width: 110, align: 'right', sortable: auth.canViewCost },
   { prop: 'salePrice', label: '销售价', width: 110, align: 'right', sortable: true, card: 'sub', formatter: (r) => fmtMoney(r.salePrice) },
   { prop: 'stock', label: '库存', width: 110, align: 'right', sortable: true, card: 'sub', formatter: (r) => qty(r.stock) },
-  { prop: 'ops', label: '操作', width: 170, locked: 'right', noTooltip: true },
+  { prop: 'ops', label: '操作', width: 240, locked: 'right', className: 'col-ops', noTooltip: true },
 ]);
 
 // F1 新增商品 / F5 只刷新本标签数据
@@ -174,14 +192,17 @@ onMounted(async () => {
         ref="treeRef"
         :data="treeData"
         node-key="id"
-        :props="{ label: 'label', children: 'children' }"
         :default-expanded-keys="['all']"
         :expand-on-click-node="false"
+        show-checkbox
+        check-strictly
+        :props="{ label: 'label', children: 'children', disabled: (d) => d.id === 'all' }"
         highlight-current
         :current-node-key="'all'"
         @node-click="onNodeClick"
+        @check="onNodeCheck"
       />
-      <div class="pl-tree-foot">分类由管家婆同步，本页只读</div>
+      <div class="pl-tree-foot">分类由管家婆同步，本页只读；可勾选多个分类</div>
     </aside>
 
     <section class="pl-main">
@@ -211,9 +232,7 @@ onMounted(async () => {
           status-field="sourceLabel"
           :status-tone="sourceTone"
           empty-text="暂无商品"
-          :table-click="false"
           @row-click="(row) => detailRef.open(row.id)"
-          @row-dblclick="(row) => detailRef.open(row.id)"
         >
           <template #col-name="{ row }">
             <span class="pl-name" :title="row.name">{{ row.name }}</span>
@@ -223,15 +242,15 @@ onMounted(async () => {
           <template #col-salePrice="{ row }">{{ fmtMoney(row.salePrice) }}</template>
           <template #col-stock="{ row }">{{ qty(row.stock) }}</template>
           <template #col-ops="{ row }">
-            <el-button link type="primary" @click="detailRef.open(row.id)">详情</el-button>
+            <el-button class="zz-op" plain type="primary" @click.stop="detailRef.open(row.id)">详情</el-button>
             <el-tooltip :content="stateOf(row).reason" :disabled="stateOf(row).editable" placement="top">
               <span>
-                <el-button link type="primary" :disabled="!stateOf(row).editable" @click="formRef.open(row.id)">编辑</el-button>
+                <el-button class="zz-op" plain type="primary" :disabled="!stateOf(row).editable" @click.stop="formRef.open(row.id)">编辑</el-button>
               </span>
             </el-tooltip>
             <el-tooltip :content="stateOf(row).reason" :disabled="stateOf(row).editable" placement="top">
               <span>
-                <el-button link type="danger" :disabled="!stateOf(row).editable" @click="onDelete(row)">删除</el-button>
+                <el-button class="zz-op" plain type="danger" :disabled="!stateOf(row).editable" @click.stop="onDelete(row)">删除</el-button>
               </span>
             </el-tooltip>
           </template>

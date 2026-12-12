@@ -16,6 +16,9 @@
   --row-h: calc(48px * var(--zz-size-k));
   --head-h: calc(44px * var(--zz-size-k));
   --zz-nav-item-h: calc(56px * var(--zz-size-k));
+  /* P0 触控：行内操作钮 / 批量条按钮最小边 44，钮间距 8 */
+  --zz-op-min: 44px;
+  --zz-op-gap: 8px;
 }
 
 /* 壳层专用（DESIGN.md 未定义深色侧栏，取自旧壳 gjp_web.css 的 --gjp-nav 系） */

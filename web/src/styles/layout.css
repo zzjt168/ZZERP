@@ -152,6 +152,32 @@
 
 .zz-soon-tag { display: inline-block; margin: 0 0 var(--zz-space-8); padding: 0 var(--zz-space-8); line-height: 22px; background: var(--zz-info-bg); color: var(--zz-info-text); border-radius: 2px; font-size: var(--zz-fs-12); }
 
+/* 行内操作钮：块状（浅底 + 边框）、≥44×44、间距 ≥8，禁止纯文字小链接；用在表格操作列与卡片底栏 */
+.el-button.zz-op {
+  --el-button-size: var(--zz-op-min);
+  min-width: var(--zz-op-min);
+  height: var(--zz-op-min);
+  margin: 0;
+  padding: 0 var(--zz-space-12);
+  font-size: var(--zz-fs-14);
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+.el-button.zz-op + .el-button.zz-op { margin-left: 0; }
+.el-button.zz-op:active { transform: scale(0.97); }
+
+/* 操作列（右 sticky，由 BaseTable 的 fixed="right" 提供）：单元格内横排，钮间距 8；th/td 同宽才不挤偏中间列 */
+.zz-table .el-table .col-ops .cell { display: flex; align-items: center; gap: var(--zz-op-gap); padding: 0 var(--zz-space-8); overflow: visible; text-overflow: clip; }
+.zz-table .el-table th.col-ops .cell { gap: var(--zz-space-4); }
+.zz-table .el-table .col-ops .cell > span { display: inline-flex; }
+
+/* 勾选列：整个格子（56 × 行高）都是复选框的点击区，≥44×44 */
+.zz-table .el-table .zz-sel-col .cell { display: flex; align-items: center; justify-content: center; padding: 0; height: var(--row-h); }
+.zz-table .el-table th.zz-sel-col .cell { height: var(--head-h); }
+.zz-table .el-table .zz-sel-col .el-checkbox { width: 100%; height: 100%; margin: 0; justify-content: center; }
+.zz-table .el-table .zz-sel-col .el-checkbox__inner { width: 20px; height: 20px; }
+.zz-table .el-table .zz-sel-col .el-checkbox__inner::after { height: 9px; left: 6px; top: 2px; }
+
 /* Element Plus 按钮高度写死 32px，需显式跟随 --el-component-size（字号档位 / 触控档位都靠它） */
 .el-button:not(.is-link) { --el-button-size: var(--el-component-size); }
 

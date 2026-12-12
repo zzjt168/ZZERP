@@ -63,6 +63,7 @@ const skelWidths = [9, 13, 8, 16, 10, 12, 8];
 
 defineExpose({
   clearSelection: () => tbl.value && tbl.value.clearSelection(),
+  toggleRowSelection: (row, selected) => tbl.value && tbl.value.toggleRowSelection(row, selected),
   doLayout: () => tbl.value && tbl.value.doLayout(),
 });
 </script>
@@ -81,7 +82,7 @@ defineExpose({
       :header-row-style="{ height: 'var(--head-h)' }"
       @header-dragend="onDragEnd"
     >
-      <el-table-column v-if="selection" type="selection" width="48" fixed="left" :resizable="false" />
+      <el-table-column v-if="selection" type="selection" width="56" fixed="left" :resizable="false" class-name="zz-sel-col" />
       <el-table-column
         v-for="(c, i) in cols"
         :key="colKey(c, i)"
@@ -91,7 +92,7 @@ defineExpose({
         :min-width="c.minWidth"
         :align="c.align"
         :header-align="c.align"
-        :fixed="c.locked === 'left' ? 'left' : undefined"
+        :fixed="c.locked === 'left' ? 'left' : c.locked === 'right' ? 'right' : undefined"
         :sortable="c.sortable || false"
         :show-overflow-tooltip="c.tooltip !== false && !c.noTooltip"
         :resizable="c.resizable !== false"

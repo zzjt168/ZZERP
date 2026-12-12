@@ -27,6 +27,11 @@ export function getDateRange(range, now = new Date()) {
     const s = fmtDate(d);
     return { from: s, to: s };
   }
+  if (range === 'last_7_days') {
+    const d = new Date(now);
+    d.setDate(d.getDate() - 6);
+    return { from: fmtDate(d), to: fmtDate(now) };
+  }
   if (range === 'this_week') {
     const day = now.getDay();
     const monday = new Date(now);
