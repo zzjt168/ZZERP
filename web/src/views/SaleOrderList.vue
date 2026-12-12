@@ -3,11 +3,14 @@ export default { name: 'SalesOrders' };
 </script>
 
 <script setup>
-import { computed, onActivated, reactive, ref } from 'vue';
+import { computed, onActivated, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import AppList from '@/components/list/AppList.vue';
 import ListFilterBar from '@/components/list/ListFilterBar.vue';
-import { DATE_OPTIONS, presetRange } from '@/components/list/filterBar';
+import LoadMore from '@/components/list/LoadMore.vue';
+import { DATE_OPTIONS, buildGroupTags, presetRange, sanitizeSelection } from '@/components/list/filterBar';
+import { sliceUpTo } from '@/components/list/loadMore';
+import { loadFilter, saveFilter } from '@/utils/filterMemory';
 import { downloadCsv } from '@/utils/csv';
 import { useIsWide } from '@/composables/useIsWide';
 import StatusTag from '@/components/StatusTag.vue';
@@ -35,7 +38,10 @@ const loadError = ref('');
 let seq = 0;
 
 const sorted = computed(() => sortRows(all.value, sort.prop, sort.order));
-const rows = computed(() => paginate(sorted.value, page.value, pageSize.value));
+// 窄屏：「加载更多」每次多露 NARROW_STEP 张（page 是已露出的段数）；宽屏：按页码翻页
+const NARROW_STEP = 20;
+const step = computed(() => (wide.value ? pageSize.value : NARROW_STEP));
+const rows = computed(() => (wide.value ? paginate(sorted.value, page.value, pageSize.value) : sliceUpTo(sorted.value, page.value, NARROW_STEP)));
 const totals = computed(() => summarize(all.value));
 const qty = (n) => Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
 
@@ -62,6 +68,28 @@ const barGroups = [
   { key: 'status', label: '状态', options: STATUS_OPTIONS.filter((o) => o.value) },
 ];
 const customRange = ref([]);
+
+// 筛选记忆（按账号）：日期 / 状态 / 自定义区间；进页自动套用，顶部标签回显，点标签清除该项
+const MEMORY_KEY = 'sale-orders';
+{
+  const saved = loadFilter(auth.user, MEMORY_KEY) || {};
+  const restored = sanitizeSelection(barGroups, { filters: saved.bar, range: saved.range });
+  bar.value = restored.filters;
+  customRange.value = restored.range;
+}
+watch([bar, customRange], () => saveFilter(auth.user, MEMORY_KEY, { bar: bar.value, range: customRange.value }), { deep: true });
+const tags = computed(() => buildGroupTags(barGroups, bar.value, customRange.value));
+function clearTag(key) {
+  bar.value = { ...bar.value, [key]: '' };
+  if (key === 'date') customRange.value = [];
+  onSearch();
+}
+function clearTags() {
+  bar.value = { date: '', status: '' };
+  customRange.value = [];
+  onSearch();
+}
+
 function syncFilters() {
   filters.status = bar.value.status || '';
   filters.range = bar.value.date === 'custom' ? customRange.value : presetRange(bar.value.date);
@@ -99,7 +127,7 @@ async function load() {
     if (my !== seq) return;
     all.value = r.rows;
     truncated.value = r.truncated;
-    const pages = Math.max(1, Math.ceil(r.rows.length / pageSize.value));
+    const pages = Math.max(1, Math.ceil(r.rows.length / step.value));
     if (page.value > pages) page.value = pages;
   } catch (e) {
     if (my !== seq) return;
@@ -120,6 +148,9 @@ function onSort({ prop, order }) {
   sort.prop = prop || '';
   sort.order = order === 'ascending' ? 'asc' : order === 'descending' ? 'desc' : '';
   page.value = 1;
+}
+function onMore() {
+  page.value += 1;
 }
 function onSize(n) {
   pageSize.value = n;
@@ -165,7 +196,10 @@ async function onDelete(row) {
 }
 
 // 标签页 keep-alive：每次回到列表都刷新（别的标签里可能刚保存/审核过）
-onActivated(load);
+onActivated(() => {
+  syncFilters();
+  load();
+});
 
 // F1 新增 / F5 只刷新本标签数据（不整页刷新）
 useHotkeys({
@@ -185,7 +219,10 @@ useHotkeys({
       add-text="新增订单"
       :add-disabled="!canWrite"
       :add-tip="canWrite ? '' : '您的岗位无销售开单权限'"
+      :tags="tags"
       @search="onSearch"
+      @clear-tag="clearTag"
+      @clear-tags="clearTags"
       @add="openNew"
       @export="onExport"
       @scan="onScan"
@@ -237,10 +274,12 @@ useHotkeys({
         合计（当前筛选 {{ totals.count }} 张）　订货数量 {{ qty(totals.totalQty) }}　订货金额 {{ fmtMoney(totals.totalAmt) }}
         <template v-if="truncated">　<em class="warn">仅显示最近 {{ LIST_LIMIT }} 张，请缩小日期范围</em></template>
       </span>
+      <LoadMore v-if="!wide" :shown="rows.length" :total="totals.count" :loading="loading" @more="onMore" />
       <el-pagination
+        v-else
         background
-        :pager-count="wide ? 7 : 5"
-        :layout="wide ? 'total, sizes, prev, pager, next, jumper' : 'prev, pager, next'"
+        :pager-count="7"
+        layout="total, sizes, prev, pager, next, jumper"
         :page-sizes="[20, 50, 100]"
         :page-size="pageSize"
         :total="totals.count"

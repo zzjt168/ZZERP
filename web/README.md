@@ -19,7 +19,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # 输出 web/dist
 npm test         # 纯函数单测（node --test）
-npm run e2e      # 列表卡片化 e2e（需后端 :8765 + npm run dev；Chrome 路径用 CHROME_PATH）
+npm run e2e      # cards + touch + p1（需后端 :8765 + npm run dev；Chrome 路径用 CHROME_PATH）；p1 会往一次性库补灌 ≥30 条商品/订单，重跑前重置数据目录
 ```
 
 先在本机启动旧后端：`python -m zezong.seal_mobile_server`（:8765）。

@@ -67,6 +67,7 @@
   --el-box-shadow-light: none;
   --el-menu-item-height: var(--zz-nav-item-h);
   --el-menu-sub-item-height: var(--zz-tap-min);
+  --zz-tab-h: max(var(--zz-tabs-h), var(--zz-op-min));
 }
 
 html,

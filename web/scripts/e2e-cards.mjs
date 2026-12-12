@@ -151,11 +151,12 @@ const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
   await page.waitForFunction((n) => document.querySelectorAll('.zz-card').length === n, before);
   check(true, '再点一次标签取消筛选');
 
-  // 日期：自定义露出日期选择器
+  // 日期：自定义 → 抽屉（P1），取消后筛选不变
   await page.locator('.lfb-group', { hasText: '日期' }).locator('.lfb-chip', { hasText: '自定义' }).tap();
-  await page.locator('.lfb-range').waitFor();
-  check(true, '日期「自定义」露出起止日期选择器');
-  await page.locator('.lfb-group', { hasText: '日期' }).locator('.lfb-chip', { hasText: '全部' }).tap();
+  await page.locator('.lfb-drawer .lfb-date').first().waitFor();
+  check(true, '日期「自定义」弹出抽屉选起止日期');
+  await page.locator('.lfb-drawer .lfb-range-foot .el-button', { hasText: '取消' }).tap();
+  await page.locator('.lfb-drawer').waitFor({ state: 'hidden' });
 
   // 搜索防抖 300ms
   await page.waitForTimeout(600);

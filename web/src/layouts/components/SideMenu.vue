@@ -1,16 +1,24 @@
 <script setup>
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { menuConfig } from '@/config/menu';
+import { Plus } from '@element-plus/icons-vue';
+import { menuConfig, quickAllowed } from '@/config/menu';
+import { useAuthStore } from '@/stores/auth';
 import logo from '../../../../zezong/static/brand/zezong-logo.png';
 
 defineProps({ collapsed: Boolean, narrow: Boolean, open: Boolean });
 const emit = defineEmits(['navigate']);
 const route = useRoute();
 const router = useRouter();
+const auth = useAuthStore();
 const active = computed(() => route.meta.activeMenu || route.path);
 const go = (p) => {
   router.push(p);
+  emit('navigate');
+};
+const canQuick = (c) => quickAllowed(c.quick, auth.can);
+const quick = (c) => {
+  router.push(c.quick.to);
   emit('navigate');
 };
 </script>
@@ -28,7 +36,12 @@ const go = (p) => {
             <el-icon><component :is="m.icon" /></el-icon>
             <span>{{ m.title }}</span>
           </template>
-          <el-menu-item v-for="c in m.children" :key="c.path" :index="c.path">{{ c.title }}</el-menu-item>
+          <el-menu-item v-for="c in m.children" :key="c.path" :index="c.path">
+            <span class="zz-menu-text">{{ c.title }}</span>
+            <button v-if="canQuick(c)" type="button" class="zz-menu-plus" :title="c.quick.text" :aria-label="c.quick.text" @click.stop="quick(c)">
+              <el-icon><Plus /></el-icon>
+            </button>
+          </el-menu-item>
         </el-sub-menu>
         <el-menu-item v-else :index="m.path">
           <el-icon><component :is="m.icon" /></el-icon>
