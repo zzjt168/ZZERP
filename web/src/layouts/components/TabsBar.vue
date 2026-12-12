@@ -45,12 +45,14 @@ function closeOthers() {
       v-for="t in tabs.tabs"
       :key="t.path"
       class="zz-tab"
-      :class="{ 'is-active': t.path === route.path }"
+      :class="{ 'is-active': t.path === route.path, 'has-x': !t.affix }"
       @click="router.push(t.path)"
       @contextmenu.prevent="showCtx($event, t)"
     >
       <span>{{ t.title }}</span>
-      <el-icon v-if="!t.affix" class="x" @click.stop="onClose(t.path)"><Close /></el-icon>
+      <button v-if="!t.affix" type="button" class="x" :aria-label="`关闭 ${t.title}`" @click.stop="onClose(t.path)">
+        <el-icon><Close /></el-icon>
+      </button>
     </div>
   </div>
   <Teleport to="body">

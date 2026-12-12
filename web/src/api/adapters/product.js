@@ -134,6 +134,18 @@ export function buildCategoryTree(rows) {
   return roots;
 }
 
+/** 在分类树里按 id 找节点（id 可为数字或其字符串形式）；找不到返回 null */
+export function findCategory(tree, id) {
+  if (id == null || id === '') return null;
+  const want = String(id);
+  for (const n of tree || []) {
+    if (String(n.id) === want) return n;
+    const hit = findCategory(n.children, id);
+    if (hit) return hit;
+  }
+  return null;
+}
+
 /** 点击树节点 -> 列表查询参数。未分类(id=0)后端需走 category 名称；其余按 id 含子树 */
 export function categoryQuery(node) {
   if (!node || node.id == null || node.id === 'all') return {};

@@ -1,9 +1,10 @@
 <script setup>
 // 列表页顶部固定筛选条：一个搜索框（防抖 300ms）+ 标签按钮点选的常用筛选 + 右上「新增 / 导出 / 扫码」。
 // 不用下拉框堆叠；窄屏筛选标签一行内横向滑动，所有按钮 ≥ --zz-tap-min（宽屏 32px 控件高度）。
-import { nextTick, onBeforeUnmount, ref } from 'vue';
-import { Camera, Download, Plus, Search } from '@element-plus/icons-vue';
-import { SEARCH_DEBOUNCE_MS, createDebouncer, toggleChip } from './filterBar';
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
+import { Camera, Close, Download, Plus, Search } from '@element-plus/icons-vue';
+import { useIsWide } from '@/composables/useIsWide';
+import { SEARCH_DEBOUNCE_MS, createDebouncer, toggleChip, validRange } from './filterBar';
 
 const props = defineProps({
   keyword: { type: String, default: '' },
@@ -23,8 +24,11 @@ const props = defineProps({
   exportTip: { type: String, default: '' },
   showScan: { type: Boolean, default: true },
   scanPlaceholder: { type: String, default: '请用扫码枪扫描条码，回车确认' },
+  /** 已生效筛选的回显标签 [{ key, label, text }]；点标签 → clear-tag(key)，「清空」→ clear-tags */
+  tags: { type: Array, default: () => [] },
 });
-const emit = defineEmits(['update:keyword', 'update:filters', 'update:range', 'search', 'add', 'export', 'scan']);
+const emit = defineEmits(['update:keyword', 'update:filters', 'update:range', 'search', 'add', 'export', 'scan', 'clear-tag', 'clear-tags']);
+const wide = useIsWide();
 
 const debouncer = createDebouncer(() => emit('search'), SEARCH_DEBOUNCE_MS);
 onBeforeUnmount(() => debouncer.cancel());
@@ -40,14 +44,31 @@ const onClear = () => {
 };
 
 function pick(group, value) {
+  // 自定义区间：不在标签行里塞日期控件，点开抽屉选；确定后才生效，取消则保持原筛选
+  if (group.custom && value === 'custom') return openRange(group);
   const next = { ...props.filters, [group.key]: toggleChip(props.filters[group.key] || '', value) };
-  if (group.custom && next[group.key] !== 'custom') emit('update:range', []);
+  if (group.custom) emit('update:range', []);
   emit('update:filters', next);
   debouncer.cancel();
   emit('search');
 }
-function onRange(v) {
-  emit('update:range', v || []);
+
+const rangeOpen = ref(false);
+const rangeGroup = ref(null);
+const draft = ref({ from: '', to: '' });
+const draftOk = computed(() => validRange(draft.value.from, draft.value.to));
+const draftBad = computed(() => !!draft.value.from && !!draft.value.to && !draftOk.value);
+function openRange(group) {
+  rangeGroup.value = group;
+  const [from = '', to = ''] = props.filters[group.key] === 'custom' && props.range ? props.range : [];
+  draft.value = { from, to };
+  rangeOpen.value = true;
+}
+function applyRange() {
+  if (!draftOk.value || !rangeGroup.value) return;
+  emit('update:range', [draft.value.from, draft.value.to]);
+  emit('update:filters', { ...props.filters, [rangeGroup.value.key]: 'custom' });
+  rangeOpen.value = false;
   debouncer.cancel();
   emit('search');
 }
@@ -115,6 +136,15 @@ function onScanEnter() {
       </div>
     </div>
 
+    <div v-if="tags.length" class="lfb-tags" role="group" aria-label="当前筛选">
+      <span class="lfb-label">已筛选</span>
+      <button v-for="t in tags" :key="t.key" type="button" class="lfb-tag" :title="`清除「${t.label}」`" @click="emit('clear-tag', t.key)">
+        <span class="lfb-tag-k">{{ t.label }}：</span>{{ t.text }}
+        <el-icon class="lfb-tag-x"><Close /></el-icon>
+      </button>
+      <button v-if="tags.length > 1" type="button" class="lfb-tag lfb-tag-all" @click="emit('clear-tags')">清空</button>
+    </div>
+
     <div v-if="groups.length" class="lfb-chips">
       <div v-for="g in groups" :key="g.key" class="lfb-group">
         <span class="lfb-label">{{ g.label }}</span>
@@ -129,19 +159,35 @@ function onScanEnter() {
         >
           {{ o.label }}
         </button>
-        <el-date-picker
-          v-if="g.custom && filters[g.key] === 'custom'"
-          class="lfb-range"
-          :model-value="range && range.length ? range : null"
-          type="daterange"
-          range-separator="至"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
-          value-format="YYYY-MM-DD"
-          @update:model-value="onRange"
-        />
       </div>
     </div>
+
+    <el-drawer
+      v-model="rangeOpen"
+      class="lfb-drawer"
+      :direction="wide ? 'rtl' : 'btt'"
+      :size="wide ? '360px' : '340px'"
+      title="自定义时间"
+      append-to-body
+    >
+      <div class="lfb-range-form">
+        <label class="lfb-range-field">
+          <span>开始日期</span>
+          <input v-model="draft.from" class="lfb-date" type="date" :max="draft.to || undefined" />
+        </label>
+        <label class="lfb-range-field">
+          <span>结束日期</span>
+          <input v-model="draft.to" class="lfb-date" type="date" :min="draft.from || undefined" />
+        </label>
+        <p v-if="draftBad" class="lfb-range-err">开始日期不能晚于结束日期</p>
+      </div>
+      <template #footer>
+        <div class="lfb-range-foot">
+          <el-button class="lfb-btn" @click="rangeOpen = false">取消</el-button>
+          <el-button class="lfb-btn" type="primary" :disabled="!draftOk" @click="applyRange">确定</el-button>
+        </div>
+      </template>
+    </el-drawer>
   </div>
 </template>
 
@@ -195,7 +241,48 @@ function onScanEnter() {
 }
 .lfb-chip:active { background: var(--zz-tap-active-bg); }
 .lfb-chip.is-on { color: var(--zz-primary); border-color: var(--zz-primary); background: var(--zz-info-bg); font-weight: 600; }
-.lfb-range { flex-shrink: 0; width: 260px; }
+
+.lfb-tags { display: flex; align-items: center; gap: var(--zz-space-8); padding: 0 var(--zz-page-pad-x) var(--zz-space-8); overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.lfb-tags::-webkit-scrollbar { display: none; }
+.lfb-tag {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zz-space-4);
+  height: calc(var(--el-component-size, 32px));
+  padding: 0 var(--zz-space-8) 0 var(--zz-space-12);
+  font: inherit;
+  font-size: var(--zz-fs-13);
+  color: var(--zz-info-text);
+  background: var(--zz-info-bg);
+  border: 1px solid var(--zz-info-text);
+  border-radius: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.lfb-tag:active { filter: brightness(0.94); }
+.lfb-tag-k { color: var(--zz-text-secondary); }
+.lfb-tag-x { font-size: var(--zz-fs-12); }
+.lfb-tag-all { padding: 0 var(--zz-space-12); color: var(--zz-text-secondary); background: #fff; border-color: var(--zz-border); }
+
+.lfb-range-form { display: flex; flex-direction: column; gap: var(--zz-space-16); }
+.lfb-range-field { display: flex; flex-direction: column; gap: var(--zz-space-4); font-size: var(--zz-fs-13); color: var(--zz-text-secondary); }
+.lfb-date {
+  height: var(--zz-tap-min);
+  padding: 0 var(--zz-space-12);
+  font: inherit;
+  font-size: var(--zz-fs-14);
+  color: var(--zz-text);
+  background: #fff;
+  border: 1px solid var(--zz-border);
+  border-radius: 2px;
+  box-sizing: border-box;
+}
+.lfb-date:focus { outline: 0; border-color: var(--zz-primary); }
+.lfb-range-err { margin: 0; font-size: var(--zz-fs-13); color: var(--zz-danger); }
+.lfb-range-foot { display: flex; gap: var(--zz-space-12); }
+.lfb-range-foot .el-button { flex: 1; height: var(--zz-tap-min); }
 
 @media (max-width: 1023.98px) {
   .lfb-row { flex-wrap: wrap; padding: var(--zz-space-8); }
@@ -211,6 +298,8 @@ function onScanEnter() {
   .lfb-scan { position: fixed; left: var(--zz-space-8); right: var(--zz-space-8); top: auto; width: auto; max-width: none; }
   .lfb-chips { padding: 0 var(--zz-space-8) var(--zz-space-8); }
   .lfb-chip { height: var(--zz-tap-min); padding: 0 var(--zz-space-16); font-size: var(--zz-fs-14); }
-  .lfb-range { width: 280px; }
+  .lfb-tags { padding: 0 var(--zz-space-8) var(--zz-space-8); }
+  .lfb-tag { height: var(--zz-tap-min); padding: 0 var(--zz-space-8) 0 var(--zz-space-16); font-size: var(--zz-fs-14); }
+  .lfb-tag-all { padding: 0 var(--zz-space-16); }
 }
 </style>

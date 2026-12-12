@@ -41,6 +41,40 @@
   --el-menu-base-level-padding: var(--zz-space-16);
 }
 .zz-side .el-menu .el-sub-menu .el-menu { --el-menu-bg-color: var(--zz-nav-bg-deep); background: var(--zz-nav-bg-deep); }
+/* 二级菜单：每项高 48（≥44）、项间距 6，两侧留白成圆角胶囊，组与组之间一条分隔线，减少误触 */
+.zz-side .el-menu > .el-sub-menu + .el-sub-menu,
+.zz-side .el-menu > .el-menu-item + .el-sub-menu { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.zz-side .el-sub-menu .el-menu { padding: var(--zz-space-8) 0 var(--zz-space-4); }
+.zz-side .el-sub-menu .el-menu-item {
+  height: var(--el-menu-sub-item-height);
+  min-height: var(--el-menu-sub-item-height);
+  margin: 0 var(--zz-space-8) var(--zz-space-8);
+  padding-right: 0;
+  border-radius: 4px;
+}
+.zz-side .el-sub-menu .el-menu-item:last-child { margin-bottom: var(--zz-space-4); }
+.zz-menu-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 侧栏「+」：一级直达创建；整块 48×48 可点，不触发菜单项本身的跳转 */
+.zz-menu-plus {
+  flex-shrink: 0;
+  width: var(--zz-tap-min);
+  height: var(--zz-tap-min);
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 18px;
+  color: var(--zz-nav-text);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.zz-menu-plus:hover { color: #fff; background: rgba(255, 255, 255, 0.12); }
+.zz-menu-plus:active { color: #fff; background: rgba(255, 255, 255, 0.2); }
+.zz-side .el-menu-item.is-active .zz-menu-plus { color: #fff; }
 .zz-side .el-menu-item.is-active { background: var(--zz-primary); color: #fff; }
 .zz-side .el-menu-item:active,
 .zz-side .el-sub-menu__title:active { background: var(--zz-nav-hover); }
@@ -65,7 +99,7 @@
 .zz-user .dept { color: var(--zz-text-secondary); font-size: var(--zz-fs-12); }
 
 .zz-tabs {
-  height: calc(var(--zz-tabs-h) + 4px);
+  height: calc(var(--zz-tab-h) + 4px);
   flex-shrink: 0;
   display: flex;
   align-items: flex-end;
@@ -78,7 +112,7 @@
 }
 .zz-tabs::-webkit-scrollbar { display: none; }
 .zz-tab {
-  height: var(--zz-tabs-h);
+  height: var(--zz-tab-h);
   display: inline-flex;
   align-items: center;
   gap: var(--zz-space-8);
@@ -93,8 +127,27 @@
 }
 .zz-tab:hover { background: var(--zz-row-hover); color: var(--zz-text); }
 .zz-tab.is-active { color: var(--zz-primary); border-bottom-color: var(--zz-primary); font-weight: 600; background: #fff; }
-.zz-tab .x { font-size: var(--zz-fs-12); border-radius: 2px; padding: 1px; }
+/* 标签页关闭「×」：整个 44×44 都是热区（紧贴标签右缘），图标本身仍小 */
+.zz-tab.has-x { padding-right: 0; }
+.zz-tab .x {
+  flex-shrink: 0;
+  width: var(--zz-op-min);
+  height: var(--zz-op-min);
+  margin-left: calc(-1 * var(--zz-space-4));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: var(--zz-fs-14);
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 2px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
 .zz-tab .x:hover { background: var(--zz-border); color: var(--zz-danger); }
+.zz-tab .x:active { background: var(--zz-tap-active-bg); color: var(--zz-danger); }
 
 .zz-content { flex: 1; min-height: 0; overflow: auto; padding: var(--zz-space-16); }
 
@@ -204,6 +257,7 @@
   .zz-topbar .spacer,
   .zz-user span { display: none; }
   .zz-tab { height: var(--zz-tap-min); padding: 0 var(--zz-space-16); }
+  .zz-tab.has-x { padding-right: 0; }
   .zz-tabs { height: calc(var(--zz-tap-min) + 4px); }
   .zz-content { padding: var(--zz-space-8); }
   /* 列表/开单页用负外边距贴边：补回上下两端，底部栏才能贴住视口底 */
@@ -215,6 +269,8 @@
   .so-pager,
   .pl-pager { flex-wrap: wrap; justify-content: center; padding: var(--zz-space-8); }
   .so-total { font-size: var(--zz-fs-12); }
+  .so-pager .zz-loadmore,
+  .pl-pager .zz-loadmore { flex: 1 1 100%; }
   .el-pagination.is-background .btn-prev,
   .el-pagination.is-background .btn-next,
   .el-pagination.is-background .el-pager li { min-width: var(--zz-tap-min); height: var(--zz-tap-min); line-height: var(--zz-tap-min); }

@@ -55,3 +55,38 @@ export function createDebouncer(fn, wait = SEARCH_DEBOUNCE_MS, timers = { setTim
     pending: () => id != null,
   };
 }
+
+/** 日期 / 自定义范围的回显文案：自定义有起止时显示「起 ~ 止」，否则取预设标签 */
+export function describeOption(group, value, range = []) {
+  if (group.custom && value === 'custom') return range && range.length === 2 && range[0] && range[1] ? `${range[0]} ~ ${range[1]}` : '自定义';
+  const o = (group.options || []).find((x) => x.value === value);
+  return o ? o.label : String(value);
+}
+
+/** 当前已生效的标签筛选 → 顶部回显标签 [{ key, label, text }]；未选（'' / 全部）的组不出现 */
+export function buildGroupTags(groups, filters, range = []) {
+  const out = [];
+  for (const g of groups || []) {
+    const v = (filters || {})[g.key];
+    if (v) out.push({ key: g.key, label: g.label, text: describeOption(g, v, range) });
+  }
+  return out;
+}
+
+/** 自定义区间是否可提交：起止都有且起 ≤ 止（YYYY-MM-DD 字符串可直接比较） */
+export function validRange(from, to) {
+  return !!from && !!to && from <= to;
+}
+
+/** 从记忆里恢复选中：只认当前选项里还存在的值（选项改版 / 数据损坏时回到「全部」）；自定义区间需 YYYY-MM-DD 两端齐全 */
+export function sanitizeSelection(groups, saved) {
+  const filters = {};
+  for (const g of groups || []) {
+    const v = saved && saved.filters ? saved.filters[g.key] : '';
+    filters[g.key] = (g.options || []).some((o) => o.value === v) ? v : '';
+  }
+  const r = saved && Array.isArray(saved.range) ? saved.range : [];
+  const ok = r.length === 2 && r.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) && validRange(r[0], r[1]);
+  const hasCustom = (groups || []).some((g) => g.custom && filters[g.key] === 'custom');
+  return { filters, range: hasCustom && ok ? [r[0], r[1]] : [] };
+}
