@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOTTOM_TABS, activeTab, hasOwnHeader, hidesBottomTabs } from './bottomTabs.js';
 
-test('底部 Tab 恰好五个：首页 / 客户 / 商品 / 报表 / 我的（管家婆 iShop 同序）', () => {
-  assert.deepEqual(BOTTOM_TABS.map((t) => t.label), ['首页', '客户', '商品', '报表', '我的']);
-  assert.deepEqual(BOTTOM_TABS.map((t) => t.to), ['/', '/customers', '/goods', '/reports', '/me']);
+test('底部 Tab 恰好六个：首页 / 客户 / 商品 / 报表 / 沟通 / 我的（沟通插在报表与我的之间）', () => {
+  assert.deepEqual(BOTTOM_TABS.map((t) => t.label), ['首页', '客户', '商品', '报表', '沟通', '我的']);
+  assert.deepEqual(BOTTOM_TABS.map((t) => t.to), ['/', '/customers', '/goods', '/reports', '/chat', '/me']);
 });
 
 test('activeTab 按路径高亮；首页只在 / 与四宫格分组页高亮；未知路径无高亮', () => {
@@ -16,6 +16,9 @@ test('activeTab 按路径高亮；首页只在 / 与四宫格分组页高亮；�
   assert.equal(activeTab('/goods'), 'goods');
   assert.equal(activeTab('/reports'), 'report');
   assert.equal(activeTab('/m/group/reports'), 'report');
+  assert.equal(activeTab('/chat'), 'chat');
+  assert.equal(activeTab('/chat/report'), 'chat');
+  assert.equal(activeTab('/chat/dm/%E5%88%98%E6%AF%85'), 'chat');
   assert.equal(activeTab('/me'), 'me');
   assert.equal(activeTab('/settings'), 'me');
   assert.equal(activeTab('/m/group/archive'), 'me');
@@ -27,11 +30,13 @@ test('全屏编辑页（cacheName 以 Edit 结尾）隐藏底部 Tab，避免与
   assert.equal(hidesBottomTabs({ cacheName: 'SaleOrderEdit' }), true);
   assert.equal(hidesBottomTabs({ cacheName: 'PurchaseOrdersEdit' }), true);
   assert.equal(hidesBottomTabs({ cacheName: 'Goods' }), false);
+  assert.equal(hidesBottomTabs({ cacheName: 'ChatRoom', hideTabs: true }), true);
+  assert.equal(hidesBottomTabs({ cacheName: 'ChatHome' }), false);
   assert.equal(hidesBottomTabs({}), false);
   assert.equal(hidesBottomTabs(undefined), false);
 });
 
-test('自带页头的页面：五个 Tab 根页 + 功能分组页；其余页保留壳层顶栏', () => {
-  for (const p of ['/', '/customers', '/suppliers', '/goods', '/reports', '/me', '/m/group/sales', '/m/group/reports']) assert.equal(hasOwnHeader(p), true, p);
+test('自带页头的页面：六个 Tab 根页 + 功能分组页；其余页保留壳层顶栏', () => {
+  for (const p of ['/', '/customers', '/suppliers', '/goods', '/reports', '/me', '/chat', '/chat/report', '/chat/dm/%E5%88%98%E6%AF%85', '/m/group/sales', '/m/group/reports']) assert.equal(hasOwnHeader(p), true, p);
   for (const p of ['/sales/orders', '/goods/combo', '/reports/customer-recon', '/settings', '/stock']) assert.equal(hasOwnHeader(p), false, p);
 });

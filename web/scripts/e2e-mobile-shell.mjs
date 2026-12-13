@@ -1,4 +1,4 @@
-// 窄屏管家婆 iShop 式壳 e2e（12-13）：五个 Tab / 首页 / 客户 / 商品 / 报表中心 / 我的 / 功能分组页；≥1024 桌面壳不回退。
+// 窄屏管家婆 iShop 式壳 e2e（12-13）：六个 Tab / 首页 / 客户 / 商品 / 报表中心 / 我的 / 功能分组页；≥1024 桌面壳不回退。
 // 前置：后端（一次性数据目录 + seed-demo；商品有库存更佳）与 `npm run dev`（或 vite --port）已在跑。
 // 用法：node scripts/e2e-mobile-shell.mjs [前端地址] [后端地址]   CHROME_PATH 指向 Chrome；E2E_OUT 截图目录。
 import { chromium } from 'playwright-core';
@@ -43,9 +43,9 @@ const shot = (page, name) => page.screenshot({ path: `${out}/mshell-${name}.png`
   const { ctx, page, errors } = await open({ width: 390, height: 844 }, '/');
   await page.waitForSelector('[data-m-page="home"]');
 
-  // 壳：五个 Tab，首页自带页头（无壳层顶栏 / 标签条）
+  // 壳：六个 Tab，首页自带页头（无壳层顶栏 / 标签条）
   const labels = await page.locator('.zz-bottomtabs .zz-bt').allInnerTexts();
-  check(labels.join('|') === '首页|客户|商品|报表|我的', `390 Tab：${labels.join('/')}`);
+  check(labels.join('|') === '首页|客户|商品|报表|沟通|我的', `390 Tab：${labels.join('/')}`);
   check((await page.locator('.zz-topbar').count()) === 0 && (await page.locator('.zz-tabs').count()) === 0, '390 首页：无壳层顶栏 / 标签条（自带页头）');
 
   // 首页
@@ -89,7 +89,7 @@ const shot = (page, name) => page.screenshot({ path: `${out}/mshell-${name}.png`
   await page.waitForSelector('.zz-side.is-open');
   await page.locator('.zz-side-mask').click({ position: { x: 370, y: 400 } });
   await page.waitForFunction(() => !document.querySelector('.zz-side.is-open'));
-  check((await page.locator('.zz-bottomtabs .zz-bt').allInnerTexts()).join('|') === '首页|客户|商品|报表|我的', '390 三条杠：点遮罩收起，底栏五 Tab 不变');
+  check((await page.locator('.zz-bottomtabs .zz-bt').allInnerTexts()).join('|') === '首页|客户|商品|报表|沟通|我的', '390 三条杠：点遮罩收起，底栏六 Tab 不变');
   // 搜索：功能下拉
   await page.fill('[data-mh-search]', '销售订单');
   await page.waitForSelector('[data-mh-results] .mh-res');

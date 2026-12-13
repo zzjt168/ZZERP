@@ -21,7 +21,7 @@ const tabs = useTabsStore();
 tabs.ensureHome();
 const route = useRoute();
 useMenuStore().load();
-// 窄屏的五个 Tab 根页与功能分组页自带页头（管家婆 iShop 式）：壳层顶栏 / 标签条让位
+// 窄屏的六个 Tab 根页与功能分组页自带页头（管家婆 iShop 式）：壳层顶栏 / 标签条让位
 const own = computed(() => !wide.value && hasOwnHeader(route.path));
 
 // 全局快捷键（F1 新增 / F2 保存 / F5 刷新本标签数据 / Esc）；只在登录后的壳层里生效

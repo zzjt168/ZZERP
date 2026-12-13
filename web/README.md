@@ -19,7 +19,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # 输出 web/dist
 npm test         # 纯函数单测（node --test）
-npm run e2e      # cards + touch + p1 + picks + narrow + filterbar + top5（需后端 :8765 + npm run dev；Chrome 路径用 CHROME_PATH）；p1 会往一次性库补灌 ≥30 条商品/订单，重跑前重置数据目录
+npm run e2e      # cards + touch + p1 + picks + narrow + filterbar + top5（另 `e2e-chat.mjs` 沟通 e2e 单跑；需后端 :8765 + npm run dev；Chrome 路径用 CHROME_PATH）；p1 会往一次性库补灌 ≥30 条商品/订单，重跑前重置数据目录
 ```
 
 先在本机启动旧后端：`python -m zezong.seal_mobile_server`（:8765）。
@@ -336,3 +336,13 @@ src/
 - **`GET /api/erp/docs` 服务端分页**（向后兼容）：带 `offset` 才走新路径，返回 `rows`（一页）+ `total`（当前筛选的总张数）+ `sums`（`total_qty / total_amt / paid_amt` 合计）；`limit` 每页（上限 500）；`sort`（白名单：`docNo docDate remark statusLabel partner totalAmt warehouse salesperson totalQty paidAmt`）+ `order=asc|desc`，次级排序固定 `id` 倒序，翻页稳定；`q` 在 SQL 里搜单号 / 往来 / 备注 / 仓库 / 明细商品名与货号（`% _` 按字面量），**不再是「取完 limit 条再在内存里搜」**；`warehouses=仓一,仓二` 精确多选。不带 `offset` 的老调用（`limit` 一把取、`q` 在内存里过滤）行为不变，其它列表（收付款单、库存业务单据）仍用老调用。
 - **销售订单 / 进货订单列表（`SaleOrderList.vue`）**：宽屏按页翻（每页 20/50/100），窄屏「加载更多」每次追加 20 张；排序、搜索、仓库多选、合计都由后端算；「导出」按当前筛选 + 排序分批取全部（上限 5000 张）。原先「只能看最近 2000 张」的限制取消（13.7k 张可翻）。
 - 已知差异：文本列（客户名称、备注、仓库、业务员、状态）后端按字符编码排序，不是前端原来的拼音排序；数字 / 日期 / 单号列无差异。
+
+## 沟通（窄屏底栏第 5 个 Tab：今日汇报 + 同事私信）
+
+- 底栏六 Tab：首页 / 客户 / 商品 / 报表 / **沟通** / 我的（`layouts/bottomTabs.js`），右上角红点 = 未读汇报 + 私信。路由 `/chat`（`views/chat/ChatHome.vue`：置顶「今日汇报」+ 同事列表）、`/chat/report`（`ChatReport.vue`）、`/chat/dm/:peer`（`ChatRoom.vue`）；进房间 / 汇报频道时底栏隐藏（路由 `meta.hideTabs`）。≥1024 无底栏，路径可直达，不进侧栏菜单。
+- 后端 `zezong/work_chat.py`，由 `seal_mobile_server` 的 `/api/chat/*` 转发，**只写泽众自己的 SQLite**：`<data_hub>/_系统/zezong_chat.db`（消息 / 图片索引 / 已读水位）+ `zezong_chat_files/<年月>/`（图片文件）。不碰管家婆；独立于 `zezong_erp.db`，推库三件套（`push_zzerp_db_vps.sh`）不会覆盖它。**国内主站与海外备选各有一份聊天库，互不同步**。
+- 接口（会话鉴权，`X-Zezong-Token`；图片 `<img>` 用 `?token=`）：`GET /api/chat/contacts`、`GET /api/chat/unread`、`GET|POST /api/chat/reports|report`（`date` / `after`；POST `{text, images:[{data_b64}], scope: all|dept, date?}`）、`GET|POST /api/chat/dm`（`peer` / `after` / `before` / `limit`；POST `{to, text, images}`）、`GET /api/chat/image/<id>`。
+- 可见性：汇报 `scope=all` 全员、`scope=dept` 仅发送人所在部门（`access.depts_of` 交集），本人永远可见，高管 / 审计管理员全可见；私信仅双方（总经理也不行），图片读取同样校验。同事列表 = 登录名册去掉自己和 `AI·` / `Local·` 服务账号。
+- 限制：文字 ≤4000、一次 ≤6 张图、单张 ≤6MB，按文件头认 JPG / PNG / GIF / WebP（不信 mime）；前端发送前把长边压到 ≤1600。不做撤回 / 删除 / 语音 / 视频；WebSocket 后置，首版短轮询（房间 3s、汇报 5s、会话列表 15s、红点 30s，页面不可见暂停）。
+- 与既有「工作汇报」（`/api/report`，写 xlsx 到 `工作汇报/`）互不影响，本版没有把沟通里的汇报回写 xlsx。
+- 验证：`npm test`（`utils/chatModel.test.js`、`layouts/bottomTabs.test.js`）；后端 `python -m pytest tests/test_work_chat.py`；e2e `node scripts/e2e-chat.mjs <前端> <后端>`（一次性后端 `scripts/e2e_tmp_server.py --password ''`；两个浏览器上下文验证汇报可见范围、私信、红点、短轮询、刷新仍在、第三人取图 403）。

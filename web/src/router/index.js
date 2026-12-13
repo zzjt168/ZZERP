@@ -99,6 +99,14 @@ const docEditRoutes = docKindIds.flatMap((k) => {
 const mobileRoutes = [
   { path: 'reports', name: 'MobileReports', component: () => import('@/views/mobile/MobileReportCenter.vue'), meta: { title: '报表中心', cacheName: 'MobileReportCenter', crumbs: ['报表中心'] } },
   { path: 'me', name: 'MobileMe', component: () => import('@/views/mobile/MobileMe.vue'), meta: { title: '我的', cacheName: 'MobileMe', crumbs: ['我的'] } },
+  { path: 'chat', name: 'ChatHome', component: () => import('@/views/chat/ChatHome.vue'), meta: { title: '沟通', cacheName: 'ChatHome', crumbs: ['沟通'] } },
+  { path: 'chat/report', name: 'ChatReport', component: () => import('@/views/chat/ChatReport.vue'), meta: { title: '今日汇报', cacheName: 'ChatReport', hideTabs: true, crumbs: ['沟通', '今日汇报'] } },
+  {
+    path: 'chat/dm/:peer',
+    name: 'ChatRoom',
+    component: () => import('@/views/chat/ChatRoom.vue'),
+    meta: { title: (r) => r.params.peer, cacheName: 'ChatRoom', hideTabs: true, crumbs: ['沟通'] },
+  },
   {
     path: 'm/group/:id',
     name: 'MobileGroup',

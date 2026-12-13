@@ -235,6 +235,47 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             return
         self.send_error(404, "Not Found")
 
+    def _chat_get(self, u: Any) -> None:
+        """沟通（今日汇报 + 同事私信）：只读泽众自己的 chat 库。图片 <img> 带不了请求头，允许 ?token=。"""
+        from .work_chat import ChatError, handle_chat_get, image_id_from_path, load_image
+
+        q = parse_qs(u.query or "")
+        user = self._user_qs(q)
+        if not user:
+            self._json(401, {"ok": False, "error": "请先登录"})
+            return
+        try:
+            img_id = image_id_from_path(u.path)
+            if img_id is not None:
+                data, ctype = load_image(_cfg(), user, img_id)
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "private, max-age=86400")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            self._json(200, handle_chat_get(u.path, q, _cfg(), user))
+        except ChatError as e:
+            self._json(e.status, {"ok": False, "error": e.message})
+        except Exception as e:  # noqa: BLE001
+            self._json(500, {"ok": False, "error": f"沟通接口异常：{e}"})
+
+    def _chat_post(self, u: Any, body: dict[str, Any]) -> None:
+        from .work_chat import ChatError, handle_chat_post
+
+        user = self._user()
+        if not user:
+            self._json(401, {"ok": False, "error": "请先登录"})
+            return
+        try:
+            self._json(200, handle_chat_post(u.path, body if isinstance(body, dict) else {}, _cfg(), user))
+        except ChatError as e:
+            self._json(e.status, {"ok": False, "error": e.message})
+        except Exception as e:  # noqa: BLE001
+            self._json(500, {"ok": False, "error": f"沟通接口异常：{e}"})
+
     def do_GET(self) -> None:  # noqa: N802
         u = urlparse(self.path)
         if self._serve_web(u.path):
@@ -408,6 +449,9 @@ class SealMobileHandler(BaseHTTPRequestHandler):
                 self._json(200, handle_agent_get(u.path, q, _cfg(), user))
             except Exception as e:  # noqa: BLE001
                 self._json(500, {"ok": False, "error": f"Agent 接口异常：{e}"})
+            return
+        if u.path.startswith("/api/chat"):
+            self._chat_get(u)
             return
         # 管家婆 ERP API
         if u.path.startswith("/api/erp"):
@@ -648,6 +692,9 @@ class SealMobileHandler(BaseHTTPRequestHandler):
                 self._json(e.status, {"ok": False, "error": e.message, **({"retry_after": e.retry_after} if e.retry_after else {})})
                 return
             self._json(200, {"ok": True, "message": "密码已修改，下次登录用新密码"})
+            return
+        if u.path.startswith("/api/chat"):
+            self._chat_post(u, body)
             return
         if u.path.startswith("/api/agent"):
             user = self._user()
