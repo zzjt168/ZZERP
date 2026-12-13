@@ -111,7 +111,9 @@ src/
 - `SaleOrderEdit` 窄屏：明细折叠卡片、底部合计与按钮固定栏；宽屏不变。
 - `npm run e2e` 覆盖：窄屏表格 / 左冻结 / 侧栏弹层 / 按钮热区（e2e-narrow）、窄屏筛选条/防抖/扫码、字号三档、开单窄屏；截图在 `E2E_OUT`（默认 `e2e/out`）。
 
-## 侧栏 = 管家婆全量菜单 + 内嵌旧版面板
+## 侧栏 = 管家婆全量菜单（第十三批起内嵌旧版 = 0）
+
+> 下面讲的「内嵌旧版面板」是第一批到第十二批的过渡机制；第十三批把最后 4 项（成本重算 / 结存 / 系统初始化 / 数据备份还原）和「概况」都迁成了 Vue 页，现在侧栏没有任何内嵌旧版项，iframe 机制只保留作占位兜底，见文末「迁移第十三批」。
 
 - 骨架对齐旧版 `zezong/erp_menu.py` 的 `FULL_MENU`（常用 / 概况 / 商品 / 客户 / 进货 / 销售 / 库存 / 财务 / 报表 / 档案 / 员工 / 设置 / 服务 / 会员 / 网店 / 组装 / 短信 / 信息 / AI智管），分「列」（业务 / 报表 / 数据处理…）；桌面手风琴里列标题是小标题，窄屏右侧弹层同样分段。完整对照表：[`docs/sidebar-legacy-map.md`](docs/sidebar-legacy-map.md)（`node scripts/gen-sidebar-map.mjs` 重新生成）。
 - 菜单项 `id` 就是旧版菜单项 id。已重写的 Vue 页（商品信息 `/goods`、客户 `/customers`、供应商 `/suppliers`、销售订单 / 销售单 / 销售退货单 `/sales/{orders,outbound,returns}`、进货订单 / 进货单 / 进货退货单 `/purchase/{orders,inbound,returns}`、收款单 `/receipts`、付款单 `/payments`、库存查询 `/stock`、移仓单 / 盘点单 / 库存调整单 / 其他入库单 / 其他出库单只读列表 `/stock/{transfer,check,adjust,other-in,other-out}`、客户对账 / 供应商对账 / 超期应收应付 `/reports/{customer-recon,supplier-recon,overdue}`、仓库档案 / 结算账户 / 物流商档案 / 费用科目 / 收入科目 / 业务员 `/archives/{warehouse,settle,logistics,expense,income,salesperson}`、客户分类 / 供应商分类 `/archives/{customer,supplier}-category`、界面设置 `/settings`）直达；其余全部**新版壳内嵌旧版对应面板**：`/l/<id>` → `layouts/components/LegacyHost.vue` 里的 iframe，地址 `/?embed=1#open=<id>`（同源，`zezong_token` 共用，免登录）。每个旧版标签一个常驻 iframe（切标签不重载，右键「刷新」才重载，关标签卸载）。
@@ -286,3 +288,27 @@ src/
 - 验证：`node scripts/e2e-batch12.mjs <前端> <后端>`（设置 / 调价 / 成本调整 / 拆装 / 分量盘点，逐步 API 回读落库与库存联动）、`node scripts/e2e-batch12b.mjs <前端> <后端>`（AI 智管 / 信息类，审批流用另一个用户发起再由陈犇审批）。**后端要用本分支代码，并装有 `requests`（AI 录单）、`openpyxl`（工作汇报）、`pillow`（盖章）**。`e2e-sidebar` / `e2e-batch2b` 里原来拿「成本调整单 / 分量盘点单」当「仍内嵌旧版」的样本，已换成「成本重算 / 结存」，并改为断言成本调整单的「+」进 Vue 弹窗。两份新 e2e 的骨架由本机 Qwen3-Coder 起草（各约 2.5 分钟），人工改了大半：臆造的选择器（`[data-adjust-stock-info]`、`info_sync`、`dashboard` 页签、`[data-todo-error]`）、`await x.innerText().includes()` 的优先级错误、`check(!d.isVisible())` 漏了 `await`、el-input 的 `data-*` 落在 `<input>` 本身（不是外层）、拆装单漏了「添加行」、审批自己的单据会被后端拒绝等。
 - **回归注意**：`e2e-top5` 需要一次性库里 T-0001 有「箱=100」换算、T-0002 / H-0003 有 gjp_id（脚本头注释有写），否则「整箱」快捷值断言失败；vite dev 冷启动首次打开新页面会触发依赖重新优化并 reload，`e2e-batch12` 偶发 `Failed to fetch dynamically imported module`，同一 dev server 重跑即过。
 - **已有数据**：线上若已用旧版建过 `[调价]` / `[成本调整]` 标签的库存调整单，它们仍在库存调整单列表里，不会自动转成新单据；新调价 / 成本调整单走新表（`adjust_docs`，上线重启服务时会自动建表，不动旧数据）。
+
+## 迁移第十三批：成本重算 / 结存 / 数据备份还原 / 系统初始化 + 概况（**含 Python 改动，上线需重启 zzerp 服务**）
+
+侧栏「内嵌旧版」从 4 个降到 **0 个**（连同一直是内嵌的「概况」一级项一起迁成 Vue 页）。`docs/sidebar-legacy-map.md` 已重新生成，`menu.test.js` 新增断言：侧栏没有 `/l/<id>` 路径、没有指向旧版的「+ 新增」。`LegacyHost` / `legacyStub` 的 iframe 机制没有删，只当「以后新增菜单项还没迁时」的占位兜底。**只写泽众侧，不写管家婆**；本批的后端在 `zezong/backup_store.py` + `zezong/erp_api.py`，`tests/test_batch13_backend.py` 23 个用例（`python -m pytest tests/test_batch13_backend.py`，全部在 tmp 一次性库里跑）。
+
+**旧版里这四项到底做了什么（接口与行为以此为准）**：成本重算 = 预览 + 确认（`GET/POST /api/erp/stock/cost-recalc`）；结存 = 点一下存快照（`POST /api/erp/stock/closing`，历史只有点完才显示）；**数据备份 / 系统初始化旧版其实只是「状态页」**（显示库名 / 商品数 / 草稿数，文案写「生产由本机定时任务复制资料库目录」「已有业务数据时禁止一键清空」），**后端没有备份、还原、初始化接口**。按老板定案「要迁进来」，这两项后端是新补的，不是搬旧版的。
+
+**高危操作统一口径**（`components/DangerConfirm.vue`，判定逻辑 `dangerReady` 有单测）：先看「会发生什么」→ 勾风险提示 → 输入确认词（初始化还要再输账套库名）→ 全部满足「确认」才可点；Enter 不提交、点遮罩不关、窄屏全屏弹窗、按钮 ≥44px。**后端也各自校验确认词 / 勾选**，不信前端。
+
+| 页 | 路径 | 预览（不写数据） | 二次确认 | 备份点 / 回滚 |
+|---|---|---|---|---|
+| 成本重算 | `/stock/cost-recalc` | 近一年已过账进货加权平均 vs 现成本，列「变化的 N 个」「不变」，变化最大的前 200 条（后端按 \|差额\| 排序，新增 `changed` 字段） | 勾「已看过预览」+ 输「确认重算」 | 请求带 `backup:true`：先打「成本重算前」备份点，**备份失败就不重算**；撤回 = 整库还原到该备份点 |
+| 结存 | `/stock/closing` | 新增 `GET /api/erp/stock/closing`（只读）：当前账面预览 + 历史汇总 + 最近一次明细（旧版只有 POST，历史点了才显示） | 勾「知道会覆盖最近一次明细」 | 只存快照，不改库存 / 成本；覆盖的只是上一次明细，历史汇总保留 |
+| 数据备份/还原（仅老板 `erp.operators`） | `/settings/backup` | 还原前「现在 vs 还原后」对照（商品 / 往来 / 单据 / 已过账 / 库存）+ 警告（备份后新增了约 N 张单据会消失） | 勾「覆盖当前账套」+ 输「确认还原」 | 还原前**自动备份当前账套**（失败则不还原）；还原错了再还原到「还原前自动备份」；操作记录 `backups/audit.jsonl` |
+| 系统初始化（仅老板） | `/settings/init` | 选范围后列「将清空哪些表 / 多少行」+「保留什么」 | 勾 2~3 项风险提示 + 输「确认初始化」+ 再输账套库名 `zezong_erp.db` | 先自动备份（失败则不清空）；清空在**一个事务**里，中途失败整体回滚；清空后可还原到「初始化前自动备份」 |
+
+- **备份**：sqlite 在线备份 API（WAL 下一致、不停服务），先写 `.part` 再改名，副本做 `integrity_check` + SHA-256 登记；落在 `<data_hub>/_系统/backups/zezong_erp-YYYYMMDD-HHMMSS-<kind>.db`（+ 同名 `.json` 元数据），kind = 手动 / 还原前 / 初始化前 / 成本重算前。**范围只有 `zezong_erp.db`**（单据、商品、往来、库存、设置、调整单…）；审批库 `zezong_oa.db`、上传文件、登录会话不在内。备份与账套同一块盘，只防误操作、不防坏盘（页面上写明了）。**没有做「删除备份」**（避免再多一个高危口子），备份会累积，清理需运维手工删（每个约等于账套大小，生产库约 25MB）。
+- **还原**：校验备份（编号白名单格式、校验和、integrity_check、含核心表）→ 备份当前 → 用 sqlite 备份 API 把备份**原子写回**正在用的库（不是换文件，进行中的连接不会指到被删文件；失败自动回滚，账套不动）→ 重跑 schema 迁移（还原旧版本备份后补齐新列 / 新表）。
+- **初始化范围**：`business` = 单据 / 明细 / 库存 / 库存流水 / 分仓库存缓存 / 调价·成本调整单 / 单据分享 + 结存快照；`all` = 再加商品 / 分类 / 单位 / 价格 / 上下限 / 客户供应商。**不动**操作员 / 岗位权限 / 系统设置 / 仓库档案（都在 `erp_settings`）/ 管家婆。清空后单据编号从 0001 重新开始。**与旧版口径的差别**：旧版文案是「已有业务数据时禁止一键清空」，现在改成「老板 + 多重确认 + 自动备份」后允许，已在页面上要求额外勾选「清空已有单据与库存」。
+- **概况 `/overview`**（只读，旧版一直是内嵌的一级项）：收入 / 销售成本 / 费用 / 利润四卡（含月环比）、按日趋势（利润 / 收入 / 成本 / 费用 / 毛利率）、结算账户、应收应付排行、今日销售、热销商品，接口是已有的 `/api/erp/overview?period=`，口径文案沿用旧版。旧版「智能分析」页签（热销商品）并入本页最下面一块。
+- **权限**：成本重算 `erp.inventory.write` / `erp.products.write`（同旧后端）；结存查看 `erp.inventory.view` / `write` / `erp.stocktake.write`，生成 `erp.inventory.write` / `erp.stocktake.write`；备份 / 还原 / 初始化只认 `erp.operators`（老板），非老板进页面只看到「仅老板」提示，直接打接口也被拒。登录名「委外审计」= 张正博（所有权帐号）。
+- 验证：`python -m pytest tests/test_batch13_backend.py`；`node scripts/e2e-batch13.mjs <前端> <后端>` —— **会真的还原 / 初始化，只能对一次性库跑，并且要给它单独起一对后端 + vite（不要和全套回归共用库）**，单据超过 5000 张的后端脚本会拒绝运行；`e2e-sidebar` 改成「0 个内嵌旧版 + 逐个打开每个菜单页」。
+- e2e 骨架本想让本机 Qwen3（127.0.0.1:18080）起草，但它需要 API key（无 key 返回 401），我没去读密钥，e2e 由人工直接写；评审 / 修正点见 PR 说明。
+- **回归注意**：① vite dev 冷启动会触发依赖重新优化（`504 Outdated Optimize Dep` / `Failed to fetch dynamically imported module`），多个 vite 共用同一个 `node_modules/.vite` 缓存目录会互相踩，临时跑目录要给每个 vite 独立的 `node_modules`（符号链接逐包）；② 开发机上别的会话可能占着常用端口（5198 就被别人的 vite 占着），e2e 前先 `lsof` 确认前端 / 后端端口是自己的，**别让 vite 代理指到生产 8765**。

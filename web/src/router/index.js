@@ -54,6 +54,11 @@ Object.assign(realViews, {
   SvcGuide: () => import('@/views/Onboarding.vue'),
   AbsorbGjp: () => import('@/views/AbsorbGjp.vue'),
   SealStamp: () => import('@/views/SealStamp.vue'),
+  CostRecalc: () => import('@/views/CostRecalc.vue'),
+  StockClosing: () => import('@/views/StockClosing.vue'),
+  SystemBackup: () => import('@/views/SystemBackup.vue'),
+  SystemInit: () => import('@/views/SystemInit.vue'),
+  Overview: () => import('@/views/OverviewDashboard.vue'),
 });
 // 客户分类 / 供应商分类：树形列表
 for (const k of Object.keys(CATEGORY_KINDS)) realViews[CATEGORY_KINDS[k].routeName] = categoryListView(CATEGORY_KINDS[k].routeName, k);

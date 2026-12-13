@@ -154,3 +154,17 @@ test('buildEmbedSrc：同源 /?embed=1#open=id[&new=1]，忽略 base 里已有�
   assert.equal(buildEmbedSrc('http://127.0.0.1:8765/?x=1#y', 'so'), 'http://127.0.0.1:8765/?embed=1#open=so');
   assert.equal(buildEmbedSrc('', 'a b'), '/?embed=1#open=a%20b');
 });
+
+test('第十三批：侧栏不再有内嵌旧版项（成本重算 / 结存 / 备份还原 / 系统初始化 / 概况都是 Vue 页）', () => {
+  const all = menuConfig.flatMap((m) => m.children || [m]);
+  const legacyLeft = all.filter((c) => !c.view && c.id !== 'home').map((c) => `${c.id}:${c.path}`);
+  assert.deepEqual(legacyLeft, [], '仍有内嵌旧版项');
+  assert.ok(all.every((c) => !c.path.startsWith('/l/')), '不应再有 /l/<id> 路径');
+  const pv = (id) => [...new Set(all.filter((c) => c.id === id).map((c) => `${c.path}|${c.name}|${c.view}`))];
+  assert.deepEqual(pv('cost_recalc'), ['/stock/cost-recalc|CostRecalc|true']);
+  assert.deepEqual(pv('closing'), ['/stock/closing|StockClosing|true']);
+  assert.deepEqual(pv('s_backup'), ['/settings/backup|SystemBackup|true']);
+  assert.deepEqual(pv('s_init'), ['/settings/init|SystemInit|true']);
+  assert.deepEqual(pv('overview'), ['/overview|Overview|true']);
+  assert.ok(all.every((c) => !c.quick || !c.quick.legacyNew), '不应再有指向旧版的「+ 新增」');
+});

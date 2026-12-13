@@ -5,6 +5,8 @@
 入口类型：**Vue 页** = 新版已重写、直达；**内嵌旧版** = 新版壳内 iframe 同源打开旧版对应面板（`/?embed=1#open=<id>`，免登录，只露内容区）；**+** = 带「+ 新增」（内嵌项的 + 开 `…/new` 标签，旧版里直接进开单/新建）。
 旧版后端按岗位裁剪菜单（`/api/erp/menu`），新版侧栏按同一份结果显示 / 隐藏，所以「员工」组只有有操作员权限的账号能看到。
 
+**当前内嵌旧版项：0 个**（第十三批起，侧栏每一项都是新版 Vue 页；`views/legacyStub.js` + `LegacyHost.vue` 的 iframe 机制只作为未来新增菜单项还没迁时的占位兜底保留）。
+
 ## 常用（`favorites`）
 
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
@@ -26,7 +28,7 @@
 
 ## 概况（`overview`）
 
-- 新版入口：`/l/overview`（内嵌旧版）
+- 新版入口：`/overview`（Vue 页）
 
 ## 商品（`goods`）
 
@@ -106,9 +108,9 @@
 | 库存报表 | 库存库龄分析 | `stock_aging` | `/stock/aging` | Vue 页 |  |
 | 库存报表 | 库存ABC分析 | `stock_abc` | `/stock/abc` | Vue 页 |  |
 | 库存报表 | 滞销/未销售分析 | `slow_moving` | `/stock/slow-moving` | Vue 页 |  |
-| 数据处理 | 成本重算 | `cost_recalc` | `/l/cost_recalc` | 内嵌旧版 |  |
+| 数据处理 | 成本重算 | `cost_recalc` | `/stock/cost-recalc` | Vue 页 |  |
 | 数据处理 | 成本重算报告 | `cost_report` | `/stock/cost-report` | Vue 页 |  |
-| 数据处理 | 结存 | `closing` | `/l/closing` | 内嵌旧版 |  |
+| 数据处理 | 结存 | `closing` | `/stock/closing` | Vue 页 |  |
 
 ## 财务（`finance`）
 
@@ -230,8 +232,8 @@
 | 系统设置 | 设备管理 | `s_device` | `/settings/devices` | Vue 页 | + → `/settings/devices?add=1` |
 | 系统设置 | 跨账套迁移及打印模板 | `s_migrate` | `/settings/migrate` | Vue 页 | + → `/settings/migrate?add=1` |
 | 系统设置 | 界面设置（字号）（新版独有） | `ui_settings` | `/settings` | Vue 页 |  |
-| 其他管理 | 系统初始化 | `s_init` | `/l/s_init` | 内嵌旧版 |  |
-| 其他管理 | 数据备份/还原 | `s_backup` | `/l/s_backup` | 内嵌旧版 |  |
+| 其他管理 | 系统初始化 | `s_init` | `/settings/init` | Vue 页 |  |
+| 其他管理 | 数据备份/还原 | `s_backup` | `/settings/backup` | Vue 页 |  |
 | 个性化设置 | 自定义字段 | `s_fields` | `/settings/fields` | Vue 页 | + → `/settings/fields?add=1` |
 
 ## 服务（`service`）

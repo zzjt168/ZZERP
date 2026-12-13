@@ -43,6 +43,10 @@
   GET  /api/erp/stock/cost-recalc?dry=1
   POST /api/erp/stock/cost-recalc   {dry_run?}
   POST /api/erp/stock/closing       {}  # 结存快照
+  GET  /api/erp/stock/closing       # 结存历史 + 最近明细 + 当前账面预览（只读）
+  POST /api/erp/stock/cost-recalc   {dry_run?, backup?}  # backup=true：重算前自动打备份点
+  GET  /api/erp/system/backups | restore-preview?id= | init-status | init-preview?mode=   # 仅老板（erp.operators）
+  POST /api/erp/system/backups {label?} | /restore {id,confirm,ack} | /init {mode,confirm,db_name,ack_*}
   POST /api/erp/gjp/live_sync {mode:auto|pull|live|pending, kinds?, pagesize?}
   POST /api/erp/gjp/session   {token, esn}  # 本机保存网页会话（*.local.json）
   POST /api/erp/gjp/goods_list / goods_categories / goods_detail
@@ -85,6 +89,69 @@ def _goods(cfg: dict[str, Any]) -> GoodsStore:
 
 def _q1(query: dict[str, list[str]], key: str, default: str = "") -> str:
     return (query.get(key) or [default])[0]
+
+
+def _system_owner_only(user: str) -> dict[str, Any] | None:
+    from .erp_rbac import has_perm
+
+    if not has_perm(user, "erp.operators"):
+        return {"ok": False, "error": "仅老板可操作账套备份 / 还原 / 初始化", "need": "erp.operators"}
+    return None
+
+
+def _system_get(path: str, query: dict[str, list[str]], cfg: dict[str, Any], user: str) -> dict[str, Any]:
+    from . import backup_store as bk
+
+    denied = _system_owner_only(user)
+    if denied:
+        return denied
+    try:
+        if path == "/api/erp/system/backups":
+            return {
+                "ok": True,
+                "rows": bk.list_backups(cfg),
+                "current": bk.live_summary(cfg),
+                "events": bk.recent_events(cfg, 20),
+                "restore_confirm": bk.RESTORE_CONFIRM,
+                "user": user,
+            }
+        if path == "/api/erp/system/backups/restore-preview":
+            return {"ok": True, **bk.restore_preview(cfg, _q1(query, "id")), "restore_confirm": bk.RESTORE_CONFIRM, "user": user}
+        if path == "/api/erp/system/init-status":
+            return {"ok": True, **bk.init_status(cfg), "user": user}
+        if path == "/api/erp/system/init-preview":
+            return {"ok": True, **bk.init_preview(cfg, _q1(query, "mode", "business")), "user": user}
+    except bk.BackupError as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": False, "error": "未知系统接口"}
+
+
+def _system_post(path: str, body: dict[str, Any], cfg: dict[str, Any], user: str) -> dict[str, Any]:
+    from . import backup_store as bk
+
+    denied = _system_owner_only(user)
+    if denied:
+        return denied
+    try:
+        if path == "/api/erp/system/backups":
+            return {"ok": True, "backup": bk.create_backup(cfg, kind="manual", label=str(body.get("label") or ""), user=user), "user": user}
+        if path == "/api/erp/system/backups/restore":
+            out = bk.restore_backup(cfg, str(body.get("id") or ""), confirm=str(body.get("confirm") or ""), ack=bool(body.get("ack")), user=user)
+            return {"ok": True, **out, "user": user}
+        if path == "/api/erp/system/init":
+            out = bk.system_init(
+                cfg,
+                str(body.get("mode") or ""),
+                confirm=str(body.get("confirm") or ""),
+                db_name=str(body.get("db_name") or ""),
+                ack_business=bool(body.get("ack_business")),
+                ack_archives=bool(body.get("ack_archives")),
+                user=user,
+            )
+            return {"ok": True, **out, "user": user}
+    except bk.BackupError as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": False, "error": "未知系统接口"}
 
 
 def handle_erp_get(
@@ -426,6 +493,18 @@ def handle_erp_get(
         data = _store(cfg).warehouse_summary()
         data["user"] = user
         return data
+
+    if path == "/api/erp/stock/closing":
+        from .erp_rbac import has_perm
+
+        if not any(has_perm(user, p) for p in ("erp.inventory.view", "erp.inventory.write", "erp.stocktake.write")):
+            return {"ok": False, "error": "无结存查看权限", "need": "erp.inventory.view"}
+        data = _store(cfg).stock_closing_status()
+        data["user"] = user
+        return data
+
+    if path.startswith("/api/erp/system/"):
+        return _system_get(path, query, cfg, user)
 
     if path == "/api/erp/stock/cost-recalc":
         from .erp_rbac import has_perm
@@ -1975,9 +2054,22 @@ def handle_erp_post(
         if not (has_perm(user, "erp.inventory.write") or has_perm(user, "erp.products.write")):
             return {"ok": False, "error": "无成本重算权限", "need": "erp.inventory.write"}
         dry = bool(body.get("dry_run")) if "dry_run" in body else False
+        backup_info = None
+        if not dry and body.get("backup"):
+            from .backup_store import BackupError, create_backup
+
+            try:
+                backup_info = create_backup(cfg, kind="pre_cost_recalc", label="成本重算前", user=user)
+            except BackupError as e:
+                return {"ok": False, "error": f"重算前备份失败，成本未被改动：{e}"}
         data = store.cost_recalc(dry_run=dry)
+        if backup_info:
+            data["backup"] = backup_info
         data["user"] = user
         return data
+
+    if path.startswith("/api/erp/system/"):
+        return _system_post(path, body, cfg, user)
 
     if path == "/api/erp/stock/closing":
         from .erp_rbac import has_perm
