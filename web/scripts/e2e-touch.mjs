@@ -202,7 +202,8 @@ for (const [w, h] of [[1280, 800], [1920, 1080]]) {
 }
 
 // ───── 窄屏 390：卡片整卡可点 + 操作钮 + 长按多选 + 新增 + 扫码 ─────
-for (const [name, path] of [['sales', '/sales/orders'], ['goods', '/goods']]) {
+// 商品窄屏已换成管家婆 iShop 式列表（e2e-mobile-shell.mjs），窄屏触控表只验销售订单
+for (const [name, path] of [['sales', '/sales/orders']]) {
   const { ctx, page } = await open({ width: 390, height: 844 }, path, { hasTouch: false, deviceScaleFactor: 2 });
   await page.waitForSelector('.zz-card');
   const tag = `390 ${name}`;

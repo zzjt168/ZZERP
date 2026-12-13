@@ -36,29 +36,13 @@ async function open(viewport, path, extra = {}) {
 }
 
 // ───── 窄屏 390×844（触屏） ─────
+// 商品 / 客户窄屏已换成管家婆 iShop 式列表（见 e2e-mobile-shell.mjs），这里只验证壳层（菜单钮 / 抽屉）与无横向滚动
 {
-  const { ctx, page } = await open({ width: 390, height: 844 }, '/goods', { hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  const { ctx, page } = await open({ width: 390, height: 844 }, '/sales/orders', { hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   await page.waitForSelector('.zz-card');
-  check((await page.locator('.zz-applist').getAttribute('data-mode')) === 'card', '窄屏 商品列表为卡片模式');
-  check((await page.locator('.zz-applist .el-table').count()) === 0, '窄屏 商品列表无表格');
-  const cards = await page.locator('.zz-card').count();
-  check(cards >= 3, `窄屏 商品卡片数量 ${cards}`);
-  const box = await page.locator('.zz-card').first().boundingBox();
-  check(box.height >= 44, `卡片高度 ${box.height.toFixed(0)}px ≥ 44`);
-  const second = await page.locator('.zz-card').nth(1).boundingBox();
-  check(Math.abs(second.y - (box.y + box.height) - 8) <= 1, `卡片间距 ${(second.y - box.y - box.height).toFixed(1)}px = 8`);
-  check((await page.locator('.zz-card').first().locator('.zz-status').count()) === 1, '卡片带 1 个状态 Tag');
-  check((await page.locator('.zz-card').first().locator('.zz-card-sub').count()) === 2, '卡片带 2 个副字段（+标题共 3 个）');
   check((await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), '窄屏无横向滚动');
   const fold = await page.locator('.zz-fold').boundingBox();
   check(fold.width >= 40 && fold.height >= 40, `菜单钮热区 ${fold.width}×${fold.height} ≥ 40`);
-  await page.screenshot({ path: `${out}/goods-390x844.png` });
-  await page.locator('.zz-card').first().locator('.zz-card-title').tap();
-  await page.waitForSelector('.el-dialog');
-  check((await page.locator('.el-dialog__title').innerText()) === '商品详情', '点商品卡 → 打开商品详情');
-  await page.screenshot({ path: `${out}/goods-detail-390x844.png` });
-  check((await page.locator('.el-dialog__footer', { hasText: '编辑' }).count()) === 1, '商品详情里有「编辑」入口（窄屏卡片无行内操作）');
-  await page.locator('.el-dialog__footer button', { hasText: '关闭' }).tap();
   await page.locator('.zz-fold').tap();
   await page.locator('.zz-side.is-open').waitFor();
   await page.locator('.zz-nav-item', { hasText: /^\s*商品\s*$/ }).tap();
@@ -83,8 +67,8 @@ async function open(viewport, path, extra = {}) {
 }
 {
   const { ctx, page } = await open({ width: 390, height: 844 }, '/customers', { hasTouch: true, isMobile: true });
-  await page.waitForSelector('.zz-applist');
-  check((await page.locator('iframe[data-legacy="customer_list"]').count()) === 0 && (await page.locator('.lfb').count()) === 1, '客户页是新版 Vue 页（一行筛选条 + 表格），不再内嵌旧版');
+  await page.waitForSelector('[data-m-page="partners"]');
+  check((await page.locator('iframe[data-legacy="customer_list"]').count()) === 0 && (await page.locator('[data-pm-search]').count()) === 1, '客户页是新版 Vue 页（管家婆式列表），不再内嵌旧版');
   await page.screenshot({ path: `${out}/customers-390x844.png` });
   await ctx.close();
 }
@@ -204,12 +188,10 @@ const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 }
 {
   const { ctx, page } = await open({ width: 390, height: 844 }, '/goods', TOUCH);
-  await page.waitForSelector('.zz-card');
-  const names = await page.locator('.lfb-row .el-button').allInnerTexts();
-  check(['新增商品', '高级查询'].every((n) => names.some((x) => x.includes(n))), `商品页窄屏按钮：${names.join(' / ')}`);
-  await page.locator('.lfb-search input').fill('端子');
-  await page.waitForTimeout(700);
-  check((await page.locator('.zz-card').count()) === 2, '商品搜索「端子」→ 2 张卡');
+  await page.waitForSelector('.gm-row');
+  await page.locator('[data-gm-search]').fill('端子');
+  await page.waitForTimeout(900);
+  check((await page.locator('.gm-row').count()) === 2, '商品搜索「端子」→ 2 行（窄屏管家婆式列表）');
   await page.screenshot({ path: `${out}/filterbar-goods-390x844.png` });
   await ctx.close();
 }

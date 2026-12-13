@@ -1,6 +1,6 @@
 import http from './http';
 import { asArray, toNum } from '@/utils/safe';
-import { buildCategoryTree, listQuery, normalizeProduct, pageSlice, toBackendProduct, unionProducts } from './adapters/product';
+import { buildCategoryTree, listQuery, normalizeProduct, pageSlice, sortByStock, stockValueOf, toBackendProduct, unionProducts } from './adapters/product';
 
 function assertOk(j) {
   if (!j || j.ok === false) {
@@ -16,9 +16,15 @@ export async function fetchCategoryTree() {
   return buildCategoryTree(j.rows);
 }
 
-export async function fetchProducts({ q, node, page, pageSize }) {
-  const j = assertOk(await http.get('/api/erp/products', { params: listQuery({ q, node, page, pageSize }) }));
-  return { rows: asArray(j.rows).map(normalizeProduct), total: toNum(j.total), stockSum: toNum(j.stock_sum) };
+/** warehouse：只看某仓有库存的商品且库存为该仓数量；order：'stock_desc' | 'stock_asc'（后端排序，全量有效）。stockValue 缺省（老后端）为 null */
+export async function fetchProducts({ q, node, page, pageSize, warehouse, order, includeStopped }) {
+  const j = assertOk(await http.get('/api/erp/products', { params: listQuery({ q, node, page, pageSize, warehouse, order, includeStopped }) }));
+  return {
+    rows: asArray(j.rows).map(normalizeProduct),
+    total: toNum(j.total),
+    stockSum: toNum(j.stock_sum),
+    stockValue: j.stock_value == null ? null : toNum(j.stock_value),
+  };
 }
 
 export async function fetchProduct(id) {
@@ -40,12 +46,12 @@ export async function deleteProduct(id) {
 }
 
 /** 导出用：按当前过滤条件分批取全量 */
-export async function fetchAllProducts({ q, node }, max = 10000) {
+export async function fetchAllProducts({ q, node, warehouse, includeStopped }, max = 10000) {
   const size = 1000;
   const out = [];
   let total = 0;
   for (let page = 1; out.length < max; page++) {
-    const r = await fetchProducts({ q, node, page, pageSize: size });
+    const r = await fetchProducts({ q, node, page, pageSize: size, warehouse, includeStopped });
     total = r.total;
     out.push(...r.rows);
     if (out.length >= total || !r.rows.length) break;
@@ -60,16 +66,21 @@ let unionCache = { key: '', rows: [] };
  * 勾选 ≥2 个分类：每个分类取全量（≤max 条）后本地求并集再分页；≤1 个走后端分页。
  * 后端只支持单 category_id，所以多选 = 多次请求 + 前端并集。
  */
-export async function fetchProductsByNodes({ q, nodes, page, pageSize }) {
+export async function fetchProductsByNodes({ q, nodes, page, pageSize, warehouse, order, includeStopped }) {
   const list = nodes || [];
-  if (list.length <= 1) return fetchProducts({ q, node: list[0], page, pageSize });
-  const key = JSON.stringify([q || '', list.map((n) => n.id)]);
+  if (list.length <= 1) return fetchProducts({ q, node: list[0], page, pageSize, warehouse, order, includeStopped });
+  const key = JSON.stringify([q || '', warehouse || '', !!includeStopped, list.map((n) => n.id)]);
   if (unionCache.key !== key) {
-    const lists = await Promise.all(list.map((node) => fetchAllProducts({ q, node })));
+    const lists = await Promise.all(list.map((node) => fetchAllProducts({ q, node, warehouse, includeStopped })));
     unionCache = { key, rows: unionProducts(lists) };
   }
-  const all = unionCache.rows;
-  return { rows: pageSlice(all, page, pageSize), total: all.length, stockSum: all.reduce((a, p) => a + toNum(p.stock), 0) };
+  const all = sortByStock(unionCache.rows, order === 'stock_desc' ? 'desc' : order === 'stock_asc' ? 'asc' : '');
+  return {
+    rows: pageSlice(all, page, pageSize),
+    total: all.length,
+    stockSum: all.reduce((a, p) => a + toNum(p.stock), 0),
+    stockValue: stockValueOf(all),
+  };
 }
 
 /** 增删改后丢弃并集缓存 */

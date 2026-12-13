@@ -97,6 +97,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   background: #fff;
   border-bottom: 1px solid var(--zz-border);
 }
+.zz-back { display: none; }
 .zz-fold { cursor: pointer; font-size: 18px; color: var(--zz-text-secondary); display: inline-flex; padding: var(--zz-space-4); }
 .zz-fold:hover { color: var(--zz-primary); }
 .zz-topbar .el-breadcrumb { font-size: var(--zz-fs-14); }
@@ -263,6 +264,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .zz-side-mask { position: fixed; inset: 0; z-index: 2000; background: rgba(0, 0, 0, 0.35); }
   .zz-fold { width: var(--zz-tap-min); height: var(--zz-tap-min); padding: 0; justify-content: center; align-items: center; font-size: 20px; touch-action: manipulation; }
   .zz-fold:active { background: var(--zz-tap-active-bg); }
+  .zz-back { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: var(--zz-tap-min); height: var(--zz-tap-min); padding: 0; font-size: 20px; color: var(--zz-text); background: transparent; border: 0; cursor: pointer; touch-action: manipulation; }
+  .zz-back:active { background: var(--zz-tap-active-bg); }
   .zz-topbar { --zz-topbar-h: calc(var(--zz-tap-min) + var(--tap-gap)); gap: var(--tap-gap); padding: 0 var(--zz-space-8); }
   .zz-topbar .el-breadcrumb { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
   /* 窄屏只剩当前页名（不可跳转）：不是点击目标 */

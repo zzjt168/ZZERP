@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { Fold, Expand, User, SwitchButton } from '@element-plus/icons-vue';
+import { ArrowLeft, Fold, Expand, User, SwitchButton } from '@element-plus/icons-vue';
 import FontSizeSwitch from '@/components/FontSizeSwitch.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useTabsStore } from '@/stores/tabs';
@@ -21,6 +21,9 @@ const crumbs = computed(() => {
   return list;
 });
 
+// 窄屏才显示的返回钮（五个 Tab 根页自带页头，这里只服务二级页：列表 / 报表 / 开单）
+const goBack = () => (window.history.length > 1 ? router.back() : router.push('/'));
+
 function logout() {
   auth.clear();
   tabs.reset();
@@ -31,6 +34,7 @@ function logout() {
 
 <template>
   <header class="zz-topbar">
+    <button type="button" class="zz-back" aria-label="返回" data-topbar-back @click="goBack"><el-icon><ArrowLeft /></el-icon></button>
     <el-icon class="zz-fold" :title="collapsed ? '展开侧栏' : '收起侧栏'" @click="$emit('toggle')">
       <component :is="collapsed ? Expand : Fold" />
     </el-icon>

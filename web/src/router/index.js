@@ -95,6 +95,18 @@ const docEditRoutes = docKindIds.flatMap((k) => {
   ];
 });
 
+// 窄屏（管家婆 iShop 式）专用页：报表中心 / 我的 / 功能分组（首页四宫格与「我的」入口）。宽屏侧栏不指向它们，路径仍可直达
+const mobileRoutes = [
+  { path: 'reports', name: 'MobileReports', component: () => import('@/views/mobile/MobileReportCenter.vue'), meta: { title: '报表中心', cacheName: 'MobileReportCenter', crumbs: ['报表中心'] } },
+  { path: 'me', name: 'MobileMe', component: () => import('@/views/mobile/MobileMe.vue'), meta: { title: '我的', cacheName: 'MobileMe', crumbs: ['我的'] } },
+  {
+    path: 'm/group/:id',
+    name: 'MobileGroup',
+    component: () => import('@/views/mobile/MobileGroup.vue'),
+    meta: { title: (r) => (menuConfig.find((g) => g.id === r.params.id) || {}).title || '功能', cacheName: 'MobileGroup', crumbs: ['功能'] },
+  },
+];
+
 function childRoutes() {
   const out = [];
   const home = menuConfig.find((m) => m.path === '/');
@@ -124,7 +136,7 @@ function childRoutes() {
       });
     }
   }
-  return [...out, ...saleOrderEditRoutes, ...docEditRoutes];
+  return [...out, ...mobileRoutes, ...saleOrderEditRoutes, ...docEditRoutes];
 }
 
 const routes = [

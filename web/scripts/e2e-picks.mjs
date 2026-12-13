@@ -60,8 +60,8 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
   const tag = name;
   const rowSel = narrow ? '.zz-card' : '.zz-applist .el-table__body tbody tr';
 
-  // ───── US-005：商品列表勾选 + 批量条 ─────
-  {
+  // ───── US-005：商品列表勾选 + 批量条（窄屏商品页是管家婆式列表，批量见 e2e-mobile-shell.mjs） ─────
+  if (!narrow) {
     const { ctx, page } = await open(opts, '/goods');
     await page.waitForSelector(rowSel);
     if (narrow) {
@@ -95,8 +95,8 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     await ctx.close();
   }
 
-  // ───── US-008：分类多选 ─────
-  {
+  // ───── US-008：分类多选（窄屏改为单选抽屉 MPickSheet，见 e2e-mobile-shell.mjs） ─────
+  if (!narrow) {
     const { ctx, page } = await open(opts, '/goods');
     await page.waitForSelector(rowSel);
     if (narrow) {
@@ -207,13 +207,10 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
   }, [login.token, login.user]);
   const page = await ctx.newPage();
   await page.goto(web + '/goods');
-  await page.waitForSelector('.zz-card');
-  await openAdv(page);
-  await advChip(page, '更多', '扫码').tap();
-  const cam = page.locator('.lfb-cam');
-  const cb = await box(cam);
+  await page.waitForSelector('.gm-row');
+  const cam = page.locator('[data-gm-scan]');
   const cbh = await hitBox(cam);
-  check(cbh.vis.h >= 26 && cbh.vis.h <= 30 && cbh.hit.h >= 40, `390 「摄像头扫码」按钮 ${fmt(cbh)} 可用（不再置灰：${!(await cam.isDisabled())}）`);
+  check(cbh.hit.h >= 36 && cbh.hit.w >= 36, `390 商品页「扫码」按钮 ${fmt(cbh)} 可用`);
   await cam.tap();
   await page.locator('.cam-video').waitFor();
   await page.waitForFunction(() => {
@@ -227,10 +224,10 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
   await page.locator('.cam-video').waitFor({ state: 'hidden', timeout: 5000 });
   check(true, '390 识别后弹窗自动关闭');
   await page.waitForTimeout(800);
-  const kw = await page.locator('.lfb-search input').inputValue();
+  const kw = await page.locator('[data-gm-search]').inputValue();
   check(kw === 'W-0004', `390 条码带入搜索框：${kw}`);
-  const cards = await page.locator('.zz-card').count();
-  check(cards === 1, `390 按扫出的编码筛出 ${cards} 张商品卡`);
+  const cards = await page.locator('.gm-row').count();
+  check(cards === 1, `390 按扫出的编码筛出 ${cards} 行商品`);
   check((await page.evaluate(() => navigator.mediaDevices && true)) === true, '390 mediaDevices 可用');
   await ctx.close();
 
@@ -244,10 +241,8 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
   }, [login.token, login.user]);
   const p2 = await ctx2.newPage();
   await p2.goto(web + '/goods');
-  await p2.waitForSelector('.zz-card');
-  await openAdv(p2);
-  await advChip(p2, '更多', '扫码').tap();
-  await p2.locator('.lfb-cam').tap();
+  await p2.waitForSelector('.gm-row');
+  await p2.locator('[data-gm-scan]').tap();
   await p2.locator('.cam-err').waitFor();
   check((await p2.locator('.cam-err').innerText()).includes('不支持摄像头识别'), '390 不支持 BarcodeDetector 时提示改用扫码枪/手输');
   await ctx2.close();

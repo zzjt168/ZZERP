@@ -49,6 +49,8 @@ export const PARTNER_PAGES = {
 };
 export const partnerPage = (k) => PARTNER_PAGES[k] || PARTNER_PAGES.customer;
 
+/** 往来档案里没有分类的统一叫「未分类」（后端 partners.category 默认值） */
+export const UNCATEGORIZED = '未分类';
 export const KIND_LABEL = { customer: '客户', supplier: '供应商', both: '客商' };
 /** 客户页新增 / 编辑可选的类型（客商 = 既是客户又是供应商） */
 export const CUSTOMER_KIND_OPTIONS = [
@@ -67,6 +69,7 @@ export function normalizePartnerRow(raw) {
     contact: str(r.contact),
     phone: str(r.phone),
     note: str(r.note),
+    category: str(r.category).trim() || UNCATEGORIZED,
     createdAt: str(r.created_at).slice(0, 10),
     balance: 0,
   };
@@ -91,9 +94,31 @@ export function summarizePartners(rows) {
 
 export const OWE_OPTIONS = [{ value: 'owe', label: '有欠款' }];
 
-/** 客户 / 供应商页筛选：kind（本类 / 客商）、owe（有欠款） */
-export function filterPartners(rows, { kind = '', owe = '' } = {}) {
-  return (rows || []).filter((p) => (!kind || p.kind === kind) && (owe !== 'owe' || p.balance > 0.005));
+/** 客户 / 供应商页筛选：kind（本类 / 客商）、owe（有欠款）、category（分类名，窄屏「分类」筛选；空 = 全部） */
+export function filterPartners(rows, { kind = '', owe = '', category = '' } = {}) {
+  return (rows || []).filter(
+    (p) => (!kind || p.kind === kind) && (owe !== 'owe' || p.balance > 0.005) && (!category || p.category === category),
+  );
+}
+
+/** 往来里出现过的分类名（去重，「未分类」放最后），供窄屏「分类」选择 */
+export function categoriesOf(rows) {
+  const set = new Set();
+  for (const p of rows || []) set.add(p.category || UNCATEGORIZED);
+  return [...set].sort((a, b) => (a === UNCATEGORIZED) - (b === UNCATEGORIZED) || a.localeCompare(b, 'zh-CN'));
+}
+
+/** 窄屏汇总条：共 N 个 / 有欠款 N 个 / 欠款合计（只数余额 > 0 的） */
+export function summarizeOwe(rows) {
+  let owing = 0;
+  let owe = 0;
+  for (const r of rows || []) {
+    if (r.balance > 0.005) {
+      owing += 1;
+      owe += r.balance;
+    }
+  }
+  return { count: (rows || []).length, owing, owe: Math.round(owe * 100) / 100 };
 }
 
 export function blankPartner(kind = 'customer') {

@@ -97,3 +97,21 @@ test('findCategory：按 id（数字或字符串）递归找节点，含 0=未�
   assert.equal(findCategory(tree, ''), null);
   assert.equal(findCategory(null, 1), null);
 });
+
+test('窄屏：库存含箱盘拆分 / 一行文案 / 本地库存排序 / 查询参数', async () => {
+  const { stockBreakdown, stockText, sortByStock, stockValueOf, listQuery: lq } = await import('./product.js');
+  const units = [{ name: '个', rate: 1, isBase: true }, { name: '盘', rate: 39000 }, { name: '箱', rate: 39000 * 2 + 1 }];
+  assert.equal(stockBreakdown(3523000, [{ name: 'PCS', rate: 1 }, { name: '盘', rate: 3000000 }, { name: '箱', rate: 39000 }]), '1盘,13箱');
+  assert.equal(stockBreakdown(500, units), '');
+  assert.equal(stockBreakdown(0, units), '');
+  assert.equal(stockBreakdown(100, undefined), '');
+  assert.equal(stockText({ stock: 1200, unit: 'PCS', units: [{ name: '箱', rate: 100 }] }), '1,200PCS(12箱)');
+  assert.equal(stockText({ stock: 5, unit: '个', units: [] }), '5个');
+  const rows = [{ stock: 1, costPrice: 2 }, { stock: 5, costPrice: 1 }, { stock: 3, costPrice: 10 }];
+  assert.deepEqual(sortByStock(rows, 'desc').map((r) => r.stock), [5, 3, 1]);
+  assert.deepEqual(sortByStock(rows, 'asc').map((r) => r.stock), [1, 3, 5]);
+  assert.equal(sortByStock(rows, '').length, 3);
+  assert.equal(stockValueOf(rows), 37);
+  assert.deepEqual(lq({ page: 1, pageSize: 20, warehouse: ' 一仓 ', order: 'stock_desc' }), { limit: 20, offset: 0, warehouse: '一仓', order: 'stock_desc' });
+  assert.deepEqual(lq({ page: 1, pageSize: 20 }), { limit: 20, offset: 0 });
+});

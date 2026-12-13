@@ -3,15 +3,18 @@ export default { name: 'Home' };
 </script>
 
 <script setup>
-// 工作台：高频模块卡片，卡片内直接「新增」（不先跳列表）；「查看列表」是次要入口。
+// 工作台：≥1024 高频模块卡片；<1024 是管家婆 iShop 式手机首页（MobileHome）。高频模块卡片，卡片内直接「新增」（不先跳列表）；「查看列表」是次要入口。
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { Plus } from '@element-plus/icons-vue';
 import { quickAllowed, quickOf } from '@/config/menu';
 import { useAuthStore } from '@/stores/auth';
 import A2hsGuide from '@/components/A2hsGuide.vue';
+import { useIsWide } from '@/composables/useIsWide';
+import MobileHome from './mobile/MobileHome.vue';
 
 const router = useRouter();
+const wide = useIsWide();
 const auth = useAuthStore();
 
 const cards = computed(() =>
@@ -30,7 +33,8 @@ const cards = computed(() =>
 </script>
 
 <template>
-  <div class="zz-page home">
+  <MobileHome v-if="!wide" />
+  <div v-else class="zz-page home">
     <h2 class="zz-page-title">工作台</h2>
     <A2hsGuide />
     <div class="home-grid">

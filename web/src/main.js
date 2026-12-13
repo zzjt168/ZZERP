@@ -13,6 +13,7 @@ import 'element-plus/es/components/message/style/css';
 import 'element-plus/es/components/message-box/style/css';
 import './styles/theme.css';
 import './styles/layout.css';
+import './styles/mobile.css';
 
 const app = createApp(App);
 app.use(createPinia()).use(router);

@@ -1,11 +1,12 @@
-// 手机 / 平板窄屏的应用内底部 Tab：工作台 / 开单 / 查库存 / 我的（纯数据 + 纯函数，可 node --test）。
+// 手机 / 平板窄屏的应用内底部 Tab：首页 / 客户 / 商品 / 报表 / 我的（对标管家婆 iShop；纯数据 + 纯函数，可 node --test）。
 // ≥1024 不渲染；开单、详情等全屏编辑页不显示（那里已有固定的保存栏，不叠两条底栏）。
 
 export const BOTTOM_TABS = [
-  { key: 'home', label: '工作台', to: '/', match: (p) => p === '/' },
-  { key: 'bill', label: '开单', to: '/sales/orders/new', match: (p) => p.startsWith('/sales/orders') },
-  { key: 'stock', label: '查库存', to: '/stock', match: (p) => p.startsWith('/stock') },
-  { key: 'me', label: '我的', to: '/settings', match: (p) => p.startsWith('/settings') },
+  { key: 'home', label: '首页', to: '/', match: (p) => p === '/' || /^\/m\/group\/(purchase|sales|inventory|finance)\/?$/.test(p) },
+  { key: 'customer', label: '客户', to: '/customers', match: (p) => p === '/customers' || p === '/suppliers' },
+  { key: 'goods', label: '商品', to: '/goods', match: (p) => p === '/goods' || p.startsWith('/goods/') },
+  { key: 'report', label: '报表', to: '/reports', match: (p) => p === '/reports' || p === '/m/group/reports' },
+  { key: 'me', label: '我的', to: '/me', match: (p) => p === '/me' || p.startsWith('/settings') || /^\/m\/group\/(archive|settings|service)\/?$/.test(p) },
 ];
 
 export function activeTab(path, tabs = BOTTOM_TABS) {
@@ -18,4 +19,10 @@ export function activeTab(path, tabs = BOTTOM_TABS) {
 export function hidesBottomTabs(meta) {
   const name = meta && meta.cacheName;
   return typeof name === 'string' && name.endsWith('Edit');
+}
+
+/** 窄屏下自带页头的页面（首页 / 客户 / 供应商 / 商品 / 报表中心 / 我的 / 功能分组）：壳层顶栏与标签条让位 */
+const OWN_HEADER = /^(\/|\/customers|\/suppliers|\/goods|\/reports|\/me|\/m\/group\/[a-z_]+)\/?$/;
+export function hasOwnHeader(path) {
+  return OWN_HEADER.test(String(path || '/'));
 }
