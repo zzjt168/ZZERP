@@ -10,6 +10,7 @@ export const useAuthStore = defineStore('auth', {
     dept: '',
     perms: [],
     accountPerms: {},
+    passwordEnabled: true,
     verified: false,
   }),
   getters: {
@@ -37,6 +38,7 @@ export const useAuthStore = defineStore('auth', {
       this.dept = j.dept || '';
       this.perms = j.erp_permissions || [];
       this.accountPerms = j.account_perms || {};
+      this.passwordEnabled = j.password_enabled !== false;
     },
     /** 刷新页面后用 /api/me 校验 token 是否仍有效（后端会话在内存里，重启即失效） */
     async verify() {

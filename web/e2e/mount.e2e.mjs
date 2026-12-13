@@ -1,5 +1,5 @@
 // 挂载验证：后端 :8765 直接托管 web/dist 于 /web/（先 bash scripts/build_web.sh）。
-// 登录 → 切菜单 → 刷新子路由不 404 → 深链 → 「返回旧版」→ 旧路由 / /static /api 不受影响。
+// 登录 → 切菜单 → 刷新子路由不 404 → 深链 → 新版壳没有「回到旧版」入口 → 旧路由 / /static /api 不受影响。
 // 用法：BASE=http://127.0.0.1:8765/web node e2e/mount.e2e.mjs
 import { BASE, ORIGIN, API, setup } from './lib.mjs';
 
@@ -7,7 +7,7 @@ const t = await setup({ auth: false });
 const { page, sleep, shot, check, click } = t;
 const get = async (path, h = {}) => { const r = await fetch(ORIGIN + path, { headers: h }); return { status: r.status, type: r.headers.get('content-type') || '', cache: r.headers.get('cache-control') || '', text: await r.text() }; };
 
-// 1. 未登录进 /web/ → 登录页（含「返回旧版」入口）
+// 1. 未登录进 /web/ → 登录页（不再有「回到旧版」入口）
 await page.goto(BASE + '/');
 await page.waitForSelector('.zz-login-card');
 check('访问 /web/ 未登录 → 登录页', /\/web\/login/.test(page.url()), page.url());
@@ -20,7 +20,7 @@ await page.locator('.el-select-dropdown__item:visible', { hasText: t.login.user 
 await click(page.getByRole('button', { name: '登录' }));
 await page.waitForSelector('.zz-layout', { timeout: 8000 });
 check('登录成功进入壳层，路径在 /web/ 下', new URL(page.url()).pathname === '/web/', page.url());
-check('顶栏有「返回旧版」按钮', (await page.getByRole('link', { name: '返回旧版' }).getAttribute('href')) === '/');
+check('顶栏没有「回到旧版」按钮', (await page.getByText('回到旧版').count()) === 0);
 await shot('mount-02-home');
 
 // 3. 切菜单
@@ -51,13 +51,9 @@ await page.waitForSelector('.soe-table .el-table__row');
 check('深链 /web/sales/orders/1 直接打开单据', (await page.locator('.docno').innerText()).startsWith('XSDD'));
 await shot('mount-03-deeplink');
 
-// 5. 返回旧版：登录态通用，进旧壳
-await click(page.getByRole('link', { name: '返回旧版' }));
-await page.waitForURL((u) => u.pathname === '/');
-await page.waitForSelector('#app', { timeout: 8000 });
-await sleep(1500);
-check('「返回旧版」→ 站点根的旧壳（gjp_web）', (await page.content()).includes('gjp_web'));
-await shot('mount-04-legacy');
+// 5. 新版壳里任何位置都没有「回到旧版」「返回旧版」入口
+check('壳层无旧版入口文案', (await page.getByText(/回到旧版|返回旧版|打开旧版/).count()) === 0);
+await shot('mount-04-no-legacy');
 
 // 6. 旧路由/静态/API 不受影响（HTTP 层）
 const root = await get('/');

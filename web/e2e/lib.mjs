@@ -2,7 +2,7 @@
 // 依赖：另装 playwright（不进 package.json）：cd web && npm i --no-save playwright
 // 环境变量：BASE(默认 http://127.0.0.1:5173)  API(默认 http://127.0.0.1:8765)  USER_NAME(默认 陈犇)
 //          BASE 可带路径：挂载后的新版 BASE=http://127.0.0.1:8765/web ；ORIGIN 自动取 BASE 的 origin
-//          CHROME_PATH(默认 /usr/local/bin/google-chrome，不存在则用 playwright 自带)  OUT(截图/录屏目录)  RECORD=1(录屏)
+//          E2E_PASSWORD(开了登录密码时用)  CHROME_PATH(默认 /usr/local/bin/google-chrome，不存在则用 playwright 自带)  OUT(截图/录屏目录)  RECORD=1(录屏)
 import fs from 'node:fs';
 
 export const BASE = process.env.BASE || 'http://127.0.0.1:5173';
@@ -12,7 +12,7 @@ export const OUT = process.env.OUT || '/tmp/zz-e2e-out';
 const USER = process.env.USER_NAME || '陈犇';
 
 export async function apiLogin(user = USER) {
-  const r = await fetch(API + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user, password: '' }) });
+  const r = await fetch(API + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user, password: process.env.E2E_PASSWORD || '' }) });
   const j = await r.json();
   if (!j.token) throw new Error('登录失败：' + JSON.stringify(j));
   return j;
@@ -25,8 +25,12 @@ export async function setup({ user = USER, record = !!process.env.RECORD, auth =
   try {
     ({ chromium } = await import('playwright'));
   } catch (_) {
-    console.error('缺少 playwright：cd web && npm i --no-save playwright');
-    process.exit(2);
+    try {
+      ({ chromium } = await import('playwright-core'));
+    } catch (__) {
+      console.error('缺少 playwright：cd web && npm i --no-save playwright');
+      process.exit(2);
+    }
   }
   fs.mkdirSync(OUT, { recursive: true });
   const login = await apiLogin(user);
