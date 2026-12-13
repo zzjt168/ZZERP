@@ -489,7 +489,8 @@ const addonRows = async (key) => ((await call(`/api/erp/addon?kind=${key}`)).row
       check(pkgUsedAfter === pkgUsedBefore + 2, `套餐使用量增加 2：${pkgUsedBefore} → ${pkgUsedAfter}`);
     }
     const volRowsAPI = await addonRows('sms_vol');
-    const today = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; // 后端按本机本地日期记「今日」，不能用 UTC 日期（本机时区在 UTC 零点前后会差一天）
     const todayVol = volRowsAPI.find(r => r.day === today);
     check(todayVol && todayVol.cnt >= 2, `今日发送量至少 2：${todayVol?.cnt || 0}`);
     // 点开群发行

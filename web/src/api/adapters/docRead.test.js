@@ -8,11 +8,16 @@ const row = {
   warehouse: '默认仓', warehouse_to: '二仓', total_qty: 30, total_amt: 12.5, created_by: '陈犇', remark: '补货\n[改单 by 陈犇 2026-12-12 09:00:00]', product_hint: 'T-0001 端子',
 };
 
-test('READ_KINDS：五种库存业务单据 + 经营历程，路径 / 路由名不重复，移仓有调入仓库，盘点有账面列', () => {
+test('READ_KINDS：五种库存业务单据 + 拆装单 / 分量盘点单 + 经营历程，路径 / 路由名 / 表格 key 不重复，移仓有调入仓库，盘点有账面列', () => {
   const kinds = Object.values(READ_KINDS);
-  assert.equal(kinds.length, 7);
-  assert.equal(new Set(kinds.map((k) => k.listPath)).size, 7);
-  assert.equal(new Set(kinds.map((k) => k.routeName)).size, 7);
+  assert.equal(kinds.length, 9);
+  assert.equal(new Set(kinds.map((k) => k.listPath)).size, 9);
+  assert.equal(new Set(kinds.map((k) => k.routeName)).size, 9);
+  assert.equal(new Set(kinds.map((k) => k.tableKey)).size, 9);
+  assert.equal(READ_KINDS.asm_doc.tag, '[拆装]');
+  assert.equal(READ_KINDS.asm_doc.type, 'stock_adjust');
+  assert.equal(READ_KINDS.batch_check.tag, '[分量盘点]');
+  assert.equal(READ_KINDS.batch_check.type, 'stock_check');
   assert.equal(READ_KINDS.stock_transfer.hasTo, true);
   assert.equal(READ_KINDS.stock_check.lineExtra, true);
   assert.equal(readKind('nope').type, 'stock_transfer');

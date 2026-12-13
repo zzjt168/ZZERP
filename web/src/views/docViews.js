@@ -53,3 +53,21 @@ export const reportListView = (name, kind) => () =>
   import('./ReportList.vue').then((m) => ({
     default: defineComponent({ name, render: () => h(m.default, { kind }) }),
   }));
+
+/** 基础设置 / 单据设置共用 OsSettings（同一份设置树，按页签拆两页） */
+export const osSettingsView = (name, kind) => () =>
+  import('./OsSettings.vue').then((m) => ({
+    default: defineComponent({ name, render: () => h(m.default, { kind }) }),
+  }));
+
+/** 调价单 / 成本调整单共用 AdjustList */
+export const adjustListView = (name, kind) => () =>
+  import('./AdjustList.vue').then((m) => ({
+    default: defineComponent({ name, render: () => h(m.default, { kind }) }),
+  }));
+
+/** AI 智管 / 信息类看板共用 SmartBoard */
+export const smartBoardView = (name, board) => () =>
+  import('./SmartBoard.vue').then((m) => ({
+    default: defineComponent({ name, render: () => h(m.default, { board }) }),
+  }));
