@@ -134,7 +134,11 @@ vps_push_web() {
   ssh "${SSH_OPTS[@]}" "$VPS_HOST" "mkdir -p ${VPS_ROOT}/web/dist" \
     && rsync -az --partial --timeout=60 --delete -e "$RSYNC_SSH" "$ROOT/web/dist/" "${VPS_HOST}:${VPS_ROOT}/web/dist/"
 }
-vps_restart() { ssh "${SSH_OPTS[@]}" "$VPS_HOST" "systemctl restart zzerp && systemctl is-active zzerp"; }
+vps_restart() {
+  local sc="systemctl"
+  [[ "$(ssh -G "$VPS_HOST" 2>/dev/null | awk '$1=="user"{print $2; exit}')" == "root" ]] || sc="sudo -n systemctl"
+  ssh "${SSH_OPTS[@]}" "$VPS_HOST" "$sc restart zzerp && $sc is-active zzerp"
+}
 
 echo "==> 检查 SSH ${VPS_HOST}"
 if ! with_fallback vps_check_ssh; then

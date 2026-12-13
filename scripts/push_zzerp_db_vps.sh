@@ -91,12 +91,24 @@ sha256_of() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
 }
 
+# 远端非 root（如国内机 ubuntu）：只给 systemctl 套 sudo，文件仍归服务用户所有
+remote_is_non_root() {
+  [[ "${ZZERP_REMOTE_SUDO:-auto}" == "1" ]] && return 0
+  [[ "${ZZERP_REMOTE_SUDO:-auto}" == "0" ]] && return 1
+  local u
+  u="$(ssh -G "$VPS_HOST" 2>/dev/null | awk '$1=="user"{print $2; exit}')"
+  [[ -n "$u" && "$u" != "root" ]]
+}
+
 # 在“远端”执行脚本：stdin = 脚本文本，参数经 printf %q 转义
 rsh() {
   local script="$1"; shift
   if [[ "$LOCAL_TEST" == "1" ]]; then
     printf '%s\n' "$script" | bash -s -- "$@"
     return
+  fi
+  if remote_is_non_root; then
+    script="systemctl() { sudo -n /usr/bin/systemctl \"\$@\"; }"$'\n'"$script"
   fi
   local cmd="bash -s --" a
   for a in "$@"; do cmd+=" $(printf '%q' "$a")"; done
