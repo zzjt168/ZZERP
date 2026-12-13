@@ -16,7 +16,7 @@
 #   NEW_VPS_HOST=vps-new ZZERP_DATA_HUB=/Users/kk/zzerp/data bash scripts/push_zzerp_db_vps.sh
 #
 # 环境变量：
-#   NEW_VPS_HOST / ZZERP_VPS_HOST  默认 vps-new
+#   NEW_VPS_HOST / ZZERP_VPS_HOST  默认 vps-new（ZZERP_TARGET=cn 时默认 NEW_CN_HOST=vps-cn）
 #   ZZERP_VPS_ROOT                 默认 /srv/zzerp
 #   ZZERP_DATA_HUB                 本机资料库根（默认读 config.json data_hub，否则 /Users/kk/zzerp/data）
 #   ZZERP_PUSH_DRY_RUN             1 = 只传输 + 预校验
@@ -34,7 +34,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-VPS_HOST="${NEW_VPS_HOST:-${ZZERP_VPS_HOST:-vps-new}}"
+_zz_default_host="vps-new"
+[[ "${ZZERP_TARGET:-}" == "cn" ]] && _zz_default_host="${NEW_CN_HOST:-vps-cn}"
+VPS_HOST="${NEW_VPS_HOST:-${ZZERP_VPS_HOST:-$_zz_default_host}}"
 VPS_ROOT="${ZZERP_VPS_ROOT:-/srv/zzerp}"
 REMOTE_SYS="${ZZERP_REMOTE_SYS:-${VPS_ROOT}/data/_系统}"
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=25 -o ServerAliveInterval=8 -o ServerAliveCountMax=4)
