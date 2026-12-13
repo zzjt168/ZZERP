@@ -3,7 +3,6 @@ import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { fetchLoginChoices } from '@/api/auth';
 import { useAuthStore } from '@/stores/auth';
-import { LEGACY_URL } from '@/config/legacy';
 import logo from '../../../zezong/static/brand/zezong-logo.png';
 
 const route = useRoute();
@@ -123,7 +122,6 @@ async function submit() {
         {{ err }}
         <a v-if="loadFailed" href="#" @click.prevent="loadChoices">点此重试</a>
       </div>
-      <div class="zz-login-legacy">新版试用中 · <a :href="LEGACY_URL">回到旧版</a></div>
     </form>
   </div>
 </template>

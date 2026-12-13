@@ -1,11 +1,10 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ArrowRight, Back, Plus, Share } from '@element-plus/icons-vue';
+import { ArrowRight, Plus, Share } from '@element-plus/icons-vue';
 import { itemKey, quickAllowed } from '@/config/menu';
 import { useMenuStore } from '@/stores/menu';
 import { useAuthStore } from '@/stores/auth';
-import { LEGACY_URL } from '@/config/legacy';
 import logo from '../../../../zezong/static/brand/zezong-logo.png';
 
 const props = defineProps({ collapsed: Boolean, narrow: Boolean, open: Boolean });
@@ -150,10 +149,6 @@ watch(() => props.narrow, () => (fly.value = null));
       </template>
     </el-menu>
     <div v-else class="zz-nav-pending" />
-    <a class="zz-side-legacy" :href="LEGACY_URL" title="回到旧版网页端（登录状态通用）">
-      <el-icon><Back /></el-icon>
-      <span v-show="!collapsed">回到旧版</span>
-    </a>
   </aside>
   <Teleport to="body">
     <div v-if="narrow && flyGroup" ref="flyEl" class="zz-fly" :style="flyStyle" role="menu" :aria-label="flyGroup.title">

@@ -50,7 +50,7 @@ const standalone = isStandalone();
     <section class="st-sec">
       <h3 class="st-h">更多设置</h3>
       <p class="st-soon">即将上线</p>
-      <p class="zz-page-hint">账号、打印、权限等设置正在迁移到新版，暂请使用旧版页面。</p>
+      <p class="zz-page-hint">账号、打印、权限等设置正在迁移到新版。</p>
     </section>
   </div>
 </template>

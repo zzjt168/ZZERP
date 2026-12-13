@@ -11,7 +11,7 @@ const get = async (path, h = {}) => { const r = await fetch(ORIGIN + path, { hea
 await page.goto(BASE + '/');
 await page.waitForSelector('.zz-login-card');
 check('访问 /web/ 未登录 → 登录页', /\/web\/login/.test(page.url()), page.url());
-check('登录页有「返回旧版」入口，指向 /', (await page.locator('.zz-login-legacy a').getAttribute('href')) === '/');
+check('登录页没有「回到旧版」入口', (await page.locator('.zz-login-legacy').count()) === 0);
 await shot('mount-01-login');
 
 // 2. 登录
