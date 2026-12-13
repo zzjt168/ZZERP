@@ -1,17 +1,8 @@
-import { DOC_KINDS } from '../api/adapters/saleOrder.js';
-import { READ_KINDS } from '../api/adapters/docRead.js';
-import { OPERATOR_PERM } from '../api/adapters/operator.js';
-import { ARCHIVE_KINDS } from '../api/adapters/archive.js';
-import { CATEGORY_KINDS } from '../api/adapters/partnerCategory.js';
-import { REPORT_KINDS } from '../api/adapters/report.js';
-import { CASH_KINDS } from '../api/adapters/receipt.js';
-import { STOCK_HISTORY_PAGE } from '../api/adapters/stockHistory.js';
-import { RETURN_RATE_PAGE } from '../api/adapters/returnRate.js';
-import { ADJUST_KINDS } from '../api/adapters/adjust.js';
-import { OS_PAGES } from '../api/adapters/osSettings.js';
-import { SMART_BOARDS } from '../api/adapters/smart.js';
-import { SEAL_PAGE } from '../api/adapters/seal.js';
-import { BACKUP_PAGE, CLOSING_PAGE, COST_RECALC_PAGE, INIT_PAGE, OVERVIEW_PAGE } from '../api/adapters/systemTools.js';
+// 只取路由 / 菜单要用的元数据（脚本生成，见 scripts/gen-kinds-meta.mjs），不把 api/adapters/* 整包拉进入口
+import {
+  ADJUST_KINDS, ARCHIVE_KINDS, BACKUP_PAGE, CASH_KINDS, CATEGORY_KINDS, CLOSING_PAGE, COST_RECALC_PAGE, DOC_KINDS, INIT_PAGE,
+  OPERATOR_PERM, OS_PAGES, OVERVIEW_PAGE, READ_KINDS, REPORT_KINDS, RETURN_RATE_PAGE, SEAL_PAGE, SMART_BOARDS, STOCK_HISTORY_PAGE,
+} from './kindsMeta.js';
 import {
   House, Star, Monitor, Goods, User, ShoppingCart, Sell, Box, Wallet, DataAnalysis, Files, UserFilled,
   Setting, Service, Medal, Shop, SetUp, Message, InfoFilled, MagicStick,
