@@ -1,33 +1,20 @@
 <script setup>
-// 应用内底部 Tab（<1024）：工作台 / 开单 / 查库存 / 我的。放在 .zz-main 末尾（不盖内容），适配刘海屏安全区。
+// 应用内底部 Tab（<1024，管家婆 iShop 同款）：首页 / 客户 / 商品 / 报表 / 我的。放在 .zz-main 末尾（不盖内容），适配刘海屏安全区。
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { Box, Edit, House, User } from '@element-plus/icons-vue';
-import { quickAllowed, quickOf } from '@/config/menu';
-import { useAuthStore } from '@/stores/auth';
+import { Goods, Grid, DataLine, User, Avatar } from '@element-plus/icons-vue';
 import { BOTTOM_TABS, activeTab, hidesBottomTabs } from '../bottomTabs';
 
 const route = useRoute();
 const router = useRouter();
-const auth = useAuthStore();
 
-const ICONS = { home: House, bill: Edit, stock: Box, me: User };
-const billQuick = computed(() => quickOf('SalesOrders'));
-const billAllowed = computed(() => quickAllowed(billQuick.value, auth.can));
-
-const items = computed(() =>
-  BOTTOM_TABS.map((t) => ({
-    ...t,
-    to: t.key === 'bill' && billQuick.value ? billQuick.value.to : t.to,
-    disabled: t.key === 'bill' && !billAllowed.value,
-    icon: ICONS[t.key],
-  })),
-);
+const ICONS = { home: Grid, customer: User, goods: Goods, report: DataLine, me: Avatar };
+const items = computed(() => BOTTOM_TABS.map((t) => ({ ...t, icon: ICONS[t.key] })));
 const active = computed(() => activeTab(route.path));
 const hidden = computed(() => hidesBottomTabs(route.meta));
 
 function go(t) {
-  if (t.disabled || route.path === t.to) return;
+  if (route.path === t.to) return;
   router.push(t.to);
 }
 </script>
@@ -39,11 +26,10 @@ function go(t) {
       :key="t.key"
       type="button"
       class="zz-bt"
-      :class="{ 'is-active': active === t.key, 'is-disabled': t.disabled }"
+      :class="{ 'is-active': active === t.key }"
       :data-tab="t.key"
       :aria-current="active === t.key ? 'page' : undefined"
-      :aria-disabled="t.disabled || undefined"
-      :title="t.disabled ? '您的岗位无销售开单权限' : t.label"
+      :title="t.label"
       @click="go(t)"
     >
       <el-icon class="zz-bt-ico"><component :is="t.icon" /></el-icon>
@@ -72,7 +58,7 @@ function go(t) {
   gap: 2px;
   padding: 0;
   font: inherit;
-  color: var(--zz-text-secondary);
+  color: var(--zz-m-gray, #8c8c8c);
   background: transparent;
   border: 0;
   border-radius: 2px;
@@ -83,8 +69,7 @@ function go(t) {
 .zz-bt:active { background: var(--zz-tap-active-bg); }
 .zz-bt-ico { font-size: 22px; }
 .zz-bt-txt { font-size: var(--zz-fs-12); line-height: 1.2; }
-.zz-bt.is-active { color: var(--zz-primary); font-weight: 600; }
-.zz-bt.is-disabled { color: #c0c4cc; cursor: not-allowed; }
+.zz-bt.is-active { color: var(--zz-text); font-weight: 600; }
 /* 手机横屏（视口矮）：不占竖向空间，列表至少露出 5 行；入口仍可走顶栏菜单 */
 @media (max-width: 1023.98px) and (max-height: 520px) {
   .zz-bottomtabs { display: none; }

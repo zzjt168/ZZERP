@@ -10,8 +10,10 @@ import { buildGroupTags } from '@/components/list/filterBar';
 import { fetchPartners } from '@/api/partners';
 import {
   OWE_OPTIONS,
+  categoriesOf,
   filterPartners,
   partnerPage,
+  summarizeOwe,
   summarizePartners,
 } from '@/api/adapters/partner';
 import { DOC_KINDS } from '@/api/adapters/saleOrder';
@@ -25,6 +27,7 @@ import { downloadCsv } from '@/utils/csv';
 import { notifyError, notifySuccess } from '@/utils/notify';
 import { fmtMoney } from '@/utils';
 import PartnerFormDialog from './partner/PartnerFormDialog.vue';
+import PartnerMobile from './partner/PartnerMobile.vue';
 
 const props = defineProps({ kind: { type: String, default: 'customer' } });
 const P = partnerPage(props.kind);
@@ -58,11 +61,25 @@ const bar = ref({ kind: '', owe: '' });
 watch(bar, () => saveFilter(auth.user, MEMORY_KEY, { ...bar.value }), { deep: true });
 const tags = computed(() => buildGroupTags(barGroups, bar.value));
 
+// 窄屏「分类」筛选（管家婆同款）；回到宽屏即清掉，免得表格被看不见的条件过滤
+const category = ref('');
+watch(wide, (w) => w && (category.value = ''));
+const categories = computed(() => categoriesOf(all.value));
+
 const filtered = computed(() =>
-  filterPartners(all.value, bar.value).filter((p) => matchKeyword(p, keyword.value, ['name', 'contact', 'phone', 'note'])),
+  filterPartners(all.value, { ...bar.value, category: category.value }).filter((p) => matchKeyword(p, keyword.value, ['name', 'contact', 'phone', 'note'])),
 );
 const list = useClientPage(filtered, wide);
 const totals = computed(() => summarizePartners(filtered.value));
+const oweSummary = computed(() => summarizeOwe(filtered.value));
+
+// 窄屏默认按应收（应付）从高到低；点排序钮在高 / 低间切换
+if (!wide.value) list.onSort({ prop: 'balance', order: 'descending' });
+const sortOrder = computed({
+  get: () => (list.sort.prop === 'balance' ? list.sort.order : ''),
+  set: (o) => list.onSort({ prop: 'balance', order: o === 'asc' ? 'ascending' : 'descending' }),
+});
+const switchKind = () => router.push(P.kind === 'customer' ? '/suppliers' : '/customers');
 const emptyText = computed(() =>
   keyword.value || tags.value.length ? `没有符合条件的${P.label}，可点「高级查询」→「重置」` : `暂无${P.label}，点右上角「新增${P.label}」建档`,
 );
@@ -138,9 +155,20 @@ function consumeQuickAdd() {
 }
 watch(() => route.query.add, consumeQuickAdd);
 
+// 首页搜索「搜客户」：带 ?q= 进来，填入搜索框后清掉参数
+function consumeQuery() {
+  const q = route.query.q;
+  if (route.path !== P.listPath || typeof q !== 'string' || !q) return;
+  keyword.value = q;
+  router.replace({ path: P.listPath });
+  onSearch();
+}
+watch(() => route.query.q, consumeQuery);
+
 onActivated(() => {
   load();
   consumeQuickAdd();
+  consumeQuery();
 });
 
 useHotkeys({
@@ -153,6 +181,31 @@ const { rows, page, pageSize } = list;
 
 <template>
   <div class="so">
+    <PartnerMobile
+      v-if="!wide"
+      v-model:keyword="keyword"
+      v-model:category="category"
+      v-model:filters="bar"
+      v-model:sort-order="sortOrder"
+      :page="P"
+      :rows="rows"
+      :total="totals.count"
+      :summary="oweSummary"
+      :loading="loading"
+      :load-error="loadError"
+      :categories="categories"
+      :groups="barGroups"
+      :can-write="canWrite"
+      :empty-text="emptyText"
+      @search="onSearch"
+      @add="openNew"
+      @open="openEdit"
+      @more="list.onMore"
+      @switch-kind="switchKind"
+      @export="onExportPicked"
+      @retry="load"
+    />
+    <template v-else>
     <ListFilterBar
       v-model:keyword="keyword"
       v-model:filters="bar"
@@ -221,6 +274,7 @@ const { rows, page, pageSize } = list;
         @size-change="list.onSize"
       />
     </div>
+    </template>
 
     <PartnerFormDialog ref="formRef" :kind="P.kind" :book="book" :can-write="canWrite" @saved="load" />
   </div>

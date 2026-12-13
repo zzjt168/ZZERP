@@ -153,12 +153,15 @@ export function categoryQuery(node) {
   return { category_id: node.id };
 }
 
-export function listQuery({ q, node, page, pageSize } = {}) {
+export function listQuery({ q, node, page, pageSize, warehouse, order, includeStopped } = {}) {
   const size = Math.max(1, Math.floor(num(pageSize)) || 20);
   const p = Math.max(1, Math.floor(num(page)) || 1);
   const params = { ...categoryQuery(node), limit: size, offset: (p - 1) * size };
   const kw = str(q).trim();
   if (kw) params.q = kw;
+  if (str(warehouse).trim()) params.warehouse = str(warehouse).trim();
+  if (order) params.order = str(order);
+  if (includeStopped) params.only_enabled = '0';
   return params;
 }
 
@@ -189,4 +192,48 @@ export function pageSlice(rows, page, pageSize) {
   const size = Math.max(1, Math.floor(num(pageSize)) || 20);
   const p = Math.max(1, Math.floor(num(page)) || 1);
   return (rows || []).slice((p - 1) * size, p * size);
+}
+
+/** 库存排序方向（窄屏「库存数量」排序钮）：'' → 默认按编号；desc / asc → 后端 order 参数 */
+export const STOCK_ORDERS = { desc: 'stock_desc', asc: 'stock_asc' };
+
+/**
+ * 库存数量的「含箱盘」说明：按多单位换算率从大到小取整拆分，如 3523000 个 → 「90箱,1盘」。
+ * 只列换算率 > 1 的非基本单位；没有多单位 / 不足一个大单位返回 ''（基本单位数量照常显示）。
+ */
+export function stockBreakdown(stock, units) {
+  let rest = Math.floor(Math.abs(num(stock)) + 1e-9);
+  const big = objList(units)
+    .map((u) => ({ name: str(u.name), rate: num(u.rate) }))
+    .filter((u) => u.name && u.rate > 1)
+    .sort((a, b) => b.rate - a.rate);
+  const parts = [];
+  for (const u of big) {
+    const n = Math.floor(rest / u.rate + 1e-9);
+    if (n > 0) {
+      parts.push(`${n}${u.name}`);
+      rest -= n * u.rate;
+    }
+  }
+  return parts.join(',');
+}
+
+/** 商品列表窄屏行上的「库存数量」一行：3523000PCS (个)(90箱,1盘) */
+export function stockText(p) {
+  const n = num(p && p.stock);
+  const base = `${Number(n.toFixed(4)).toLocaleString('zh-CN', { maximumFractionDigits: 4 })}${str(p && p.unit)}`;
+  const bd = stockBreakdown(n, p && p.units);
+  return bd ? `${base}(${bd})` : base;
+}
+
+/** 本地按库存排序（分类多选走前端并集时用）；order: 'desc' | 'asc' | '' */
+export function sortByStock(rows, order) {
+  if (!order) return rows || [];
+  const k = order === 'asc' ? 1 : -1;
+  return [...(rows || [])].sort((a, b) => k * (num(a.stock) - num(b.stock)));
+}
+
+/** 库存金额 = 库存 × 采购价（并集 / 本地汇总用，与后端 stock_value 同口径） */
+export function stockValueOf(rows) {
+  return Math.round((rows || []).reduce((a, p) => a + num(p.stock) * num(p.costPrice), 0) * 100) / 100;
 }

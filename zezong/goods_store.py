@@ -765,6 +765,8 @@ class GoodsStore:
         limit: int = 500,
         offset: int = 0,
         search_fields: list[str] | None = None,
+        warehouse: str = "",
+        order: str = "",
     ) -> dict[str, Any]:
         where_p = ["1=1"]
         args_p: list[Any] = []
@@ -843,28 +845,47 @@ class GoodsStore:
             where_p.append("(" + " OR ".join([f"{c} LIKE ?" for c in use]) + ")")
             qq = f"%{q.strip()}%"
             args_p.extend([qq] * len(use))
+        wh = (warehouse or "").strip()
+        if wh:
+            where_p.append(
+                "EXISTS (SELECT 1 FROM inventory iw WHERE iw.product_id=p.id AND iw.warehouse=? AND iw.qty<>0)"
+            )
+            args_p.append(wh)
+            stock_expr = "COALESCE((SELECT SUM(iw2.qty) FROM inventory iw2 WHERE iw2.product_id=p.id AND iw2.warehouse=?), 0)"
+            stock_args: list[Any] = [wh]
+        else:
+            stock_expr = (
+                "COALESCE(p.stock_qty, (SELECT SUM(i2.qty) FROM inventory i2 WHERE i2.product_id=p.id), 0)"
+            )
+            stock_args = []
+        order_sql = {
+            "stock_desc": "sort_stock DESC, p.sku",
+            "stock_asc": "sort_stock ASC, p.sku",
+        }.get((order or "").strip(), "p.sku")
         sql_where_p = " AND ".join(where_p)
         with self._conn() as con:
             total = con.execute(
                 f"SELECT COUNT(*) AS c FROM products p WHERE {sql_where_p}", args_p
             ).fetchone()["c"]
-            stock_sum = con.execute(
-                f"""SELECT COALESCE(SUM(COALESCE(p.stock_qty,
-                         (SELECT SUM(i2.qty) FROM inventory i2 WHERE i2.product_id=p.id), 0)),0) AS s
+            agg = con.execute(
+                f"""SELECT COALESCE(SUM({stock_expr}),0) AS s,
+                           COALESCE(SUM({stock_expr} * COALESCE(p.cost,0)),0) AS v
                     FROM products p
                     WHERE {sql_where_p}""",
-                args_p,
-            ).fetchone()["s"]
+                [*stock_args, *stock_args, *args_p],
+            ).fetchone()
+            stock_sum = agg["s"]
+            stock_value = agg["v"]
             rows = con.execute(
                 f"""SELECT p.id, p.sku, p.name, p.unit, p.cost, p.price, p.trade_price, p.barcode, p.category,
                            p.supplier, p.is_stop, p.goods_type,
-                           COALESCE(p.stock_qty,
-                             (SELECT SUM(i2.qty) FROM inventory i2 WHERE i2.product_id=p.id), 0) AS stock_qty,
+                           {stock_expr} AS stock_qty,
+                           {stock_expr} AS sort_stock,
                            p.image, p.use_multi_unit, p.note, p.spec, p.brand, p.model, p.gjp_id
                     FROM products p
                     WHERE {sql_where_p}
-                    ORDER BY p.sku LIMIT ? OFFSET ?""",
-                [*args_p, limit, offset],
+                    ORDER BY {order_sql} LIMIT ? OFFSET ?""",
+                [*stock_args, *stock_args, *args_p, limit, offset],
             ).fetchall()
         # 批量补齐多单位（开单下拉用）
         pids: list[int] = []
@@ -895,7 +916,12 @@ class GoodsStore:
             d["status_text"] = "停用" if int(d.get("is_stop") or 0) else "启用"
             d["units"] = unit_map.get(int(r["id"]), [])
             items.append(d)
-        return {"total": int(total), "stock_sum": float(stock_sum or 0), "rows": items}
+        return {
+            "total": int(total),
+            "stock_sum": float(stock_sum or 0),
+            "stock_value": round(float(stock_value or 0), 2),
+            "rows": items,
+        }
 
     def save_product(self, data: dict[str, Any]) -> dict[str, Any]:
         """网页编辑保存（基础信息 + 可选多单位/价格）。"""

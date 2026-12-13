@@ -142,15 +142,14 @@ const transparent = (bg) => bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent';
 /* ───────── 商品列表：同样 sticky 操作；不显示「管家婆」 ───────── */
 {
   const { ctx, page } = await open({ width: 820, height: 1180 }, '/goods');
-  await page.waitForSelector('.zz-applist .el-table tbody tr');
+  // 窄屏商品页已是管家婆 iShop 式列表（行右上「…」进 详情 / 编辑 / 删除），操作钮细节见 e2e-mobile-shell.mjs
+  await page.waitForSelector('.gm-row');
   const txt = await page.locator('body').innerText();
   check(!txt.includes('管家婆'), '820 商品列表：页面文本不含「管家婆」');
-  const ops = page.locator('.zz-applist .el-table__body tr').first().locator('td.col-ops .zz-op');
-  const bb = await box(ops.first());
-  check(bb.h >= 44 && bb.w >= 44, `820 商品列表：操作钮 ≥44×44（${bb.w.toFixed(0)}x${bb.h.toFixed(0)}）`);
+  check((await page.locator('.gm-more').count()) >= 1, '820 商品列表：每行有「…」更多钮');
   await ctx.close();
   const c = await open({ width: 390, height: 844 }, '/goods', { view: 'card' });
-  await c.page.waitForSelector('.zz-card');
+  await c.page.waitForSelector('.gm-row');
   const t2 = await c.page.locator('body').innerText();
   check(!t2.includes('管家婆'), '390 商品卡片：页面文本不含「管家婆」');
   await c.ctx.close();
@@ -211,15 +210,15 @@ for (const [w, h] of [[1024, 800], [1280, 800], [1920, 1080]]) {
   const { ctx, page } = await open({ width: 390, height: 844 }, '/');
   await page.waitForSelector('.zz-bottomtabs');
   const tabs = page.locator('.zz-bottomtabs .zz-bt');
-  check((await tabs.count()) === 4, '390：底部 Tab 4 个');
+  check((await tabs.count()) === 5, '390：底部 Tab 5 个');
   const labels = await tabs.allInnerTexts();
-  check(labels.join('|') === '工作台|开单|查库存|我的', `390：Tab 文案 ${labels.join('/')}`);
+  check(labels.join('|') === '首页|客户|商品|报表|我的', `390：Tab 文案 ${labels.join('/')}`);
   const tb = [];
-  for (let i = 0; i < 4; i++) tb.push(await box(tabs.nth(i)));
+  for (let i = 0; i < 5; i++) tb.push(await box(tabs.nth(i)));
   check(tb.every((b) => b.h >= 44 && b.w >= 44), `390：Tab 均 ≥44×44（${tb.map((b) => `${b.w.toFixed(0)}x${b.h.toFixed(0)}`).join(' ')}）`);
   const nb = await box(page.locator('.zz-bottomtabs'));
   check(Math.abs(nb.b - 844) < 1, `390：Tab 栏贴视口底（bottom=${nb.b.toFixed(0)}）`);
-  check((await page.locator('.zz-bt.is-active').innerText()) === '工作台', '390：首页高亮「工作台」');
+  check((await page.locator('.zz-bt.is-active').innerText()) === '首页', '390：首页高亮「首页」');
   await page.screenshot({ path: `${out}/top5-home-tabs.png` });
   // A2HS
   const guide = page.locator('.a2hs');
@@ -235,17 +234,18 @@ for (const [w, h] of [[1024, 800], [1280, 800], [1920, 1080]]) {
   await page.reload();
   await page.waitForSelector('.zz-bottomtabs');
   check((await page.locator('.a2hs').count()) === 0, '390：刷新后 14 天内不再弹');
-  // 查库存
-  await page.locator('.zz-bt', { hasText: '查库存' }).click();
-  await page.waitForURL(/\/stock$/);
-  check((await page.locator('.zz-bt.is-active').innerText()) === '查库存', '390：点「查库存」→ /stock 且高亮');
-  // 我的
+  // 商品
+  await page.locator('.zz-bt', { hasText: '商品' }).click();
+  await page.waitForURL(/\/goods$/);
+  check((await page.locator('.zz-bt.is-active').innerText()) === '商品', '390：点「商品」→ /goods 且高亮');
+  // 我的 → 字体与账号安全（常驻添加到主屏幕说明在设置页）
   await page.locator('.zz-bt', { hasText: '我的' }).click();
-  await page.waitForURL(/\/settings$/);
-  check((await page.locator('.a2hs.is-always').count()) === 1, '390：「我的」页常驻添加到主屏幕说明');
-  // 开单
-  await page.locator('.zz-bt', { hasText: '开单' }).click();
-  await page.waitForURL(/\/sales\/orders\/new$/);
+  await page.waitForURL(/\/me$/);
+  await page.goto(web + '/settings');
+  await page.waitForSelector('.a2hs.is-always');
+  check((await page.locator('.a2hs.is-always').count()) === 1, '390：设置页常驻添加到主屏幕说明');
+  // 开单页（不在 Tab 里，直达）
+  await page.goto(web + '/sales/orders/new');
   await page.waitForSelector('.soe');
   check((await page.locator('.zz-bottomtabs').count()) === 0, '390：开单页隐藏底部 Tab（只留保存栏）');
   await ctx.close();

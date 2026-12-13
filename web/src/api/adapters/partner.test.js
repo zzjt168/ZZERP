@@ -85,3 +85,18 @@ test('供应商页：isPartnerOf / partnerPage 口径', () => {
   assert.match(validatePartner({ ...f, name: '深圳市宏达电子有限公司' }, rows, '供应商').errors.name, /已有同名供应商/);
   assert.equal(validatePartner({ ...f, name: '全新供应商' }, rows, '供应商').ok, true);
 });
+
+test('窄屏：分类筛选 / 分类列表 / 欠款汇总', async () => {
+  const { categoriesOf, filterPartners: fp, summarizeOwe, UNCATEGORIZED } = await import('./partner.js');
+  const list = [
+    { id: 1, category: '华南', balance: 100 },
+    { id: 2, category: '', balance: 0 },
+    { id: 3, category: '华东', balance: 50.5 },
+    { id: 4, category: '华南', balance: -3 },
+  ].map((r) => ({ ...r, kind: 'customer', category: r.category || UNCATEGORIZED }));
+  assert.deepEqual(categoriesOf(list), ['华东', '华南', UNCATEGORIZED]);
+  assert.deepEqual(fp(list, { category: '华南' }).map((r) => r.id), [1, 4]);
+  assert.deepEqual(summarizeOwe(list), { count: 4, owing: 2, owe: 150.5 });
+  assert.equal(normalizePartnerRow({ name: 'x' }).category, UNCATEGORIZED);
+  assert.equal(normalizePartnerRow({ name: 'x', category: ' 华南 ' }).category, '华南');
+});

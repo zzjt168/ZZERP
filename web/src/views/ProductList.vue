@@ -6,7 +6,8 @@ export default { name: 'Goods' };
 import { computed, nextTick, onActivated, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { fetchCategoryTree, fetchProductsByNodes, fetchAllProducts, deleteProduct } from '@/api/products';
-import { editState, findCategory } from '@/api/adapters/product';
+import { STOCK_ORDERS, editState, findCategory } from '@/api/adapters/product';
+import { fetchWarehouses } from '@/api/saleOrders';
 import { useAuthStore } from '@/stores/auth';
 import AppList from '@/components/list/AppList.vue';
 import ListFilterBar from '@/components/list/ListFilterBar.vue';
@@ -21,6 +22,7 @@ import { notifyError, notifySuccess } from '@/utils/notify';
 import { fmtMoney } from '@/utils';
 import ProductFormDialog from './product/ProductFormDialog.vue';
 import ProductDetailDialog from './product/ProductDetailDialog.vue';
+import ProductMobile from './product/ProductMobile.vue';
 
 const PAGE_SIZE = 20;
 const auth = useAuthStore();
@@ -38,6 +40,13 @@ const checkedNodes = ref([]);
 const activeNodes = computed(() => (checkedNodes.value.length ? checkedNodes.value : currentNode.value.id === 'all' ? [] : [currentNode.value]));
 
 const keyword = ref('');
+// 窄屏专用查询条件（管家婆「仓库 / 库存排序 / 筛选」）；回到宽屏即清掉，免得表格被看不见的条件过滤
+const warehouse = ref('');
+const warehouses = ref([]);
+const stockOrder = ref('');
+const includeStopped = ref(false);
+const stockSum = ref(0);
+const stockValue = ref(null);
 const page = ref(1);
 const rows = ref([]);
 const total = ref(0);
@@ -58,10 +67,21 @@ async function load() {
   loading.value = true;
   loadError.value = '';
   try {
-    const r = await fetchProductsByNodes({ q: keyword.value, nodes: activeNodes.value, page: page.value, pageSize: PAGE_SIZE });
+    const m = !wide.value;
+    const r = await fetchProductsByNodes({
+      q: keyword.value,
+      nodes: activeNodes.value,
+      page: page.value,
+      pageSize: PAGE_SIZE,
+      warehouse: m ? warehouse.value : '',
+      order: m && stockOrder.value ? STOCK_ORDERS[stockOrder.value] : '',
+      includeStopped: m && includeStopped.value,
+    });
     if (my !== seq) return;
     rows.value = mergePage(rows.value, r.rows, append ? page.value : 1);
     total.value = r.total;
+    stockSum.value = r.stockSum;
+    stockValue.value = r.stockValue;
   } catch (e) {
     if (my !== seq) return;
     if (append) page.value -= 1;
@@ -207,6 +227,11 @@ const picked = computed({
   },
 });
 watch(wide, async (w) => {
+  if (w) {
+    warehouse.value = '';
+    stockOrder.value = '';
+    includeStopped.value = false;
+  }
   if (w && filters.value.cat) filters.value = { cat: '' };
   page.value = 1;
   load();
@@ -262,9 +287,43 @@ function onScan(code) {
   onSearch();
 }
 
+// 首页搜索 / 扫码「搜商品」：带 ?q= 进来，填入搜索框后清掉参数
+function consumeQuery() {
+  const q = route.query.q;
+  if (route.path !== '/goods' || typeof q !== 'string' || !q) return;
+  router.replace({ path: '/goods' });
+  onScan(q);
+}
+watch(() => route.query.q, consumeQuery);
+onActivated(consumeQuery);
+
+function pickCategory(id) {
+  const hit = id ? findCategory(categories.value, id) : null;
+  checkedNodes.value = hit ? [hit] : [];
+  currentNode.value = treeData.value[0];
+  page.value = 1;
+  load();
+}
+function onSortStock(o) {
+  stockOrder.value = o;
+  page.value = 1;
+  load();
+}
+function onWarehouse(w) {
+  warehouse.value = w;
+}
+async function loadWarehouses() {
+  try {
+    warehouses.value = (await fetchWarehouses()).map((w) => w.name).filter(Boolean);
+  } catch (_) {
+    warehouses.value = [];
+  }
+}
+
 const qty = (n) => Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
 
 onMounted(async () => {
+  if (!wide.value) loadWarehouses();
   const saved = loadFilter(auth.user, MEMORY_KEY);
   const hasSaved = !!saved && ((saved.checked || []).length > 0 || (saved.current != null && saved.current !== ''));
   if (!hasSaved) load();
@@ -284,6 +343,39 @@ onMounted(async () => {
 
 <template>
   <div class="pl">
+    <ProductMobile
+      v-if="!wide"
+      v-model:keyword="keyword"
+      :warehouse="warehouse"
+      :include-stopped="includeStopped"
+      :stock-order="stockOrder"
+      :rows="rows"
+      :total="total"
+      :loading="loading"
+      :load-error="loadError"
+      :category-options="pickers.length ? pickers[0].options : []"
+      :category-picked="picked.cat || []"
+      :warehouses="warehouses"
+      :stock-sum="stockSum"
+      :stock-value="stockValue"
+      :can-view-cost="auth.canViewCost"
+      :add-state="addState"
+      :state-of="stateOf"
+      @update:warehouse="onWarehouse"
+      @update:stockOrder="onSortStock"
+      @update:includeStopped="(v) => (includeStopped = v)"
+      @pick-category="pickCategory"
+      @search="onSearch"
+      @add="formRef.open()"
+      @detail="(row) => detailRef.open(row.id)"
+      @edit="(row) => formRef.open(row.id)"
+      @delete="onDelete"
+      @more="onMore"
+      @scan="onScan"
+      @export="onExportPicked"
+      @retry="reload"
+      @to-combo="router.push('/goods/combo')"
+    />
     <aside v-if="wide" class="pl-tree">
       <div class="pl-tree-head">商品分类</div>
       <el-tree
@@ -303,7 +395,7 @@ onMounted(async () => {
       <div class="pl-tree-foot">分类为同步档案，本页只读；可勾选多个分类</div>
     </aside>
 
-    <section class="pl-main">
+    <section v-if="wide" class="pl-main">
       <ListFilterBar
         v-model:keyword="keyword"
         v-model:filters="filters"

@@ -65,8 +65,8 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
   const narrow = name === '390';
   const tag = `${name}`;
 
-  // ───── 首页：卡片内嵌新增 ─────
-  {
+  // ───── 首页：卡片内嵌新增（≥1024；窄屏首页是管家婆式手机首页，见 e2e-mobile-shell.mjs） ─────
+  if (!narrow) {
     const { ctx, page } = await open(opts, '/');
     await page.waitForSelector('.home-card');
     const so = page.locator('[data-card=so] .home-add');
@@ -89,8 +89,9 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
 
   // ───── 侧栏「+」/ 二级菜单 / 标签关闭热区 ─────
   {
-    const { ctx, page } = await open(opts, '/');
-    await page.waitForSelector('.home-card');
+    // 窄屏首页自带页头没有侧栏抽屉钮：从销售订单列表（保留壳层顶栏）进入
+    const { ctx, page } = await open(opts, narrow ? '/sales/orders' : '/');
+    await page.waitForSelector(narrow ? '.zz-fold' : '.home-card');
     if (narrow) {
       // 窄屏：一级项 40 高，点开右侧弹层（管家婆手机同款），子项行视觉 28 / 热区 40，红色「+ 新增」
       await page.locator('.zz-fold').tap();
@@ -121,6 +122,9 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
       check(true, `${tag} 点商品「+ 新增」→ 直接弹新增商品`);
       check((await page.locator('.zz-side.is-open').count()) === 0 && (await page.locator('.zz-fly').count()) === 0, `${tag} 点「+ 新增」后抽屉与弹层自动收起`);
       await page.keyboard.press('Escape');
+      // 窄屏商品页自带页头（无侧栏抽屉钮），回到带壳层顶栏的销售订单列表继续
+      await page.goto(web + '/sales/orders');
+      await page.waitForSelector('.zz-fold');
 
       await page.locator('.zz-fold').tap();
       await page.locator('.zz-side.is-open').waitFor();
@@ -279,8 +283,8 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     await ctx.close();
   }
 
-  // ───── 商品：分类记忆 + 回显 ─────
-  {
+  // ───── 商品：分类记忆 + 回显（窄屏商品页是管家婆式列表，分类走 MPickSheet，见 e2e-mobile-shell.mjs） ─────
+  if (!narrow) {
     const { ctx, page } = await open(opts, '/goods');
     await page.waitForSelector(narrow ? '.zz-card' : '.zz-applist .el-table tbody tr');
     if (narrow) {
@@ -317,6 +321,7 @@ for (const [name, opts] of [['390', NARROW], ['1920', WIDE]]) {
     ['销售订单', '/sales/orders', '.zz-card', '.zz-applist .el-table__body tbody tr', '.so-pager'],
     ['商品', '/goods', '.zz-card', '.zz-applist .el-table__body tbody tr', '.pl-pager'],
   ]) {
+    if (narrow && label === '商品') continue;
     const { ctx, page } = await open(opts, path);
     await page.waitForSelector(narrow ? cardSel : '.zz-applist .el-table tbody tr');
     if (narrow) {

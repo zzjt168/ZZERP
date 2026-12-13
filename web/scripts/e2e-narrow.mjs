@@ -60,7 +60,8 @@ const VIEWPORTS = [
 ];
 
 for (const { w, h } of VIEWPORTS) {
-  for (const [name, path, title] of [['sales', '/sales/orders', '销售订单'], ['goods', '/goods', '商品']]) {
+  // 商品窄屏已换成管家婆 iShop 式列表（e2e-mobile-shell.mjs），窄屏表格形态只验销售订单
+for (const [name, path, title] of [['sales', '/sales/orders', '销售订单']]) {
     const tag = `${w}×${h} ${title}`;
     const { ctx, page, errs } = await open({ width: w, height: h }, path);
     await page.waitForSelector('.zz-applist .el-table__body tbody tr');
@@ -203,8 +204,8 @@ for (const { w, h } of VIEWPORTS) {
   // ───── 侧栏子菜单：右侧弹层 ─────
   {
     const tag = `${w}×${h} 侧栏弹层`;
-    const { ctx, page } = await open({ width: w, height: h }, '/');
-    await page.waitForSelector('.home-card');
+    const { ctx, page } = await open({ width: w, height: h }, '/sales/orders');
+    await page.waitForSelector('.zz-fold');
     check((await page.locator('.zz-side .el-sub-menu').count()) === 0, `${tag} 窄屏侧栏不再是手风琴`);
     await page.locator('.zz-fold').tap();
     await page.locator('.zz-side.is-open').waitFor();

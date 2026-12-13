@@ -1216,12 +1216,15 @@ def handle_erp_get(
             only_enabled=only,
             limit=int(_q1(query, "limit", "50") or 50),
             offset=int(_q1(query, "offset", "0") or 0),
+            warehouse=_q1(query, "warehouse"),
+            order=_q1(query, "order"),
         )
         return {
             "ok": True,
             "rows": data["rows"],
             "total": data["total"],
             "stock_sum": data["stock_sum"],
+            "stock_value": data["stock_value"],
             "user": user,
         }
 
