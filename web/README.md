@@ -284,4 +284,5 @@ src/
 - 路由注意：直接 `import()` 的页面组件必须 `defineOptions({ name: <路由名> })`，否则 keep-alive 不认、`onActivated` 不触发（新手入门页一度整页空白就是这个原因）。
 
 - 验证：`node scripts/e2e-batch12.mjs <前端> <后端>`（设置 / 调价 / 成本调整 / 拆装 / 分量盘点，逐步 API 回读落库与库存联动）、`node scripts/e2e-batch12b.mjs <前端> <后端>`（AI 智管 / 信息类，审批流用另一个用户发起再由陈犇审批）。**后端要用本分支代码，并装有 `requests`（AI 录单）、`openpyxl`（工作汇报）、`pillow`（盖章）**。`e2e-sidebar` / `e2e-batch2b` 里原来拿「成本调整单 / 分量盘点单」当「仍内嵌旧版」的样本，已换成「成本重算 / 结存」，并改为断言成本调整单的「+」进 Vue 弹窗。两份新 e2e 的骨架由本机 Qwen3-Coder 起草（各约 2.5 分钟），人工改了大半：臆造的选择器（`[data-adjust-stock-info]`、`info_sync`、`dashboard` 页签、`[data-todo-error]`）、`await x.innerText().includes()` 的优先级错误、`check(!d.isVisible())` 漏了 `await`、el-input 的 `data-*` 落在 `<input>` 本身（不是外层）、拆装单漏了「添加行」、审批自己的单据会被后端拒绝等。
+- **回归注意**：`e2e-top5` 需要一次性库里 T-0001 有「箱=100」换算、T-0002 / H-0003 有 gjp_id（脚本头注释有写），否则「整箱」快捷值断言失败；vite dev 冷启动首次打开新页面会触发依赖重新优化并 reload，`e2e-batch12` 偶发 `Failed to fetch dynamically imported module`，同一 dev server 重跑即过。
 - **已有数据**：线上若已用旧版建过 `[调价]` / `[成本调整]` 标签的库存调整单，它们仍在库存调整单列表里，不会自动转成新单据；新调价 / 成本调整单走新表（`adjust_docs`，上线重启服务时会自动建表，不动旧数据）。
