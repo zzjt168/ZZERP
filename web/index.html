@@ -16,6 +16,27 @@
   </head>
   <body>
     <div id="app"></div>
+    <script>
+      // 启动看门狗：新版 10 秒内没渲染出任何内容（接口卡住 / 旧缓存引用的 JS 已被新版部署清掉），给出「重新加载 / 旧版」出口，避免手机上一直白屏。
+      (function () {
+        var shown = false;
+        function fallback() {
+          var app = document.getElementById('app');
+          if (shown || !app || app.firstElementChild) return;
+          shown = true;
+          app.innerHTML =
+            '<div style="max-width:320px;margin:30vh auto 0;padding:0 24px;text-align:center;font:15px/1.7 -apple-system,PingFang SC,sans-serif;color:#555">' +
+            '<p style="font-size:17px;color:#222;margin:0 0 6px">页面加载较慢</p><p style="margin:0 0 18px">网络不稳或页面缓存过旧，点下面重新加载。</p>' +
+            '<a href="javascript:location.reload()" style="display:block;padding:11px;border-radius:6px;background:#3b78e7;color:#fff;text-decoration:none;margin-bottom:10px">重新加载</a>' +
+            '<a href="/" style="display:block;padding:11px;border-radius:6px;border:1px solid #d0d5dd;color:#3b78e7;text-decoration:none">打开旧版</a></div>';
+        }
+        setTimeout(fallback, 10000);
+        window.addEventListener('error', function (e) {
+          var t = e.target;
+          if (t && t.tagName === 'SCRIPT') fallback();
+        }, true);
+      })();
+    </script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
