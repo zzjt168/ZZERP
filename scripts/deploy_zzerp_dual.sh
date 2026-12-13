@@ -209,3 +209,4 @@ fi
 
 echo "==> 完成 Host=${VPS_HOST} sync_code=${SYNC_CODE} sync_web=${SYNC_WEB} push_db=${PUSH_DB} restart_flag=${NEED_RESTART}"
 echo "    公网演示 https://erp.zzjt.net ；旧机勿再当生产目标。"
+echo "    提示：登录库（zezong_login.local.json）不随本脚本推送；故障切换（DNS 切到海外备选）前先跑 bash scripts/sync_login_cn_to_overseas.sh（见 docs/OPS_LOGIN_SYNC.md）。"
