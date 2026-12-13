@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# 泽众智管双端上映：本机 :8765 + 新 VPS /srv/zzerp/
+# 泽众智管双端上映：本机 :8765 + 国内主站（腾讯云广州 vps-cn）+ 海外备选（vps-new）/srv/zzerp/
 #
-# 默认生产目标：SSH Host「vps-new」（72.60.232.173）。旧机 Host「vps」不再作为生产目标。
+# 目标由 scripts/lib_zzerp_target.sh 解析：默认 ZZERP_TARGET=auto（国内可登录 → 推国内再推海外；
+# 国内暂不可登录 → 只推 vps-new 并提示）。旧机 Host「vps」不再作为生产目标。
+#   ZZERP_TARGET=cn|overseas|both  NEW_CN_HOST=vps-cn  NEW_OVERSEAS_HOST=vps-new  ZZERP_SKIP_OVERSEAS=1
 #
 # 用法：
 #   bash scripts/deploy_zzerp_dual.sh
@@ -36,7 +38,29 @@ STATIC_FILES=(
   zezong/static/erp_table.js
 )
 
-# --- 目标主机：新 VPS ---
+# shellcheck source=lib_zzerp_target.sh
+source "$ROOT/scripts/lib_zzerp_target.sh"
+
+# 多目标：逐台自调用（每台一个独立子进程，库推送/回退逻辑互不影响）；国内（主）失败即中止，海外（备）失败最后报非 0
+if [[ -z "${ZZERP_DEPLOY_INNER:-}" ]]; then
+  TARGETS="$(zz_resolve_targets)" || exit 1
+  read -r -a TARGET_ARR <<<"$TARGETS"
+  if [[ "${#TARGET_ARR[@]}" -gt 1 || "${TARGET_ARR[0]}" != "${NEW_VPS_HOST:-${ZZERP_VPS_HOST:-}}" ]]; then
+    echo "==> 部署目标：${TARGETS}"
+    rc=0
+    for h in "${TARGET_ARR[@]}"; do
+      echo "==================== 目标 ${h} ===================="
+      if ! ZZERP_DEPLOY_INNER=1 NEW_VPS_HOST="$h" bash "$0" "$@"; then
+        echo "目标 ${h} 部署失败" >&2
+        [[ "$h" == "${TARGET_ARR[0]}" && "${#TARGET_ARR[@]}" -gt 1 ]] && { echo "主站失败，不再继续备选" >&2; exit 1; }
+        rc=1
+      fi
+    done
+    exit "$rc"
+  fi
+fi
+
+# --- 目标主机（单机）---
 VPS_HOST="${NEW_VPS_HOST:-${ZZERP_VPS_HOST:-vps-new}}"
 VPS_ROOT="${ZZERP_VPS_ROOT:-/srv/zzerp}"
 SYNC_CODE="${ZZERP_SYNC_CODE:-1}"

@@ -42,6 +42,8 @@ vps_try_fallback() {
   [[ "${ZZERP_VPS_FALLBACK:-1}" == "1" ]] || return 1
   [[ "$VPS_FALLBACK_USED" == "1" ]] && return 1
   [[ "$VPS_HOST" == "$VPS_FALLBACK_HOST" ]] && return 1
+  # 跳板别名只指向海外 vps-new；国内主站等其它主机失败时不得改道到海外机
+  [[ "$VPS_HOST" == "vps-new" ]] || return 1
   case "$VPS_HOST" in vps | vps-ts | vps-tailnet) return 1 ;; esac
   VPS_FALLBACK_USED=1
   if ! vps_fallback_alias_exists; then
