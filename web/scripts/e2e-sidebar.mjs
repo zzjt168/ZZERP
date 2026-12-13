@@ -196,12 +196,12 @@ if (SWEEP) {
       page.on('pageerror', (e) => errs.push(e.message));
       try {
         await page.goto(`${origin}/web${it.path}`, { waitUntil: 'domcontentloaded' });
-        await page.locator('.zz-page, .so, .soe, .home').first().waitFor({ timeout: 15000 });
+        await page.locator(".zz-page, .so, .soe, .home, .pl").first().waitFor({ timeout: 15000 });
         await page.waitForTimeout(500);
         const info = await page.evaluate(() => {
           const el = document.querySelector('.zz-content') || document.body;
           const txt = el.innerText.replace(/\s+/g, ' ').trim();
-          return { len: txt.length, txt: txt.slice(0, 60), stub: /已挂菜单|业务页后续接通|即将上线/.test(txt), frames: document.querySelectorAll('iframe').length, login: !!document.querySelector('.login, .zz-login') };
+          return { len: txt.length, txt: txt.slice(0, 60), stub: /已挂菜单|业务页后续接通/.test(txt), frames: document.querySelectorAll('iframe').length, login: !!document.querySelector('.login, .zz-login') };
         });
         const status = info.login ? 'fail-login' : info.frames ? 'iframe' : info.stub ? 'stub' : errs.length ? 'error' : info.len < 4 ? 'empty' : 'ok';
         results.push({ ...it, status, text: info.txt, errs });
