@@ -24,6 +24,7 @@ import {
   snapshot,
   runConfirmFlow,
   LIST_LIMIT,
+  pageParams,
   DOC_KINDS,
   calcTotals,
   bookMapOf,
@@ -537,4 +538,15 @@ test('拆装单 / 分量盘点单：库存调整单 / 盘点单 + 备注标签',
   assert.equal(allocateAsmCost([{ sku: 'A', qty: 2, price: 1 }]), null);
   assert.equal(allocateAsmCost([{ sku: 'A', qty: -2, price: 1 }]), null);
   assert.equal(allocateAsmCost(null), null);
+});
+
+test('pageParams：筛选同 listParams，带 offset / limit；排序列走白名单；仓库多选逗号拼接', () => {
+  assert.deepEqual(pageParams({ type: 'so' }, { offset: 0, limit: 50 }), { type: 'so', limit: 50, offset: 0 });
+  assert.deepEqual(
+    pageParams({ type: 'po', q: ' 端子 ', status: 'draft' }, { offset: 100, limit: 20, sort: 'totalAmt', order: 'desc', warehouses: ['一仓', ' ', '二仓'] }),
+    { type: 'po', limit: 20, offset: 100, q: '端子', status: 'draft', sort: 'totalAmt', order: 'desc', warehouses: '一仓,二仓' },
+  );
+  // 不认识的列 / 没有方向 → 不带排序；负 offset 归零
+  assert.deepEqual(pageParams({}, { offset: -5, limit: 10, sort: 'nope', order: 'asc' }), { type: 'so', limit: 10, offset: 0 });
+  assert.deepEqual(pageParams({}, { sort: 'docNo', order: '' }), { type: 'so', limit: 50, offset: 0 });
 });

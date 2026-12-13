@@ -3,13 +3,12 @@ export default { name: 'SalesOrders' };
 </script>
 
 <script setup>
-import { computed, nextTick, onActivated, reactive, ref, watch } from 'vue';
+import { computed, onActivated, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import AppList from '@/components/list/AppList.vue';
 import ListFilterBar from '@/components/list/ListFilterBar.vue';
 import LoadMore from '@/components/list/LoadMore.vue';
 import { DATE_OPTIONS, buildGroupTags, presetRange, sanitizeSelection } from '@/components/list/filterBar';
-import { sliceUpTo } from '@/components/list/loadMore';
 import { buildPickerTags } from '@/components/list/pickSheet';
 import { loadFilter, saveFilter } from '@/utils/filterMemory';
 import { downloadCsv } from '@/utils/csv';
@@ -18,19 +17,15 @@ import StatusTag from '@/components/StatusTag.vue';
 import { useHotkeys } from '@/composables/useHotkeys';
 import { confirmAction } from '@/utils/confirmAction';
 import { notifyError, notifySuccess } from '@/utils/notify';
-import { confirmOrder, deleteOrder, fetchOrders, fetchWarehouses, recallOrder, redStornoOrder } from '@/api/saleOrders';
+import { confirmOrder, deleteOrder, fetchOrdersPage, fetchWarehouses, recallOrder, redStornoOrder } from '@/api/saleOrders';
 import ConvertDialog from './ConvertDialog.vue';
-import { DOC_KINDS, LIST_LIMIT, PHASE_TONE, docKind, paginate, sortRows, summarize } from '@/api/adapters/saleOrder';
+import { DOC_KINDS, PHASE_TONE, docKind } from '@/api/adapters/saleOrder';
 import { useAuthStore } from '@/stores/auth';
 import { fmtMoney } from '@/utils';
 
 // 销售订单 / 进货订单共用本页：kind 决定单据类型、往来方文案、权限与路由
 const props = defineProps({ kind: { type: String, default: 'so' } });
 const K = docKind(props.kind);
-const QUICK_LIMIT = 100;
-// 等 Vue 把当前数据画到屏幕上（后台标签 rAF 不触发，所以和 150ms 超时竞速）
-const afterPaint = () =>
-  nextTick().then(() => Promise.race([new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))), new Promise((r) => setTimeout(r, 150))]));
 
 const router = useRouter();
 const auth = useAuthStore();
@@ -44,33 +39,29 @@ const filters = reactive({ range: [], partner: '', status: '', q: '' });
 const sort = reactive({ prop: '', order: '' });
 const page = ref(1);
 const pageSize = ref(50);
-const all = ref([]);
-const truncated = ref(false);
+// 服务端分页：rows = 当前页（宽屏）/ 已加载的前 N 张（窄屏「加载更多」追加）；total / sums = 当前筛选的全部张数与合计
+const rows = ref([]);
+const total = ref(0);
+const sums = ref({ totalQty: 0, totalAmt: 0, paidAmt: 0 });
 const loading = ref(false);
-// 首次进入：先用「最近 QUICK_LIMIT 张」秒出首屏，完整 2000 张（约 130KB 压缩、2MB JSON）在后台到齐后整体替换
-const partial = ref(false);
 const loadError = ref('');
 let seq = 0;
 
-// 仓库多选（弹窗「已选 N 个」）：后端订单列表没有仓库参数，前端按已载入的订单过滤
+// 仓库多选（弹窗「已选 N 个」）：随查询发给后端（warehouses 精确匹配）
 const picked = ref({ wh: [] });
 const whNames = ref([]);
 const whOptions = computed(() => {
-  const set = new Set([...whNames.value, ...all.value.map((r) => r.warehouse).filter(Boolean), ...picked.value.wh]);
+  const set = new Set([...whNames.value, ...rows.value.map((r) => r.warehouse).filter(Boolean), ...picked.value.wh]);
   return [...set].map((v) => ({ value: v, label: v }));
 });
 fetchWarehouses()
   .then((list) => (whNames.value = list.map((w) => w.name).filter(Boolean)))
   .catch(() => {});
 const pickers = computed(() => [{ key: 'wh', label: '仓库', title: `选择${K.whLabel}（可多选）`, options: whOptions.value }]);
-const shown = computed(() => (picked.value.wh.length ? all.value.filter((r) => picked.value.wh.includes(r.warehouse)) : all.value));
-
-const sorted = computed(() => sortRows(shown.value, sort.prop, sort.order));
-// 窄屏：「加载更多」每次多露 NARROW_STEP 张（page 是已露出的段数）；宽屏：按页码翻页
+// 窄屏：「加载更多」每次多取 NARROW_STEP 张追加；宽屏：按页码 / 每页条数向后端取一页
 const NARROW_STEP = 20;
-const step = computed(() => (wide.value ? pageSize.value : NARROW_STEP));
-const rows = computed(() => (wide.value ? paginate(sorted.value, page.value, pageSize.value) : sliceUpTo(sorted.value, page.value, NARROW_STEP)));
-const totals = computed(() => summarize(shown.value));
+const MAX_EXPORT = 5000;
+const totals = computed(() => ({ count: total.value, ...sums.value }));
 const emptyText = computed(() => (tags.value.length ? `当前筛选（${tags.value.length} 项）下没有订单，可点「高级查询」→「重置」` : `暂无${K.title}`));
 const qty = (n) => Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
 
@@ -143,79 +134,107 @@ function onExportPicked(picked) {
   notifySuccess(`已导出所选 ${picked.length} 张`);
 }
 
-function onExport() {
-  if (!shown.value.length) return notifyError(new Error('当前没有可导出的订单'));
-  downloadCsv(
-    `${K.title}_${new Date().toISOString().slice(0, 10)}.csv`,
-    CSV_HEAD,
-    sorted.value.map(csvRow),
-  );
-  notifySuccess(`已导出 ${shown.value.length} 张`);
+const baseFilters = () => ({ ...filters, type: K.type });
+const sortOpts = () => ({ sort: sort.prop, order: sort.order, warehouses: picked.value.wh });
+
+// 导出 = 当前筛选 + 当前排序的全部张数（分批取，最多 MAX_EXPORT 张），不只是当前页
+async function onExport() {
+  if (!total.value) return notifyError(new Error('当前没有可导出的订单'));
+  try {
+    const out = [];
+    for (let offset = 0; offset < Math.min(total.value, MAX_EXPORT); offset += 500) {
+      const r = await fetchOrdersPage(baseFilters(), { ...sortOpts(), offset, limit: 500 });
+      out.push(...r.rows);
+      if (r.rows.length < 500) break;
+    }
+    downloadCsv(`${K.title}_${new Date().toISOString().slice(0, 10)}.csv`, CSV_HEAD, out.map(csvRow));
+    notifySuccess(total.value > MAX_EXPORT ? `已导出前 ${out.length} 张（共 ${total.value} 张，请缩小日期范围）` : `已导出 ${out.length} 张`);
+  } catch (e) {
+    notifyError(e);
+  }
 }
 
-async function load() {
+/**
+ * 取数：宽屏 = 第 page 页；窄屏 = 从头一次取 max(已加载张数, NARROW_STEP)（刷新时保持已展开的长度），more=true 时在末尾追加下一批。
+ * 先到先得之外的过期响应（seq 不符）一律丢弃。
+ */
+async function load({ more = false } = {}) {
   const my = ++seq;
   loading.value = true;
   loadError.value = '';
   try {
-    if (!all.value.length) {
-      // 先取最近 QUICK_LIMIT 张秒出首屏；不足一批说明已经是全部，不必再取完整的。取完整的要等首屏画完（否则 2MB JSON 的解析会卡住首屏渲染）
-      let q = null;
-      try {
-        q = await fetchOrders({ ...filters, type: K.type, limit: QUICK_LIMIT });
-      } catch (_) {
-        q = null;
-      }
-      if (my !== seq) return;
-      if (q) {
-        all.value = q.rows;
-        if (q.rows.length < QUICK_LIMIT) {
-          partial.value = false;
-          truncated.value = false;
-          const pages = Math.max(1, Math.ceil(shown.value.length / step.value));
-          if (page.value > pages) page.value = pages;
-          return;
-        }
-        partial.value = true;
-        await afterPaint();
-        if (my !== seq) return;
-      }
-    }
-    const r = await fetchOrders({ ...filters, type: K.type, limit: LIST_LIMIT });
+    let opts;
+    if (wide.value) opts = { offset: (page.value - 1) * pageSize.value, limit: pageSize.value };
+    else if (more) opts = { offset: rows.value.length, limit: NARROW_STEP };
+    else opts = { offset: 0, limit: Math.min(500, Math.max(rows.value.length, NARROW_STEP)) };
+    const r = await fetchOrdersPage(baseFilters(), { ...sortOpts(), ...opts });
     if (my !== seq) return;
-    partial.value = false;
-    all.value = r.rows;
-    truncated.value = r.truncated;
-    const pages = Math.max(1, Math.ceil(shown.value.length / step.value));
-    if (page.value > pages) page.value = pages;
+    rows.value = !wide.value && more ? [...rows.value, ...r.rows] : r.rows;
+    total.value = r.total;
+    sums.value = r.sums;
+    // 删除 / 筛选后当前页已越界：退回最后一页重取
+    if (wide.value && !r.rows.length && r.total > 0 && page.value > 1) {
+      page.value = Math.max(1, Math.ceil(r.total / pageSize.value));
+      loading.value = false;
+      return load();
+    }
   } catch (e) {
     if (my !== seq) return;
-    partial.value = false;
-    all.value = [];
-    truncated.value = false;
+    rows.value = [];
+    total.value = 0;
+    sums.value = { totalQty: 0, totalAmt: 0, paidAmt: 0 };
     loadError.value = e.message;
   } finally {
     if (my === seq) loading.value = false;
   }
 }
 
+// 同一拍里多处触发（筛选标签 + 仓库选择 + 搜索）合并成一次请求
+let reloadQueued = false;
+function reload() {
+  if (reloadQueued) return;
+  reloadQueued = true;
+  Promise.resolve().then(() => {
+    reloadQueued = false;
+    load();
+  });
+}
+
 function onSearch() {
   syncFilters();
   page.value = 1;
-  load();
+  rows.value = [];
+  reload();
 }
 function onSort({ prop, order }) {
   sort.prop = prop || '';
   sort.order = order === 'ascending' ? 'asc' : order === 'descending' ? 'desc' : '';
   page.value = 1;
+  if (!wide.value) rows.value = [];
+  reload();
 }
-function onMore() {
-  page.value += 1;
+const onMore = () => load({ more: true });
+function onPage(p) {
+  page.value = p;
+  load();
 }
 function onSize(n) {
   pageSize.value = n;
   page.value = 1;
+  load();
 }
+// 仓库多选变了要重取（后端过滤）；首次载入时恢复记忆的选择不触发
+watch(picked, () => {
+  page.value = 1;
+  rows.value = [];
+  reload();
+});
+// 宽窄屏切换（旋转 / 拉窗口）：分页形态不同，重取
+watch(wide, () => {
+  page.value = 1;
+  rows.value = [];
+  load();
+});
 
 const openOrder = (id) => router.push(`${K.listPath}/${id}`);
 const openNew = () => router.push(K.newPath);
@@ -307,7 +326,7 @@ useHotkeys({
         :table-key="K.tableKey"
         :columns="columns"
         :data="rows"
-        :loading="loading && !partial"
+        :loading="loading"
         row-key="id"
         status-field="statusLabel"
         :status-tone="statusTone"
@@ -319,7 +338,7 @@ useHotkeys({
         <template #col-docNo="{ row }">
           <el-link type="primary" underline="never" @click.stop="openOrder(row.id)">{{ row.docNo }}</el-link>
         </template>
-        <template #col-seq="{ $index }">{{ (page - 1) * pageSize + $index + 1 }}</template>
+        <template #col-seq="{ $index }">{{ (wide ? (page - 1) * pageSize : 0) + $index + 1 }}</template>
         <template #col-statusLabel="{ row }"><StatusTag :label="row.statusLabel" :tone="PHASE_TONE[row.phase]" /></template>
         <template #col-totalAmt="{ row }">{{ fmtMoney(row.totalAmt) }}</template>
         <template #col-totalQty="{ row }">{{ qty(row.totalQty) }}</template>
@@ -346,10 +365,9 @@ useHotkeys({
 
     <div class="so-pager">
       <span v-if="loadError" class="so-total"><em class="warn">加载失败，列表为空</em>　<el-link type="primary" underline="never" @click="load">重试</el-link></span>
-      <span v-else-if="loading && (!all.length || partial)" class="so-total">加载中…</span>
+      <span v-else-if="loading && !rows.length" class="so-total">加载中…</span>
       <span v-else class="so-total">
         合计（当前筛选 {{ totals.count }} 张）　{{ K.qtyLabel }} {{ qty(totals.totalQty) }}　{{ K.amtLabel }} {{ fmtMoney(totals.totalAmt) }}
-        <template v-if="truncated">　<em class="warn">仅显示最近 {{ LIST_LIMIT }} 张，请缩小日期范围</em></template>
       </span>
       <LoadMore v-if="!wide" :shown="rows.length" :total="totals.count" :loading="loading" @more="onMore" />
       <el-pagination
@@ -361,7 +379,7 @@ useHotkeys({
         :page-size="pageSize"
         :total="totals.count"
         :current-page="page"
-        @current-change="(p) => (page = p)"
+        @current-change="onPage"
         @size-change="onSize"
       />
     </div>

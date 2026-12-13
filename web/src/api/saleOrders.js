@@ -5,6 +5,7 @@ import {
   DOC_TYPE,
   docKind,
   listParams,
+  pageParams,
   normalizeOrderDetail,
   normalizeOrderRow,
   normalizePartner,
@@ -33,6 +34,23 @@ export async function fetchOrders(filters) {
   const j = unwrap(await http.get('/api/erp/docs', { params }));
   const rows = asArray(j.rows).map(normalizeOrderRow);
   return { rows, truncated: rows.length >= params.limit };
+}
+
+/**
+ * 服务端分页取一页：{ rows, total, sums }。后端不认 offset 的老版本会忽略它并返回无 total 的整批，
+ * 此时 total 退化为本批行数（部署瞬间新前端遇到旧后端的兜底，不会白屏）。
+ */
+export async function fetchOrdersPage(filters, opts) {
+  const params = pageParams(filters, opts);
+  const j = unwrap(await http.get('/api/erp/docs', { params }));
+  const rows = asArray(j.rows).map(normalizeOrderRow);
+  const s = j.sums || {};
+  return {
+    rows,
+    total: Number.isFinite(Number(j.total)) && j.total !== undefined ? Number(j.total) : rows.length,
+    sums: { totalQty: Number(s.total_qty) || 0, totalAmt: Number(s.total_amt) || 0, paidAmt: Number(s.paid_amt) || 0 },
+    paged: j.total !== undefined,
+  };
 }
 
 export async function fetchOrder(id, kind = DOC_TYPE) {
