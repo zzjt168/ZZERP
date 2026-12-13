@@ -903,12 +903,15 @@ class ErpStore:
                         (new_cost, int(r["id"])),
                     )
                     updated += 1
+        changed = sum(1 for x in preview if abs(float(x["new_cost"]) - float(x["old_cost"])) > 1e-9)
+        preview.sort(key=lambda x: abs(float(x["new_cost"]) - float(x["old_cost"])), reverse=True)
         return {
             "ok": True,
             "title": "成本重算",
             "dry_run": bool(dry_run),
             "updated": updated,
             "count": len(preview),
+            "changed": changed,
             "rows": preview[:200],
             "note": "按近一年已过账进货单加权平均成本回写；无进货记录的商品不动。",
         }
@@ -945,6 +948,36 @@ class ErpStore:
             "stock_amt": round(sum(x["amt"] for x in snap["rows"]), 2),
             "history": hist[:10],
             "note": "已保存当前账面结存快照（对齐管家婆数据处理·结存）。",
+        }
+
+    def stock_closing_status(self, *, rows_limit: int = 500) -> dict[str, Any]:
+        """结存页只读视图：历史汇总 + 最近一次明细 + 当前账面预览（不写任何数据）。"""
+        hist = self.get_setting("stock_closings", []) or []
+        if not isinstance(hist, list):
+            hist = []
+        latest = self.get_setting("stock_closing_latest", {}) or {}
+        if not isinstance(latest, dict):
+            latest = {}
+        live = [
+            r
+            for r in self.inventory_rows()
+            if float(r.get("stock_qty") or 0) > 0.0001
+        ]
+        live_amt = round(sum(float(r.get("stock_qty") or 0) * float(r.get("cost") or 0) for r in live), 2)
+        latest_rows = latest.get("rows") if isinstance(latest.get("rows"), list) else []
+        return {
+            "ok": True,
+            "title": "结存",
+            "history": hist[:30],
+            "latest": {
+                "at": latest.get("at") or "",
+                "lines": len(latest_rows),
+                "stock_amt": round(sum(float(x.get("amt") or 0) for x in latest_rows), 2),
+                "rows": latest_rows[:rows_limit],
+                "truncated": len(latest_rows) > rows_limit,
+            },
+            "preview": {"lines": len(live), "stock_amt": live_amt},
+            "note": "再生成一次会覆盖「最近一次结存明细」；历史只保留每次的汇总（最多 30 条）。",
         }
 
     def list_warehouses(self) -> list[dict[str, Any]]:

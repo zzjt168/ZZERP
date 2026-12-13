@@ -11,6 +11,7 @@ import { ADJUST_KINDS } from '../api/adapters/adjust.js';
 import { OS_PAGES } from '../api/adapters/osSettings.js';
 import { SMART_BOARDS } from '../api/adapters/smart.js';
 import { SEAL_PAGE } from '../api/adapters/seal.js';
+import { BACKUP_PAGE, CLOSING_PAGE, COST_RECALC_PAGE, INIT_PAGE, OVERVIEW_PAGE } from '../api/adapters/systemTools.js';
 import {
   House, Star, Monitor, Goods, User, ShoppingCart, Sell, Box, Wallet, DataAnalysis, Files, UserFilled,
   Setting, Service, Medal, Shop, SetUp, Message, InfoFilled, MagicStick,
@@ -119,6 +120,11 @@ FIXED.svc_guide = { path: '/service/guide', name: 'SvcGuide', view: true };
 FIXED.absorb_gjp = { path: '/smart/absorb', name: 'AbsorbGjp', view: true };
 FIXED[SEAL_PAGE.menuId] = { path: SEAL_PAGE.path, name: SEAL_PAGE.routeName, view: true };
 
+// 高危四页（第十三批）：成本重算 / 结存 / 数据备份还原 / 系统初始化；到这里侧栏不再有内嵌旧版项
+for (const pg of [COST_RECALC_PAGE, CLOSING_PAGE, BACKUP_PAGE, INIT_PAGE]) {
+  FIXED[pg.menuId] = { path: pg.path, name: pg.routeName, view: true };
+}
+
 // 资金类单据：路径 / 路由名 / 「+」由 CASH_KINDS 派生
 for (const k of Object.keys(CASH_KINDS)) {
   FIXED[CASH_KINDS[k].menuId] = { path: CASH_KINDS[k].listPath, name: CASH_KINDS[k].routeName, view: true };
@@ -205,7 +211,7 @@ export const menuConfig = [
       it('stock_history', '历史库存查询'), it('po_exec', '进货订单执行表'),
     ]),
   ], { crumb: '常用功能' }),
-  { id: 'overview', title: '概况', path: '/l/overview', name: 'L_overview', legacy: 'overview', icon: Monitor },
+  { id: 'overview', title: OVERVIEW_PAGE.title, path: OVERVIEW_PAGE.path, name: OVERVIEW_PAGE.routeName, view: true, icon: Monitor },
   group('goods', '商品', Goods, [
     col('', [it('goods_list', '商品信息', true), it('goods_combo', '套餐商品', true)]),
     col('商品管理', [

@@ -14,6 +14,10 @@ p('入口类型：**Vue 页** = 新版已重写、直达；**内嵌旧版** = �
 p('旧版后端按岗位裁剪菜单（`/api/erp/menu`），新版侧栏按同一份结果显示 / 隐藏，所以「员工」组只有有操作员权限的账号能看到。');
 p();
 const typeOf = (c) => (c.view ? 'Vue 页' : '内嵌旧版');
+const allItems = menuConfig.flatMap((m) => m.children || [m]).filter((c) => c.id !== 'home');
+const legacyIds = [...new Set(allItems.filter((c) => !c.view).map((c) => c.id))];
+p(`**当前内嵌旧版项：${legacyIds.length} 个**${legacyIds.length ? `（${legacyIds.join('、')}）` : '（第十三批起，侧栏每一项都是新版 Vue 页；`views/legacyStub.js` + `LegacyHost.vue` 的 iframe 机制只作为未来新增菜单项还没迁时的占位兜底保留）'}。`);
+p();
 for (const lg of legacy) {
   const g = menuConfig.find((m) => m.id === lg.id);
   if (!g) continue;
