@@ -81,7 +81,7 @@ function logout() {
 .me-list { margin-top: var(--zz-space-8); }
 .me-list :deep(.m-entry) { margin-bottom: var(--zz-space-8); border-bottom: 0; }
 .me-list :deep(.m-entry-main) { min-height: 52px; }
-.me-list :deep(.m-entry-ico) { align-self: center; margin-top: 0; }
+.me-list :deep(.m-entry-main .m-entry-ico) { align-self: center; margin-top: 0; }
 .me-list :deep(.m-entry-text) { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--zz-space-12); }
 .me-list :deep(.m-entry-title) { flex-shrink: 0; }
 .me-list :deep(.m-entry-desc) { text-align: right; }

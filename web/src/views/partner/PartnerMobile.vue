@@ -124,7 +124,10 @@ function onSearchInput(e) {
             <div class="pm-cat">{{ r.category }}</div>
             <div class="pm-foot">
               <span class="pm-owe">{{ page.oweLabel }}：<em :class="{ 'm-red': r.balance > 0.005 }">¥ {{ fmtMoney(r.balance) }}</em></span>
-              <a v-if="r.phone && !selecting" class="pm-tel" :href="`tel:${r.phone}`" @click.stop><el-icon><Phone /></el-icon>打电话</a>
+              <template v-if="!selecting">
+                <a v-if="r.phone" class="pm-tel" :href="`tel:${r.phone}`" @click.stop><el-icon><Phone /></el-icon>打电话</a>
+                <span v-else class="pm-tel is-off"><el-icon><Phone /></el-icon>打电话</span>
+              </template>
             </div>
           </div>
         </li>
@@ -169,6 +172,7 @@ function onSearchInput(e) {
 .pm-owe em { font-style: normal; font-size: var(--zz-fs-14); font-variant-numeric: tabular-nums; }
 .pm-tel { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; padding: 0 4px; font-size: var(--zz-fs-14); color: #555; text-decoration: none; position: relative; }
 .pm-tel::after { content: ''; position: absolute; inset: -6px -4px; }
+.pm-tel.is-off { color: #c0c4cc; }
 .pm-fgroup { margin-bottom: var(--zz-space-16); }
 .pm-fgroup h3 { margin: 0 0 var(--zz-space-8); font-size: var(--zz-fs-14); font-weight: 600; }
 .pm-chips { display: flex; flex-wrap: wrap; gap: var(--zz-space-8); }

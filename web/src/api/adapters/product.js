@@ -237,3 +237,8 @@ export function sortByStock(rows, order) {
 export function stockValueOf(rows) {
   return Math.round((rows || []).reduce((a, p) => a + num(p.stock) * num(p.costPrice), 0) * 100) / 100;
 }
+
+/** 商品单价：管家婆式「¥ 0 / ¥ 1.2」——最多 4 位小数、去掉末尾 0、不加千分位 */
+export function priceText(n) {
+  return `¥ ${Number(num(n).toFixed(4))}`;
+}
