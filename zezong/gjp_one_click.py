@@ -292,7 +292,7 @@ def one_click_absorb(
 
 def incremental_sync(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     """定时任务：跳过 Excel 导出，只做网页增量 + 空明细。"""
-    return one_click_absorb(
+    out = one_click_absorb(
         cfg,
         do_export=False,
         do_pull=True,
@@ -304,3 +304,29 @@ def incremental_sync(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
         detail_limit=12,
         pending_limit=80,
     )
+    return _catch_up_sales_gaps(cfg, out)
+
+
+def _catch_up_sales_gaps(cfg: dict[str, Any] | None, out: dict[str, Any]) -> dict[str, Any]:
+    """增量只拉最新一页，历史缺口永远补不上；这里按单号流水号发现缺口并翻页补拉。"""
+    if not out.get("session_ok"):
+        return out
+    try:
+        from .gjp_gap_audit import catch_up, gap_summary
+
+        res = catch_up(cfg)
+        out["gap_catchup"] = {
+            "ok": bool(res.get("ok")),
+            "before": gap_summary(res.get("before") or {}),
+            "after": gap_summary(res.get("after") or {}),
+        }
+        if res.get("session_expired"):
+            out["session_ok"] = False
+        elif out["gap_catchup"]["before"]:
+            out["summary"] = f"{out.get('summary', '')} · 销售单缺口补拉：{out['gap_catchup']['before']}".strip(" ·")
+        left = out["gap_catchup"]["after"]
+        if left:
+            out["summary"] = f"{out.get('summary', '')} · 仍缺：{left}".strip(" ·")
+    except Exception as e:  # noqa: BLE001
+        out["gap_catchup"] = {"ok": False, "error": str(e)[:200]}
+    return out
