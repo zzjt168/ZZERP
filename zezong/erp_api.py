@@ -636,6 +636,35 @@ def handle_erp_get(
         status = _q1(query, "status", "") or None
         d0 = _q1(query, "d0", "") or None
         d1 = _q1(query, "d1", "") or None
+        if "offset" in query:
+            # 服务端分页（新）：带 offset 才走这里；返回 rows(一页) + total + sums。不带 offset 的老调用（limit 一把取）行为不变。
+            try:
+                page_offset = int(_q1(query, "offset", "0") or 0)
+                page_limit = int(_q1(query, "limit", "50") or 50)
+            except ValueError:
+                return {"ok": False, "error": "offset / limit 必须是整数"}
+            wh_in = [x.strip() for x in _q1(query, "warehouses", "").split(",") if x.strip()]
+            page = _store(cfg).list_documents_page(
+                dtype or None,
+                offset=page_offset,
+                limit=page_limit,
+                sort=_q1(query, "sort", ""),
+                order=_q1(query, "order", ""),
+                q=_q1(query, "q", "") or None,
+                warehouses=wh_in or None,
+                d0=d0,
+                d1=d1,
+                status=status,
+                partner=_q1(query, "partner", "") or None,
+                warehouse=_q1(query, "warehouse", "") or None,
+                salesperson=_q1(query, "salesperson", "") or None,
+                product=_q1(query, "product", "") or None,
+                remark=_q1(query, "remark", "") or None,
+            )
+            label = DOC_TYPES.get(dtype, "全部单据") if dtype and not multi else ("其他出入库" if dtype == "other_io" else "多类型单据" if multi else "全部单据")
+            if status == "draft":
+                label = "业务草稿"
+            return {"ok": True, "type": dtype or "all", "status": status or "all", "label": label, "user": user, **page}
         rows = _store(cfg).list_documents(
             dtype or None,
             limit=int(_q1(query, "limit", "200") or 200),
