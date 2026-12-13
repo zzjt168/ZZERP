@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-from .auth_passwords import passwords_enabled, verify_password
+from .auth_passwords import PasswordChangeError, change_own_password, passwords_enabled, verify_password
 from .config import load_config
 from .session_store import SessionStore
 from .seal_stamp import (
@@ -362,6 +362,7 @@ class SealMobileHandler(BaseHTTPRequestHandler):
                     "dept": dept_display(user),
                     "roles": roles_of(user),
                     "modules": sorted(visible_modules(user, cfg)),
+                    "password_enabled": passwords_enabled(cfg),
                     **rbac,
                 },
             )
@@ -613,6 +614,26 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             tok = secrets.token_hex(16)
             self.sessions[tok] = user
             self._json(200, {"ok": True, "token": tok, "user": user})
+            return
+        if u.path == "/api/auth/change-password":
+            user = self._user()
+            if not user:
+                self._json(401, {"ok": False, "error": "请先登录"})
+                return
+            fwd = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+            ip = fwd or self.headers.get("X-Real-IP") or (self.client_address[0] if self.client_address else "")
+            try:
+                change_own_password(
+                    user,
+                    str(body.get("old_password") or ""),
+                    str(body.get("new_password") or ""),
+                    _cfg(),
+                    client_ip=ip,
+                )
+            except PasswordChangeError as e:
+                self._json(e.status, {"ok": False, "error": e.message, **({"retry_after": e.retry_after} if e.retry_after else {})})
+                return
+            self._json(200, {"ok": True, "message": "密码已修改，下次登录用新密码"})
             return
         if u.path.startswith("/api/agent"):
             user = self._user()

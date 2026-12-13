@@ -7,7 +7,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import secrets
+import threading
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -100,11 +103,13 @@ def load_store(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
 def save_store(store: dict[str, Any], cfg: dict[str, Any] | None = None) -> Path:
     path = passwords_path(cfg)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(store, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp = path.with_name(path.name + f".tmp{os.getpid()}")
+    tmp.write_text(json.dumps(store, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     try:
-        path.chmod(0o600)
+        tmp.chmod(0o600)
     except Exception:  # noqa: BLE001
         pass
+    os.replace(tmp, path)
     return path
 
 
@@ -193,3 +198,73 @@ def reset_password_to_default(person_name: str, cfg: dict[str, Any] | None = Non
     plain = _initial_password(person_name)
     set_password(person_name, plain, cfg)
     return plain
+
+
+# --- 自助改密（登录用户改自己的密码）---
+MAX_PASSWORD_LEN = 64
+CHANGE_FAIL_LIMIT = 5  # 窗口内旧密码错误次数上限（按账号）
+CHANGE_IP_FAIL_LIMIT = 20  # 同一来源 IP 的上限
+CHANGE_WINDOW_SEC = 600  # 统计窗口；达到上限后锁定同样时长
+_change_lock = threading.Lock()
+_change_fails: dict[str, list[float]] = {}
+
+
+class PasswordChangeError(Exception):
+    def __init__(self, status: int, message: str, retry_after: int = 0) -> None:
+        super().__init__(message)
+        self.status = status
+        self.message = message
+        self.retry_after = retry_after
+
+
+def _recent_fails(key: str, now: float) -> list[float]:
+    stamps = [t for t in _change_fails.get(key, []) if now - t < CHANGE_WINDOW_SEC]
+    if stamps:
+        _change_fails[key] = stamps
+    else:
+        _change_fails.pop(key, None)
+    return stamps
+
+
+def reset_change_limiter() -> None:
+    with _change_lock:
+        _change_fails.clear()
+
+
+def change_own_password(
+    person_name: str,
+    old_password: str,
+    new_password: str,
+    cfg: dict[str, Any] | None = None,
+    *,
+    client_ip: str = "",
+    now: float | None = None,
+) -> None:
+    """校验旧密码后改自己的密码；旧密码连错会被限速（账号 5 次 / IP 20 次 / 10 分钟，429）。"""
+    if not passwords_enabled(cfg):
+        raise PasswordChangeError(400, "当前未启用登录密码，无需修改")
+    new_plain = (new_password or "").strip()
+    if len(new_plain) < 6:
+        raise PasswordChangeError(400, "新密码至少 6 位")
+    if len(new_plain) > MAX_PASSWORD_LEN:
+        raise PasswordChangeError(400, f"新密码最多 {MAX_PASSWORD_LEN} 位")
+    if new_plain == (old_password or "").strip():
+        raise PasswordChangeError(400, "新密码不能与旧密码相同")
+    t = time.time() if now is None else now
+    user_key = f"u:{person_name}"
+    ip_key = f"ip:{client_ip}" if client_ip else ""
+    with _change_lock:
+        for key, limit in ((user_key, CHANGE_FAIL_LIMIT), (ip_key, CHANGE_IP_FAIL_LIMIT)):
+            if not key:
+                continue
+            stamps = _recent_fails(key, t)
+            if len(stamps) >= limit:
+                wait = int(CHANGE_WINDOW_SEC - (t - stamps[0])) + 1
+                raise PasswordChangeError(429, f"尝试次数过多，请 {max(1, wait // 60 + (1 if wait % 60 else 0))} 分钟后再试", wait)
+        if not verify_password(person_name, old_password or "", cfg):
+            for key in (user_key, ip_key):
+                if key:
+                    _change_fails.setdefault(key, []).append(t)
+            raise PasswordChangeError(403, "旧密码不对")
+        _change_fails.pop(user_key, None)
+        set_password(person_name, new_plain, cfg)
