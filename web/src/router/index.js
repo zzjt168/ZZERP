@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { menuConfig, routeItems } from '@/config/menu';
 import { DOC_KINDS } from '@/api/adapters/saleOrder';
-import { archiveListView, cashListView, categoryListView, reportListView, docEditView, docListView, partnerListView, readListView, reconListView } from '@/views/docViews';
+import { adjustListView, archiveListView, cashListView, osSettingsView, smartBoardView, categoryListView, reportListView, docEditView, docListView, partnerListView, readListView, reconListView } from '@/views/docViews';
 import { ARCHIVE_KINDS } from '@/api/adapters/archive';
 import { CATEGORY_KINDS } from '@/api/adapters/partnerCategory';
 import { REPORT_KINDS } from '@/api/adapters/report';
@@ -9,6 +9,9 @@ import { READ_KINDS } from '@/api/adapters/docRead';
 import { STOCK_HISTORY_PAGE } from '@/api/adapters/stockHistory';
 import { RETURN_RATE_PAGE } from '@/api/adapters/returnRate';
 import { CASH_KINDS } from '@/api/adapters/receipt';
+import { ADJUST_KINDS } from '@/api/adapters/adjust';
+import { OS_PAGES } from '@/api/adapters/osSettings';
+import { SMART_BOARDS } from '@/api/adapters/smart';
 import LegacyStub from '@/views/legacyStub';
 import { useAuthStore } from '@/stores/auth';
 import { useTabsStore } from '@/stores/tabs';
@@ -41,6 +44,17 @@ for (const k of Object.keys(ARCHIVE_KINDS)) realViews[ARCHIVE_KINDS[k].routeName
 for (const k of Object.keys(REPORT_KINDS)) realViews[REPORT_KINDS[k].routeName] = reportListView(REPORT_KINDS[k].routeName, k);
 realViews[STOCK_HISTORY_PAGE.routeName] = () => import('@/views/StockHistory.vue');
 realViews[RETURN_RATE_PAGE.routeName] = () => import('@/views/ReturnRateSettings.vue');
+for (const k of Object.keys(ADJUST_KINDS)) realViews[ADJUST_KINDS[k].routeName] = adjustListView(ADJUST_KINDS[k].routeName, k);
+for (const k of Object.keys(OS_PAGES)) realViews[OS_PAGES[k].routeName] = osSettingsView(OS_PAGES[k].routeName, k);
+for (const k of Object.keys(SMART_BOARDS)) realViews[SMART_BOARDS[k].routeName] = smartBoardView(SMART_BOARDS[k].routeName, k);
+Object.assign(realViews, {
+  SmartTodo: () => import('@/views/SmartTodo.vue'),
+  SmartReport: () => import('@/views/SmartReport.vue'),
+  SmartAiOrder: () => import('@/views/AiOrder.vue'),
+  SvcGuide: () => import('@/views/Onboarding.vue'),
+  AbsorbGjp: () => import('@/views/AbsorbGjp.vue'),
+  SealStamp: () => import('@/views/SealStamp.vue'),
+});
 // 客户分类 / 供应商分类：树形列表
 for (const k of Object.keys(CATEGORY_KINDS)) realViews[CATEGORY_KINDS[k].routeName] = categoryListView(CATEGORY_KINDS[k].routeName, k);
 

@@ -257,6 +257,55 @@ export const DOC_KINDS = {
     routeName: 'StockCheck',
     group: '库存管理',
   }),
+  // 拆装单：库存调整单 + 备注标签 [拆装]（拆装单统计就是按这个标签统计的）。拆出的原料填负数、装出的成品填正数
+  asm_doc: kind({
+    type: 'stock_adjust',
+    tag: '[拆装]',
+    title: '拆装单',
+    editOnly: true,
+    noPartner: true,
+    signedQty: true,
+    writePerm: 'erp.inventory.write',
+    partnerKind: '',
+    partnerLabel: '',
+    whLabel: '拆装仓库',
+    perLabel: '经手人',
+    qtyLabel: '拆装数量',
+    amtLabel: '拆装成本',
+    paidLabel: '',
+    priceKey: 'cost',
+    priceSide: 'buy',
+    listPath: '/assembly/doc',
+    deny: '您的岗位无库存业务权限',
+    routeName: 'AsmDoc',
+    tableKey: 'asm_doc',
+    group: '组装',
+  }),
+  // 分量盘点单：盘点单 + 备注标签 [分量盘点]（只盘录入的这部分商品，口径同盘点单：过账按账面差额调库存）
+  batch_check: kind({
+    type: 'stock_check',
+    tag: '[分量盘点]',
+    title: '分量盘点单',
+    editOnly: true,
+    noPartner: true,
+    stocktake: true,
+    deletePosted: true,
+    writePerm: 'erp.stocktake.write',
+    partnerKind: '',
+    partnerLabel: '',
+    whLabel: '盘点仓库',
+    perLabel: '经手人',
+    qtyLabel: '实盘数量',
+    amtLabel: '盘点金额',
+    paidLabel: '',
+    priceKey: 'cost',
+    priceSide: 'buy',
+    listPath: '/stock/batch-check',
+    deny: '您的岗位无盘点权限',
+    routeName: 'BatchCheck',
+    tableKey: 'batch_check',
+    group: '库存管理',
+  }),
   sales_return: kind({
     type: 'sales_return',
     title: '销售退货单',
@@ -495,6 +544,29 @@ export function normalizeOrderDetail(raw) {
     convertRemaining: num(d.convert_remaining_qty),
     childBillNos: Array.isArray(d.child_bill_nos) ? d.child_bill_nos.map(str) : [],
   };
+}
+
+/** 备注标签：拆装单 / 分量盘点单在后端就是「库存调整单 / 盘点单 + 备注标签」。显示时去掉标签，保存时补回 */
+export const withTag = (remark, tag) => {
+  const r = str(remark).trim();
+  if (!tag || r.includes(tag)) return r;
+  return r ? `${tag} ${r}` : tag;
+};
+export const stripTag = (remark, tag) => (tag ? str(remark).replace(tag, '').replace(/^\s+/, '').trim() : str(remark));
+
+/**
+ * 拆装成本分摊：拆出行（数量 < 0）的原料总成本 ÷ 装出行（数量 > 0）的总数量 = 成品单价。
+ * 只改装出行的单价（不动拆出行）；没有拆出行 / 没有装出行时返回 null，让页面提示。
+ */
+export function allocateAsmCost(lines) {
+  const rows = (lines || []).filter((l) => l.sku);
+  const out = rows.filter((l) => num(l.qty) < 0);
+  const made = rows.filter((l) => num(l.qty) > 0);
+  const totalQty = made.reduce((s, l) => s + num(l.qty), 0);
+  if (!out.length || !made.length || totalQty <= 0) return null;
+  const cost = out.reduce((s, l) => s + Math.abs(num(l.qty)) * num(l.price), 0);
+  const unit = Math.round((cost / totalQty) * 10000) / 10000;
+  return { unitCost: unit, totalCost: Math.round(cost * 100) / 100, madeCount: made.length };
 }
 
 /** 表单是否可编辑：仅草稿（后端 update_draft_document 只认 draft）且有开单权限 */

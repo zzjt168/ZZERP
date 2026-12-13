@@ -143,17 +143,18 @@ const docs = async (type, partner = '') => ((await call(`/api/erp/docs?type=${ty
     await page.waitForTimeout(400);
   }
 
-  // 口径未定的页（成本调整单）侧栏「+」仍进旧版内嵌新建
+  // 成本调整单第十二批已迁 Vue（草稿 + 确认）：侧栏「+」进列表并弹出新增弹窗，不再有内嵌旧版新建
   const sideItem = page.locator('.zz-side .el-menu-item:visible').filter({ hasText: /^\s*成本调整单\s*$/ });
   if (!(await sideItem.count())) await page.locator('.zz-side .el-sub-menu__title', { hasText: '库存' }).first().click();
   const item = page.locator('.zz-side .el-menu-item:visible').filter({ hasText: /^\s*成本调整单\s*$/ }).first();
   await item.hover();
   await item.locator('.zz-menu-plus').click();
-  await page.waitForURL('**/cost_adjust/new');
-  await page.locator('iframe[data-legacy="cost_adjust"]').first().waitFor({ state: 'attached' });
-  check(true, '侧栏「成本调整单 +」→ 内嵌旧版新建面板（盘点单 / 移仓单 / 其他入出库 / 库存调整的 + 已进 Vue 开单页）');
+  await page.waitForURL('**/stock/cost-adjust**');
+  await page.locator('.el-dialog:visible').first().waitFor();
+  check((await page.locator('iframe[data-legacy="cost_adjust"]').count()) === 0, '侧栏「成本调整单 +」→ Vue 新增弹窗（没有内嵌旧版；盘点单 / 移仓单 / 其他入出库 / 库存调整的 + 也都已进 Vue 开单页）');
+  await page.keyboard.press('Escape');
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: `${out}/b2b-transfer-new-legacy-wide.png` });
+  await page.screenshot({ path: `${out}/b2b-cost-adjust-new-dialog-wide.png` });
   check(logs.length === 0, `桌面 console 无 error ${logs.slice(0, 3).join(' | ')}`);
   await ctx.close();
 }

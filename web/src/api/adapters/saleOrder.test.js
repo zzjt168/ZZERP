@@ -513,3 +513,28 @@ test('第十批：盘点单配置 / 账面数 / 差异 / 导入全仓 / 校验',
   assert.equal(normalizeLine({ sku: 'A', qty: 4, book_qty: 6 }).bookQty, 6);
   assert.equal(normalizeLine({ sku: 'A', qty: 4 }).bookQty, null);
 });
+
+test('拆装单 / 分量盘点单：库存调整单 / 盘点单 + 备注标签', async () => {
+  const { DOC_KINDS, allocateAsmCost, stripTag, withTag } = await import('./saleOrder.js');
+  assert.equal(DOC_KINDS.asm_doc.type, 'stock_adjust');
+  assert.equal(DOC_KINDS.asm_doc.tag, '[拆装]');
+  assert.equal(DOC_KINDS.asm_doc.signedQty, true);
+  assert.equal(DOC_KINDS.batch_check.type, 'stock_check');
+  assert.equal(DOC_KINDS.batch_check.stocktake, true);
+  assert.equal(DOC_KINDS.asm_doc.newPath, '/assembly/doc/new');
+  assert.equal(DOC_KINDS.batch_check.tableKey, 'batch_check');
+  assert.equal(withTag('', '[拆装]'), '[拆装]');
+  assert.equal(withTag('做套装', '[拆装]'), '[拆装] 做套装');
+  assert.equal(withTag('[拆装] 已有', '[拆装]'), '[拆装] 已有');
+  assert.equal(withTag('x', ''), 'x');
+  assert.equal(stripTag('[拆装] 做套装', '[拆装]'), '做套装');
+  assert.equal(stripTag('做套装', ''), '做套装');
+  assert.equal(stripTag('[拆装]', '[拆装]'), '');
+  const r = allocateAsmCost([
+    { sku: 'A', qty: -2, price: 10 }, { sku: 'B', qty: -1, price: 5 }, { sku: 'C', qty: 3, price: 0 }, { sku: 'D', qty: 2, price: 0 },
+  ]);
+  assert.deepEqual(r, { unitCost: 5, totalCost: 25, madeCount: 2 });
+  assert.equal(allocateAsmCost([{ sku: 'A', qty: 2, price: 1 }]), null);
+  assert.equal(allocateAsmCost([{ sku: 'A', qty: -2, price: 1 }]), null);
+  assert.equal(allocateAsmCost(null), null);
+});

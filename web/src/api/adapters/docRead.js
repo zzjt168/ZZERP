@@ -1,6 +1,6 @@
 // 只读单据列表（库存业务：移仓单 / 盘点单 / 库存调整单 / 其他入库单 / 其他出库单）的纯函数适配层（无依赖，可 node --test）。
 // 后端：`/api/erp/docs?type=…` 列表、`/api/erp/docs/{id}` 详情。新建 / 修改仍走旧版「+」内嵌面板，本页只查看。
-import { DOC_KINDS, cleanRemark, orderPhase, orderStatusLabel } from './saleOrder.js';
+import { DOC_KINDS, cleanRemark, orderPhase, orderStatusLabel, stripTag } from './saleOrder.js';
 import { CASH_KINDS } from './receipt.js';
 import { asObj, objList, toNum as num, toStr as str } from '../../utils/safe.js';
 
@@ -47,6 +47,31 @@ export const READ_KINDS = {
     whLabel: '调整仓库',
     qtyLabel: '调整数量',
     editKind: 'stock_adjust',
+  }),
+  // 拆装单 / 分量盘点单：库存调整单 / 盘点单 + 备注标签（tag），列表在前端按标签挑出来
+  asm_doc: base({
+    type: 'stock_adjust',
+    tag: '[拆装]',
+    tableKey: 'asm_doc',
+    title: '拆装单',
+    group: '组装',
+    listPath: '/assembly/doc',
+    routeName: 'AsmDoc',
+    whLabel: '拆装仓库',
+    qtyLabel: '拆装数量',
+    amtLabel: '拆装成本',
+    editKind: 'asm_doc',
+  }),
+  batch_check: base({
+    type: 'stock_check',
+    tag: '[分量盘点]',
+    tableKey: 'batch_check',
+    title: '分量盘点单',
+    listPath: '/stock/batch-check',
+    routeName: 'BatchCheck',
+    whLabel: '盘点仓库',
+    qtyLabel: '盘点数量',
+    editKind: 'batch_check',
   }),
   other_in: base({
     type: 'other_in',

@@ -38,6 +38,7 @@ import {
   matchScanCode,
   pickLastPrice,
   snapshot,
+  allocateAsmCost,
   stocktakeDiff,
   stocktakeImportLines,
   validateOrder,
@@ -199,6 +200,18 @@ async function onImportAll() {
   ElMessage.success(`已导入 ${lines.length} 个商品，请把实盘数量改成实际盘到的数`);
 }
 if (K.stocktake) watch(() => form.warehouse, () => form.phase !== 'posted' && loadBook());
+
+/* ───────── 拆装单：按原料成本分摊成品单价 ───────── */
+const isAsm = K.tag === '[拆装]';
+function onAllocateAsm() {
+  if (readonly.value) return;
+  const r = allocateAsmCost(form.lines);
+  if (!r) return ElMessage.warning('需要至少一行拆出（数量填负数）和一行装出（数量填正数），并先填好拆出行的单价（成本）');
+  form.lines.forEach((l) => {
+    if (l.sku && Number(l.qty) > 0) l.price = r.unitCost;
+  });
+  ElMessage.success(`已按原料总成本 ${r.totalCost} 把 ${r.madeCount} 个成品行的单价设为 ${r.unitCost}`);
+}
 
 /* ───────── 明细：商品搜索 / 扫码 ───────── */
 
@@ -669,9 +682,10 @@ onBeforeUnmount(() => {
     <section class="soe-lines">
       <div class="soe-linebar">
         <strong>商品明细</strong>
-        <span class="hint">回车 / Tab 跳到下一格；备注格回车自动新增一行；扫码枪扫条码后回车直接带入商品</span>
+        <span class="hint">{{ isAsm ? '拆出的原料数量填负数、装出的成品数量填正数；过账后原料减库存、成品加库存' : '回车 / Tab 跳到下一格；备注格回车自动新增一行；扫码枪扫条码后回车直接带入商品' }}</span>
         <span class="spacer" />
         <el-button v-if="K.stocktake" :disabled="readonly" :loading="bookLoading" data-act="import-all" @click="onImportAll">导入全仓商品</el-button>
+        <el-button v-if="isAsm" :disabled="readonly" data-act="allocate-asm" @click="onAllocateAsm">按原料成本分摊成品单价</el-button>
         <el-button :icon="Plus" :disabled="readonly" @click="addLine()">添加行</el-button>
       </div>
       <el-alert v-if="errors.general" :title="errors.general" type="error" show-icon :closable="false" />

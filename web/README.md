@@ -259,3 +259,30 @@ src/
 6. **商品分类增删改**（`goods_store` + `POST /api/erp/product-categories[/delete|/move]`，权限 `erp.products.write` / `archives.write` / `operators`）：新增 / 改名 / 换父级 / 同级上下移 / 删除。同级不能重名、不能挂到自己的子孙下；改名会同步子孙 `name_path` 和商品档案里按名称文本记的分类；**删除不级联**——有子分类或有商品挂着都拒绝；「未分类」不可删。本地新增的分类 `source='local'`、id 从 900000 起，避开管家婆同步的小号 id。页面 `/goods/category` 复用树形 `CategoryList`（`CATEGORY_KINDS.goods`）。管家婆同步下来的分类也能改，但下次同步可能按 id 覆盖（页面提示）。
 7. **会计科目 `/archives/acct`、进货走势 `/reports/purchase-trend`**：评估时「接口不存在」是我看错了入口——两个接口本来就有（`/api/erp/archives/acct`、`/api/erp/purchase-report?kind=daily`），所以后端不用补，只用 pytest 锁住口径，页面直接迁（会计科目是 `ARCHIVE_KINDS.acct` 树形档案，带科目类别；进货走势是 `REPORT_KINDS.purchase_trend`，按日 / 周 / 月 / 季 / 年）。
 - 验证：`node scripts/e2e-batch11.mjs <前端> <后端>`（后端要是**本分支的代码**——e2e 脚本里的回读依赖上述后端修复）。脚本骨架由本机 Qwen3-Coder 起草（167 秒），人工修正了正则被转义成 `\\s`、设备名字段（接口里是 `name`）、全局错误提示不在弹窗里、备注是 textarea 等。
+
+## 迁移第十二批：调价单 / 成本调整单 / 拆装单 / 分量盘点单 + 基础设置 / 单据设置 + AI 智管与信息类全部页（**含 Python 改动，上线需重启 zzerp 服务**）
+
+仍内嵌旧版的页从 30 个降到 **4 个**（`成本重算`、`结存`、`系统初始化`、`数据备份/还原`，按老板口径继续保留旧版，见 `docs/sidebar-legacy-map.md`）。顺带并入了 `cursor/top5-e2e-new-pages-1eaa` 的 44px 触控高度 / 无横向溢出断言（`scripts/e2e-top5.mjs`，无冲突）。
+
+**四种单据（口径：按管家婆同名单据做，只写泽众侧，不碰管家婆原库；成本 / 库存口径涉及的做成「草稿 + 确认」两步，确认前不动任何数据）**
+
+- **调价单 `/goods/price-adjust`、成本调整单 `/stock/cost-adjust`**（新增 `zezong/adjust_store.py` + `GET/POST /api/erp/adjust-docs[/confirm|/revert|/delete]`，`tests/test_batch12_backend.py` 15 个用例）。**与 `documents` 表完全分开**（自己的 `adjust_docs` / `adjust_lines` 两张表，建在泽众自己的 `zezong_erp.db`），不进收发货 / 对账 / 报表口径；旧版里这两种单据是「库存调整单 + 备注标签」的凑合做法，会真的动库存数量，本批改成正经语义：
+  - 调价单：每行三个「新价」（零售 / 批发 / 进货）可留空 = 不改；**确认时才写商品档案**，并把确认瞬间的旧价记在行上；不动库存、不动成本。
+  - 成本调整单：按「商品 × 仓库」调整库存加权成本（`inventory.avg_cost`），**不改数量**；调整金额 = 数量 ×（新成本 − 旧成本），草稿期间页面按当前库存预估，确认时后端按最新数量 / 旧成本重算并记下。
+  - 撤销（`revert`）只在「之后没被别的单据改过」时允许（当前值仍等于本单新值才还原），否则拒绝并提示另开一张——例：调整后又入库，加权成本变了，撤销被拒且库存成本不被覆盖。草稿可「作废」，草稿 / 已作废可删除，已确认不可删除。
+  - 权限：调价 `erp.products.write`，成本调整 `erp.inventory.write`（仓库 / 老板），`erp.operators` 也可；查看需库存查看或商品写权限。**确认 / 撤销 / 删除按单据真实类型判权限**（不信请求体里的 `kind`，否则只有商品写权限的人能靠 `kind=price` 去确认成本调整单，评审时补的，pytest 锁住）。
+- **顺带修的老 bug（Python，`erp_store.replace_document_lines`）**：库存调整单「改草稿」时，数量为负的行（拆出原料 / 减库存）被静默丢掉——新建一路是对的，只有「改单」和「保存并审核」走到整单替换明细才丢，所以拆装单审核后只加成品不扣原料（评审时 e2e 抓到）。现在库存调整单数量可正可负（0 才丢），其余单据规则不变；pytest 锁住。
+- **拆装单 `/assembly/doc`、分量盘点单 `/stock/batch-check`**：不改后端，仍是库存调整单（`[拆装]`）/ 盘点单（`[分量盘点]`）+ 备注标签（拆装单统计 `asm_stats` 就是按 `[拆装]` 统计的，口径保持一致）。页面进出都自动补 / 去标签；用别的单据 id 打开会提示「不是拆装单」。拆装单：拆出原料数量填负数、装出成品填正数，新增「按原料成本分摊成品单价」（拆出行总成本 ÷ 装出行总数量，纯函数 `allocateAsmCost`），过账 / 红冲沿用库存调整单；分量盘点单沿用盘点单的账面 / 差异 / 实盘 0 规则。库存调整单 / 盘点单列表里**仍会看到**这两类单据（它们本质就是），没有做排除，避免影响旧行为。
+
+**基础设置 `/settings/basic` / 单据设置 `/settings/doc`**：同一份设置树（`/api/erp/settings/os`）按页签拆成两页，表单由 `adapters/osSettings.js` 的 schema 驱动（字段 / 选项 / 中文文案逐项对齐旧版面板，共 70 多项）：基础设置 = 档案设置 / 通用设置 / 行业特性 / 公司信息；单据设置 = 进销存设置 / 选择商品参数 / 横排打印。**只提交改动过的路径（补丁树）**，不会覆盖别页或别人刚改的项；写权限 `erp.operators` / `erp.archives.write`，没有权限时只读。
+
+**AI 智管 / 信息类页（接口全是已有的，没补后端）**
+
+- 看板（`SmartBoard`，一份 sections 模型驱动，`adapters/smart.js`）：资金风控 `/smart/cash`、人效薪酬 `/smart/payroll`、销售作战 `/smart/sales`、经营参谋 `/smart/advisor`（带「投喂经营 / 微信汇报」）、司令台 `/smart/command`（KPI + 直达新版页的按钮）、组织人才 `/smart/org`（花名册 / 通讯录 + 搜索）、消息 `/smart/msg`（待关注卡片，点进对应新版页）、AI 组织中枢 `/smart/ai-center`（8 个页签只读）、单据同步穿透 `/info/sync`（覆盖表，点单据类型进对应列表）。
+- 可操作页：我的待办 `/smart/todo`（待我批 / 我发起 / 消息，通过 / 驳回，发起请假 / 报销 / 用章；**后端不允许审批自己发起的单据**，所以自己的单据详情里不露通过 / 驳回按钮）、工作汇报 `/smart/report`、新手入门 `/service/guide`（`svc_guide` / `smart_onboard` / `smart_help` 同一页，「去办理」直达新版页，「我已完成」手动勾选）、AI 助手录单 `/smart/ai-order`（只出草稿不过账）、合同盖章 `/sales/seal`（选章 → 导入 PDF / 图片 → 在预览上拖动预放 → 盖章 → 下载 / 删除，含「我的印章 / 签名」去底导入；接口与手机 App 同一套）、吸收管家婆 `/smart/absorb`（同步面板，仅老板 `erp.gjp.sync`，只读管家婆、写泽众本地）。资金周转 = 现金流量表（别名）。
+- **旧版有入口但后端没有接口、没迁的**：经营参谋里的「参谋 Agent（跑一轮工具）」调用 `/api/advisor/agent`，后端并不存在（旧版点了也是 404），新版不放这个入口；有需要时请先补后端。「许愿池 / 智能报价 / 滞销驾驶舱」不在当前侧栏里，也没迁。
+- 路由注意：直接 `import()` 的页面组件必须 `defineOptions({ name: <路由名> })`，否则 keep-alive 不认、`onActivated` 不触发（新手入门页一度整页空白就是这个原因）。
+
+- 验证：`node scripts/e2e-batch12.mjs <前端> <后端>`（设置 / 调价 / 成本调整 / 拆装 / 分量盘点，逐步 API 回读落库与库存联动）、`node scripts/e2e-batch12b.mjs <前端> <后端>`（AI 智管 / 信息类，审批流用另一个用户发起再由陈犇审批）。**后端要用本分支代码，并装有 `requests`（AI 录单）、`openpyxl`（工作汇报）、`pillow`（盖章）**。`e2e-sidebar` / `e2e-batch2b` 里原来拿「成本调整单 / 分量盘点单」当「仍内嵌旧版」的样本，已换成「成本重算 / 结存」，并改为断言成本调整单的「+」进 Vue 弹窗。两份新 e2e 的骨架由本机 Qwen3-Coder 起草（各约 2.5 分钟），人工改了大半：臆造的选择器（`[data-adjust-stock-info]`、`info_sync`、`dashboard` 页签、`[data-todo-error]`）、`await x.innerText().includes()` 的优先级错误、`check(!d.isVisible())` 漏了 `await`、el-input 的 `data-*` 落在 `<input>` 本身（不是外层）、拆装单漏了「添加行」、审批自己的单据会被后端拒绝等。
+- **回归注意**：`e2e-top5` 需要一次性库里 T-0001 有「箱=100」换算、T-0002 / H-0003 有 gjp_id（脚本头注释有写），否则「整箱」快捷值断言失败；vite dev 冷启动首次打开新页面会触发依赖重新优化并 reload，`e2e-batch12` 偶发 `Failed to fetch dynamically imported module`，同一 dev server 重跑即过。
+- **已有数据**：线上若已用旧版建过 `[调价]` / `[成本调整]` 标签的库存调整单，它们仍在库存调整单列表里，不会自动转成新单据；新调价 / 成本调整单走新表（`adjust_docs`，上线重启服务时会自动建表，不动旧数据）。

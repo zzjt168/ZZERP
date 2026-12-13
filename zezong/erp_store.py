@@ -2876,8 +2876,11 @@ class ErpStore:
         prepared: list[dict[str, Any]] = []
         for ln in lines:
             qty = float(ln.get("qty") or 0)
-            # 盘点单实盘数量允许 0（盘到没有了）；其余单据 0 / 负数的行丢弃
-            if qty < 0 or (qty == 0 and doc_type != "stock_check"):
+            # 盘点单实盘数量允许 0（盘到没有了）；库存调整单数量可正可负（正入负出，0 丢弃）；其余单据 0 / 负数的行丢弃
+            if doc_type == "stock_adjust":
+                if abs(qty) < 1e-12:
+                    continue
+            elif qty < 0 or (qty == 0 and doc_type != "stock_check"):
                 continue
             price = float(ln.get("price") or 0)
             discount = float(ln.get("discount") if ln.get("discount") is not None else 1)

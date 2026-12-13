@@ -11,7 +11,9 @@ import {
   normalizeSalesperson,
   normalizeWarehouse,
   runConfirmFlow,
+  stripTag,
   toSavePayload,
+  withTag,
 } from './adapters/saleOrder';
 
 /** 后端业务错误是 HTTP 200 + {ok:false,error}；统一转成 Error（保留 need_confirm / code） */
@@ -37,14 +39,21 @@ export async function fetchOrder(id, kind = DOC_TYPE) {
   const j = unwrap(await http.get(`/api/erp/docs/${id}`));
   if (!j.doc || typeof j.doc !== 'object') throw new Error('单据不存在或已被删除');
   if (j.doc && j.doc.doc_type && j.doc.doc_type !== K.type) throw new Error(`该单据不是${K.title}`);
-  return normalizeOrderDetail(j.doc);
+  if (K.tag && !String(j.doc.remark || '').includes(K.tag)) throw new Error(`该单据不是${K.title}`);
+  const order = normalizeOrderDetail(j.doc);
+  if (K.tag) order.remark = stripTag(order.remark, K.tag);
+  return order;
 }
 
 /** 新增或改草稿；返回保存后的完整订单（表单形态） */
 export async function saveOrder(form, kind = DOC_TYPE) {
-  const { path, body } = toSavePayload(form, docKind(kind).type);
+  const K = docKind(kind);
+  const { path, body } = toSavePayload(form, K.type);
+  if (K.tag) body.note = withTag(body.note, K.tag);
   const j = unwrap(await http.post(path, body));
-  return normalizeOrderDetail(j.doc);
+  const order = normalizeOrderDetail(j.doc);
+  if (K.tag) order.remark = stripTag(order.remark, K.tag);
+  return order;
 }
 
 /** 审核（后端叫过账 confirm）。askConfirm(tip, kind) 用于金额为 0 / 低于成本等二次确认 */

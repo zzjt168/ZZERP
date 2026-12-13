@@ -80,11 +80,12 @@ async function waitFrame(page, id) {
   await page.waitForURL('**/sales/orders');
   check((await page.locator('iframe.zz-legacy-frame:visible').count()) === 0, '销售订单是 Vue 页，没有 iframe');
 
-  // 成本调整单（库存组，仍是旧版内嵌）
+  // 成本重算（库存组「数据处理」，第十二批后仍是旧版内嵌的少数几项之一）
   await page.locator('.zz-side .el-sub-menu__title', { hasText: '库存' }).first().click();
-  await sideItem(page, '成本调整单').first().click();
-  await page.waitForURL('**/l/cost_adjust');
-  const fr = await waitFrame(page, 'cost_adjust');
+  await sideItem(page, '成本重算').first().scrollIntoViewIfNeeded();
+  await sideItem(page, '成本重算').first().click();
+  await page.waitForURL('**/l/cost_recalc');
+  const fr = await waitFrame(page, 'cost_recalc');
   const vis = await fr.evaluate(() => ({
     top: getComputedStyle(document.querySelector('.topbar')).display,
     side: getComputedStyle(document.querySelector('#side')).display,
@@ -95,51 +96,47 @@ async function waitFrame(page, id) {
   }));
   check(vis.top === 'none' && vis.side === 'none' && vis.tabs === 'none', `旧版壳隐藏：顶栏/侧栏/标签 ${vis.top}/${vis.side}/${vis.tabs}`);
   check(vis.login === 'none' && !!vis.on, `免登录直达面板：panel=${vis.on}「${vis.txt.replace(/\s+/g, ' ')}」`);
-  const box = await page.locator('iframe[data-legacy="cost_adjust"]').boundingBox();
+  const box = await page.locator('iframe[data-legacy="cost_recalc"]').boundingBox();
   const main = await page.locator('.zz-content').boundingBox();
   check(Math.abs(box.width - main.width) < 2 && Math.abs(box.height - main.height) < 2, `iframe 占满内容区 ${Math.round(box.width)}×${Math.round(box.height)}`);
-  await page.screenshot({ path: `${out}/desktop-cost_adjust.png` });
+  await page.screenshot({ path: `${out}/desktop-cost_recalc.png` });
 
   // 切标签不重载
   await fr.evaluate(() => { window.__keep = 'alive'; });
   await page.locator('.zz-tab', { hasText: '销售订单' }).click();
   await page.waitForURL('**/sales/orders');
-  check(!(await page.locator('iframe[data-legacy="cost_adjust"]').isVisible()), '切走后 iframe 隐藏');
-  await page.locator('.zz-tab', { hasText: '成本调整单' }).click();
-  check((await frameOf(page, 'cost_adjust').evaluate(() => window.__keep)) === 'alive', '切回来 iframe 没重载（旧版里的状态还在）');
+  check(!(await page.locator('iframe[data-legacy="cost_recalc"]').isVisible()), '切走后 iframe 隐藏');
+  await page.locator('.zz-tab', { hasText: '成本重算' }).click();
+  check((await frameOf(page, 'cost_recalc').evaluate(() => window.__keep)) === 'alive', '切回来 iframe 没重载（旧版里的状态还在）');
   // 刷新标签 → 重载
-  await page.locator('.zz-tab', { hasText: '成本调整单' }).click({ button: 'right' });
+  await page.locator('.zz-tab', { hasText: '成本重算' }).click({ button: 'right' });
   await page.locator('.zz-ctx div', { hasText: '刷新' }).click();
   await page.waitForTimeout(600);
-  const fr2 = await waitFrame(page, 'cost_adjust');
+  const fr2 = await waitFrame(page, 'cost_recalc');
   check((await fr2.evaluate(() => window.__keep)) !== 'alive', '右键「刷新」重载 iframe');
 
-  // + 新增：成本调整单
+  // + 新增：成本调整单已是 Vue 页（草稿 + 确认），「+」进列表并弹出新增弹窗，不再有内嵌新建
   await sideItem(page, '成本调整单').first().hover();
   await sideItem(page, '成本调整单').first().locator('.zz-menu-plus').click();
-  await page.waitForURL('**/l/cost_adjust/new');
-  const frn = await waitFrame(page, 'cost_adjust');
-  await page.waitForTimeout(1500);
-  const tabsText = await page.locator('.zz-tab').allInnerTexts();
-  check(tabsText.some((t) => t.includes('新增成本调整单')), `「+」开「新增成本调整单」标签：${tabsText.map((t) => t.trim()).join('/')}`);
-  const newTxt = await frn.evaluate(() => document.body.innerText.slice(0, 200).replace(/\s+/g, ' '));
-  await page.screenshot({ path: `${out}/desktop-cost_adjust-new.png` });
-  console.log('     新增成本调整单内嵌页：', newTxt.slice(0, 100));
+  await page.waitForURL('**/stock/cost-adjust**');
+  await page.locator('.el-dialog:visible').first().waitFor();
+  check((await page.locator('iframe[data-legacy="cost_adjust"]').count()) === 0, '「+」新增成本调整单是 Vue 弹窗，没有内嵌旧版');
+  await page.keyboard.press('Escape');
 
   // 关标签卸载 iframe
-  await page.locator('.zz-tab', { hasText: '新增成本调整单' }).locator('.x').click();
-  check((await page.locator('iframe[data-legacy="cost_adjust"]').count()) === 1, '关闭「新增成本调整单」标签后只剩 1 个成本调整单 iframe');
+  await page.locator('.zz-tab', { hasText: '成本重算' }).locator('.x').click();
+  check((await page.locator('iframe[data-legacy="cost_recalc"]').count()) === 0, '关闭「成本重算」标签后 iframe 被卸载');
 
   // 报表组：分列
   await page.locator('.zz-side .el-sub-menu__title', { hasText: '报表' }).first().click();
   const rcols = await page.locator('.zz-side .el-sub-menu.is-opened .el-menu-item-group__title').allInnerTexts();
   check(rcols.join('|') === '进货|销售|库存|财务|业务报表', `报表分列：${rcols.join('|')}`);
-  // 报表里的页面基本都迁成 Vue 页了；这里改用仍内嵌旧版的「分量盘点单」（库存分组）验证内嵌打开
+  // 报表里的页面基本都迁成 Vue 页了；这里改用仍内嵌旧版的「结存」（库存分组「数据处理」）验证内嵌打开
   await page.locator('.zz-side .el-sub-menu__title', { hasText: /^\s*库存\s*$/ }).first().click();
-  await sideItem(page, '分量盘点单').first().scrollIntoViewIfNeeded();
-  await sideItem(page, '分量盘点单').first().click();
-  await page.waitForURL('**/l/batch_check');
-  await waitFrame(page, 'batch_check');
+  await sideItem(page, '结存').first().scrollIntoViewIfNeeded();
+  await sideItem(page, '结存').first().click();
+  await page.waitForURL('**/l/closing');
+  await waitFrame(page, 'closing');
   await page.screenshot({ path: `${out}/desktop-report.png` });
 
   // 概况 / 界面设置
@@ -176,10 +173,10 @@ for (const vp of [{ w: 390, h: 844 }]) {
   await page.keyboard.press('Escape').catch(() => {});
   await page.locator('.zz-nav-item', { hasText: '库存' }).tap();
   await page.locator('.zz-fly').waitFor();
-  await page.locator('.zz-fly .zz-fly-item', { hasText: '成本调整单' }).first().tap();
-  await page.waitForURL('**/l/cost_adjust');
+  await page.locator('.zz-fly .zz-fly-item', { hasText: '成本重算' }).first().tap();
+  await page.waitForURL('**/l/cost_recalc');
   check((await page.locator('.zz-side.is-open').count()) === 0 && (await page.locator('.zz-fly').count()) === 0, `${tag} 点子项 → 抽屉与弹层收起`);
-  const fr = await waitFrame(page, 'cost_adjust');
+  const fr = await waitFrame(page, 'cost_recalc');
   await page.waitForTimeout(1200);
   const shell = await fr.evaluate(() => ({
     top: getComputedStyle(document.querySelector('.topbar')).display,
@@ -190,7 +187,7 @@ for (const vp of [{ w: 390, h: 844 }]) {
   }));
   check(shell.top === 'none' && shell.tabbar === 'none', `${tag} 窄屏内嵌页隐藏旧版顶栏/底栏：${shell.top}/${shell.tabbar}`);
   console.log(`     ${tag} 内嵌页宽 ${shell.iw} 内容宽 ${shell.sw}：${shell.txt}`);
-  await page.screenshot({ path: `${out}/narrow-cost_adjust.png` });
+  await page.screenshot({ path: `${out}/narrow-cost_recalc.png` });
   await page.locator('.zz-fold').tap();
   await page.locator('.zz-nav-item', { hasText: '报表' }).tap();
   const rcols = await page.locator('.zz-fly .zz-fly-col').allInnerTexts();

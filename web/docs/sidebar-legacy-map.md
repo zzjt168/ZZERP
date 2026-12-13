@@ -37,7 +37,7 @@
 | 商品管理 | 商品分类 | `goods_category` | `/goods/category` | Vue 页 |  |
 | 商品管理 | 品牌管理 | `brand` | `/goods/brand` | Vue 页 |  |
 | 商品管理 | 价格等级 | `price_level` | `/goods/price-level` | Vue 页 |  |
-| 商品管理 | 调价单 | `price_adjust` | `/l/price_adjust` | 内嵌旧版 | + → `/l/price_adjust/new` |
+| 商品管理 | 调价单 | `price_adjust` | `/goods/price-adjust` | Vue 页 | + → `/goods/price-adjust?add=1` |
 | 商品管理 | 商品单位 | `goods_unit` | `/goods/unit` | Vue 页 |  |
 | 商品管理 | 商品规格 | `goods_spec` | `/goods/spec` | Vue 页 |  |
 | 商品管理 | 价格类型 | `price_type` | `/goods/price-type` | Vue 页 |  |
@@ -77,7 +77,7 @@
 | 销售业务 | 销售退货单 | `sales_return` | `/sales/returns` | Vue 页 | + → `/sales/returns/new` |
 | 销售业务 | 收款单 | `receipt` | `/receipts` | Vue 页 | + → `/receipts?add=1` |
 | 销售业务 | 退换货率设置 | `return_rate` | `/sales/return-rate` | Vue 页 |  |
-| 销售业务 | 合同盖章new | `contract_seal_new` | `/l/contract_seal_new` | 内嵌旧版 |  |
+| 销售业务 | 合同盖章new | `contract_seal_new` | `/sales/seal` | Vue 页 |  |
 | 销售报表 | 客户对账 | `customer_recon` | `/reports/customer-recon` | Vue 页 |  |
 | 销售报表 | 销售分析 | `sales_analysis` | `/reports/sales` | Vue 页 |  |
 | 销售报表 | 销售订单执行表 | `so_exec` | `/reports/so-exec` | Vue 页 |  |
@@ -89,10 +89,10 @@
 | 库存业务 | 移仓单 | `stock_transfer` | `/stock/transfer` | Vue 页 | + → `/stock/transfer/new` |
 | 库存业务 | 盘点单 | `stock_check` | `/stock/check` | Vue 页 | + → `/stock/check/new` |
 | 库存业务 | 库存调整单 | `stock_adjust` | `/stock/adjust` | Vue 页 | + → `/stock/adjust/new` |
-| 库存业务 | 成本调整单 | `cost_adjust` | `/l/cost_adjust` | 内嵌旧版 | + → `/l/cost_adjust/new` |
+| 库存业务 | 成本调整单 | `cost_adjust` | `/stock/cost-adjust` | Vue 页 | + → `/stock/cost-adjust?add=1` |
 | 库存业务 | 其他入库单 | `other_in` | `/stock/other-in` | Vue 页 | + → `/stock/other-in/new` |
 | 库存业务 | 其他出库单 | `other_out` | `/stock/other-out` | Vue 页 | + → `/stock/other-out/new` |
-| 库存业务 | 分量盘点单 | `batch_check` | `/l/batch_check` | 内嵌旧版 | + → `/l/batch_check/new` |
+| 库存业务 | 分量盘点单 | `batch_check` | `/stock/batch-check` | Vue 页 | + → `/stock/batch-check/new` |
 | 库存报表 | 库存查询 | `stock_query` | `/stock` | Vue 页 |  |
 | 库存报表 | 库存预警 | `stock_warning` | `/stock/warning` | Vue 页 |  |
 | 库存报表 | 库存预警统计 | `stock_warn_stats` | `/stock/warning-stats` | Vue 页 |  |
@@ -225,8 +225,8 @@
 
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
-| 系统设置 | 基础设置 | `s_basic` | `/l/s_basic` | 内嵌旧版 |  |
-| 系统设置 | 单据设置 | `s_doc` | `/l/s_doc` | 内嵌旧版 |  |
+| 系统设置 | 基础设置 | `s_basic` | `/settings/basic` | Vue 页 |  |
+| 系统设置 | 单据设置 | `s_doc` | `/settings/doc` | Vue 页 |  |
 | 系统设置 | 设备管理 | `s_device` | `/settings/devices` | Vue 页 | + → `/settings/devices?add=1` |
 | 系统设置 | 跨账套迁移及打印模板 | `s_migrate` | `/settings/migrate` | Vue 页 | + → `/settings/migrate?add=1` |
 | 系统设置 | 界面设置（字号）（新版独有） | `ui_settings` | `/settings` | Vue 页 |  |
@@ -240,7 +240,7 @@
 |---|---|---|---|---|---|
 | 服务 | 购买/续期/加用户 | `svc_buy` | `/services/buy` | Vue 页 |  |
 | 服务 | 官方商城 | `svc_mall` | `/services/mall` | Vue 页 |  |
-| 服务 | 新手入门 | `svc_guide` | `/l/svc_guide` | 内嵌旧版 |  |
+| 服务 | 新手入门 | `svc_guide` | `/service/guide` | Vue 页 |  |
 
 ## 会员（`member`）
 
@@ -263,7 +263,7 @@
 
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
-| 组装业务 | 拆装单 | `asm_doc` | `/l/asm_doc` | 内嵌旧版 | + → `/l/asm_doc/new` |
+| 组装业务 | 拆装单 | `asm_doc` | `/assembly/doc` | Vue 页 | + → `/assembly/doc/new` |
 | 组装报表 | 拆装单统计 | `asm_stats` | `/reports/asm-stats` | Vue 页 |  |
 
 ## 短信（`sms`）
@@ -283,25 +283,25 @@
 
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
-| 单据同步 | 单据同步穿透 | `gjp_sync_passthru` | `/l/gjp_sync_passthru` | 内嵌旧版 |  |
+| 单据同步 | 单据同步穿透 | `gjp_sync_passthru` | `/info/sync` | Vue 页 |  |
 
 ## AI智管（`ai_smart`）
 
 | 旧版列 | 旧版菜单项 | 旧版 id | 新版入口 | 类型 | + |
 |---|---|---|---|---|---|
-| 日常办公 | 我的待办 | `smart_todo` | `/l/smart_todo` | 内嵌旧版 |  |
-| 日常办公 | 工作汇报 | `smart_report` | `/l/smart_report` | 内嵌旧版 |  |
-| 经营指挥 | 新手入门 | `smart_onboard` | `/l/smart_onboard` | 内嵌旧版 |  |
-| 经营指挥 | 经营参谋 | `smart_advisor` | `/l/smart_advisor` | 内嵌旧版 |  |
-| 经营指挥 | AI助手录单 | `smart_ai_order` | `/l/smart_ai_order` | 内嵌旧版 |  |
-| 经营指挥 | 销售作战 | `smart_sales` | `/l/smart_sales` | 内嵌旧版 |  |
-| 经营指挥 | 人效薪酬 | `smart_payroll` | `/l/smart_payroll` | 内嵌旧版 |  |
-| 决策组织 | AI组织中枢 | `smart_ai_center` | `/l/smart_ai_center` | 内嵌旧版 |  |
-| 决策组织 | 资金风控 | `smart_cash` | `/l/smart_cash` | 内嵌旧版 |  |
-| 决策组织 | 司令台 | `smart_command` | `/l/smart_command` | 内嵌旧版 |  |
-| 决策组织 | 组织人才 | `smart_org` | `/l/smart_org` | 内嵌旧版 |  |
-| 快捷入口 | 消息 | `smart_msg` | `/l/smart_msg` | 内嵌旧版 |  |
-| 快捷入口 | 资金周转 | `smart_fund_turn` | `/l/smart_fund_turn` | 内嵌旧版 |  |
-| 快捷入口 | 帮助 | `smart_help` | `/l/smart_help` | 内嵌旧版 |  |
-| 快捷入口 | 吸收管家婆 | `absorb_gjp` | `/l/absorb_gjp` | 内嵌旧版 |  |
+| 日常办公 | 我的待办 | `smart_todo` | `/smart/todo` | Vue 页 |  |
+| 日常办公 | 工作汇报 | `smart_report` | `/smart/report` | Vue 页 |  |
+| 经营指挥 | 新手入门 | `smart_onboard` | `/service/guide` | Vue 页 |  |
+| 经营指挥 | 经营参谋 | `smart_advisor` | `/smart/advisor` | Vue 页 |  |
+| 经营指挥 | AI助手录单 | `smart_ai_order` | `/smart/ai-order` | Vue 页 |  |
+| 经营指挥 | 销售作战 | `smart_sales` | `/smart/sales` | Vue 页 |  |
+| 经营指挥 | 人效薪酬 | `smart_payroll` | `/smart/payroll` | Vue 页 |  |
+| 决策组织 | AI组织中枢 | `smart_ai_center` | `/smart/ai-center` | Vue 页 |  |
+| 决策组织 | 资金风控 | `smart_cash` | `/smart/cash` | Vue 页 |  |
+| 决策组织 | 司令台 | `smart_command` | `/smart/command` | Vue 页 |  |
+| 决策组织 | 组织人才 | `smart_org` | `/smart/org` | Vue 页 |  |
+| 快捷入口 | 消息 | `smart_msg` | `/smart/msg` | Vue 页 |  |
+| 快捷入口 | 资金周转 | `smart_fund_turn` | `/reports/finance-cf` | Vue 页 |  |
+| 快捷入口 | 帮助 | `smart_help` | `/service/guide` | Vue 页 |  |
+| 快捷入口 | 吸收管家婆 | `absorb_gjp` | `/smart/absorb` | Vue 页 |  |
 

@@ -7,6 +7,10 @@ import { REPORT_KINDS } from '../api/adapters/report.js';
 import { CASH_KINDS } from '../api/adapters/receipt.js';
 import { STOCK_HISTORY_PAGE } from '../api/adapters/stockHistory.js';
 import { RETURN_RATE_PAGE } from '../api/adapters/returnRate.js';
+import { ADJUST_KINDS } from '../api/adapters/adjust.js';
+import { OS_PAGES } from '../api/adapters/osSettings.js';
+import { SMART_BOARDS } from '../api/adapters/smart.js';
+import { SEAL_PAGE } from '../api/adapters/seal.js';
 import {
   House, Star, Monitor, Goods, User, ShoppingCart, Sell, Box, Wallet, DataAnalysis, Files, UserFilled,
   Setting, Service, Medal, Shop, SetUp, Message, InfoFilled, MagicStick,
@@ -58,6 +62,10 @@ const ALIAS = {
   r_acct_io_old: 'r_cf',
   r_so_track: 'so_exec',
   r_po_track: 'po_exec',
+  // 旧版里「新手入门 / 帮助」是同一面板，「资金周转」就是现金流量表
+  smart_onboard: 'svc_guide',
+  smart_help: 'svc_guide',
+  smart_fund_turn: 'r_cf',
 };
 
 // 开单类单据（进货订单 / 进货单 / 进货退货单 / 销售单 / 销售退货单）的路径、路由名、「+」都由 DOC_KINDS 派生
@@ -90,6 +98,27 @@ FIXED[STOCK_HISTORY_PAGE.menuId] = { path: STOCK_HISTORY_PAGE.listPath, name: ST
 // 退换货率设置：小表单
 FIXED[RETURN_RATE_PAGE.menuId] = { path: RETURN_RATE_PAGE.path, name: RETURN_RATE_PAGE.routeName, view: true };
 
+// 调价单 / 成本调整单（泽众自管，草稿 + 确认两步）
+for (const k of Object.keys(ADJUST_KINDS)) {
+  FIXED[ADJUST_KINDS[k].menuId] = { path: ADJUST_KINDS[k].listPath, name: ADJUST_KINDS[k].routeName, view: true };
+}
+
+// 基础设置 / 单据设置：同一份设置树按页签拆成两页
+for (const k of Object.keys(OS_PAGES)) {
+  FIXED[OS_PAGES[k].menuId] = { path: OS_PAGES[k].path, name: OS_PAGES[k].routeName, view: true };
+}
+
+// AI 智管 / 信息：看板（一份 sections 模型）+ 可操作页（待办 / 汇报 / 新手入门 / AI 录单 / 吸收管家婆）
+for (const k of Object.keys(SMART_BOARDS)) {
+  FIXED[SMART_BOARDS[k].menuId] = { path: SMART_BOARDS[k].path, name: SMART_BOARDS[k].routeName, view: true };
+}
+FIXED.smart_todo = { path: '/smart/todo', name: 'SmartTodo', view: true };
+FIXED.smart_report = { path: '/smart/report', name: 'SmartReport', view: true };
+FIXED.smart_ai_order = { path: '/smart/ai-order', name: 'SmartAiOrder', view: true };
+FIXED.svc_guide = { path: '/service/guide', name: 'SvcGuide', view: true };
+FIXED.absorb_gjp = { path: '/smart/absorb', name: 'AbsorbGjp', view: true };
+FIXED[SEAL_PAGE.menuId] = { path: SEAL_PAGE.path, name: SEAL_PAGE.routeName, view: true };
+
 // 资金类单据：路径 / 路由名 / 「+」由 CASH_KINDS 派生
 for (const k of Object.keys(CASH_KINDS)) {
   FIXED[CASH_KINDS[k].menuId] = { path: CASH_KINDS[k].listPath, name: CASH_KINDS[k].routeName, view: true };
@@ -107,7 +136,10 @@ const QUICK = {
   // 移仓单：列表是库存业务只读列表（Vue），新建走 Vue 开单页（不再进旧版内嵌）
   stock_transfer: { to: DOC_KINDS.stock_transfer.newPath, perms: [DOC_KINDS.stock_transfer.writePerm], text: '新增移仓单' },
   ...Object.fromEntries(
-    ['other_in', 'other_out', 'stock_adjust', 'stock_check'].map((k) => [k, { to: DOC_KINDS[k].newPath, perms: [DOC_KINDS[k].writePerm], text: `新增${DOC_KINDS[k].title}` }]),
+    ['other_in', 'other_out', 'stock_adjust', 'stock_check', 'asm_doc', 'batch_check'].map((k) => [k, { to: DOC_KINDS[k].newPath, perms: [DOC_KINDS[k].writePerm], text: `新增${DOC_KINDS[k].title}` }]),
+  ),
+  ...Object.fromEntries(
+    Object.values(ADJUST_KINDS).map((k) => [k.menuId, { to: { path: k.listPath, query: { add: '1' } }, perms: k.writePerms, text: k.addText }]),
   ),
   customer_list: { to: { path: '/customers', query: { add: '1' } }, perms: [CUSTOMER_WRITE], text: '新增客户' },
   supplier_list: { to: { path: '/suppliers', query: { add: '1' } }, perms: [SUPPLIER_WRITE], text: '新增供应商' },

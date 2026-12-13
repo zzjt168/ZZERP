@@ -17,6 +17,20 @@ const login = await (
 ).json();
 if (!login.token) throw new Error('登录失败：' + JSON.stringify(login));
 
+// 数据前置：列表首行必须是「草稿销售订单」（才有 编辑 / 删除 等多个操作钮）；回归库里别的批次留下的首行可能是已过账单，这里先补一张最新草稿
+{
+  const H = { 'content-type': 'application/json', 'X-Zezong-Token': login.token };
+  const customer = ((await (await fetch(`${api}/api/erp/partners?kind=customer&limit=1`, { headers: H })).json()).rows || [])[0];
+  const product = ((await (await fetch(`${api}/api/erp/products?limit=1`, { headers: H })).json()).rows || [])[0];
+  if (customer && product) {
+    await fetch(`${api}/api/erp/docs`, {
+      method: 'POST',
+      headers: H,
+      body: JSON.stringify({ type: 'so', partner: customer.name, warehouse: '默认仓', note: 'top5 前置草稿', lines: [{ sku: product.sku, product_name: product.name, qty: 1, price: 1, unit: product.unit || 'PCS', amount: 1 }] }),
+    });
+  }
+}
+
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/local/bin/google-chrome', headless: true, args: ['--no-sandbox'] });
 let failed = 0;
 const check = (ok, msg) => {

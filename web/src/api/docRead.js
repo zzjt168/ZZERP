@@ -1,6 +1,7 @@
 import http from './http';
 import { asArray } from '@/utils/safe';
 import { normalizeReadDetail, normalizeReadRow, readKind, readParams } from './adapters/docRead';
+import { stripTag } from './adapters/saleOrder';
 
 function unwrap(j) {
   if (!j || j.ok === false) throw new Error((j && j.error) || '请求失败');
@@ -11,8 +12,10 @@ export async function fetchReadDocs(kind, filters) {
   const K = readKind(kind);
   const params = readParams({ ...filters, type: K.type, ...(K.forceStatus ? { status: K.forceStatus } : {}) });
   const j = unwrap(await http.get('/api/erp/docs', { params }));
-  const rows = asArray(j.rows).map(normalizeReadRow);
-  return { rows, truncated: rows.length >= params.limit };
+  const all = asArray(j.rows).map(normalizeReadRow);
+  const tag = K.tag || '';
+  const rows = tag ? all.filter((r) => String(r.remark).includes(tag)).map((r) => ({ ...r, remark: stripTag(r.remark, tag) })) : all;
+  return { rows, truncated: all.length >= params.limit };
 }
 
 export async function fetchReadDoc(id, kind) {

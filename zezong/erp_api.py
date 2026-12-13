@@ -355,6 +355,25 @@ def handle_erp_get(
         data["user"] = user
         return data
 
+    if path == "/api/erp/adjust-docs" or path.startswith("/api/erp/adjust-docs/"):
+        # 调价单 / 成本调整单（泽众自管，草稿 + 确认两步；不碰管家婆）
+        from .adjust_store import AdjustStore
+        from .erp_rbac import has_perm
+
+        if not (has_perm(user, "erp.products.write") or has_perm(user, "erp.inventory.view") or has_perm(user, "erp.inventory.write")):
+            return {"ok": False, "error": "无查看权限", "need": "erp.inventory.view"}
+        adj = AdjustStore(_store(cfg))
+        tail = path[len("/api/erp/adjust-docs"):].strip("/")
+        try:
+            if tail:
+                data = {"ok": True, "doc": adj.get(int(tail)), "user": user}
+                return data
+            kind = _q1(query, "kind", "price") or "price"
+            rows = adj.list_docs(kind, status=_q1(query, "status", ""), q=_q1(query, "q", ""), limit=int(_q1(query, "limit", "500") or 500))
+            return {"ok": True, "kind": kind, "rows": rows, "count": len(rows), "user": user}
+        except (ValueError, KeyError) as e:
+            return {"ok": False, "error": str(e)}
+
     if path == "/api/erp/price-track":
         denied = require_perm(user, "erp.reports.view")
         if denied:
@@ -2178,6 +2197,36 @@ def handle_erp_post(
             nc = parse_need_confirm(e)
             if nc:
                 return {"ok": False, "need_confirm": nc[0], "error": nc[1]}
+            return {"ok": False, "error": str(e)}
+
+    if path == "/api/erp/adjust-docs" or path.startswith("/api/erp/adjust-docs/"):
+        # 调价单 / 成本调整单：保存草稿 / 确认 / 撤销 / 删除草稿（确认前不动商品价格和库存成本）
+        from .adjust_store import AdjustStore
+        from .erp_rbac import has_perm
+
+        kind = str(body.get("kind") or "price")
+        adj = AdjustStore(_store(cfg))
+        action = path.rstrip("/").rsplit("/", 1)[-1]
+        if action in ("confirm", "revert", "delete"):
+            # 权限按单据真实类型判，不信任请求体里的 kind（否则可绕过成本调整的仓库权限）
+            try:
+                kind = str(adj.get(int(body.get("id") or 0)).get("kind") or kind)
+            except (ValueError, KeyError, TypeError) as e:
+                return {"ok": False, "error": str(e)}
+        need = "erp.inventory.write" if kind == "cost" else "erp.products.write"
+        if not (has_perm(user, need) or has_perm(user, "erp.operators")):
+            return {"ok": False, "error": "无权限", "need": need}
+        try:
+            if action == "confirm":
+                return {"ok": True, "doc": adj.confirm(int(body.get("id") or 0), user=user), "user": user}
+            if action == "revert":
+                return {"ok": True, "doc": adj.revert(int(body.get("id") or 0), user=user), "user": user}
+            if action == "delete":
+                data = adj.delete(int(body.get("id") or 0))
+                data["user"] = user
+                return data
+            return {"ok": True, "doc": adj.save(kind, body, user=user), "user": user}
+        except (ValueError, KeyError, TypeError) as e:
             return {"ok": False, "error": str(e)}
 
     if path == "/api/erp/product-categories" or path.startswith("/api/erp/product-categories/"):

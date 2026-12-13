@@ -102,7 +102,11 @@ test('已重写的 Vue 页直达：商品 / 客户 / 销售订单 / 进货订单
   assert.equal(all.find((c) => c.id === 'stock_transfer').quick.to, '/stock/transfer/new');
   assert.equal(all.find((c) => c.id === 'stock_check').quick.legacyNew, undefined, '盘点单：新建已是 Vue 开单页（第十批）');
   assert.equal(all.find((c) => c.id === 'stock_check').quick.to, '/stock/check/new');
-  assert.equal(all.find((c) => c.id === 'cost_adjust').quick.legacyNew, true, '成本调整单等口径未定的页：「+」仍进旧版内嵌新建');
+  assert.equal(all.find((c) => c.id === 'cost_adjust').quick.legacyNew, undefined, '成本调整单：第十二批已是 Vue 页（草稿 + 确认）');
+  assert.equal(all.find((c) => c.id === 'cost_adjust').quick.to.path, '/stock/cost-adjust');
+  assert.equal(all.find((c) => c.id === 'asm_doc').quick.to, '/assembly/doc/new');
+  assert.equal(all.find((c) => c.id === 'batch_check').quick.to, '/stock/batch-check/new');
+  assert.equal(all.filter((c) => c.quick && c.quick.legacyNew).length, 0, '第十二批后没有「+」还进旧版内嵌新建的页');
   assert.equal(quickOf('Payments').to.path, '/payments');
   assert.equal(quickOf('SalesOrders').to, '/sales/orders/new');
   assert.equal(quickOf('PurchaseOrders').to, '/purchase/orders/new');
@@ -135,7 +139,11 @@ test('filterMenuByBackend：按岗位裁剪；can_new 以后端为准；取不�
   assert.ok(sales.children.find((c) => c.id === 'receipt').quick, '收款单已是 Vue 页，+ 的权限走 perms，不再看旧版 can_new');
   const goods = out.find((g) => g.id === 'goods');
   assert.deepEqual(goods.children.map((c) => c.id), ['goods_list', 'price_adjust']);
-  assert.equal(goods.children.find((c) => c.id === 'price_adjust').quick, undefined);
+  assert.ok(goods.children.find((c) => c.id === 'price_adjust').quick, '调价单已是 Vue 页，+ 的权限走 perms，不再看旧版 can_new');
+  const synthetic = [{ id: 'x', columns: [{ items: [{ id: 'y', legacy: 'y', quick: { legacyNew: true, to: '/l/y/new' } }, { id: 'z', legacy: 'z', quick: { legacyNew: true, to: '/l/z/new' } }] }] }];
+  const sx = filterMenuByBackend(synthetic, [{ id: 'x', columns: [{ items: [{ id: 'y', can_new: false }, { id: 'z', can_new: true }] }] }]);
+  assert.equal(sx[0].children.find((c) => c.id === 'y').quick, undefined, '仍内嵌旧版的项：+ 以后端 can_new 为准');
+  assert.ok(sx[0].children.find((c) => c.id === 'z').quick);
   const fav = out.find((g) => g.id === 'favorites');
   assert.ok(fav && fav.children.some((c) => c.id === 'goods_list'), '常用按「任一组可见」保留');
 });
