@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 try:
     import fitz  # PyMuPDF
@@ -374,17 +374,49 @@ def enhance_document_image(im: Image.Image, *, mode: str = "scan") -> Image.Imag
     rgb = im.convert("RGB")
     if mode == "off":
         return rgb
-    # 自动对比度 + 轻微锐化
-    rgb = ImageOps.autocontrast(rgb, cutoff=1)
-    rgb = ImageEnhance.Contrast(rgb).enhance(1.25)
+    rgb = _soft_levels(rgb)
     rgb = ImageEnhance.Sharpness(rgb).enhance(1.4)
     rgb = ImageEnhance.Color(rgb).enhance(0.85)
     if mode == "bw":
-        gray = ImageOps.grayscale(rgb)
-        # 简易二值化
-        gray = gray.point(lambda x: 255 if x > 160 else 0)
-        return gray.convert("RGB")
+        return _adaptive_bw(rgb)
     return rgb.filter(ImageFilter.UnsharpMask(radius=1.2, percent=120, threshold=2))
+
+
+def _soft_levels(rgb: Image.Image) -> Image.Image:
+    """只拉白点（纸变白），黑点不裁剪；整体对比度提升走温和曲线并保护暗部。
+
+    旧实现 autocontrast(cutoff=1)+Contrast(1.25) 会把照片暗角（桌面/纸张阴影）压成纯黑。
+    """
+    hist = ImageOps.grayscale(rgb).histogram()
+    total = sum(hist) or 1
+    acc = 0
+    white = 255
+    for v in range(255, -1, -1):
+        acc += hist[v]
+        if acc / total >= 0.005:
+            white = v
+            break
+    white = max(white, 180)
+    lut = []
+    for x in range(256):
+        t = min(1.0, x / white)
+        smooth = t * t * (3 - 2 * t)
+        y = (t + 0.18 * (smooth - t)) * 255.0
+        y = max(y, x * 0.92)
+        lut.append(max(0, min(255, int(round(y)))))
+    return rgb.point(lut * 3)
+
+
+def _adaptive_bw(rgb: Image.Image) -> Image.Image:
+    """黑白模式：除以模糊背景再阈值，阴影区不会整块变黑。"""
+    gray = ImageOps.grayscale(rgb)
+    w, h = gray.size
+    small = gray.resize((max(1, w // 8), max(1, h // 8)), Image.Resampling.BILINEAR)
+    small = small.filter(ImageFilter.GaussianBlur(3))
+    bg = small.resize((w, h), Image.Resampling.BILINEAR)
+    thresh = bg.point(lambda v: int(v * 0.8))
+    diff = ImageChops.subtract(gray, thresh)
+    return diff.point(lambda v: 255 if v > 0 else 0).convert("RGB")
 
 
 def _stamp_on_rgba(
