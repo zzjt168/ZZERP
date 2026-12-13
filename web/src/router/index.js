@@ -163,6 +163,17 @@ router.beforeEach(async (to) => {
   return true;
 });
 
+// 新版部署后旧 hash 的分包会被清掉：已打开的页面 / 旧缓存再点进某页会 import 失败。刷新一次拿新 index 即可，10 秒内不重复刷。
+router.onError((err, to) => {
+  const msg = String((err && err.message) || err);
+  if (!/dynamically imported module|Importing a module script failed|Loading chunk|Unable to preload/i.test(msg)) return;
+  const KEY = 'zz_chunk_reload_at';
+  const last = Number(sessionStorage.getItem(KEY) || 0);
+  if (Date.now() - last < 10000) return;
+  sessionStorage.setItem(KEY, String(Date.now()));
+  window.location.assign(to && to.fullPath ? router.resolve(to.fullPath).href : window.location.href);
+});
+
 router.afterEach((to) => {
   useTabsStore().open(to);
 });
