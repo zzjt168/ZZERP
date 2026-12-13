@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+import time
 import uuid
 from base64 import b64decode, b64encode
 from contextlib import contextmanager
@@ -231,6 +232,12 @@ def erp_db_path(cfg: dict[str, Any] | None = None) -> Path:
 
 # 同进程内每个库文件只跑一次 migrate，避免登录/热路径反复抢 LOCK_EX
 _ERP_MIGRATE_DONE: set[str] = set()
+
+# erp_settings 读缓存：(库路径, key) → [库文件签名, 原始值, 缓存时刻, 已解析对象（懒）]；签名变了（任何写入）即失效
+_SETTING_CACHE: dict[tuple[str, str], list[Any]] = {}
+_SETTING_CACHE_MAX_AGE = 30.0
+_SETTING_CACHE_SETTLE_NS = 50_000_000
+_MISSING = object()
 
 
 class ErpStore:
@@ -990,13 +997,14 @@ class ErpStore:
             s = str(n or "").strip()
             if s and s not in names:
                 names.append(s)
-        for r in self.warehouse_summary().get("rows") or []:
+        summary_rows = self.warehouse_summary().get("rows") or []
+        for r in summary_rows:
             s = str(r.get("warehouse") or "").strip()
             if s and s not in names:
                 names.append(s)
         if "默认仓" not in names:
             names.insert(0, "默认仓")
-        summary = {str(r.get("warehouse")): r for r in (self.warehouse_summary().get("rows") or [])}
+        summary = {str(r.get("warehouse")): r for r in summary_rows}
         out = []
         for n in names:
             meta = summary.get(n) or {}
@@ -5256,15 +5264,54 @@ class ErpStore:
         except Exception:  # noqa: BLE001
             return 0
 
-    def get_setting(self, key: str, default: Any = None) -> Any:
+    def _db_signature(self) -> tuple[Any, ...]:
+        """库文件 + WAL 的 (mtime_ns, size)：任何进程提交写入都会让它变化，用来校验设置缓存。"""
+        sig: list[Any] = []
+        for suffix in ("", "-wal"):
+            try:
+                st = Path(str(self.path) + suffix).stat()
+                sig.append((st.st_mtime_ns, st.st_size))
+            except OSError:
+                sig.append(None)
+        return tuple(sig)
+
+    def _setting_raw(self, key: str) -> Any:
+        ck = (str(self.path), key)
+        sig = self._db_signature()
+        hit = _SETTING_CACHE.get(ck)
+        if hit is not None and hit[0] == sig and time.monotonic() - hit[2] < _SETTING_CACHE_MAX_AGE:
+            return hit
         with self._conn() as con:
             row = con.execute("SELECT value FROM erp_settings WHERE key=?", (key,)).fetchone()
-        if not row:
+        ent = [sig, row["value"] if row else _MISSING, time.monotonic(), _MISSING]
+        # 刚写过（mtime 太新）的库不缓存：文件系统时间戳粒度可能让紧接着的第二次写看起来「没变」
+        newest = max((x[0] for x in sig if x), default=0)
+        if time.time_ns() - newest > _SETTING_CACHE_SETTLE_NS:
+            _SETTING_CACHE[ck] = ent
+        return ent
+
+    def get_setting(self, key: str, default: Any = None) -> Any:
+        # 菜单 / 权限 / 操作员名册每次请求会读上千次设置；原先每次新开一个 SQLite 连接。
+        # 缓存「原始字符串」（每次调用重新 json.loads），调用方改返回值也不会污染缓存。
+        raw = self._setting_raw(key)[1]
+        if raw is _MISSING:
             return default
         try:
-            return json.loads(row["value"])
+            return json.loads(raw)
         except Exception:  # noqa: BLE001
-            return row["value"]
+            return raw
+
+    def get_setting_readonly(self, key: str, default: Any = None) -> Any:
+        """同 get_setting，但返回缓存里共享的已解析对象：**调用方不得修改**。只给热路径只读用。"""
+        ent = self._setting_raw(key)
+        if ent[1] is _MISSING:
+            return default
+        if ent[3] is _MISSING:
+            try:
+                ent[3] = json.loads(ent[1])
+            except Exception:  # noqa: BLE001
+                ent[3] = ent[1]
+        return ent[3]
 
     def set_setting(self, key: str, value: Any) -> Any:
         raw = json.dumps(value, ensure_ascii=False) if not isinstance(value, str) else value

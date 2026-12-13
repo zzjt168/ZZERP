@@ -38,7 +38,7 @@ from .seal_stamp import (
     stamp_pdf_file,
     stamp_pdf_with_placements,
 )
-from .web_mount import resolve_web_request
+from .web_mount import read_web_file, resolve_web_request
 
 HOST = "0.0.0.0"
 PORT = 8765
@@ -187,14 +187,13 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             self._json(404, {"ok": False, "error": "not found"})
             return True
         try:
-            data = res.file.read_bytes()
+            data, gzipped = read_web_file(res.file, compress=bool(res.compressible and self._should_gzip()))
         except OSError:
             self._json(404, {"ok": False, "error": "not found"})
             return True
         self.send_response(200)
         self.send_header("Content-Type", res.content_type)
-        if res.compressible and self._should_gzip():
-            data = gzip.compress(data, compresslevel=6)
+        if gzipped:
             self.send_header("Content-Encoding", "gzip")
             self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(data)))

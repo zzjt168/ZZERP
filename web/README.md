@@ -312,3 +312,20 @@ src/
 - 验证：`python -m pytest tests/test_batch13_backend.py`；`node scripts/e2e-batch13.mjs <前端> <后端>` —— **会真的还原 / 初始化，只能对一次性库跑，并且要给它单独起一对后端 + vite（不要和全套回归共用库）**，单据超过 5000 张的后端脚本会拒绝运行；`e2e-sidebar` 改成「0 个内嵌旧版 + 逐个打开每个菜单页」。
 - e2e 骨架本想让本机 Qwen3（127.0.0.1:18080）起草，但它需要 API key（无 key 返回 401），我没去读密钥，e2e 由人工直接写；评审 / 修正点见 PR 说明。
 - **回归注意**：① vite dev 冷启动会触发依赖重新优化（`504 Outdated Optimize Dep` / `Failed to fetch dynamically imported module`），多个 vite 共用同一个 `node_modules/.vite` 缓存目录会互相踩，临时跑目录要给每个 vite 独立的 `node_modules`（符号链接逐包）；② 开发机上别的会话可能占着常用端口（5198 就被别人的 vite 占着），e2e 前先 `lsof` 确认前端 / 后端端口是自己的，**别让 vite 代理指到生产 8765**。
+
+## 提速一轮（erp-speed）：怎么量、改了什么
+
+**量法（改前改后各跑一遍，同一台机器同一份数据）**
+
+1. 起一个指向「库副本」的后端（`config.json` 的 `data_hub` / `database_path` 指到 `/tmp` 下的副本，别对真实库）：`python -c "from zezong import seal_mobile_server as s; s.main(8790)"`。
+2. 起 HTTP/2 + TLS 仿真前端（线上是 nginx HTTP/2，后端自带 :8765 是 HTTP/1.0 无 keep-alive，直接量会把「请求数多」的分包策略量差）：`node scripts/bench-h2-proxy.mjs --dist dist --api http://127.0.0.1:8790 --port 8443`。
+3. 跑基准：`PROFILE=mobile RUNS=5 node scripts/bench-speed.mjs https://127.0.0.1:8443/web`（`mobile` = 10Mbps / 60ms RTT / CPU 4x；`lan` = 不限速；`SCENARIOS=login,home,sales,sales390,goods,report,neworder`）。每个场景冷缓存、热缓存各量一次，输出「可操作时刻 / FCP / 请求数 / JS 字节 / 接口明细与重复请求」。
+4. 改分包 / 预取这类不改功能的东西，再跑 `node scripts/smoke-routes.mjs https://127.0.0.1:8443/web`：整页逐个打开全部静态路由，记 pageerror / console error / 4xx5xx / 白屏，改前改后对比。
+
+**这一轮改了什么**（数字见 PR 说明）
+
+- 后端 `erp_store.get_setting`：菜单 / 权限 / 操作员名册一次请求会读上千次设置，原先每次新开 SQLite 连接。现在按「库文件 + WAL 的 mtime/size」做读缓存（任何进程写库都立刻失效；刚写过的库不缓存），`/api/me` 与 `/api/erp/menu` 从约 150ms / 440ms 降到约 15ms / 50ms。
+- 后端 `list_warehouses` 汇总算了两遍，改为一遍；静态包 gzip 结果按文件版本缓存（原先每个请求重压一遍，`vendor-element` 约 45ms CPU）。
+- `index.html` 内联脚本提前发 `/api/me`，和 JS 包下载并行；路由守卫等 `/api/me` 时并行预取目标页的分包（原先 me 回来才开始下载）。
+- 构建分包：Rolldown `advancedChunks` + `includeDependenciesRecursively:false`，el-table / 日期选择 / 树不再被卷进入口，登录页少下约 60KB（压缩后）JS。
+- 销售订单（及共用本页的进货订单）列表：首次进入先取最近 100 张秒出首屏，首屏画完再取完整 2000 张替换；仓库名单 30 秒内复用。

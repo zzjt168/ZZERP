@@ -17,6 +17,20 @@
   <body>
     <div id="app"></div>
     <script>
+      // 提前发 /api/me：不等 JS 包下载 + 路由守卫，和包加载并行（api/auth.js 的 fetchMe 取用；token 对不上/超时/失败就走正常请求）
+      (function () {
+        try {
+          var t = localStorage.getItem('zezong_token');
+          if (!t) return;
+          window.__zzEarlyMe = {
+            token: t,
+            at: Date.now(),
+            p: fetch('/api/me', { headers: { 'X-Zezong-Token': t } }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+          };
+        } catch (e) {}
+      })();
+    </script>
+    <script>
       // 启动看门狗：新版 10 秒内没渲染出任何内容（接口卡住 / 旧缓存引用的 JS 已被新版部署清掉），给出「重新加载」出口，避免手机上一直白屏。
       (function () {
         var shown = false;

@@ -1,5 +1,6 @@
 import http from './http';
 import { asArray } from '@/utils/safe';
+import { memoAsync } from '@/utils/memoAsync';
 import {
   DOC_TYPE,
   docKind,
@@ -92,10 +93,12 @@ export async function searchPartners(q = '', partnerKind = 'customer') {
   return asArray(j.rows).slice(0, 50).map(normalizePartner);
 }
 
-export async function fetchWarehouses() {
+// 仓库名单几乎不变，每开一个列表 / 开单页签都重取一次（后端要汇总全库存，约 40ms）；30 秒内复用，改仓库档案后 reset
+export const fetchWarehouses = memoAsync(async () => {
   const j = unwrap(await http.get('/api/erp/warehouses'));
   return asArray(j.rows).map(normalizeWarehouse);
-}
+}, 30000);
+export const resetWarehouseCache = () => fetchWarehouses.reset();
 
 /** 业务员档案需 erp.operators 权限，普通销售会被拒 —— 此时返回空，页面回落为「当前用户 + 可手填」 */
 export async function fetchSalespeople() {

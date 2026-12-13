@@ -148,8 +148,24 @@ const router = createRouter({
   routes,
 });
 
+/** 守卫要等 /api/me 返回才放行，期间并行把目标路由的懒加载分包拉下来（原先是 me 回来后才开始下载，串行） */
+function prefetchRoute(to) {
+  for (const rec of to.matched) {
+    const loader = rec.components && rec.components.default;
+    if (typeof loader === 'function' && !rec.__zzWarmed) {
+      rec.__zzWarmed = true;
+      try {
+        Promise.resolve(loader()).catch(() => {});
+      } catch (_) {
+        /* 预取失败不影响正常导航，真正导航时会再试并走 onError */
+      }
+    }
+  }
+}
+
 router.beforeEach(async (to) => {
   const auth = useAuthStore();
+  if (!to.meta.public && auth.loggedIn && !auth.verified) prefetchRoute(to);
   if (to.meta.public) {
     if (to.name === 'Login' && auth.loggedIn && (await auth.verify())) return { path: '/' };
     return true;
