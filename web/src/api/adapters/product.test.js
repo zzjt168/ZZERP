@@ -115,3 +115,12 @@ test('窄屏：库存含箱盘拆分 / 一行文案 / 本地库存排序 / 查�
   assert.deepEqual(lq({ page: 1, pageSize: 20, warehouse: ' 一仓 ', order: 'stock_desc' }), { limit: 20, offset: 0, warehouse: '一仓', order: 'stock_desc' });
   assert.deepEqual(lq({ page: 1, pageSize: 20 }), { limit: 20, offset: 0 });
 });
+
+test('priceText：去末尾 0、最多 4 位、不加千分位', async () => {
+  const { priceText } = await import('./product.js');
+  assert.equal(priceText(0), '¥ 0');
+  assert.equal(priceText(1.2), '¥ 1.2');
+  assert.equal(priceText(0.06), '¥ 0.06');
+  assert.equal(priceText(1234.56789), '¥ 1234.5679');
+  assert.equal(priceText('x'), '¥ 0');
+});

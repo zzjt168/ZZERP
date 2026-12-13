@@ -8,7 +8,7 @@ import CameraScanDialog from '@/components/list/CameraScanDialog.vue';
 import LoadMore from '@/components/list/LoadMore.vue';
 import MHead from '@/components/mobile/MHead.vue';
 import MPickSheet from '@/components/mobile/MPickSheet.vue';
-import { sortByStock, stockText } from '@/api/adapters/product';
+import { priceText, sortByStock, stockText } from '@/api/adapters/product';
 import { fmtMoney } from '@/utils';
 
 const props = defineProps({
@@ -164,15 +164,15 @@ const qty = (n) => Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigit
             <template v-if="!compact">
               <div class="gm-grid">
                 <span>商品性质：{{ r.goodsType }}</span>
-                <span>零售价：¥ {{ money(r.salePrice) }}</span>
-                <span>批发价：¥ {{ money(r.tradePrice) }}</span>
+                <span>零售价：{{ priceText(r.salePrice) }}</span>
+                <span>批发价：{{ priceText(r.tradePrice) }}</span>
                 <span class="gm-wide">库存数量：{{ stockText(r) }}</span>
                 <span>品牌：{{ r.brand }}</span>
                 <span class="gm-ell">规格：{{ r.spec }}</span>
                 <span class="gm-wide gm-ell">型号：{{ r.model }}</span>
               </div>
             </template>
-            <div v-else class="gm-compact"><span>零售价：¥ {{ money(r.salePrice) }}</span><span>库存：{{ stockText(r) }}</span></div>
+            <div v-else class="gm-compact"><span>零售价：{{ priceText(r.salePrice) }}</span><span>库存：{{ stockText(r) }}</span></div>
           </div>
         </li>
       </ul>

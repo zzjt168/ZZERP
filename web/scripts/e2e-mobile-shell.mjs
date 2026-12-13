@@ -72,6 +72,12 @@ const shot = (page, name) => page.screenshot({ path: `${out}/mshell-${name}.png`
   await page.waitForURL(/\/m\/group\/sales$/);
   await page.waitForSelector('[data-m-page="group"] .m-entry');
   check((await page.locator('[data-m-page="group"] .m-band').count()) >= 1, '390 销售分组页：按列分段');
+  const aligned = await page.locator('[data-m-page="group"] .m-entry-main:not(.has-desc)').first().evaluate((el) => {
+    const i = el.querySelector('.m-entry-ico').getBoundingClientRect();
+    const t = el.querySelector('.m-entry-title').getBoundingClientRect();
+    return Math.abs((i.top + i.height / 2) - (t.top + t.height / 2));
+  });
+  check(aligned <= 3, `390 分组页：无说明行的图标与标题垂直居中（偏差 ${aligned.toFixed(1)}px）`);
   check((await page.locator('.zz-bt.is-active').innerText()) === '首页', '390 销售分组页：底部仍高亮「首页」');
   await page.locator('[data-m-page="group"] [data-entry="0/so"] .m-entry-plus').click();
   await page.waitForURL(/\/sales\/orders\/new$/);
@@ -87,6 +93,7 @@ const shot = (page, name) => page.screenshot({ path: `${out}/mshell-${name}.png`
   check((await page.locator('[data-pm-sum]').innerText()).match(/共\d+个/) !== null, `390 客户：汇总条「${(await page.locator('[data-pm-sum]').innerText()).replace(/\s+/g, ' ')}」`);
   const rowTxt = await page.locator('.pm-row').first().innerText();
   check(/应收/.test(rowTxt), `390 客户：行含应收（${rowTxt.replace(/\s+/g, ' ').slice(0, 40)}）`);
+  check(/打电话/.test(rowTxt), '390 客户：每行都有「打电话」（无号码时置灰）');
   const nRows = await page.locator('.pm-row').count();
   await page.fill('[data-pm-search]', '深圳');
   await page.waitForTimeout(600);

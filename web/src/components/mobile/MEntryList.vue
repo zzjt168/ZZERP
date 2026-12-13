@@ -17,7 +17,7 @@ const emit = defineEmits(['go', 'plus']);
     <template v-for="(s, i) in sections" :key="`${i}-${s.title}`">
       <div v-if="s.title" class="m-band">{{ s.title }}</div>
       <div v-for="it in s.items" :key="it.key" class="m-entry" :data-entry="it.key">
-        <button type="button" class="m-entry-main" @click="emit('go', it)">
+        <button type="button" class="m-entry-main" :class="{ 'has-desc': !!it.desc }" @click="emit('go', it)">
           <el-icon v-if="it.icon || s.icon || fallbackIcon" class="m-entry-ico"><component :is="it.icon || s.icon || fallbackIcon" /></el-icon>
           <span class="m-entry-text">
             <span class="m-entry-title">{{ it.title }}</span>
