@@ -1,9 +1,8 @@
 <script setup>
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { Fold, Expand, User, SwitchButton, Back } from '@element-plus/icons-vue';
+import { Fold, Expand, User, SwitchButton } from '@element-plus/icons-vue';
 import FontSizeSwitch from '@/components/FontSizeSwitch.vue';
-import { LEGACY_URL } from '@/config/legacy';
 import { useAuthStore } from '@/stores/auth';
 import { useTabsStore } from '@/stores/tabs';
 import { useMenuStore } from '@/stores/menu';
@@ -41,7 +40,6 @@ function logout() {
       </el-breadcrumb-item>
     </el-breadcrumb>
     <span class="spacer" />
-    <el-button size="small" type="warning" plain :icon="Back" tag="a" :href="LEGACY_URL" title="回到旧版网页端（登录状态通用）">回到旧版</el-button>
     <FontSizeSwitch />
     <span class="zz-user">
       <el-icon><User /></el-icon>

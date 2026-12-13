@@ -66,7 +66,7 @@ defineExpose({ open });
             <template #default="{ row }">{{ fmtMoney(row.amount) }}</template>
           </el-table-column>
         </el-table>
-        <p class="dr-tip">本页只读；新建 / 修改请点侧栏「{{ K.title }}」右侧的「+」，或在旧版里操作。</p>
+        <p class="dr-tip">本页只读；新建 / 修改请点侧栏「{{ K.title }}」右侧的「+」。</p>
       </template>
     </div>
     <template #footer>
