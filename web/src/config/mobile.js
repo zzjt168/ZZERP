@@ -10,7 +10,12 @@ export const GROUP_GRID = [
 ];
 
 /** 快捷功能默认项（菜单项 id）；「编辑」可改，按账号存本机 */
-export const QUICK_DEFAULT = ['inbound', 'outbound', 'customer_recon', 'po', 'so'];
+export const QUICK_DEFAULT = [
+  'inbound', 'outbound', 'customer_recon', 'po', 'so', 'stock_query', 'goods_list', 'r_price_track', 'overview', 'history', 'r_profit_analysis',
+];
+
+/** 快捷功能里的别名标题（管家婆首页的叫法；指向的仍是同一个泽众页：往来欠款 = 客户对账） */
+export const QUICK_TITLE = { customer_recon: '往来欠款', goods_list: '商品', overview: '经营概况' };
 
 /** 快捷功能里能显示「最近金额」的单据：菜单项 id → 后端单据类型 + 前缀文案（金额取最近一张非草稿单据的合计） */
 export const QUICK_RECENT = {
@@ -26,6 +31,7 @@ export const QUICK_RECENT = {
 export const QUICK_POOL = [
   'inbound', 'outbound', 'po', 'so', 'purchase_return', 'sales_return', 'receipt', 'payment',
   'customer_recon', 'supplier_recon', 'stock_query', 'goods_list', 'customer_list', 'supplier_list',
+  'r_price_track', 'overview', 'history', 'r_profit_analysis', 'r_gift', 'drafts', 'warehouse_summary', 'r_pl', 'r_balance', 'r_cf',
 ];
 
 /** 一句话说明（管家婆列表行第二行）；没写的项不显示第二行，不编造 */
@@ -74,6 +80,15 @@ export const ITEM_DESC = {
   s_doc: '单据与打印版式',
   svc_guide: '新手入门与使用帮助',
   smart_advisor: '经营参谋：用 AI 找问题、给方向',
+  warehouse_summary: '按仓库汇总库存数量和金额',
+  rfid: '查询 RFID 标签的出入库情况及最终状态',
+  r_profit_analysis: '分析不同商品、客户、业务员产生的利润',
+  r_expense: '查询不同费用科目产生的费用金额',
+  r_income: '查询不同收入科目产生的收入金额',
+  r_price_track: '查询进货、销售跟踪价情况',
+  r_gift: '查询进货、销售赠品情况',
+  history: '记录系统所产生的所有过账审核的单据',
+  drafts: '还没审核过账的单据草稿',
 };
 
 /** 报表中心分组（对标管家婆「经营概况 / 进货 / 销售 / 库存 / 财务」）；ids 是菜单项 id，查不到的自动略过 */
@@ -81,15 +96,18 @@ export const REPORT_CENTER = [
   { title: '', ids: ['overview'] },
   { title: '进货', ids: ['purchase_analysis', 'supplier_recon', 'r_purchase_rank', 'r_purchase_detail', 'po_exec'] },
   { title: '销售', ids: ['r_sales_daily', 'sales_analysis', 'r_sale_multi', 'customer_recon', 'r_repurchase', 'r_sales_rank', 'r_gross_rank', 'r_sales_detail', 'r_so_exec'] },
-  { title: '库存', ids: ['r_stock', 'stock_warning', 'negative_stock', 'r_stock_hist', 'r_dist', 'r_turn', 'stock_aging'] },
-  { title: '财务', ids: ['r_balance', 'r_pl', 'r_cf', 'r_partner_stats', 'r_overdue', 'r_receipt_stats', 'r_payment_stats'] },
+  { title: '库存', ids: ['warehouse_summary', 'r_stock', 'r_stock_hist', 'r_dist', 'r_turn', 'rfid', 'stock_warning', 'negative_stock', 'stock_aging'] },
+  { title: '财务', ids: ['r_pl', 'r_balance', 'r_profit_analysis', 'r_cf', 'r_expense', 'r_income', 'r_partner_stats', 'r_overdue', 'r_receipt_stats', 'r_payment_stats'] },
+  { title: '业务', ids: ['r_price_track', 'r_gift', 'history', 'drafts'] },
 ];
 
-/** 「我的」入口列表：to 为路由；group 为功能分组页；perm 为所需权限（无权限不显示） */
+/** 「我的」入口列表：to 为路由（/m/group/:id 为功能分组页）；perm 为所需权限（无权限不显示）；
+ *  menuId 的项没有固定路由，取菜单（已按岗位裁剪）里同 id 项的路径，菜单里没有就不出现 */
 export const ME_ENTRIES = [
   { key: 'operator', title: '员工账号/权限', desc: '员工，岗位，账号，权限', to: '/operators', perm: 'erp.operators' },
   { key: 'archive', title: '基础档案', desc: '商品，仓库，结算账户', to: '/m/group/archive' },
   { key: 'settings', title: '系统设置', desc: '基础设置，单据设置，备份', to: '/m/group/settings' },
+  { key: 'audit', title: '审核中心', desc: '销售，进货等单据审核', menuId: 'drafts' },
   { key: 'ui', title: '字体与账号安全', desc: '字体大小，修改密码，添加到主屏幕', to: '/settings' },
   { key: 'help', title: '帮助中心', desc: '新手入门，使用帮助', to: '/service/guide' },
   { key: 'smart', title: 'AI 智管', desc: '待办，汇报，经营参谋', to: '/m/group/ai_smart' },
@@ -107,6 +125,15 @@ export function indexItems(groups) {
   return map;
 }
 
+/** 「我的」入口：按权限 / 菜单裁剪后的 [{ key, title, desc, to }]；can 为权限判定函数 */
+export function meEntries(groups, can, entries = ME_ENTRIES) {
+  const idx = indexItems(groups);
+  return entries
+    .filter((e) => !e.perm || can(e.perm))
+    .map((e) => ({ key: e.key, title: e.title, desc: e.desc, to: e.to || (idx.get(e.menuId) || {}).path }))
+    .filter((e) => e.to);
+}
+
 /** 报表中心：按配置分组，取菜单里存在的项；空组不出 */
 export function reportSections(groups, center = REPORT_CENTER) {
   const idx = indexItems(groups);
@@ -119,7 +146,7 @@ export function reportSections(groups, center = REPORT_CENTER) {
 export function quickItems(groups, ids) {
   const idx = indexItems(groups);
   const list = Array.isArray(ids) && ids.length ? ids : QUICK_DEFAULT;
-  return list.map((id) => idx.get(id)).filter(Boolean);
+  return list.map((id) => idx.get(id)).filter(Boolean).map((it) => (QUICK_TITLE[it.id] ? { ...it, title: QUICK_TITLE[it.id] } : it));
 }
 
 /** 功能搜索（首页搜索框）：标题包含关键字即命中，最多 limit 条；同路径去重 */
