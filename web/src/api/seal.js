@@ -1,4 +1,5 @@
 import http, { TOKEN_KEY } from './http';
+import { downloadHref, viewHref } from '@/utils/sealDownload';
 import { normalizeRecent, normalizeSeals, toStampPayload } from './adapters/seal';
 
 function unwrap(j) {
@@ -50,3 +51,11 @@ export async function saveMark(dataB64, kind, name) {
 
 /** 下载需要登录态：用 token 参数 */
 export const downloadUrl = (url, inline = false) => `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(localStorage.getItem(TOKEN_KEY) || '')}${inline ? '&inline=1' : ''}`;
+
+const curToken = () => localStorage.getItem(TOKEN_KEY) || '';
+const curUa = () => (typeof navigator !== 'undefined' ? navigator.userAgent : '');
+
+/** 「下载」链接：带 token；微信内自动改页内打开（长按保存） */
+export const sealDownloadHref = (url) => downloadHref({ baseUrl: url, token: curToken(), ua: curUa() });
+/** 「查看」链接：页内打开，图片长按可存相册 */
+export const sealViewHref = (url) => viewHref({ baseUrl: url, token: curToken() });

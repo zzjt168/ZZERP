@@ -19,7 +19,7 @@ import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from .auth_passwords import PasswordChangeError, change_own_password, passwords_enabled, verify_password
 from .config import load_config
@@ -78,6 +78,19 @@ def _require_module(user: str, module_id: str, cfg: dict[str, Any]) -> str | Non
     if not can_view_module(user, module_id, cfg):
         return "你的岗位暂无此模块权限"
     return None
+
+
+def content_disposition(disp: str, name: str) -> str:
+    """响应头只能 latin-1：中文文件名用 RFC 5987 filename*，另给纯 ASCII 兜底 filename（老 WebView）。"""
+    ext = Path(name).suffix
+    ascii_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(name).stem).strip("._") or "file"
+    ascii_ext = re.sub(r"[^A-Za-z0-9.]", "", ext)
+    return f"{disp}; filename=\"{ascii_stem}{ascii_ext}\"; filename*=UTF-8''{quote(name, safe='')}"
+
+
+def download_path(name: str) -> str:
+    """下载链路径：文件名含中文/空格/#/? 时必须编码，否则部分 WebView 不识别。"""
+    return f"/api/download/{quote(name, safe='')}"
 
 
 class SealMobileHandler(BaseHTTPRequestHandler):
@@ -523,8 +536,8 @@ class SealMobileHandler(BaseHTTPRequestHandler):
                         {
                             "name": fp.name,
                             "mtime": mtime,
-                            "download_url": f"/api/download/{fp.name}",
-                            "view_url": f"/api/download/{fp.name}?inline=1",
+                            "download_url": download_path(fp.name),
+                            "view_url": download_path(fp.name) + "?inline=1",
                         }
                     )
             self._json(200, {"ok": True, "files": files})
@@ -581,6 +594,7 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             if path is None or not path.exists() or not path.is_file():
                 self._json(404, {"ok": False, "error": "文件不存在"})
                 return
+            name = path.name
             data = path.read_bytes()
             ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
             inline = (qs.get("inline") or ["0"])[0] in {"1", "true", "yes"}
@@ -588,7 +602,8 @@ class SealMobileHandler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
-            self.send_header("Content-Disposition", f'{disp}; filename="{name}"')
+            self.send_header("Content-Disposition", content_disposition(disp, name))
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(data)
@@ -1036,7 +1051,7 @@ class SealMobileHandler(BaseHTTPRequestHandler):
                     "ok": True,
                     "name": out.name,
                     "path": str(out),
-                    "download_url": f"/api/download/{out.name}",
+                    "download_url": download_path(out.name),
                     "by": user,
                     "placed": len(placements),
                 },
