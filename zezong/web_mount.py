@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import gzip
 import mimetypes
 import os
 from dataclasses import dataclass
@@ -25,6 +26,27 @@ mimetypes.add_type("application/javascript", ".js")
 mimetypes.add_type("application/javascript", ".mjs")
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 mimetypes.add_type("font/woff2", ".woff2")
+
+
+# 静态包压缩结果缓存：(路径, mtime_ns, 大小) → gzip 字节。原先每个请求都重新 gzip（vendor-element 568KB ≈ 45ms CPU / 请求），
+# 冷启动一次要几十个包，占住 GIL 拖慢并发的 API；文件被新部署替换后 mtime 变，自然换新条目。
+_GZ_CACHE: dict[tuple[str, int, int], bytes] = {}
+_GZ_CACHE_MAX = 400
+
+
+def read_web_file(path: Path, *, compress: bool) -> tuple[bytes, bool]:
+    """读静态文件；compress=True 时返回 (gzip 字节, True)，结果按文件版本缓存。"""
+    st = path.stat()
+    if not compress:
+        return path.read_bytes(), False
+    key = (str(path), st.st_mtime_ns, st.st_size)
+    hit = _GZ_CACHE.get(key)
+    if hit is None:
+        hit = gzip.compress(path.read_bytes(), compresslevel=6)
+        if len(_GZ_CACHE) >= _GZ_CACHE_MAX:
+            _GZ_CACHE.clear()
+        _GZ_CACHE[key] = hit
+    return hit, True
 
 
 def web_dist_dir() -> Path:
