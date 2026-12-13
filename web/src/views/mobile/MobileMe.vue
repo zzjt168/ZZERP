@@ -7,10 +7,10 @@ export default { name: 'MobileMe' };
 // 企业名取概况接口的 company；取不到（无权限 / 离线）只显示品牌名，不造数据。
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { ArrowRight, Avatar, Folder, Headset, MagicStick, Service, Setting, UserFilled, Tools } from '@element-plus/icons-vue';
+import { ArrowRight, Avatar, DocumentChecked, Folder, Headset, MagicStick, Service, Setting, UserFilled, Tools } from '@element-plus/icons-vue';
 import MEntryList from '@/components/mobile/MEntryList.vue';
 import MHead from '@/components/mobile/MHead.vue';
-import { ME_ENTRIES } from '@/config/mobile';
+import { meEntries } from '@/config/mobile';
 import { fetchOverview } from '@/api/systemTools';
 import { useActivatedLoad } from '@/composables/useActivatedLoad';
 import { useAuthStore } from '@/stores/auth';
@@ -31,9 +31,10 @@ async function load() {
 }
 useActivatedLoad(load);
 
-const ICONS = { operator: UserFilled, archive: Folder, settings: Setting, ui: Tools, help: Headset, smart: MagicStick, service: Service };
+const ICONS = { operator: UserFilled, audit: DocumentChecked, archive: Folder, settings: Setting, ui: Tools, help: Headset, smart: MagicStick, service: Service };
+const menu = useMenuStore();
 const sections = computed(() =>
-  ME_ENTRIES.filter((e) => !e.perm || auth.can(e.perm)).map((e) => ({
+  meEntries(menu.groups, auth.can).map((e) => ({
     title: '',
     items: [{ key: e.key, title: e.title, desc: e.desc, icon: ICONS[e.key], path: e.to }],
   })),

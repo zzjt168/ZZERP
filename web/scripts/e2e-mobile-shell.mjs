@@ -62,6 +62,34 @@ const shot = (page, name) => page.screenshot({ path: `${out}/mshell-${name}.png`
   const bodyFs = await page.locator('.mh-quick .m-entry-title').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   check(bodyFs <= 14.5, `390 首页：快捷功能标题字号 ${bodyFs}px（对齐管家婆 14）`);
   await shot(page, '1-home');
+  check(['库存查询', '商品', '价格跟踪报表', '经营历程', '利润分析'].every((t) => quickTitles.some((q) => q.includes(t))) && quickTitles.some((q) => q.includes('概况')), `390 首页：快捷含 库存查询/商品/价格跟踪/经营概况/经营历程/利润分析（${quickTitles.length} 项）`);
+  check(/往来欠款/.test(quickTitles.join('|')), '390 首页：往来欠款入口');
+  check(/您的商品总数:\d+/.test(await page.locator('[data-entry="goods_list"]').innerText()), '390 首页：商品行显示「您的商品总数:N」');
+  const mb = await box(page.locator('[data-mh-menu]'));
+  const sb = await box(page.locator('[data-mh-scan]'));
+  const searchBox = await box(page.locator('.mh-top .m-search'));
+  check(mb.x + mb.w <= sb.x + 1 && mb.w >= 32 && mb.h >= 36, `390 首页：三条杠在扫码左侧（${mb.w.toFixed(0)}x${mb.h.toFixed(0)}）`);
+  check(searchBox.w >= 100, `390 首页：搜索框缩短后仍可用（${searchBox.w.toFixed(0)}px）`);
+  check((await page.locator('.zz-side.is-open').count()) === 0, '390 首页：侧栏默认收起');
+  await page.locator('[data-mh-menu]').click();
+  await page.waitForSelector('.zz-side.is-open .zz-nav-item');
+  await page.waitForTimeout(300);
+  const navTexts = await page.locator('.zz-side.is-open .zz-nav-item').allInnerTexts();
+  check(['商品', '客户', '进货', '销售', '库存', '财务', '报表'].every((t) => navTexts.some((n) => n.includes(t))), `390 三条杠：侧栏抽屉打开，含 ${navTexts.length} 个一级项`);
+  check((await page.locator('.zz-side-mask').count()) === 1, '390 三条杠：打开后有遮罩');
+  await shot(page, '1b-home-drawer');
+  await page.locator('.zz-side.is-open .zz-nav-item', { hasText: '销售' }).first().click();
+  await page.waitForSelector('.zz-fly .zz-fly-item');
+  await page.locator('.zz-fly .zz-fly-item').first().click();
+  await page.waitForFunction(() => location.pathname !== '/');
+  check((await page.locator('.zz-side.is-open').count()) === 0 && (await page.locator('.zz-side-mask').count()) === 0, `390 三条杠：点菜单项跳转 ${new URL(page.url()).pathname} 并收起抽屉`);
+  await page.locator('.zz-bt', { hasText: '首页' }).click();
+  await page.waitForSelector('[data-m-page="home"]');
+  await page.locator('[data-mh-menu]').click();
+  await page.waitForSelector('.zz-side.is-open');
+  await page.locator('.zz-side-mask').click({ position: { x: 370, y: 400 } });
+  await page.waitForFunction(() => !document.querySelector('.zz-side.is-open'));
+  check((await page.locator('.zz-bottomtabs .zz-bt').allInnerTexts()).join('|') === '首页|客户|商品|报表|我的', '390 三条杠：点遮罩收起，底栏五 Tab 不变');
   // 搜索：功能下拉
   await page.fill('[data-mh-search]', '销售订单');
   await page.waitForSelector('[data-mh-results] .mh-res');
@@ -186,7 +214,9 @@ const shot = (page, name) => page.screenshot({ path: `${out}/mshell-${name}.png`
   await page.locator('.zz-bt', { hasText: '报表' }).click();
   await page.waitForSelector('[data-m-page="reports"] .m-entry');
   const bands = await page.locator('[data-m-page="reports"] .m-band').allInnerTexts();
-  check(['进货', '销售', '库存', '财务'].every((b) => bands.includes(b)), `390 报表中心：分组 ${bands.join('/')}`);
+  check(['进货', '销售', '库存', '财务', '业务'].every((b) => bands.includes(b)), `390 报表中心：分组 ${bands.join('/')}`);
+  const repText = await page.locator('[data-m-page="reports"]').innerText();
+  check(['历史库存查询', '库存分布表', '库存周转率报表', '利润表', '资产负债表', '利润分析', '费用报表', '价格跟踪报表', '赠品报表'].every((t) => repText.includes(t)), '390 报表中心：库存 / 财务 / 业务组补全（库存分布 / 周转率 / 利润表 / 资产负债表 / 价格跟踪 / 赠品…）');
   const e0 = await page.locator('[data-m-page="reports"] .m-entry').first().innerText();
   check(/经营概况/.test(e0) && /体检企业经营情况/.test(e0), '390 报表中心：经营概况 + 一句说明');
   check((await page.locator('[data-m-page="reports"] .m-entry-arrow').count()) >= 10, '390 报表中心：每行右箭头');
@@ -202,13 +232,34 @@ const shot = (page, name) => page.screenshot({ path: `${out}/mshell-${name}.png`
   await page.waitForSelector('[data-m-page="me"] .m-entry');
   check((await page.locator('.me-tag').innerText()) === '当前企业', '390 我的：企业名 + 当前企业');
   const meText = await page.locator('[data-m-page="me"]').innerText();
-  check(['基础档案', '系统设置', '帮助中心'].every((k) => meText.includes(k)), '390 我的：入口列表（基础档案 / 系统设置 / 帮助中心 …）');
+  check(['基础档案', '系统设置', '帮助中心', '服务'].every((k) => meText.includes(k)), '390 我的：入口列表（基础档案 / 系统设置 / 帮助中心 / 服务 …）');
+  check(meText.includes('审核中心') && !meText.includes('员工账号/权限'), '390 我的：有审核中心；陈犇无 erp.operators，不显示员工账号/权限');
+  check(!/投诉|隐私协议|第三方信息|管家婆AI/.test(meText), '390 我的：不放无对应页的投诉 / 隐私 / 第三方清单');
   await shot(page, '5-me');
   await page.locator('[data-entry="settings"] .m-entry-main').click();
   await page.waitForURL(/\/m\/group\/settings$/);
   check((await page.locator('.zz-bt.is-active').innerText()) === '我的', '390 系统设置分组页：底部高亮「我的」');
   check(errors.length === 0, `390：无页面错误 ${errors.join(' | ')}`);
   await ctx.close();
+}
+
+/* ───────── 390：有员工管理权限的账号（张正博）在「我的」里看到「员工账号/权限」 ───────── */
+{
+  const admin = await (await fetch(`${api}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user: '张正博', password: '' }) })).json();
+  if (admin.token) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await ctx.addInitScript(([t, u]) => {
+      localStorage.setItem('zezong_token', t);
+      localStorage.setItem('zezong_user', u);
+      localStorage.setItem('zz:a2hs-dismissed', String(Date.now()));
+    }, [admin.token, admin.user]);
+    const page = await ctx.newPage();
+    await page.goto(web + '/me');
+    await page.waitForSelector('[data-m-page="me"] .m-entry');
+    const t = await page.locator('[data-m-page="me"]').innerText();
+    check(t.includes('员工账号/权限') && t.includes('审核中心'), '390 我的（张正博）：员工账号/权限 + 审核中心');
+    await ctx.close();
+  } else check(true, '390 我的（张正博）：本机登录名单没有该账号，跳过');
 }
 
 /* ───────── 820 平板（<1024）同走窄屏壳；1280 / 1920 桌面壳不回退 ───────── */

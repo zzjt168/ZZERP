@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { installHotkeys } from '@/utils/hotkeys';
 import { useTabsStore } from '@/stores/tabs';
 import { useIsWide } from '@/composables/useIsWide';
+import { useSideDrawer } from '@/composables/useSideDrawer';
 import SideMenu from './components/SideMenu.vue';
 import TopBar from './components/TopBar.vue';
 import TabsBar from './components/TabsBar.vue';
@@ -14,8 +15,8 @@ import { hasOwnHeader } from './bottomTabs';
 
 const wide = useIsWide();
 const collapsed = ref(false);
-const drawer = ref(false);
-const toggle = () => (wide.value ? (collapsed.value = !collapsed.value) : (drawer.value = !drawer.value));
+const { open: drawer, close: closeDrawer, toggle: toggleDrawer } = useSideDrawer();
+const toggle = () => (wide.value ? (collapsed.value = !collapsed.value) : toggleDrawer());
 const tabs = useTabsStore();
 tabs.ensureHome();
 const route = useRoute();
@@ -26,13 +27,16 @@ const own = computed(() => !wide.value && hasOwnHeader(route.path));
 // 全局快捷键（F1 新增 / F2 保存 / F5 刷新本标签数据 / Esc）；只在登录后的壳层里生效
 let offHotkeys = null;
 onMounted(() => (offHotkeys = installHotkeys()));
-onBeforeUnmount(() => offHotkeys && offHotkeys());
+onBeforeUnmount(() => {
+  if (offHotkeys) offHotkeys();
+  closeDrawer();
+});
 </script>
 
 <template>
   <div class="zz-layout">
-    <div v-if="!wide && drawer" class="zz-side-mask" @click="drawer = false" />
-    <SideMenu :collapsed="wide && collapsed" :narrow="!wide" :open="drawer" @navigate="drawer = false" />
+    <div v-if="!wide && drawer" class="zz-side-mask" @click="closeDrawer" />
+    <SideMenu :collapsed="wide && collapsed" :narrow="!wide" :open="drawer" @navigate="closeDrawer" />
     <div class="zz-main">
       <TopBar v-if="!own" :collapsed="wide ? collapsed : !drawer" @toggle="toggle" />
       <TabsBar v-if="!own" />

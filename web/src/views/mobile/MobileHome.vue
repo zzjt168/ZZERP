@@ -13,11 +13,13 @@ import A2hsGuide from '@/components/A2hsGuide.vue';
 import CameraScanDialog from '@/components/list/CameraScanDialog.vue';
 import MultiSelectSheet from '@/components/list/MultiSelectSheet.vue';
 import MEntryList from '@/components/mobile/MEntryList.vue';
-import { GROUP_GRID, QUICK_POOL, QUICK_RECENT, indexItems, latestPosted, quickItems, searchFunctions } from '@/config/mobile';
+import { GROUP_GRID, ITEM_DESC, QUICK_POOL, QUICK_RECENT, QUICK_TITLE, indexItems, latestPosted, quickItems, searchFunctions } from '@/config/mobile';
 import { quickAllowed } from '@/config/menu';
 import { fetchOverview } from '@/api/systemTools';
 import { fetchOrders } from '@/api/saleOrders';
+import { fetchProducts } from '@/api/products';
 import { useActivatedLoad } from '@/composables/useActivatedLoad';
+import { useSideDrawer } from '@/composables/useSideDrawer';
 import { useAuthStore } from '@/stores/auth';
 import { useMenuStore } from '@/stores/menu';
 import { loadFilter, saveFilter } from '@/utils/filterMemory';
@@ -27,6 +29,7 @@ import { notifyError } from '@/utils/notify';
 const router = useRouter();
 const auth = useAuthStore();
 const menu = useMenuStore();
+const drawer = useSideDrawer();
 
 const HIDE_KEY = 'zz:m-hide-amount';
 const hidden = ref(localStorage.getItem(HIDE_KEY) === '1');
@@ -35,6 +38,7 @@ const money = (n) => (hidden.value ? '****' : fmtMoney(n));
 
 const overview = ref(null);
 const recent = ref({});
+const goodsTotal = ref(null);
 
 async function loadOverview() {
   try {
@@ -47,7 +51,17 @@ async function loadOverview() {
 const savedIds = ref((loadFilter(auth.user, 'mobile-quick') || {}).ids || []);
 const quick = computed(() => quickItems(menu.groups, savedIds.value));
 
+async function loadGoodsTotal() {
+  if (!quick.value.some((it) => it.id === 'goods_list')) return;
+  try {
+    goodsTotal.value = (await fetchProducts({ page: 1, pageSize: 1 })).total;
+  } catch (_) {
+    goodsTotal.value = null;
+  }
+}
+
 async function loadRecent() {
+  loadGoodsTotal();
   const next = {};
   await Promise.all(
     quick.value
@@ -74,6 +88,12 @@ watch(savedIds, loadRecent);
 const GRID_ICONS = { purchase: ShoppingCart, sales: Sell, inventory: Box, finance: Wallet };
 const grid = computed(() => GROUP_GRID.filter((g) => menu.groups.some((m) => m.id === g.id)).map((g) => ({ ...g, icon: GRID_ICONS[g.id] })));
 
+function quickDesc(it, r, amt) {
+  if (r) return amt != null ? `${r.label}：¥ ${hidden.value ? '****' : amt}` : '';
+  if (it.id === 'goods_list') return goodsTotal.value != null ? `您的商品总数:${goodsTotal.value}` : '';
+  return ITEM_DESC[it.id] || '';
+}
+
 const sections = computed(() => [
   {
     title: '',
@@ -83,7 +103,7 @@ const sections = computed(() => [
       return {
         key: it.id,
         title: it.title,
-        desc: r && amt != null ? `${r.label}：¥ ${hidden.value ? '****' : amt}` : '',
+        desc: quickDesc(it, r, amt),
         path: it.path,
         quick: it.quick,
         plus: it.quick ? { disabled: !quickAllowed(it.quick, auth.can), tip: it.quick.text } : null,
@@ -120,7 +140,7 @@ const onScan = (code) => {
 const editOpen = ref(false);
 const editOptions = computed(() => {
   const idx = indexItems(menu.groups);
-  return QUICK_POOL.map((id) => idx.get(id)).filter(Boolean).map((it) => ({ value: it.id, label: it.title }));
+  return QUICK_POOL.map((id) => idx.get(id)).filter(Boolean).map((it) => ({ value: it.id, label: QUICK_TITLE[it.id] || it.title }));
 });
 function saveQuick(ids) {
   savedIds.value = ids;
@@ -134,10 +154,11 @@ const msgItem = computed(() => indexItems(menu.groups).get('smart_msg'));
 <template>
   <div class="m-page mh" data-m-page="home">
     <header class="mh-top">
+      <button type="button" class="m-icon-btn" aria-label="菜单" data-mh-menu @click="drawer.show()"><svg class="mh-bars" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></button>
       <button type="button" class="m-icon-btn" aria-label="扫码" data-mh-scan @click="scanOpen = true"><el-icon><Camera /></el-icon></button>
       <label class="m-search">
         <el-icon><Search /></el-icon>
-        <input v-model="kw" type="search" enterkeyhint="search" placeholder="找商品、客户、找功能" data-mh-search @keyup.enter="searchIn('/goods')" />
+        <input v-model="kw" type="search" enterkeyhint="search" placeholder="找商品、客户、功能" data-mh-search @keyup.enter="searchIn('/goods')" />
       </label>
       <div class="mh-ai">
         <button v-if="aiItem" type="button" data-mh-ai @click="router.push(aiItem.path)"><el-icon><MagicStick /></el-icon>AI智管</button>
@@ -190,8 +211,9 @@ const msgItem = computed(() => indexItems(menu.groups).get('smart_msg'));
 
 <style scoped>
 .mh { background: #f5f5f5; }
-.mh-top { flex-shrink: 0; display: flex; align-items: center; gap: var(--zz-space-8); padding: var(--zz-space-8) var(--zz-space-12); background: #fff; }
+.mh-top { flex-shrink: 0; display: flex; align-items: center; gap: var(--zz-space-4); padding: var(--zz-space-8) var(--zz-space-8); background: #fff; }
 .mh-top .m-icon-btn { width: 36px; }
+.mh-top .m-search { gap: var(--zz-space-4); padding: 0 var(--zz-space-8); }
 .mh-ai { flex-shrink: 0; display: flex; align-items: center; gap: 2px; padding: 2px 6px; border: 1px solid var(--zz-border); border-radius: 18px; }
 .mh-ai button { display: inline-flex; align-items: center; gap: 2px; min-height: 36px; padding: 0 6px; font: inherit; font-size: var(--zz-fs-12); color: var(--zz-text); background: transparent; border: 0; cursor: pointer; touch-action: manipulation; }
 .mh-ai button:active { background: var(--zz-tap-active-bg); }
