@@ -3,7 +3,7 @@ export default { name: 'SalesOrders' };
 </script>
 
 <script setup>
-import { computed, onActivated, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onActivated, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import AppList from '@/components/list/AppList.vue';
 import ListFilterBar from '@/components/list/ListFilterBar.vue';
@@ -27,6 +27,10 @@ import { fmtMoney } from '@/utils';
 // 销售订单 / 进货订单共用本页：kind 决定单据类型、往来方文案、权限与路由
 const props = defineProps({ kind: { type: String, default: 'so' } });
 const K = docKind(props.kind);
+const QUICK_LIMIT = 100;
+// 等 Vue 把当前数据画到屏幕上（后台标签 rAF 不触发，所以和 150ms 超时竞速）
+const afterPaint = () =>
+  nextTick().then(() => Promise.race([new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))), new Promise((r) => setTimeout(r, 150))]));
 
 const router = useRouter();
 const auth = useAuthStore();
@@ -43,6 +47,8 @@ const pageSize = ref(50);
 const all = ref([]);
 const truncated = ref(false);
 const loading = ref(false);
+// 首次进入：先用「最近 QUICK_LIMIT 张」秒出首屏，完整 2000 张（约 130KB 压缩、2MB JSON）在后台到齐后整体替换
+const partial = ref(false);
 const loadError = ref('');
 let seq = 0;
 
@@ -152,14 +158,39 @@ async function load() {
   loading.value = true;
   loadError.value = '';
   try {
+    if (!all.value.length) {
+      // 先取最近 QUICK_LIMIT 张秒出首屏；不足一批说明已经是全部，不必再取完整的。取完整的要等首屏画完（否则 2MB JSON 的解析会卡住首屏渲染）
+      let q = null;
+      try {
+        q = await fetchOrders({ ...filters, type: K.type, limit: QUICK_LIMIT });
+      } catch (_) {
+        q = null;
+      }
+      if (my !== seq) return;
+      if (q) {
+        all.value = q.rows;
+        if (q.rows.length < QUICK_LIMIT) {
+          partial.value = false;
+          truncated.value = false;
+          const pages = Math.max(1, Math.ceil(shown.value.length / step.value));
+          if (page.value > pages) page.value = pages;
+          return;
+        }
+        partial.value = true;
+        await afterPaint();
+        if (my !== seq) return;
+      }
+    }
     const r = await fetchOrders({ ...filters, type: K.type, limit: LIST_LIMIT });
     if (my !== seq) return;
+    partial.value = false;
     all.value = r.rows;
     truncated.value = r.truncated;
     const pages = Math.max(1, Math.ceil(shown.value.length / step.value));
     if (page.value > pages) page.value = pages;
   } catch (e) {
     if (my !== seq) return;
+    partial.value = false;
     all.value = [];
     truncated.value = false;
     loadError.value = e.message;
@@ -276,7 +307,7 @@ useHotkeys({
         :table-key="K.tableKey"
         :columns="columns"
         :data="rows"
-        :loading="loading"
+        :loading="loading && !partial"
         row-key="id"
         status-field="statusLabel"
         :status-tone="statusTone"
@@ -315,7 +346,7 @@ useHotkeys({
 
     <div class="so-pager">
       <span v-if="loadError" class="so-total"><em class="warn">加载失败，列表为空</em>　<el-link type="primary" underline="never" @click="load">重试</el-link></span>
-      <span v-else-if="loading && !all.length" class="so-total">加载中…</span>
+      <span v-else-if="loading && (!all.length || partial)" class="so-total">加载中…</span>
       <span v-else class="so-total">
         合计（当前筛选 {{ totals.count }} 张）　{{ K.qtyLabel }} {{ qty(totals.totalQty) }}　{{ K.amtLabel }} {{ fmtMoney(totals.totalAmt) }}
         <template v-if="truncated">　<em class="warn">仅显示最近 {{ LIST_LIMIT }} 张，请缩小日期范围</em></template>

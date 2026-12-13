@@ -29,12 +29,19 @@ export default defineConfig(({ mode }) => {
       chunkSizeWarningLimit: 600,
       rollupOptions: {
         output: {
-          manualChunks(id) {
-            if (!id.includes('node_modules')) return undefined;
-            if (/node_modules\/(vue|@vue|vue-router|pinia)\//.test(id)) return 'vendor-vue';
-            if (/node_modules\/(axios|follow-redirects|form-data)\//.test(id)) return 'vendor-axios';
-            if (/node_modules\/(element-plus|@element-plus|@popperjs|dayjs|lodash-es|@floating-ui|async-validator|memoize-one|normalize-wheel-es)\//.test(id)) return 'vendor-element';
-            return 'vendor';
+          // includeDependenciesRecursively:false 是关键：默认 true 时 el-table / 日期选择 / 树的分组会把 input、popper、scrollbar 等
+          // 公共依赖一并卷进去，入口就被迫下载整包（登录页多下 ~60KB 压缩 JS）。表格 / 日期 / 树只在用到它们的页面才下载。
+          advancedChunks: {
+            includeDependenciesRecursively: false,
+            groups: [
+              { name: 'vendor-vue', test: /node_modules\/(vue|@vue|vue-router|pinia)\//, priority: 50 },
+              { name: 'vendor-axios', test: /node_modules\/(axios|follow-redirects|form-data)\//, priority: 50 },
+              { name: 'vendor-el-table', test: /node_modules\/element-plus\/es\/components\/(table|table-column|table-v2)\//, priority: 40 },
+              { name: 'vendor-el-date', test: /node_modules\/(element-plus\/es\/components\/(date-picker|date-picker-panel|time-picker|time-select)\/|dayjs\/)/, priority: 40 },
+              { name: 'vendor-el-tree', test: /node_modules\/element-plus\/es\/components\/(tree|tree-select)\//, priority: 40 },
+              { name: 'vendor-element', test: /node_modules\/(element-plus|@element-plus|@popperjs|lodash-es|@floating-ui|async-validator|memoize-one|normalize-wheel-es)\//, priority: 30 },
+              { name: 'vendor', test: /node_modules\//, priority: 10 },
+            ],
           },
         },
       },

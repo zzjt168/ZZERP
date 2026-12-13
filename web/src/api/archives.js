@@ -2,6 +2,7 @@ import http from './http';
 import { asArray } from '@/utils/safe';
 import { archiveKind, groupBrands, normalizeArchiveRow, normalizeArchiveRows, toArchivePayload } from './adapters/archive';
 import { fetchAllProducts } from './products';
+import { resetWarehouseCache } from './saleOrders';
 
 function unwrap(j) {
   if (!j || j.ok === false) {
@@ -26,10 +27,13 @@ export async function fetchArchives(kind) {
 export async function saveArchive(form, kind) {
   const K = archiveKind(kind);
   const j = unwrap(await http.post(K.saveApi, { ...K.saveExtra, ...toArchivePayload(form, kind) }));
+  resetWarehouseCache();
   return normalizeArchiveRow(j.row, kind, 0);
 }
 
 export async function deleteArchive(id, kind) {
   const K = archiveKind(kind);
-  return unwrap(await http.post(K.deleteApi, { ...K.deleteExtra, id }));
+  const j = unwrap(await http.post(K.deleteApi, { ...K.deleteExtra, id }));
+  resetWarehouseCache();
+  return j;
 }
