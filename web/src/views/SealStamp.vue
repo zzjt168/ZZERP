@@ -4,10 +4,11 @@
 defineOptions({ name: 'SealStamp' });
 import { computed, onActivated, onBeforeUnmount, ref } from 'vue';
 import { Delete, Download, Plus } from '@element-plus/icons-vue';
-import { deleteStamped, downloadUrl, fetchRecent, fetchSeals, matteMark, previewDoc, readAsBase64, saveMark, sealImgUrl, stamp } from '@/api/seal';
+import { deleteStamped, fetchRecent, fetchSeals, matteMark, previewDoc, readAsBase64, saveMark, sealDownloadHref, sealImgUrl, sealViewHref, stamp } from '@/api/seal';
 import { MARK_MAX_MB, MAX_SCALE, MIN_SCALE, clampScale, markKindLabel, movePlacement, newPlacement, validateStamp } from '@/api/adapters/seal';
 import { confirmAction } from '@/utils/confirmAction';
 import { notifyError, notifySuccess } from '@/utils/notify';
+import { hintFor, useDownloadAttr } from '@/utils/sealDownload';
 
 const seals = ref({ company: [], mine: [] });
 const sealsError = ref('');
@@ -22,6 +23,10 @@ const result = ref(null);
 const err = ref('');
 const recent = ref([]);
 const fitRef = ref(null);
+
+const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+const dlAttr = (name) => (useDownloadAttr(ua) ? name : undefined);
+const dlHint = (name) => hintFor(ua, name);
 
 const active = computed(() => placements.value.find((p) => p.id === activeId.value) || null);
 const allSeals = computed(() => [...seals.value.company, ...seals.value.mine]);
@@ -238,8 +243,10 @@ onBeforeUnmount(() => {
         <p v-if="err" class="ss-err" data-seal-err>{{ err }}</p>
         <p v-if="result" class="ss-ok" data-seal-result>
           盖章完成：{{ result.name }}
-          <el-link type="primary" underline="never" :href="downloadUrl(result.downloadUrl)" target="_blank" :icon="Download" data-seal-download>下载</el-link>
+          <el-link type="primary" underline="never" :href="sealDownloadHref(result.downloadUrl)" :download="dlAttr(result.name)" target="_blank" :icon="Download" data-seal-download>下载</el-link>
+          <el-link type="primary" underline="never" :href="sealViewHref(result.downloadUrl)" target="_blank" data-seal-view>查看</el-link>
         </p>
+        <p v-if="result && dlHint(result.name)" class="ss-hint" data-seal-hint>{{ dlHint(result.name) }}</p>
       </section>
     </div>
 
@@ -272,10 +279,12 @@ onBeforeUnmount(() => {
       <h4 class="ss-h">最近盖章 <el-button text type="primary" @click="loadRecent">刷新</el-button></h4>
       <div v-for="f in recent" :key="f.name" class="ss-file-row">
         <div class="ss-fn"><div class="t">{{ f.name }}</div><div class="ss-hint">{{ f.mtime }}</div></div>
-        <el-link type="primary" underline="never" :href="downloadUrl(f.downloadUrl)" target="_blank">下载</el-link>
+        <el-link type="primary" underline="never" :href="sealDownloadHref(f.downloadUrl)" :download="dlAttr(f.name)" target="_blank" data-seal-recent-download>下载</el-link>
+        <el-link type="primary" underline="never" :href="sealViewHref(f.downloadUrl)" target="_blank" data-seal-recent-view>查看</el-link>
         <el-button :icon="Delete" text type="danger" aria-label="删除" @click="onDeleteStamped(f.name)" />
       </div>
       <div v-if="!recent.length" class="ss-hint">还没有盖章记录</div>
+      <div v-else-if="dlHint(recent[0].name)" class="ss-hint" data-seal-hint>{{ dlHint(recent[0].name) }}</div>
     </section>
 
     <el-dialog v-model="mark.open" :title="`导入我的${markKindLabel(mark.kind)}`" width="420px" append-to-body destroy-on-close>
