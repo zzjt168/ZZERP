@@ -210,11 +210,11 @@ for (const [w, h] of [[1024, 800], [1280, 800], [1920, 1080]]) {
   const { ctx, page } = await open({ width: 390, height: 844 }, '/');
   await page.waitForSelector('.zz-bottomtabs');
   const tabs = page.locator('.zz-bottomtabs .zz-bt');
-  check((await tabs.count()) === 5, '390：底部 Tab 5 个');
+  check((await tabs.count()) === 6, '390：底部 Tab 6 个');
   const labels = await tabs.allInnerTexts();
-  check(labels.join('|') === '首页|客户|商品|报表|我的', `390：Tab 文案 ${labels.join('/')}`);
+  check(labels.join('|') === '首页|客户|商品|报表|沟通|我的', `390：Tab 文案 ${labels.join('/')}`);
   const tb = [];
-  for (let i = 0; i < 5; i++) tb.push(await box(tabs.nth(i)));
+  for (let i = 0; i < 6; i++) tb.push(await box(tabs.nth(i)));
   check(tb.every((b) => b.h >= 44 && b.w >= 44), `390：Tab 均 ≥44×44（${tb.map((b) => `${b.w.toFixed(0)}x${b.h.toFixed(0)}`).join(' ')}）`);
   const nb = await box(page.locator('.zz-bottomtabs'));
   check(Math.abs(nb.b - 844) < 1, `390：Tab 栏贴视口底（bottom=${nb.b.toFixed(0)}）`);
