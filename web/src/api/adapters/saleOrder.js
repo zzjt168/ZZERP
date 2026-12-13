@@ -407,6 +407,21 @@ export function listParams({ range, partner, status, q, limit = LIST_LIMIT, type
   return p;
 }
 
+/**
+ * 服务端分页查询参数：筛选同 listParams；offset / limit 取一页，sort / order 走后端白名单（列 prop 同 SORT_GET），
+ * warehouses = 仓库多选（逗号分隔，精确匹配）。没有 sort 的列 / 方向不传。
+ */
+export function pageParams(filters = {}, { offset = 0, limit = 50, sort = '', order = '', warehouses = [] } = {}) {
+  const p = { ...listParams({ ...filters, limit }), offset: Math.max(0, Number(offset) || 0) };
+  if (sort && SORT_GET[sort] && (order === 'asc' || order === 'desc')) {
+    p.sort = sort;
+    p.order = order;
+  }
+  const wh = (Array.isArray(warehouses) ? warehouses : []).map((w) => str(w).trim()).filter(Boolean);
+  if (wh.length) p.warehouses = wh.join(',');
+  return p;
+}
+
 const SORT_GET = {
   docNo: (r) => r.docNo,
   docDate: (r) => r.docDate,

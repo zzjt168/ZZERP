@@ -1,17 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { menuConfig, routeItems } from '@/config/menu';
-import { DOC_KINDS } from '@/api/adapters/saleOrder';
+import { ADJUST_KINDS, ARCHIVE_KINDS, CASH_KINDS, CATEGORY_KINDS, DOC_KINDS, OS_PAGES, READ_KINDS, REPORT_KINDS, RETURN_RATE_PAGE, SMART_BOARDS, STOCK_HISTORY_PAGE } from '@/config/kindsMeta';
 import { adjustListView, archiveListView, cashListView, osSettingsView, smartBoardView, categoryListView, reportListView, docEditView, docListView, partnerListView, readListView, reconListView } from '@/views/docViews';
-import { ARCHIVE_KINDS } from '@/api/adapters/archive';
-import { CATEGORY_KINDS } from '@/api/adapters/partnerCategory';
-import { REPORT_KINDS } from '@/api/adapters/report';
-import { READ_KINDS } from '@/api/adapters/docRead';
-import { STOCK_HISTORY_PAGE } from '@/api/adapters/stockHistory';
-import { RETURN_RATE_PAGE } from '@/api/adapters/returnRate';
-import { CASH_KINDS } from '@/api/adapters/receipt';
-import { ADJUST_KINDS } from '@/api/adapters/adjust';
-import { OS_PAGES } from '@/api/adapters/osSettings';
-import { SMART_BOARDS } from '@/api/adapters/smart';
 import LegacyStub from '@/views/legacyStub';
 import { useAuthStore } from '@/stores/auth';
 import { useTabsStore } from '@/stores/tabs';

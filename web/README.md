@@ -329,3 +329,10 @@ src/
 - `index.html` 内联脚本提前发 `/api/me`，和 JS 包下载并行；路由守卫等 `/api/me` 时并行预取目标页的分包（原先 me 回来才开始下载）。
 - 构建分包：Rolldown `advancedChunks` + `includeDependenciesRecursively:false`，el-table / 日期选择 / 树不再被卷进入口，登录页少下约 60KB（压缩后）JS。
 - 销售订单（及共用本页的进货订单）列表：首次进入先取最近 100 张秒出首屏，首屏画完再取完整 2000 张替换；仓库名单 30 秒内复用。
+
+## 提速第 2 轮：入口瘦身 + 订单列表服务端分页
+
+- **路由 / 菜单不再 import `api/adapters/*`**：它们只要各「单据种类 / 页面」的路径、路由名、标题、权限等几个字段，却把列配置、规范化函数一起拉进了入口（压缩后约 50KB）。现在读脚本生成的 `src/config/kindsMeta.js`（`node scripts/gen-kinds-meta.mjs` 重新生成，`--check` 只校验）；适配器仍是唯一数据源，`src/config/kindsMeta.test.js` 会校验生成文件是最新的、且与适配器逐字段一致。**改了适配器里 `routeName / listPath / path / menuId / title / group / newPath / writePerm(s) / addText / editOnly / quick` 之一，要重新生成**（测试会提醒）。需要新字段就改脚本里的 `FIELDS`。
+- **`GET /api/erp/docs` 服务端分页**（向后兼容）：带 `offset` 才走新路径，返回 `rows`（一页）+ `total`（当前筛选的总张数）+ `sums`（`total_qty / total_amt / paid_amt` 合计）；`limit` 每页（上限 500）；`sort`（白名单：`docNo docDate remark statusLabel partner totalAmt warehouse salesperson totalQty paidAmt`）+ `order=asc|desc`，次级排序固定 `id` 倒序，翻页稳定；`q` 在 SQL 里搜单号 / 往来 / 备注 / 仓库 / 明细商品名与货号（`% _` 按字面量），**不再是「取完 limit 条再在内存里搜」**；`warehouses=仓一,仓二` 精确多选。不带 `offset` 的老调用（`limit` 一把取、`q` 在内存里过滤）行为不变，其它列表（收付款单、库存业务单据）仍用老调用。
+- **销售订单 / 进货订单列表（`SaleOrderList.vue`）**：宽屏按页翻（每页 20/50/100），窄屏「加载更多」每次追加 20 张；排序、搜索、仓库多选、合计都由后端算；「导出」按当前筛选 + 排序分批取全部（上限 5000 张）。原先「只能看最近 2000 张」的限制取消（13.7k 张可翻）。
+- 已知差异：文本列（客户名称、备注、仓库、业务员、状态）后端按字符编码排序，不是前端原来的拼音排序；数字 / 日期 / 单号列无差异。

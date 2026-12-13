@@ -2050,6 +2050,159 @@ class ErpStore:
             return date(y, 1, 1).isoformat(), date(y, 12, 31).isoformat()
         return None, None
 
+    def _documents_where(
+        self,
+        doc_type: str | None = None,
+        *,
+        d0: str | None = None,
+        d1: str | None = None,
+        status: str | None = None,
+        doc_types: list[str] | None = None,
+        partner: str | None = None,
+        warehouse: str | None = None,
+        salesperson: str | None = None,
+        product: str | None = None,
+        remark: str | None = None,
+        q: str | None = None,
+        warehouses: list[str] | None = None,
+    ) -> tuple[str, list[Any]]:
+        """列表筛选条件 → (WHERE 子句, 参数)；list_documents / list_documents_page 共用。"""
+        clauses: list[str] = []
+        params: list[Any] = []
+        types = [t for t in (doc_types or []) if t]
+        if not types and doc_type:
+            # other_io = 其他入+其他出；逗号分隔多类型
+            raw = str(doc_type).strip()
+            if raw == "other_io":
+                types = ["other_in", "other_out"]
+            elif "," in raw:
+                types = [x.strip() for x in raw.split(",") if x.strip()]
+            else:
+                types = [raw]
+        if len(types) == 1:
+            clauses.append("doc_type=?")
+            params.append(types[0])
+        elif len(types) > 1:
+            placeholders = ",".join("?" for _ in types)
+            clauses.append(f"doc_type IN ({placeholders})")
+            params.extend(types)
+        if status:
+            # 订单四态：草稿 / 已过账 / 部分调用 / 已完成
+            # 进货单/销售单四态（管家婆）：草稿 / 已过账 / 已结算 / 已红冲 —— 无「部分调用」
+            # status 字段：draft|confirmed|void；执行/红冲态落 gjp_state
+            st = str(status).strip()
+            if st in {"部分调用", "partial"}:
+                clauses.append("doc_type IN ('so','po')")
+                clauses.append("status='confirmed'")
+                clauses.append("gjp_state=?")
+                params.append("部分调用")
+            elif st in {"已完成", "done", "completed", "全部调用"}:
+                clauses.append("doc_type IN ('so','po')")
+                clauses.append("status='confirmed'")
+                clauses.append("(gjp_state=? OR gjp_state=?)")
+                params.extend(["已完成", "全部调用"])
+            elif st in {"已红冲", "red"}:
+                clauses.append(
+                    """(
+                      IFNULL(TRIM(gjp_state),'') IN ('已红冲', '红冲单')
+                      OR status='void'
+                    )"""
+                )
+            elif st in {"已结算", "settled"}:
+                clauses.append("status='confirmed'")
+                clauses.append("IFNULL(TRIM(gjp_state),'')=?")
+                params.append("已结算")
+            elif st in {"已过账", "posted", "confirmed"}:
+                clauses.append("status='confirmed'")
+                clauses.append(
+                    """(
+                      (
+                        doc_type IN ('so','po')
+                        AND IFNULL(TRIM(gjp_state),'') IN ('', '已过账')
+                      )
+                      OR (
+                        doc_type NOT IN ('so','po')
+                        AND IFNULL(TRIM(gjp_state),'') NOT IN ('已红冲', '红冲单', '已结算')
+                      )
+                    )"""
+                )
+            elif st in {"草稿", "draft"}:
+                clauses.append("status=?")
+                params.append("draft")
+            elif st in {"已作废", "void"}:
+                # 兼容旧筛选项；正式单列表已改为「已红冲」
+                clauses.append("status=?")
+                params.append("void")
+            elif st in {"超期单据", "overdue"}:
+                # 销售单：超过3个月未收款（未结算、未红冲）
+                clauses.append("doc_type='outbound'")
+                clauses.append("status='confirmed'")
+                clauses.append(
+                    "IFNULL(TRIM(gjp_state),'') NOT IN ('已结算', '已红冲', '红冲单')"
+                )
+                clauses.append(
+                    "date(substr(doc_date,1,10)) <= date('now','localtime','-3 months')"
+                )
+            else:
+                clauses.append("status=?")
+                params.append(st)
+        else:
+            # 订单「全部」：不展示本地 void（管家婆订单主流程无「已作废」档）
+            if types and set(types) <= {"so", "po"}:
+                clauses.append("status!='void'")
+        if d0 and d1:
+            clauses.append("doc_date>=? AND doc_date<=?")
+            params.extend([d0, d1])
+        elif d0:
+            clauses.append("doc_date>=?")
+            params.append(d0)
+        elif d1:
+            clauses.append("doc_date<=?")
+            params.append(d1)
+        if partner:
+            clauses.append("IFNULL(partner_name,'') LIKE ?")
+            params.append(f"%{str(partner).strip()}%")
+        if warehouse:
+            clauses.append("IFNULL(warehouse,'') LIKE ?")
+            params.append(f"%{str(warehouse).strip()}%")
+        if salesperson:
+            clauses.append(
+                "(IFNULL(salesperson,'') LIKE ? OR IFNULL(created_by,'') LIKE ?)"
+            )
+            sp = f"%{str(salesperson).strip()}%"
+            params.extend([sp, sp])
+        if remark:
+            clauses.append("IFNULL(remark,'') LIKE ?")
+            params.append(f"%{str(remark).strip()}%")
+        if product:
+            clauses.append(
+                """id IN (
+                  SELECT document_id FROM document_lines
+                  WHERE IFNULL(product_name,'') LIKE ?
+                     OR IFNULL(sku,'') LIKE ?
+                     OR IFNULL(note,'') LIKE ?
+                )"""
+            )
+            p = f"%{str(product).strip()}%"
+            params.extend([p, p, p])
+        if warehouses:
+            clauses.append(f"IFNULL(warehouse,'') IN ({','.join('?' for _ in warehouses)})")
+            params.extend(warehouses)
+        if q and str(q).strip():
+            esc = str(q).strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            like = f"%{esc}%"
+            clauses.append(
+                r"""(doc_no LIKE ? ESCAPE '\' OR IFNULL(partner_name,'') LIKE ? ESCAPE '\'
+                   OR IFNULL(remark,'') LIKE ? ESCAPE '\' OR IFNULL(warehouse,'') LIKE ? ESCAPE '\'
+                   OR id IN (
+                     SELECT document_id FROM document_lines
+                     WHERE IFNULL(product_name,'') LIKE ? ESCAPE '\' OR IFNULL(sku,'') LIKE ? ESCAPE '\'
+                   ))"""
+            )
+            params.extend([like] * 6)
+        where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+        return where, params
+
     def list_documents(
         self,
         doc_type: str | None = None,
@@ -2066,144 +2219,124 @@ class ErpStore:
         remark: str | None = None,
     ) -> list[dict[str, Any]]:
         with self._conn() as con:
-            clauses: list[str] = []
-            params: list[Any] = []
-            types = [t for t in (doc_types or []) if t]
-            if not types and doc_type:
-                # other_io = 其他入+其他出；逗号分隔多类型
-                raw = str(doc_type).strip()
-                if raw == "other_io":
-                    types = ["other_in", "other_out"]
-                elif "," in raw:
-                    types = [x.strip() for x in raw.split(",") if x.strip()]
-                else:
-                    types = [raw]
-            if len(types) == 1:
-                clauses.append("doc_type=?")
-                params.append(types[0])
-            elif len(types) > 1:
-                placeholders = ",".join("?" for _ in types)
-                clauses.append(f"doc_type IN ({placeholders})")
-                params.extend(types)
-            if status:
-                # 订单四态：草稿 / 已过账 / 部分调用 / 已完成
-                # 进货单/销售单四态（管家婆）：草稿 / 已过账 / 已结算 / 已红冲 —— 无「部分调用」
-                # status 字段：draft|confirmed|void；执行/红冲态落 gjp_state
-                st = str(status).strip()
-                if st in {"部分调用", "partial"}:
-                    clauses.append("doc_type IN ('so','po')")
-                    clauses.append("status='confirmed'")
-                    clauses.append("gjp_state=?")
-                    params.append("部分调用")
-                elif st in {"已完成", "done", "completed", "全部调用"}:
-                    clauses.append("doc_type IN ('so','po')")
-                    clauses.append("status='confirmed'")
-                    clauses.append("(gjp_state=? OR gjp_state=?)")
-                    params.extend(["已完成", "全部调用"])
-                elif st in {"已红冲", "red"}:
-                    clauses.append(
-                        """(
-                          IFNULL(TRIM(gjp_state),'') IN ('已红冲', '红冲单')
-                          OR status='void'
-                        )"""
-                    )
-                elif st in {"已结算", "settled"}:
-                    clauses.append("status='confirmed'")
-                    clauses.append("IFNULL(TRIM(gjp_state),'')=?")
-                    params.append("已结算")
-                elif st in {"已过账", "posted", "confirmed"}:
-                    clauses.append("status='confirmed'")
-                    clauses.append(
-                        """(
-                          (
-                            doc_type IN ('so','po')
-                            AND IFNULL(TRIM(gjp_state),'') IN ('', '已过账')
-                          )
-                          OR (
-                            doc_type NOT IN ('so','po')
-                            AND IFNULL(TRIM(gjp_state),'') NOT IN ('已红冲', '红冲单', '已结算')
-                          )
-                        )"""
-                    )
-                elif st in {"草稿", "draft"}:
-                    clauses.append("status=?")
-                    params.append("draft")
-                elif st in {"已作废", "void"}:
-                    # 兼容旧筛选项；正式单列表已改为「已红冲」
-                    clauses.append("status=?")
-                    params.append("void")
-                elif st in {"超期单据", "overdue"}:
-                    # 销售单：超过3个月未收款（未结算、未红冲）
-                    clauses.append("doc_type='outbound'")
-                    clauses.append("status='confirmed'")
-                    clauses.append(
-                        "IFNULL(TRIM(gjp_state),'') NOT IN ('已结算', '已红冲', '红冲单')"
-                    )
-                    clauses.append(
-                        "date(substr(doc_date,1,10)) <= date('now','localtime','-3 months')"
-                    )
-                else:
-                    clauses.append("status=?")
-                    params.append(st)
-            else:
-                # 订单「全部」：不展示本地 void（管家婆订单主流程无「已作废」档）
-                if types and set(types) <= {"so", "po"}:
-                    clauses.append("status!='void'")
-            if d0 and d1:
-                clauses.append("doc_date>=? AND doc_date<=?")
-                params.extend([d0, d1])
-            elif d0:
-                clauses.append("doc_date>=?")
-                params.append(d0)
-            elif d1:
-                clauses.append("doc_date<=?")
-                params.append(d1)
-            if partner:
-                clauses.append("IFNULL(partner_name,'') LIKE ?")
-                params.append(f"%{str(partner).strip()}%")
-            if warehouse:
-                clauses.append("IFNULL(warehouse,'') LIKE ?")
-                params.append(f"%{str(warehouse).strip()}%")
-            if salesperson:
-                clauses.append(
-                    "(IFNULL(salesperson,'') LIKE ? OR IFNULL(created_by,'') LIKE ?)"
-                )
-                sp = f"%{str(salesperson).strip()}%"
-                params.extend([sp, sp])
-            if remark:
-                clauses.append("IFNULL(remark,'') LIKE ?")
-                params.append(f"%{str(remark).strip()}%")
-            if product:
-                clauses.append(
-                    """id IN (
-                      SELECT document_id FROM document_lines
-                      WHERE IFNULL(product_name,'') LIKE ?
-                         OR IFNULL(sku,'') LIKE ?
-                         OR IFNULL(note,'') LIKE ?
-                    )"""
-                )
-                p = f"%{str(product).strip()}%"
-                params.extend([p, p, p])
-            where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+            where, params = self._documents_where(
+                doc_type,
+                d0=d0,
+                d1=d1,
+                status=status,
+                doc_types=doc_types,
+                partner=partner,
+                warehouse=warehouse,
+                salesperson=salesperson,
+                product=product,
+                remark=remark,
+            )
             params.append(limit)
             rows = con.execute(
                 f"SELECT * FROM documents{where} ORDER BY doc_date DESC, id DESC LIMIT ?",
                 params,
             ).fetchall()
-            # 列表轻量商品提示（高级查询/顶栏搜用）
-            hints: dict[int, str] = {}
-            ids = [int(r["id"]) for r in rows]
-            if ids:
-                ph = ",".join("?" for _ in ids)
-                for lr in con.execute(
-                    f"""SELECT document_id,
-                               GROUP_CONCAT(IFNULL(sku,'') || ' ' || IFNULL(product_name,''), ' | ') AS hint
-                        FROM document_lines
-                        WHERE document_id IN ({ph})
-                        GROUP BY document_id""",
-                    ids,
-                ).fetchall():
-                    hints[int(lr["document_id"])] = str(lr["hint"] or "")
+            return self._decorate_documents(con, rows)
+
+    # 服务端分页允许的排序列（前端列 prop → 库列）；其余一律回落默认序
+    DOC_PAGE_SORT: dict[str, str] = {
+        "docNo": "doc_no",
+        "docDate": "doc_date",
+        "remark": "IFNULL(remark,'')",
+        "statusLabel": "status, IFNULL(gjp_state,'')",
+        "partner": "IFNULL(partner_name,'')",
+        "totalAmt": "total_amt",
+        "warehouse": "IFNULL(warehouse,'')",
+        "salesperson": "IFNULL(salesperson,'')",
+        "totalQty": "total_qty",
+        "paidAmt": "paid_amt",
+    }
+
+    def list_documents_page(
+        self,
+        doc_type: str | None = None,
+        *,
+        offset: int = 0,
+        limit: int = 50,
+        sort: str = "",
+        order: str = "",
+        q: str | None = None,
+        warehouses: list[str] | None = None,
+        d0: str | None = None,
+        d1: str | None = None,
+        status: str | None = None,
+        partner: str | None = None,
+        warehouse: str | None = None,
+        salesperson: str | None = None,
+        product: str | None = None,
+        remark: str | None = None,
+    ) -> dict[str, Any]:
+        """单据列表服务端分页：一页行 + 符合条件的总张数 + 合计（数量 / 金额 / 已收付）。
+
+        筛选条件与 list_documents 同口径（q 在这里下推到 SQL，不再是「取完 limit 条再在内存里搜」）；
+        排序列走白名单，次级排序固定 id 倒序，保证翻页稳定。
+        """
+        offset = max(0, int(offset or 0))
+        limit = max(1, min(int(limit or 50), 500))
+        with self._conn() as con:
+            where, params = self._documents_where(
+                doc_type,
+                d0=d0,
+                d1=d1,
+                status=status,
+                partner=partner,
+                warehouse=warehouse,
+                salesperson=salesperson,
+                product=product,
+                remark=remark,
+                q=q,
+                warehouses=warehouses,
+            )
+            agg = con.execute(
+                f"""SELECT COUNT(*) AS n, COALESCE(SUM(total_qty),0) AS qty,
+                           COALESCE(SUM(total_amt),0) AS amt, COALESCE(SUM(paid_amt),0) AS paid
+                    FROM documents{where}""",
+                params,
+            ).fetchone()
+            col = self.DOC_PAGE_SORT.get(str(sort or "").strip())
+            direction = "ASC" if str(order or "").lower().startswith("asc") else "DESC"
+            if col:
+                order_sql = ", ".join(f"{c.strip()} {direction}" for c in col.split(",")) + ", id DESC"
+            else:
+                order_sql = "doc_date DESC, id DESC"
+            rows = con.execute(
+                f"SELECT * FROM documents{where} ORDER BY {order_sql} LIMIT ? OFFSET ?",
+                [*params, limit, offset],
+            ).fetchall()
+            out = self._decorate_documents(con, rows)
+        return {
+            "rows": out,
+            "total": int(agg["n"] or 0),
+            "offset": offset,
+            "limit": limit,
+            "sums": {
+                "total_qty": float(agg["qty"] or 0),
+                "total_amt": float(agg["amt"] or 0),
+                "paid_amt": float(agg["paid"] or 0),
+            },
+        }
+
+    def _decorate_documents(self, con: sqlite3.Connection, rows: list[sqlite3.Row]) -> list[dict[str, Any]]:
+        """给列表行补商品提示 / 标签 / 来源等展示字段。"""
+        # 列表轻量商品提示（高级查询/顶栏搜用）
+        hints: dict[int, str] = {}
+        ids = [int(r["id"]) for r in rows]
+        if ids:
+            ph = ",".join("?" for _ in ids)
+            for lr in con.execute(
+                f"""SELECT document_id,
+                           GROUP_CONCAT(IFNULL(sku,'') || ' ' || IFNULL(product_name,''), ' | ') AS hint
+                    FROM document_lines
+                    WHERE document_id IN ({ph})
+                    GROUP BY document_id""",
+                ids,
+            ).fetchall():
+                hints[int(lr["document_id"])] = str(lr["hint"] or "")
         out = []
         for r in rows:
             d = dict(r)
@@ -2228,6 +2361,7 @@ class ErpStore:
                 d["can_convert"] = False
             out.append(d)
         return out
+
 
     def confirm_document(
         self,
