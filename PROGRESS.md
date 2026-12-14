@@ -1,7 +1,37 @@
-# 泽众智管 · UI 改造进度台账
+# 泽众智管 · UI 改造 + ZZCoder 开发进度台账
 
 > 依据：`DESIGN.md`（唯一视觉依据）+ `zezong/static/tokens.css`（Token SSOT）。  
 > 本周目标：把其余主要单据列表接到 `window.ErpTable.renderTable`。
+
+---
+
+## ZZCoder 编程中心 - 开发进度
+
+> **最后更新**: 2026-12-14  
+> **当前阶段**: Phase 1 (WebSocket 基础架构)  
+> **负责人**: OpenClaw Agent
+
+### 已完成
+
+- ✅ 服务器端核心代码已实现 (`websocket.js`, `session.js`, `node.js`, `task.js`)
+- ✅ Express 服务器基础框架已实现 (`index.js`)
+- ✅ 创建了完整的路由文件 (`auth.js`, `session.js`, `node.js`, `task.js`, `message.js`)
+- ✅ 创建了启动脚本 (`scripts/start-zzcoder-server.sh`)
+- ✅ 创建了守护进程管理脚本 (`scripts/zzcoder-daemon.sh`)
+- ✅ ZZCoder 服务器成功启动 (http://localhost:8765)
+- ✅ WebSocket 连接成功 (ws://localhost:8765)
+
+### 待完成
+
+- ⏭️ 前端 WebSocket Hook (`web/src/composables/useWebSocket.js`)
+- ⏭️ 前端 API 封装 (`web/src/api/session.js`, `node.js`, `task.js`)
+- ⏭️ 会话中心开发
+- ⏭️ 节点管理开发
+- ⏭️ 任务管理系统开发
+
+---
+
+## UI 改造进度 (原有内容)
 
 ## 已完成
 
@@ -125,3 +155,8 @@ Day3 只诊断不改代码。范围：`gjp_web.js` / `gjp_web.css` / `erp_table.
 | 2026-12-12 | `feat(web): ListFilterBar + font scale + narrow SaleOrderEdit` | 顶部筛选条（防抖搜索/标签点选/新增·导出·扫码）接商品+销售订单；字体大小三档（--font-base，设置页+顶栏 Aa）；开单页窄屏明细折叠卡片 + 底部固定栏；单测 + e2e 扩展 |
 | 2026-12-12 | `feat(web): P0 touch hot zones` | 商品 + 销售订单列表：整行可点、右 sticky 操作列、44px 块状操作钮、勾选整格 + 长按多选 + 批量条、inputmode、扫码入口贴搜索框、新增主钮加大、日期标签补齐、分类树多选（前端并集）；`scripts/e2e-touch.mjs` + 单测 |
 | 2026-12-12 | `feat(web): P1 density` | 首页卡片内嵌新增、侧栏「+」直达、二级菜单留白、标签「×」44×44、筛选记忆 + 回显标签、自定义时间抽屉、窄屏「加载更多」；`scripts/e2e-p1.mjs` + 单测 |
+| 2026-12-14 | `feat(zzcoder): 新建会话接管开发任务` | 接管 ZZCoder 开发，创建路由文件，启动服务器 |
+| 2026-12-14 | `feat(zzcoder): 创建路由文件` | 创建 `auth.js`, `session.js`, `node.js`, `task.js`, `message.js` |
+| 2026-12-14 | `fix(zzcoder): 修复管理器注入顺序` | 修复 `index.js` 中的注入顺序问题 |
+| 2026-12-14 | `feat(zzcoder): 创建启动脚本` | `scripts/start-zzcoder-server.sh` 和 `scripts/zzcoder-daemon.sh` |
+| 2026-12-14 | `feat(zzcoder): 服务器成功启动` | HTTP: http://localhost:8765, WebSocket: ws://localhost:8765 |
