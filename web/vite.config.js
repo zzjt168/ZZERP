@@ -23,7 +23,17 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       // tokens.css / logo 复用 ../zezong/static，dev 需放行仓库根
       fs: { allow: ['..'] },
-      proxy: { '/api': proxied, '/static': proxied },
+      proxy: {
+        '/api': proxied,
+        '/static': proxied,
+        // ZZCoder 编程中心后端（web/src/server，默认 8770）：只去前缀，客户端自己带 /api
+        '/zzcoder-api': {
+          target: env.VITE_ZZCODER_TARGET || 'http://127.0.0.1:8770',
+          changeOrigin: true,
+          ws: true,
+          rewrite: (p) => p.replace(/^\/zzcoder-api/, ''),
+        },
+      },
     },
     build: {
       chunkSizeWarningLimit: 600,

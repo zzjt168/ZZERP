@@ -3,7 +3,7 @@
 // 功能：命令历史、自动补全、执行结果高亮、清空
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue';
 
-defineProps({
+const props = defineProps({
   placeholder: {
     type: String,
     default: '输入命令，按 Enter 执行'
@@ -140,11 +140,10 @@ function formatOutput(output) {
   return formatted;
 }
 
-// 用于模板中的 props 访问
-const props = {
-  placeholder: '输入命令，按 Enter 执行',
-  prompt: '$ '
-};
+// 用于模板中的 props 访问（defineProps 已声明，此处不再重复定义）
+
+// 暴露给父组件：外部可以把执行结果写回终端
+defineExpose({ addOutput, clearOutput, focusInput });
 </script>
 
 <template>

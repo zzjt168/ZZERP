@@ -10,6 +10,9 @@
 export function createWebSocketManager(wss) {
   // 连接存储 (connectionId -> { socket, sessionId, nodeId })
   const connections = new Map();
+
+  // 连接 ID 自增序号（ws v8 没有 upgradeReq，不能再从 URL 里取）
+  let connectionSeq = 0;
   
   // 管理器引用
   let managers = {};
@@ -29,16 +32,17 @@ export function createWebSocketManager(wss) {
    * @param {string} sessionId - 会话 ID
    */
   function handleConnection(socket, nodeId, sessionId) {
-    const connectionId = socket.upgradeReq.url.split('?')[1] || Date.now().toString();
-    
+    // ws v8 已移除 socket.upgradeReq：连接 ID 由服务端自增生成，nodeId / sessionId 走 URL query
+    const connectionId = `conn-${++connectionSeq}-${Date.now().toString(36)}`;
+
     // 注册节点
     if (nodeId) {
       managers.node?.registerNode(nodeId);
       managers.node?.updateNodeStatus(nodeId, 'online');
     }
-    
-    // 创建或恢复会话
-    let session;
+
+    // 创建或恢复会话：只有带 nodeId 的连接才建会话（纯前端连 WS 不该污染会话列表）
+    let session = null;
     if (sessionId) {
       session = managers.session?.getSession(sessionId);
       if (session) {
@@ -46,21 +50,21 @@ export function createWebSocketManager(wss) {
       } else {
         session = managers.session?.createSession(nodeId, connectionId);
       }
-    } else {
+    } else if (nodeId) {
       session = managers.session?.createSession(nodeId, connectionId);
     }
-    
+
     // 存储连接
     connections.set(connectionId, {
       socket,
-      sessionId: session.id,
-      nodeId,
+      sessionId: session ? session.id : null,
+      nodeId: nodeId || null,
       createdAt: Date.now()
     });
     
     console.log(`[WebSocket] 新连接: ${connectionId}`);
-    console.log(`  - 节点: ${nodeId}`);
-    console.log(`  - 会话: ${session.id}`);
+    console.log(`  - 节点: ${nodeId || '（匿名）'}`);
+    console.log(`  - 会话: ${session ? session.id : '（未建会话）'}`);
     
     // 监听消息
     socket.on('message', (data) => {
@@ -84,8 +88,8 @@ export function createWebSocketManager(wss) {
       timestamp: Date.now(),
       content: {
         connectionId,
-        sessionId: session.id,
-        nodeId
+        sessionId: session ? session.id : null,
+        nodeId: nodeId || null
       }
     });
     
@@ -299,9 +303,9 @@ export function createWebSocketManager(wss) {
    */
   function sendMessageToSession(sessionId, message) {
     let sent = false;
-    connections.forEach((conn) => {
+    connections.forEach((conn, connectionId) => {
       if (conn.sessionId === sessionId && conn.socket?.readyState === 1) {
-        sent = sendMessageToConnection(conn.socket, message) || sent;
+        sent = sendMessageToConnection(connectionId, message) || sent;
       }
     });
     return sent;
@@ -315,9 +319,9 @@ export function createWebSocketManager(wss) {
    */
   function broadcastMessage(excludeSessionId, message) {
     let count = 0;
-    connections.forEach((conn) => {
+    connections.forEach((conn, connectionId) => {
       if (conn.sessionId !== excludeSessionId && conn.socket?.readyState === 1) {
-        if (sendMessageToConnection(conn.socket, message)) {
+        if (sendMessageToConnection(connectionId, message)) {
           count++;
         }
       }

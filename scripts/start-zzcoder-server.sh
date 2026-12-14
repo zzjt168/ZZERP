@@ -30,7 +30,7 @@ if [ ! -d "web/node_modules" ]; then
 fi
 
 # 设置环境变量
-export ZZCODER_PORT=${ZZCODER_PORT:-8765}
+export ZZCODER_PORT=${ZZCODER_PORT:-8770}
 export NODE_ENV=${NODE_ENV:-development}
 
 echo "========================================="

@@ -76,6 +76,18 @@ import { createWebSocketManager } from './websocket.js';
 const wss = new WebSocketServer({ server });
 const websocketManager = createWebSocketManager(wss);
 
+// 关键：把 ws 的 connection 事件接到管理器上（此前漏了这一步，客户端能握手但收不到任何消息）
+wss.on('connection', (socket, req) => {
+  let nodeId = null;
+  let sessionId = null;
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    nodeId = url.searchParams.get('nodeId');
+    sessionId = url.searchParams.get('sessionId');
+  } catch (_) { /* 非法 URL 当匿名连接 */ }
+  websocketManager.handleConnection(socket, nodeId, sessionId);
+});
+
 // 初始化管理器
 const sessionManager = createSessionManager(websocketManager);
 const nodeManager = createNodeManager();
@@ -100,7 +112,7 @@ setNodeManager(nodeManager);
 setTaskManager(taskManager);
 
 // 服务器信息
-const PORT = process.env.ZZCODER_PORT || 8765;
+const PORT = process.env.ZZCODER_PORT || 8770;
 
 // 启动服务器
 const startServer = async () => {

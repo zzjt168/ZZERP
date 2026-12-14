@@ -76,7 +76,7 @@ case "$1" in
         echo "✅ ZZCoder 正在运行 (PID: $PID)"
         
         # 检查端口
-        PORT=${ZZCODER_PORT:-8765}
+        PORT=${ZZCODER_PORT:-8770}
         if lsof -i :$PORT &> /dev/null; then
           echo "  端口: $PORT (监听中)"
         else

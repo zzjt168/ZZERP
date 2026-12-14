@@ -6,13 +6,25 @@
 
 ---
 
+## 已修复（2026-12-14 下午）
+
+| # | 问题 | 修法 |
+|---|---|---|
+| F1 | `ZZCODER_PORT` 默认 8765，与 ERP 本机 8765 撞车（node 只抢到 IPv6 `[::1]:8765`，手机走 IPv4 打到 Python ERP） | 默认改 **8770**（`index.js` / 两个启动脚本），vite 代理 `/zzcoder-api` 指向 8770 |
+| F2 | WebSocket 只握手不通信：`index.js` 从未 `wss.on('connection')`；且 `socket.upgradeReq`（ws v8 已移除）会抛错 | 补连接事件 + query 取 `nodeId/sessionId` + 自增 connectionId；匿名连接不再凭空建会话 |
+| F3 | `sendMessageToSession` / `broadcastMessage` 把 socket 当 connectionId 传 | 改为遍历 Map 传 key |
+| F4 | 前端没有 API 封装 / WS hook，`Terminal.vue` 无人引用 | 新增 `api/zzcoder.js`、`composables/useZzcoderWs.js`，工作台页面接上终端 |
+| F5 | `Terminal.vue` 里 `defineProps` 与局部 `const props` 重名 | 合并为 `const props = defineProps(...)`，并 `defineExpose` 输出接口 |
+
+---
+
 ## 问题列表
 
 ### P0 - 关键问题
 
 #### 1. 缺少前端 API 封装
 **优先级**: P0  
-**状态**: ⏭️ 待处理  
+**状态**: ✅ 已修复（F4）  
 **描述**:  
 - `web/src/composables/useWebSocket.js` 尚未创建
 - `web/src/api/session.js` 尚未创建

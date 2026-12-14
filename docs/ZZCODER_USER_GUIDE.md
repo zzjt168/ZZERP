@@ -1,5 +1,8 @@
 # ZZCoder 编程中心使用指南
 
+> 2026-12-14 起页面改为**原生工作台**（会话 / 节点 / 任务 / 终端 / OpenChamber 五个页签），
+> 不再只嵌 OpenChamber iframe。后端默认 `127.0.0.1:8770`，反代步骤见 `docs/ZZCODER_DEPLOY.md`。
+
 ## 快速开始
 
 ### 1. 访问编程中心

@@ -8,28 +8,28 @@
 ## ZZCoder 编程中心 - 开发进度
 
 > **最后更新**: 2026-12-14  
-> **当前阶段**: Phase 1 (WebSocket 基础架构)  
+> **当前阶段**: Phase 1 收尾（后端 + 原生前端已通，反代未开）  
 > **负责人**: OpenClaw Agent
 
 ### 已完成
 
-- ✅ 服务器端核心代码已实现 (`websocket.js`, `session.js`, `node.js`, `task.js`)
-- ✅ Express 服务器基础框架已实现 (`index.js`)
-- ✅ 创建了完整的路由文件 (`auth.js`, `session.js`, `node.js`, `task.js`, `message.js`)
-- ✅ 创建了启动脚本 (`scripts/start-zzcoder-server.sh`)
-- ✅ 创建了守护进程管理脚本 (`scripts/zzcoder-daemon.sh`)
-- ✅ ZZCoder 服务器成功启动 (http://localhost:8765)
-- ✅ WebSocket 连接成功 (ws://localhost:8765)
+- ✅ 后端：`index/websocket/session/node/task/auth` + 5 组路由（26 个 REST 端点）
+- ✅ **WebSocket 真正接通**：`wss.on('connection')` 之前漏接（能握手但收不到消息），已补；`ws v8` 移除的 `socket.upgradeReq` 也已改掉
+- ✅ 端口冲突修复：`ZZCODER_PORT` 默认 8765 → **8770**（原值与 ERP 本机 8765 撞车，node 只抢到 IPv6，手机走 IPv4 打不到）
+- ✅ 前端 API 封装：`web/src/api/zzcoder.js`（fetch + 超时 + 友好错误，不串 ERP token）
+- ✅ 前端 WS Hook：`web/src/composables/useZzcoderWs.js`（自动重连、最近 50 条事件）
+- ✅ 编程中心改为原生工作台：会话 / 节点 / 任务 / 终端 / OpenChamber 五个页签；地址可在页面内改写（只存本机）
+- ✅ `Terminal.vue` 接上页面（之前是死代码），并修 `defineProps` 与局部 `props` 重名；命令以「任务」形式提交，不在本机执行 shell
+- ✅ vite dev 代理 `/zzcoder-api` → `127.0.0.1:8770`（含 ws）
+- ✅ 单测：`web/src/config/codeCenter.test.js`（基址/拼路径/ws 地址），`npm test` 343 通过
+- ✅ 已部署：`https://erp.zzjt.net/web/`、`https://cn.zzjt.net:8443/web/`（静态-only，未动 Python/库）
 
 ### 待完成
 
-- ⏭️ 前端 WebSocket Hook (`web/src/composables/useWebSocket.js`)
-- ⏭️ 前端 API 封装 (`web/src/api/session.js`, `node.js`, `task.js`)
-- ⏭️ 会话中心开发
-- ⏭️ 节点管理开发
-- ⏭️ 任务管理系统开发
-
----
+- ⏭️ **反代未开**：nginx 还没有 `/zzcoder-api/`，线上页面显示「后端离线」→ 步骤见 `docs/ZZCODER_DEPLOY.md`
+- ⏭️ 认证：JWT + 持久化（`KNOWN_ISSUES.md` P1）
+- ⏭️ 任务真正执行器（当前只记账，没有 run 环节）
+- ⏭️ OpenChamber 页签：`:3000` 未装、`/code/` 未反代，暂时只会显示连接失败
 
 ## UI 改造进度 (原有内容)
 
