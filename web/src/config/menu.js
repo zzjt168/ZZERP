@@ -320,6 +320,7 @@ export const menuConfig = [
       it('smart_sales', '销售作战'), it('smart_payroll', '人效薪酬'),
     ]),
     col('决策组织', [it('smart_ai_center', 'AI组织中枢'), it('smart_cash', '资金风控'), it('smart_command', '司令台'), it('smart_org', '组织人才')]),
+    col('编程提效', [{ id: 'smart_code', title: '编程中心', legacy: '', view: true, path: '/smart/code', name: 'SmartCode' }]),
     col('快捷入口', [it('smart_msg', '消息'), it('smart_fund_turn', '资金周转'), it('smart_help', '帮助'), it('absorb_gjp', '吸收管家婆')]),
   ], { crumb: 'AI智管' }),
 ];

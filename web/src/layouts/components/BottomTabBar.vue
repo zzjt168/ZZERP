@@ -1,8 +1,8 @@
 <script setup>
-// 应用内底部 Tab（<1024，管家婆 iShop 同款）：首页 / 客户 / 商品 / 报表 / 沟通 / 我的。放在 .zz-main 末尾（不盖内容），适配刘海屏安全区。
+// 应用内底部 Tab（<1024，管家婆 iShop 同款）：首页 / 客户 / 商品 / 报表 / 沟通 / coder / 我的。放在 .zz-main 末尾（不盖内容），适配刘海屏安全区。
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { Goods, Grid, DataLine, User, Avatar, ChatDotRound } from '@element-plus/icons-vue';
+import { Goods, Grid, DataLine, User, Avatar, ChatDotRound, MagicStick } from '@element-plus/icons-vue';
 import { BOTTOM_TABS, activeTab, hidesBottomTabs } from '../bottomTabs';
 import { usePoll } from '@/composables/usePoll';
 import { useChatStore } from '@/stores/chat';
@@ -10,7 +10,7 @@ import { useChatStore } from '@/stores/chat';
 const route = useRoute();
 const router = useRouter();
 
-const ICONS = { home: Grid, customer: User, goods: Goods, report: DataLine, chat: ChatDotRound, me: Avatar };
+const ICONS = { home: Grid, customer: User, goods: Goods, report: DataLine, chat: ChatDotRound, coder: MagicStick, me: Avatar };
 const chat = useChatStore();
 const badgeOf = (key) => (key === 'chat' && chat.total ? (chat.total > 99 ? '99+' : String(chat.total)) : '');
 chat.refresh();
