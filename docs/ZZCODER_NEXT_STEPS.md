@@ -57,7 +57,7 @@ web/src/api/
 #### API 设计
 ```javascript
 // WebSocket 连接
-ws://localhost:8765/ws?nodeId={nodeId}&token={token}
+ws://localhost:8770/ws?nodeId={nodeId}&token={token}   // 公网经反代：wss://<域名>/zzcoder-api/ws?nodeId=...
 
 // 会话管理
 POST /api/session/connect          // 连接会话

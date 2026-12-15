@@ -231,7 +231,7 @@ POST /api/node/heartbeat
 
 ```javascript
 // 连接
-ws://localhost:8765/ws?nodeId=mac-studio-001&token=xxx
+ws://localhost:8770/ws?nodeId=mac-studio-001&token=xxx   // 公网：wss://erp.zzjt.net/zzcoder-api/ws?nodeId=...
 
 // 消息格式
 {
