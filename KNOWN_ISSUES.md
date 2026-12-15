@@ -1,10 +1,16 @@
 # ZZCoder 已知问题
 
 > **文档版本**: v1.0  
-> **最后更新**: 2026-12-14  
+> **最后更新**: 2026-12-15  
 > **作者**: OpenClaw Agent
 
 ---
+
+## 已修复（2026-12-15 上午）
+
+| # | 问题 | 修法 |
+|---|---|---|
+| F6 | 线上 `/smart/code` 一直「后端离线」：`/zzcoder-api/` 从来没配反代，请求落到 `location /` → 8765 的 Python ERP，返回 `{"ok":false,"error":"not found"}` | 后端改跑 **vps-new `/srv/zzcoder`**（systemd `zzcoder.service`，:8770）；`erp.zzjt.net` 本地反代，`cn.zzjt.net:8443` 反代到 `erp.zzjt.net`。HTTP + WS(101) 双通 |
 
 ## 已修复（2026-12-14 下午）
 
@@ -15,6 +21,33 @@
 | F3 | `sendMessageToSession` / `broadcastMessage` 把 socket 当 connectionId 传 | 改为遍历 Map 传 key |
 | F4 | 前端没有 API 封装 / WS hook，`Terminal.vue` 无人引用 | 新增 `api/zzcoder.js`、`composables/useZzcoderWs.js`，工作台页面接上终端 |
 | F5 | `Terminal.vue` 里 `defineProps` 与局部 `const props` 重名 | 合并为 `const props = defineProps(...)`，并 `defineExpose` 输出接口 |
+
+---
+
+## 环境阻塞（2026-12-15，未解决）
+
+#### E1 - 本机 APer 假 IP/TUN 模式下 cloudflared 建不了新连接
+
+**症状**：重启任一隧道都卡在 `INF Initial protocol http2` 之后，只打印
+`DBG edge discovery: looking up edge SRV record ...` 然后静默 60s+，永不出现 `Registered tunnel connection`。
+
+**实测证据**（2026-12-15 06:56）：
+
+```
+dig +short A   region1.v2.argotunnel.com                     → 198.18.1.35      （假 IP，可走）
+dig +short SRV _v2-origintunneld._tcp.argotunnel.com         → 连接超时          （被挡）
+curl https://1.1.1.1/dns-query                               → 000 / 2s         （被挡）
+curl https://cloudflare-dns.com/dns-query                    → 200              （正常）
+```
+
+**结论**：cloudflared 的边缘发现必须先查 SRV；本机 SRV 解析不通 → 新连接 100% 起不来。
+已排除 `protocol: quic`、`--dns-resolver-addrs 127.0.0.1:5354`（本机 DoH stub 收不到查询）、URL 形式 resolver、`/etc/hosts`、改系统 DNS（需 sudo 密码）。
+
+**影响**：`gen.zzjt.net`、`yijian.zzjt.net` 于 2026-12-15 06:41 起 **530 掉线**（为加 `/zzcoder-api/` 规则重启了 `yijian-app` 隧道）。
+`jev.zzjt.net` / `wechat-ai.zzjt.net` 仍 200 —— 因为它们沿用 **11/25 建立、从未断开**的老连接。
+
+**红线**：**APer 开着时不要重启任何 cloudflared 隧道**，一重启就再也起不来。
+**恢复条件**：关掉 APer（或退出增强/全局模式）让真实 DNS 可用，然后重启隧道即可恢复；或改用方案 A（后端在 VPS，不依赖隧道）。
 
 ---
 
