@@ -2,7 +2,7 @@
 // AI客户宝：获客、销售、成交、利润
 defineOptions({ name: 'AiCustomerHome' });
 import { ref, computed, onMounted } from 'vue';
-import { Monitor, User, Box, TrendingUp, Plus, Refresh } from '@element-plus/icons-vue';
+import { Monitor, User, Box, TrendCharts, Plus, Refresh } from '@element-plus/icons-vue';
 
 const activeTab = ref('dashboard');
 
