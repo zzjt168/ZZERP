@@ -1,0 +1,953 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "ZZ Direct API",
+    "description": "ZZ Direct 商家直连系统 API",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://direct.zzjt.net",
+      "description": "生产环境"
+    },
+    {
+      "url": "http://localhost:8765",
+      "description": "本地开发环境"
+    }
+  ],
+  "tags": [
+    {
+      "name": "direct",
+      "description": "商家直连中心"
+    },
+    {
+      "name": "merchant",
+      "description": "商家管理"
+    },
+    {
+      "name": "product",
+      "description": "商品目录"
+    },
+    {
+      "name": "order",
+      "description": "订单管理"
+    },
+    {
+      "name": "ai",
+      "description": "AI能力"
+    }
+  ],
+  "paths": {
+    "/api/direct/v1/merchants": {
+      "get": {
+        "tags": ["merchant"],
+        "summary": "商家列表",
+        "description": "查询商家列表，支持分类、等级、状态筛选",
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "schema": {"type": "string"},
+            "description": "租户ID"
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {"type": "string"},
+            "description": "商家分类"
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "schema": {"type": "string"},
+            "description": "商家等级"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {"type": "string"},
+            "description": "商家状态"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {"type": "integer", "default": 20},
+            "description": "每页数量"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {"type": "integer", "default": 0},
+            "description": "偏移量"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["merchant"],
+        "summary": "创建商家",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MerchantCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Merchant"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/direct/v1/merchants/{merchant_id}": {
+      "get": {
+        "tags": ["merchant"],
+        "summary": "商家详情",
+        "parameters": [
+          {
+            "name": "merchant_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "integer"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Merchant"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["merchant"],
+        "summary": "更新商家",
+        "parameters": [
+          {
+            "name": "merchant_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "integer"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MerchantUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Merchant"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["merchant"],
+        "summary": "删除商家",
+        "parameters": [
+          {
+            "name": "merchant_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "integer"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          }
+        }
+      }
+    },
+    "/api/direct/v1/products": {
+      "get": {
+        "tags": ["product"],
+        "summary": "商品列表",
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "merchant_id",
+            "in": "query",
+            "schema": {"type": "integer"}
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "is_recommend",
+            "in": "query",
+            "schema": {"type": "boolean"}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {"type": "integer", "default": 20}
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {"type": "integer", "default": 0}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["product"],
+        "summary": "创建商品",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/direct/v1/products/{product_id}": {
+      "get": {
+        "tags": ["product"],
+        "summary": "商品详情",
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "integer"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["product"],
+        "summary": "更新商品",
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "integer"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["product"],
+        "summary": "删除商品",
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "integer"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          }
+        }
+      }
+    },
+    "/api/direct/v1/orders": {
+      "get": {
+        "tags": ["order"],
+        "summary": "订单列表",
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "merchant_id",
+            "in": "query",
+            "schema": {"type": "integer"}
+          },
+          {
+            "name": "customer_id",
+            "in": "query",
+            "schema": {"type": "integer"}
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {"type": "integer", "default": 20}
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {"type": "integer", "default": 0}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["order"],
+        "summary": "创建订单",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/direct/v1/orders/{order_id}": {
+      "get": {
+        "tags": ["order"],
+        "summary": "订单详情",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "integer"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["order"],
+        "summary": "更新订单",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "integer"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["order"],
+        "summary": "删除订单",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "integer"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          }
+        }
+      }
+    },
+    "/api/direct/v1/orders/{order_id}/confirm": {
+      "post": {
+        "tags": ["order"],
+        "summary": "确认订单",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "integer"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/direct/v1/orders/{order_id}/deliver": {
+      "post": {
+        "tags": ["order"],
+        "summary": "发货",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "integer"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "logistics_company": {"type": "string"},
+                  "logistics_no": {"type": "string"},
+                  "estimated_delivery_at": {"type": "string", "format": "date-time"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/direct/v1/ai/generate-product-desc": {
+      "post": {
+        "tags": ["ai"],
+        "summary": "AI生成商品描述",
+        "parameters": [
+          {
+            "name": "product_name",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "ingredients",
+            "in": "query",
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "schema": {"type": "string", "default": "qwen"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "description": {"type": "string"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/direct/v1/ai/generate-order-summary": {
+      "post": {
+        "tags": ["ai"],
+        "summary": "AI生成订单摘要",
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "order_id",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "integer"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "order_summary": {"type": "string"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/direct/v1/ai/generate-marketing": {
+      "post": {
+        "tags": ["ai"],
+        "summary": "AI营销文案生成",
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "merchant_id",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "integer"}
+          },
+          {
+            "name": "campaign_type",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "target_audience",
+            "in": "query",
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "platform",
+            "in": "query",
+            "schema": {"type": "string", "default": "wechat"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "marketing_content": {"type": "string"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/direct/v1/ai/generate-finance-report": {
+      "post": {
+        "tags": ["ai"],
+        "summary": "AI财务分析",
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "merchant_id",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "integer"}
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "report_type",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "string", "default": "daily-sales"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "merchant_id": {"type": "integer"},
+                    "date_from": {"type": "string"},
+                    "date_to": {"type": "string"},
+                    "report_type": {"type": "string"},
+                    "summary": {"type": "string"},
+                    "metrics": {"type": "object"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/direct/v1/health": {
+      "get": {
+        "tags": ["direct"],
+        "summary": "健康检查",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "service": {"type": "string"},
+                    "status": {"type": "string"},
+                    "version": {"type": "string"},
+                    "timestamp": {"type": "string"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Merchant": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "tenant_id": {"type": "string"},
+          "merchant_code": {"type": "string"},
+          "merchant_name": {"type": "string"},
+          "category": {"type": "string"},
+          "contact_person": {"type": "string"},
+          "phone": {"type": "string"},
+          "email": {"type": "string"},
+          "address": {"type": "string"},
+          "longitude": {"type": "number"},
+          "latitude": {"type": "number"},
+          "distance_to_center": {"type": "number"},
+          "level": {"type": "string"},
+          "status": {"type": "string"},
+          "ai_enabled": {"type": "boolean"},
+          "ai_model": {"type": "string"},
+          "auto_accept_orders": {"type": "boolean"},
+          "auto_reply_enabled": {"type": "boolean"},
+          "payment_methods": {"type": "array", "items": {"type": "string"}},
+          "wechat_mp_id": {"type": "string"},
+          "alipay_app_id": {"type": "string"},
+          "qianwen_api_key": {"type": "string"},
+          "ai_config": {"type": "object"},
+          "subscription_plan": {"type": "string"},
+          "subscription_starts_at": {"type": "string", "format": "date-time"},
+          "subscription_ends_at": {"type": "string", "format": "date-time"},
+          "monthly_fee": {"type": "integer"},
+          "per_order_fee": {"type": "integer"},
+          "total_orders": {"type": "integer"},
+          "total_revenue": {"type": "integer"},
+          "active_days": {"type": "integer"},
+          "last_order_at": {"type": "string", "format": "date-time"},
+          "created_at": {"type": "string", "format": "date-time"},
+          "updated_at": {"type": "string", "format": "date-time"},
+          "deleted_at": {"type": "string", "format": "date-time"}
+        }
+      },
+      "MerchantCreate": {
+        "type": "object",
+        "required": ["merchant_name"],
+        "properties": {
+          "merchant_name": {"type": "string"},
+          "category": {"type": "string"},
+          "contact_person": {"type": "string"},
+          "phone": {"type": "string"},
+          "email": {"type": "string"},
+          "address": {"type": "string"},
+          "longitude": {"type": "number"},
+          "latitude": {"type": "number"},
+          "level": {"type": "string", "default": "basic"},
+          "status": {"type": "string", "default": "active"},
+          "ai_enabled": {"type": "boolean", "default": false},
+          "ai_model": {"type": "string", "default": "qwen"},
+          "auto_accept_orders": {"type": "boolean", "default": true},
+          "auto_reply_enabled": {"type": "boolean", "default": false},
+          "payment_methods": {"type": "array", "items": {"type": "string"}, "default": []},
+          "wechat_mp_id": {"type": "string"},
+          "alipay_app_id": {"type": "string"},
+          "qianwen_api_key": {"type": "string"},
+          "ai_config": {"type": "object", "default": {}}
+        }
+      },
+      "Product": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "tenant_id": {"type": "string"},
+          "merchant_id": {"type": "integer"},
+          "product_code": {"type": "string"},
+          "product_name": {"type": "string"},
+          "category_id": {"type": "integer"},
+          "category_path": {"type": "string"},
+          "description": {"type": "string"},
+          "short_description": {"type": "string"},
+          "main_image_url": {"type": "string"},
+          "images": {"type": "array", "items": {"type": "string"}},
+          "unit": {"type": "string"},
+          "original_price": {"type": "integer"},
+          "discounted_price": {"type": "integer"},
+          "min_order_qty": {"type": "integer"},
+          "stock_qty": {"type": "integer"},
+          "safety_stock": {"type": "integer"},
+          "has_delivery": {"type": "boolean"},
+          "delivery_fee": {"type": "integer"},
+          "delivery_time": {"type": "string"},
+          "has_pickup": {"type": "boolean"},
+          "pickup_location": {"type": "string"},
+          "display_order": {"type": "integer"},
+          "is_popular": {"type": "boolean"},
+          "is_recommend": {"type": "boolean"},
+          "is_new": {"type": "boolean"},
+          "status": {"type": "string"},
+          "approved": {"type": "boolean"},
+          "ai_generated_desc": {"type": "string"},
+          "ai_recommend_tags": {"type": "array", "items": {"type": "string"}},
+          "created_at": {"type": "string", "format": "date-time"},
+          "updated_at": {"type": "string", "format": "date-time"},
+          "deleted_at": {"type": "string", "format": "date-time"}
+        }
+      },
+      "Order": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "tenant_id": {"type": "string"},
+          "order_no": {"type": "string"},
+          "merchant_id": {"type": "integer"},
+          "customer_id": {"type": "integer"},
+          "order_type": {"type": "string"},
+          "order_channel": {"type": "string"},
+          "order_source": {"type": "string"},
+          "customer_name": {"type": "string"},
+          "customer_phone": {"type": "string"},
+          "customer_address": {"type": "string"},
+          "customer_note": {"type": "string"},
+          "items": {"type": "array", "items": {"type": "object"}},
+          "items_count": {"type": "integer"},
+          "items_total": {"type": "integer"},
+          "subtotal": {"type": "integer"},
+          "discount_amount": {"type": "integer"},
+          "delivery_fee": {"type": "integer"},
+          "tax_amount": {"type": "integer"},
+          "total_amount": {"type": "integer"},
+          "payment_method": {"type": "string"},
+          "payment_status": {"type": "string"},
+          "paid_amount": {"type": "integer"},
+          "paid_at": {"type": "string", "format": "date-time"},
+          "status": {"type": "string"},
+          "confirm_at": {"type": "string", "format": "date-time"},
+          "deliver_at": {"type": "string", "format": "date-time"},
+          "delivered_at": {"type": "string", "format": "date-time"},
+          "cancel_at": {"type": "string", "format": "date-time"},
+          "cancel_reason": {"type": "string"},
+          "logistics_company": {"type": "string"},
+          "logistics_no": {"type": "string"},
+          "estimated_delivery_at": {"type": "string", "format": "date-time"},
+          "ai_order_summary": {"type": "string"},
+          "ai_recommend_products": {"type": "array", "items": {"type": "object"}},
+          "ai_discount_eligible": {"type": "boolean"},
+          "ai_discount_amount": {"type": "integer"},
+          "created_by": {"type": "string"},
+          "confirmed_by": {"type": "string"},
+          "completed_by": {"type": "string"},
+          "created_at": {"type": "string", "format": "date-time"},
+          "updated_at": {"type": "string", "format": "date-time"},
+          "deleted_at": {"type": "string", "format": "date-time"}
+        }
+      },
+      "ListResponse": {
+        "type": "object",
+        "properties": {
+          "total": {"type": "integer"},
+          "limit": {"type": "integer"},
+          "offset": {"type": "integer"},
+          "data": {"type": "array", "items": {"type": "object"}}
+        }
+      }
+    }
+  }
+}

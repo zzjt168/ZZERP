@@ -160,3 +160,4 @@ Day3 只诊断不改代码。范围：`gjp_web.js` / `gjp_web.css` / `erp_table.
 | 2026-12-14 | `fix(zzcoder): 修复管理器注入顺序` | 修复 `index.js` 中的注入顺序问题 |
 | 2026-12-14 | `feat(zzcoder): 创建启动脚本` | `scripts/start-zzcoder-server.sh` 和 `scripts/zzcoder-daemon.sh` |
 | 2026-12-14 | `feat(zzcoder): 服务器成功启动` | HTTP: http://localhost:8765, WebSocket: ws://localhost:8765 |
+| 2026-12-14 | `feat(direct): 创建商家直连策略文档` | `docs/DIRECT_CONN_STRATEGY.md` - 商家直连系统完整实施策略 |

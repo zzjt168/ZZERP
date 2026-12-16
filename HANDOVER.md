@@ -61,12 +61,40 @@ Untracked files:
 
 ---
 
+## 商家直连功能 - 下一步计划
+
+### Phase 1: 基础架构（本周完成）
+1. ✅ 创建数据库 schema - `docs/DIRECT_CONN_STRATEGY.md`
+2. ⏭️ 实现 `zzgate/src/zzgate/services/direct_conn.py`
+3. ⏭️ 实现 `zzgate/src/zzgate/api/v1/direct.py`
+4. ⏭️ 实现单元测试 `tests/unit/test_direct_conn.py`
+5. ⏭️ 创建 API 文档 `publish/openapi-direct-v1.json`
+
+### Phase 2: 核心功能（下周完成）
+1. 商家建店功能（AI建店）
+2. 商品目录同步（ERP ↔ 商家）
+3. 订单创建与管理
+
+### Phase 3: AI能力（两周完成）
+1. AI自动接单
+2. AI商品描述生成
+3. AI财务分析
+
+---
+
 ## 下一步计划
 
 ### Phase 1: WebSocket 基础架构
 1. ✅ 服务器端基础框架 - **已完成**
 2. ⏭️ 前端 WebSocket Hook (`useWebSocket.js`)
 3. ⏭️ 前端 API 封装 (`session.js`, `node.js`, `task.js`)
+
+### Phase 1.5: 商家直连基础架构（新增，本周优先）
+1. ✅ 创建数据库 schema - `docs/DIRECT_CONN_STRATEGY.md`（已创建）
+2. ⏭️ 实现 `zzgate/src/zzgate/services/direct_conn.py`
+3. ⏭️ 实现 `zzgate/src/zzgate/api/v1/direct.py`
+4. ⏭️ 实现单元测试 `tests/unit/test_direct_conn.py`
+5. ⏭️ 创建 API 文档 `publish/openapi-direct-v1.json`
 
 ### Phase 2: 会话中心
 1. ⏭️ 会话创建和销毁
@@ -115,6 +143,7 @@ SyntaxError: The requested module './routes/auth.js' does not provide an export 
 | 2026-12-14 | 创建路由文件 | 创建了 5 个路由文件 |
 | 2026-12-14 | 修复管理器注入 | 修复了 `index.js` 中的注入顺序问题 |
 | 2026-12-14 | 启动服务器 | ZZCoder 服务器成功启动 |
+| 2026-12-14 | 创建商家直连策略文档 | `docs/DIRECT_CONN_STRATEGY.md` |
 
 ---
 
@@ -125,4 +154,4 @@ SyntaxError: The requested module './routes/auth.js' does not provide an export 
 ---
 
 **会话结束时间**: 2026-12-14  
-**下次会话计划**: 继续 Phase 1 前端开发
+**下次会话计划**: 开始商家直连 Phase 1 开发（数据库 schema + 核心服务）

@@ -14,6 +14,64 @@
 
 ---
 
+## 商家直连功能 (ZZ Direct) - 新增 ✨
+
+> **创建日期**: 2026-12-14  
+> **状态**: 开发中  
+> **作者**: OpenClaw Agent
+
+### 功能概述
+
+ZZ Direct 是泽众智管 ERP 系统的商家直连中心，支持 AI 驱动的商家连接，包括商品查询、库存、价格、订单等。
+
+### 核心特性
+
+- ✅ **AI建店**：AI 自动生成商家信息和商品描述
+- ✅ **AI接单**：AI自动识别和确认订单
+- ✅ **商品目录**：同步 ERP 商品到商家目录
+- ✅ **订单管理**：完整的订单生命周期管理
+- ✅ **AI营销**：AI 自动生成营销文案
+- ✅ **AI财务分析**：基于交易数据的财务分析
+
+### 快速开始
+
+```bash
+# 数据库迁移
+psql -U postgres -d zzerp < zzgate/db/sql/zz_direct_init.sql
+
+# 启动服务
+cd zzgate
+python -m zzgate.api
+
+# 访问 API 文档
+# http://localhost:8765/docs
+```
+
+### API 端点
+
+- 商家管理：`/api/direct/v1/merchants`
+- 商品目录：`/api/direct/v1/products`
+- 订单管理：`/api/direct/v1/orders`
+- AI能力：`/api/direct/v1/ai/*`
+
+### 收费模式
+
+| 版本 | 价格 | 功能 |
+|------|------|------|
+| 基础开店版 | 免费 | 商家建店、商品目录、基础订单管理 |
+| 专业经营版 | 399元/年 | AI自动接单、AI商品描述、订单数据分析 |
+| AI经营版 | 999元/年 | AI自动营销、AI财务分析、客户画像推荐 |
+| 连锁企业版 | 2999元/年起 | AI经营版全部功能、多门店管理、数据看板 |
+
+### 文档
+
+- `docs/DIRECT_CONN_STRATEGY.md` - 完整实施策略
+- `docs/DIRECT_CONN_SUMMARY.md` - 实施总结文档
+- `publish/openapi-direct-v1.json` - OpenAPI 规范
+- `publish/README-direct-zh.md` - 中文 README
+
+---
+
 ## 丢 Mac 了？GitHub 能不能复现现有成果？
 
 **不能单靠 GitHub 完整复现。**
@@ -72,6 +130,7 @@
 | iOS 智管壳 | `mobile/ios-zezong/` | 手机工作台壳 |
 | 人效 / 司令台 | `zezong/analyzer.py` · `zezong/command_ui.py` 等 | 汇报分析、资金风控等 |
 | 设计 / 产品 | `DESIGN.md` · `PRODUCT_PLAN.md` | 品牌与路线 |
+| **商家直连** | `zzgate/src/zzgate/api/v1/direct.py` · `docs/DIRECT_CONN*.md` | **AI驱动的商家连接中心** |
 
 ## 本机打开（稳定方式）
 

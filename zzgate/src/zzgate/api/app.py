@@ -5,11 +5,17 @@ from __future__ import annotations
 from fastapi import FastAPI, HTTPException
 
 from zzgate import __version__
+from zzgate.adapters.base import BaseAdapter
 from zzgate.api.auth import auth_exception_handler
 from zzgate.api.idempotency import IdempotencyStore
 from zzgate.api.middleware import AuditIdempotencyMiddleware, RequestIdMiddleware
 from zzgate.api.v1 import api_v1_router
+from zzgate.repo.udm_store import MemoryUdmStore
 from zzgate.services.audit import get_audit_sink
+
+
+# Global store instance for in-memory data persistence
+global_udm_store = MemoryUdmStore()
 
 
 def create_app(
@@ -25,6 +31,11 @@ def create_app(
     store = idempotency_store or IdempotencyStore()
     app.state.idempotency_store = store
     app.state.audit_sink = get_audit_sink()
+    app.state.global_udm_store = global_udm_store
+    
+    # Set global UDM store for in-memory persistence
+    from zzgate.services.direct_conn import set_global_udm_store
+    set_global_udm_store(global_udm_store)
 
     # Last added = outermost. RequestId outer; audit/idempotency inside it.
     app.add_middleware(AuditIdempotencyMiddleware, idempotency_store=store)

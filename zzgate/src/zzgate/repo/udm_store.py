@@ -37,6 +37,16 @@ class UdmStore(Protocol):
         self, entity: str, tenant_id: str, rows: list[dict[str, Any]]
     ) -> UpsertResult: ...
 
+    def fetch(
+        self,
+        entity: str,
+        tenant_id: str,
+        filters: dict[str, Any],
+        *,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]: ...
+
 
 @dataclass
 class MemoryUdmStore:
@@ -174,6 +184,153 @@ class MemoryUdmStore:
                     self.docs[key] = payload
                     result.updated += 1
             return result
+        if entity == "merchants":
+            # merchants 存储在partners里
+            for row in rows:
+                key = (tenant_id, str(row.get("merchant_code", str(uuid.uuid4())[:8])))
+                payload = {**row, "tenant_id": tenant_id}
+                payload.setdefault("partner_id", str(uuid.uuid4()))
+                prev = self.partners.get(key)
+                if prev is None:
+                    self.partners[key] = payload
+                    result.inserted += 1
+                else:
+                    payload["partner_id"] = prev.get("partner_id", payload["partner_id"])
+                    self.partners[key] = payload
+                    result.updated += 1
+            return result
+        if entity == "merchant_products":
+            # merchant_products 存储在products里
+            for row in rows:
+                key = (tenant_id, str(row.get("product_code", str(uuid.uuid4())[:8])))
+                payload = {**row, "tenant_id": tenant_id}
+                payload.setdefault("product_id", str(uuid.uuid4()))
+                prev = self.products.get(key)
+                if prev is None:
+                    self.products[key] = payload
+                    result.inserted += 1
+                else:
+                    payload["product_id"] = prev.get("product_id", payload["product_id"])
+                    self.products[key] = payload
+                    result.updated += 1
+            return result
+        if entity == "merchant_orders":
+            # merchant_orders 存储在docs里
+            for row in rows:
+                biz = _as_date(row.get("biz_date", date.today())).isoformat()
+                key = (tenant_id, str(row.get("order_no", str(uuid.uuid4())[:8])), biz)
+                payload = {**row, "tenant_id": tenant_id, "biz_date": biz}
+                payload.setdefault("doc_id", str(uuid.uuid4()))
+                payload["deleted_at"] = None
+                prev = self.docs.get(key)
+                if prev is None:
+                    self.docs[key] = payload
+                    result.inserted += 1
+                else:
+                    payload["doc_id"] = prev.get("doc_id", payload["doc_id"])
+                    self.docs[key] = payload
+                    result.updated += 1
+            return result
+        if entity == "ai_configs":
+            # ai_configs 存储在docs里
+            for row in rows:
+                key = (tenant_id, str(row.get("config_key", str(uuid.uuid4())[:8])))
+                payload = {**row, "tenant_id": tenant_id}
+                payload.setdefault("doc_id", str(uuid.uuid4()))
+                payload["deleted_at"] = None
+                prev = self.docs.get(key)
+                if prev is None:
+                    self.docs[key] = payload
+                    result.inserted += 1
+                else:
+                    payload["doc_id"] = prev.get("doc_id", payload["doc_id"])
+                    self.docs[key] = payload
+                    result.updated += 1
+            return result
+        raise KeyError(entity)
+
+    def fetch(
+        self,
+        entity: str,
+        tenant_id: str,
+        filters: dict[str, Any],
+        *,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        """按实体和过滤条件查询记录"""
+        if entity == "merchants":
+            # merchants 存储在partners里，键为(tenant_id, merchant_code)
+            matches = [
+                dict(row)
+                for key, row in self.partners.items()
+                if key[0] == tenant_id
+                and all(row.get(k) == v for k, v in filters.items() if k != "id")
+            ]
+            # 如果有id筛选，单独处理
+            if "id" in filters:
+                matches = [r for r in matches if r.get("id") == filters["id"]]
+            # 支持 merchant_code 筛选
+            if "merchant_code" in filters:
+                matches = [r for r in matches if r.get("merchant_code") == filters["merchant_code"]]
+            # 分页
+            total = len(matches)
+            matches = matches[offset : offset + limit]
+            return matches
+
+        if entity == "merchant_products":
+            # merchant_products 存储在products里
+            matches = [
+                dict(row)
+                for key, row in self.products.items()
+                if key[0] == tenant_id
+                and all(row.get(k) == v for k, v in filters.items() if k != "id")
+            ]
+            # 如果有merchant_id筛选
+            if "merchant_id" in filters:
+                matches = [r for r in matches if r.get("merchant_id") == filters["merchant_id"]]
+            # 分页
+            total = len(matches)
+            matches = matches[offset : offset + limit]
+            return matches
+
+        if entity == "merchant_orders":
+            # orders 临时存储在docs里，使用 special key format
+            matches = []
+            for key, row in self.docs.items():
+                if key[0] != tenant_id:
+                    continue
+                # 检查是否是订单记录（有biz_date和doc_no）
+                if "biz_date" not in row or "doc_no" not in row:
+                    continue
+                # 检查过滤条件
+                if not all(row.get(k) == v for k, v in filters.items() if k not in ["limit", "offset"]):
+                    continue
+                # 如果有merchant_id筛选
+                if "merchant_id" in filters:
+                    if row.get("merchant_id") != filters["merchant_id"]:
+                        continue
+                matches.append(dict(row))
+            # 分页
+            matches = matches[offset : offset + limit]
+            return matches
+
+        if entity == "ai_configs":
+            # ai_configs 临时存储在docs里
+            matches = []
+            for key, row in self.docs.items():
+                if key[0] != tenant_id:
+                    continue
+                # 检查是否是AI配置记录（有ai_model字段）
+                if "ai_model" not in row:
+                    continue
+                if not all(row.get(k) == v for k, v in filters.items() if k not in ["limit", "offset"]):
+                    continue
+                matches.append(dict(row))
+            # 分页
+            matches = matches[offset : offset + limit]
+            return matches
+
         raise KeyError(entity)
 
 

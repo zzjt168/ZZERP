@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from zzgate.api.v1.alert_silence import router as alert_silence_router
 from zzgate.api.v1.ai_guardrails import router as ai_guardrails_router
+from zzgate.api.v1.direct import router as direct_router
 from zzgate.api.v1.auto_gate import router as auto_gate_router
 from zzgate.api.v1.ap_balance_summary import router as ap_balance_summary_router
 from zzgate.api.v1.ar_collection import router as ar_collection_router
@@ -97,6 +98,7 @@ from zzgate.api.v1.work_orders import router as work_orders_router
 
 api_v1_router = APIRouter(prefix="/api/v1")
 api_v1_router.include_router(health_router)
+api_v1_router.include_router(direct_router)
 api_v1_router.include_router(legacy_router)
 api_v1_router.include_router(metrics_router)
 api_v1_router.include_router(data_health_router)
