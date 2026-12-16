@@ -57,8 +57,9 @@ export async function activateAllDormantCustomers() {
 }
 
 /** 激活单个客户 */
-export async function activateCustomer(customerName) {
-  const j = unwrap(await http.post('/api/ai/activate-all')); // TODO: 修改为具体客户API
+export async function activateCustomer(customerId) {
+  // ✅ 使用唯一客户ID调用正确的单客户接口
+  const j = unwrap(await http.post(`/api/ai/activate/${encodeURIComponent(customerId)}`));
   return j;
 }
 
