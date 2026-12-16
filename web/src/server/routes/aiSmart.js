@@ -5,26 +5,49 @@
  */
 
 import express from 'express';
+import { erpConfig } from '../config.js';
 
 const router = express.Router();
 
-/* ========== 经营数据 ========== */
+/** 获取真实的经营数据 */
+async function getRealMetrics() {
+  try {
+    // 引用已有的分析接口
+    const { analysis_summary } = await import('../analyze_store.js');
+    
+    const metrics = {
+      activeCustomers: 0, // 活跃客户数（近期有订单）
+      dormantCustomers: 0, // 沉睡客户数（55天以上无订单）
+      totalCustomers: 0, // 客户总数
+      totalOrders: 0, // 历史订单总数
+      todayNewCustomers: 0, // 今日新增客户
+      todayNewOrders: 0, // 今日新增订单
+      thisMonthProfit: 0, // 本月利润
+      aiProfit: 0, // AI贡献利润
+      status: 'connecting', // 数据连接状态
+    };
+    
+    // TODO: 通过 ERP API 获取真实数据
+    // 这里需要调用现有的分析接口
+    // 例如：/api/erp/analysis?kind=sales&dim=overview&period=month
+    
+    // 暂时返回占位数据
+    metrics.status = 'placeholder';
+    
+    return metrics;
+  } catch (error) {
+    console.error('获取经营数据失败:', error);
+    return {
+      ...metrics,
+      status: 'error',
+      errorMessage: error.message,
+    };
+  }
+}
 
 /** 获取经营数据总览 */
-router.get('/metrics', (req, res) => {
-  // TODO: 从数据库获取真实数据
-  // 模拟数据
-  const metrics = {
-    activeCustomers: 148,
-    dormantCustomers: 217,
-    totalCustomers: 920,
-    totalOrders: 36045,
-    todayNewCustomers: 12,
-    todayNewOrders: 24,
-    thisMonthProfit: 2593000,
-    aiProfit: 1200000,
-  };
-  
+router.get('/metrics', async (req, res) => {
+  const metrics = await getRealMetrics();
   res.json({ ok: true, metrics });
 });
 
