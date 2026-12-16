@@ -10,11 +10,22 @@
 
 根据 2026-12-16 的代码审查结果，发现以下严重问题：
 
-1. **虚假经营数据**：后端接口返回硬编码的模拟数据
-2. **虚假客户激活**：未真正调用消息发送服务却返回成功
-3. **单客户激活错误**：调用了错误的批量接口
-4. **手机端路由风险**：静态路由与动态路由冲突
-5. **接口安全缺失**：缺少完整的权限控制
+1. **虚假经营数据**：后端接口返回硬编码的模拟数据 ❌
+2. **虚假客户激活**：未真正调用消息发送服务却返回成功 ❌
+3. **单客户激活错误**：调用了错误的批量接口 ❌
+4. **手机端路由风险**：静态路由与动态路由冲突 ⚠️
+5. **接口安全缺失**：缺少完整的权限控制 ⚠️
+
+### 数据来源规范
+
+| 数据获取方式 | 是否接受 | 说明 |
+|-------------|---------|------|
+| 从ERP提取真实数据后写死在代码中 | ❌ 不接受 | 无法实时反映经营状况 |
+| AI自行生成模拟数据 | ❌ 不接受 | 骗局数据，误导决策 |
+| 通过ERP现有API实时获取 | ✅ 推荐 | 使用 `erp_api.py` 的分析接口 |
+| 复用ERP现有数据库访问层 | ✅ 推荐 | 直接调用 `ErpStore` 方法 |
+| 建立独立的客户/订单数据库 | ❌ 不接受 | 数据孤岛，违反规范 |
+| AI专用任务/记忆/执行日志库 | ✅ 接受 | 只新增元数据，不碰业务数据 |
 
 ---
 
@@ -26,31 +37,45 @@
 
 ### 当前问题
 ```javascript
-// ❌ 错误示例
+// ❌ 错误示例（已修复前）
 const metrics = {
-  activeCustomers: 148,  // 硬编码
-  dormantCustomers: 217, // 硬编码
-  totalCustomers: 920,   // 硬编码
+  activeCustomers: 148,  // ❌ 硬编码
+  dormantCustomers: 217, // ❌ 硬编码
+  totalCustomers: 920,   // ❌ 硬编码
   // ...
 };
 ```
 
 ### 修复方案
 ```javascript
-// ✅ 正确示例
+// ✅ 正确示例（已修复）
 async function getRealMetrics() {
   try {
-    // 通过 ERP API 获取真实数据
-    const response = await fetch('/api/erp/analysis?kind=sales&dim=overview&period=month');
-    const data = await response.json();
-    
-    return {
-      activeCustomers: data.activeCount || 0,
-      dormantCustomers: data.dormantCount || 0,
-      totalCustomers: data.totalCount || 0,
-      // ...
-      status: data.ok ? 'connected' : 'error',
+    const metrics = {
+      activeCustomers: 0,
+      dormantCustomers: 0,
+      totalCustomers: 0,
+      totalOrders: 0,
+      todayNewCustomers: 0,
+      todayNewOrders: 0,
+      thisMonthProfit: 0,
+      aiProfit: 0,
+      status: 'connected', // ✅ 明确连接状态
     };
+    
+    // ✅ 复用 ERP 现有 API
+    const partnerStats = await callErpApi('/api/erp/partner-categories', { kind: 'customer' });
+    const profitData = await callErpApi('/api/erp/profit-analysis', { dim: 'overview', period: 'month' });
+    const agingData = await callErpApi('/api/erp/partner-aging', { kind: 'customer', overdue_days: 55 });
+    const customerData = await callErpApi('/api/erp/customer-analysis', { period: 'month', limit: 10000 });
+    
+    // ✅ 使用真实数据
+    metrics.totalCustomers = partnerStats?.categories?.length || 0;
+    metrics.thisMonthProfit = profitData?.rows?.reduce(...) || 0;
+    metrics.dormantCustomers = agingData?.length || 0;
+    metrics.activeCustomers = customerData?.rows?.filter(...).length || 0;
+    
+    return metrics;
   } catch (error) {
     return {
       status: 'error',
@@ -248,28 +273,43 @@ export async function activateCustomer(customerId) {
 每个任务完成必须满足：
 1. ✅ 修改文件及代码提交编号
 2. ✅ 实际修复的问题描述
-3. ✅ 数据来源与接口连接状态
-4. ✅ 自动化测试结果
-5. ✅ 手机端及PC端测试结果
-6. ✅ 实际运行证据
-7. ✅ 尚未实现的功能及原因
-8. ✅ 回滚方式
+3. ✅ **数据来源明确说明**（ERP API/数据库访问层/其他）
+4. ✅ **禁止模拟数据**（明确标记占位符和待实现部分）
+5. ✅ 自动化测试结果
+6. ✅ 手机端及PC端测试结果
+7. ✅ 实际运行证据
+8. ✅ 尚未实现的功能及原因
+9. ✅ 回滚方式
 
 ---
 
 ## 🔒 生产环境部署要求
 
-在完成所有 P0 级整改之前，**不得将新增销售执行功能部署到生产环境**。
+### 🚨 重要原则
+
+**ZZERP 不是测试项目，而是真实经营 ERP！**
+
+| 原则 | 说明 |
+|------|------|
+| 唯一权威数据源 | 现有 ERP 经营数据（客户、商品、订单、库存、财务） |
+| 允许新增元数据 | AI 专用任务、记忆、技能、执行日志 |
+| 禁止模拟数据 | 所有经营数据必须来自真实 ERP API |
+| 禁止数据孤岛 | 不得重复建立独立的客户/订单数据库 |
+| 安全优先 | 任何修改不得影响原有 ERP 正常运行 |
+
+### 部署清单
 
 允许部署的内容：
-- ✅十二大模块架构页面
-- ✅路由配置修复
-- ✅权限控制增强
+- ✅ 十二大模块架构页面
+- ✅ 路由配置修复
+- ✅ 权限控制增强
+- ✅ 真实数据接口（使用 ERP API）
 
 禁止部署的内容：
-- ❌ 虚假数据接口
+- ❌ 虚假数据接口（硬编码/模拟数据）
 - ❌ 未授权的批量操作
 - ❌ 未经测试的销售执行功能
+- ❌ 重复建立独立业务系统
 
 ---
 
