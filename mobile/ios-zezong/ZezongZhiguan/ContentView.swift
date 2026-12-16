@@ -34,18 +34,25 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("电脑服务地址") {
+                Section("服务器地址") {
                     TextField("https://cn.zzjt.net:8443/web", text: $draft)
                         .textInputAutocapitalization(.never)
                         .keyboardType(.URL)
                         .autocorrectionDisabled()
-                    Button("恢复默认 Wi‑Fi 地址") {
-                        model.resetToWifi()
-                        draft = model.homeURL.absoluteString
+                    HStack {
+                        Button("恢复默认 Wi‑Fi 地址") {
+                            model.resetToWifi()
+                            draft = model.homeURL.absoluteString
+                        }
+                        Spacer()
+                        Button("恢复公网地址") {
+                            model.resetToPublic()
+                            draft = model.homeURL.absoluteString
+                        }
                     }
                 }
                 Section {
-                    Text("手机与 Mac 同一 Wi‑Fi。打开 App 后进「进销存 → 商品列表」可看库存商品。\n\n公网地址：https://cn.zzjt.net:8443/web（如打不开请尝试 https://cn.zzjt.net:8443/web）")
+                    Text("公网地址：https://cn.zzjt.net:8443/web\n\n手机与 Mac 同一 Wi‑Fi 时可使用局域网地址：http://192.168.2.114:8765/")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
