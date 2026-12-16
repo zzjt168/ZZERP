@@ -170,6 +170,14 @@ def handle_erp_get(
         if out is not None:
             return out
 
+    # AI客户宝（独立业务表 · 文档 §8；读默认、写需审批）
+    if path.startswith("/api/erp/ai-customer"):
+        from .ai_customer_api import handle_ai_customer_get
+
+        out = handle_ai_customer_get(path, query, cfg, user)
+        if out is not None:
+            return out
+
     if path == "/api/erp/menu":
         return menu_for_api(cfg, user=user)
 
@@ -1312,6 +1320,14 @@ def handle_erp_post(
     user: str,
 ) -> dict[str, Any]:
     from .erp_rbac import require_doc_write, require_perm
+
+    # AI客户宝写操作（独立业务表 · 显式审批；不写原 ERP）
+    if path.startswith("/api/erp/ai-customer"):
+        from .ai_customer_api import handle_ai_customer_post
+
+        out = handle_ai_customer_post(path, body, cfg, user)
+        if out is not None:
+            return out
 
     store = _store(cfg)
 

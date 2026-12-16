@@ -41,6 +41,7 @@ Object.assign(realViews, {
   SmartTodo: () => import('@/views/SmartTodo.vue'),
   SmartReport: () => import('@/views/SmartReport.vue'),
   SmartCode: () => import('@/views/ProgrammingCenter.vue'),
+  AiCustomer: () => import('@/views/AiCustomer.vue'),
   SmartAiOrder: () => import('@/views/AiOrder.vue'),
   SvcGuide: () => import('@/views/Onboarding.vue'),
   AbsorbGjp: () => import('@/views/AbsorbGjp.vue'),
