@@ -119,7 +119,7 @@ vps_push_static() {
   done
 }
 vps_push_code() {
-  rsync -az --partial --timeout=60 \
+  rsync -az --partial --timeout=300 --progress \
     --exclude '__pycache__/' \
     --exclude '*.pyc' \
     --exclude '.DS_Store' \
