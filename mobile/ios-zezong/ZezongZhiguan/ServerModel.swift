@@ -4,7 +4,7 @@ import Foundation
 /// Mac 手机服务地址（同一 Wi‑Fi；数据线可用 USB 调试也可改本机 IP）
 final class ServerModel: ObservableObject {
     static let wifiURL = URL(string: "http://192.168.2.114:8765/")!
-    static let publicURL = URL(string: "https://cn.zzjt.net:8443/web/")!
+    static let publicURL = URL(string: "https://cn.zzjt.net:8443/web")!
 
     private static let urlKey = "zezong.server.url.v3"
     private static let legacyKeys = ["zezong.server.url.v2", "zezong.server.url"]
