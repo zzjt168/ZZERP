@@ -159,14 +159,14 @@ function childRoutes() {
       });
     }
   }
-  return [...out, ...mobileRoutes, ...saleOrderEditRoutes, ...docEditRoutes];
+  // AI智管专用路由必须在 mobileRoutes 之前，避免被动态路由 m/group/:id 拦截
+  const aiSmartRoute = { path: '/m/group/ai_smart', name: 'MobileAiSmart', component: () => import('@/views/mobile/MobileGroup.vue'), meta: { title: 'AI智管', cacheName: 'MobileGroup', crumbs: ['AI智管'] } };
+  return [...out, aiSmartRoute, ...mobileRoutes, ...saleOrderEditRoutes, ...docEditRoutes];
 }
 
 const routes = [
   { path: '/login', name: 'Login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
   { path: '/', component: () => import('@/layouts/Layout.vue'), children: childRoutes() },
-  // 窄屏 AI智管 专用路由
-  { path: '/m/group/ai_smart', name: 'MobileAiSmart', component: () => import('@/views/mobile/MobileGroup.vue'), meta: { title: 'AI智管', cacheName: 'MobileGroup', crumbs: ['AI智管'] } },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ];
 
