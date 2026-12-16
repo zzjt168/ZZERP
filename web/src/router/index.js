@@ -50,6 +50,8 @@ Object.assign(realViews, {
   SystemBackup: () => import('@/views/SystemBackup.vue'),
   SystemInit: () => import('@/views/SystemInit.vue'),
   Overview: () => import('@/views/OverviewDashboard.vue'),
+  AiSmartCenter: () => import('@/views/AiSmartCenter.vue'),
+  AiCustomerHome: () => import('@/views/AiCustomerHome.vue'),
 });
 // 客户分类 / 供应商分类：树形列表
 for (const k of Object.keys(CATEGORY_KINDS)) realViews[CATEGORY_KINDS[k].routeName] = categoryListView(CATEGORY_KINDS[k].routeName, k);

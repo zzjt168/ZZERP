@@ -1,4 +1,4 @@
-// 手机 / 平板窄屏的应用内底部 Tab：首页 / 客户 / 商品 / 报表 / 沟通 / coder / 我的（其余对标管家婆 iShop，「沟通」= 今日汇报 + 同事私信；「coder」= 编程中心，嵌入 OpenChamber 连本机 Qwen3 干活；纯数据 + 纯函数，可 node --test）。
+// 手机 / 平板窄屏的应用内底部 Tab：首页 / 客户 / 商品 / 报表 / 沟通 / AI智管 / 我的（其余对标管家婆 iShop，「沟通」= 今日汇报 + 同事私信；「AI智管」= AI经营指挥中心；纯数据 + 纯函数，可 node --test）。
 // ≥1024 不渲染；开单、详情等全屏编辑页不显示（那里已有固定的保存栏，不叠两条底栏）。
 
 export const BOTTOM_TABS = [
@@ -7,7 +7,7 @@ export const BOTTOM_TABS = [
   { key: 'goods', label: '商品', to: '/goods', match: (p) => p === '/goods' || p.startsWith('/goods/') },
   { key: 'report', label: '报表', to: '/reports', match: (p) => p === '/reports' || p === '/m/group/reports' },
   { key: 'chat', label: '沟通', to: '/chat', match: (p) => p === '/chat' || p.startsWith('/chat/') },
-  { key: 'coder', label: 'coder', to: '/smart/code', match: (p) => p === '/smart/code' || p.startsWith('/smart/code/') },
+  { key: 'ai_smart', label: 'AI智管', to: '/ai/smart', match: (p) => p === '/ai/smart' || p.startsWith('/ai/smart/') },
   { key: 'me', label: '我的', to: '/me', match: (p) => p === '/me' || p.startsWith('/settings') || /^\/m\/group\/(archive|settings|service)\/?$/.test(p) },
 ];
 

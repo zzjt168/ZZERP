@@ -5,7 +5,7 @@ import {
 } from './kindsMeta.js';
 import {
   House, Star, Monitor, Goods, User, ShoppingCart, Sell, Box, Wallet, DataAnalysis, Files, UserFilled,
-  Setting, Service, Medal, Shop, SetUp, Message, InfoFilled, MagicStick,
+  Setting, Service, Medal, Shop, SetUp, Message, InfoFilled,
 } from '@element-plus/icons-vue';
 
 const SALE_WRITE = DOC_KINDS.so.writePerm;
@@ -110,6 +110,7 @@ FIXED.smart_ai_order = { path: '/smart/ai-order', name: 'SmartAiOrder', view: tr
 FIXED.svc_guide = { path: '/service/guide', name: 'SvcGuide', view: true };
 FIXED.absorb_gjp = { path: '/smart/absorb', name: 'AbsorbGjp', view: true };
 FIXED[SEAL_PAGE.menuId] = { path: SEAL_PAGE.path, name: SEAL_PAGE.routeName, view: true };
+FIXED.ai_smart = { path: '/ai/smart', name: 'AiSmartCenter', view: true };
 
 // 高危四页（第十三批）：成本重算 / 结存 / 数据备份还原 / 系统初始化；到这里侧栏不再有内嵌旧版项
 for (const pg of [COST_RECALC_PAGE, CLOSING_PAGE, BACKUP_PAGE, INIT_PAGE]) {
@@ -313,7 +314,7 @@ export const menuConfig = [
     col('短信报表', [it('sms_vol', '短信发送量统计'), it('sms_detail', '短信发送明细')]),
   ], { crumb: '短信' }),
   group('info', '信息', InfoFilled, [col('单据同步', [it('gjp_sync_passthru', '单据同步穿透')])], { crumb: '信息' }),
-  group('ai_smart', 'AI智管', MagicStick, [
+  group('ai_smart', 'AI智管', Monitor, [
     col('日常办公', [it('smart_todo', '我的待办'), it('smart_report', '工作汇报')]),
     col('经营指挥', [
       it('smart_onboard', '新手入门'), it('smart_advisor', '经营参谋'), it('smart_ai_order', 'AI助手录单'),
@@ -322,7 +323,7 @@ export const menuConfig = [
     col('决策组织', [it('smart_ai_center', 'AI组织中枢'), it('smart_cash', '资金风控'), it('smart_command', '司令台'), it('smart_org', '组织人才')]),
     col('编程提效', [{ id: 'smart_code', title: '编程中心', legacy: '', view: true, path: '/smart/code', name: 'SmartCode' }]),
     col('快捷入口', [it('smart_msg', '消息'), it('smart_fund_turn', '资金周转'), it('smart_help', '帮助'), it('absorb_gjp', '吸收管家婆')]),
-  ], { crumb: 'AI智管' }),
+  ], { crumb: 'AI智管', path: '/ai/smart', name: 'AiSmartCenter', view: true }),
 ];
 
 /** 旧版内嵌路径的 key 约定：同一组内同 id 可能出现在不同列（如「报表」里 r_open_orders 两次），用 组/列序号/id 区分 */

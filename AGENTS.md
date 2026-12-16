@@ -2,7 +2,7 @@
 
 > 权威根目录：`/Users/kk/AI_Workspace/zezong-zhiguan`  
 > 由 bootstrap 选定为权威版本；其他副本仅保留说明，未删除。  
-> 生成/更新日期：2026-11-21
+> 生成/更新日期：2026-12-16
 
 ## 技术栈
 
@@ -50,4 +50,19 @@
 ## 参见母本模块2/4/5
 
 验证清单、凭证分级、长任务交接的完整细则见规范母本 `module-2-4-5.md`（与 `module-1-and-3.md` 配套）。本机全局行为摘要在 `~/.cursor/rules/zezong-ai-collab.mdc`；冲突时取更严者，并记入 `AGENTS.CHANGELOG.md`。
+
+## 2026-12-16 更新：AI智管底部导航栏升级
+
+- **底部导航栏**：`Coder` → `AI智管`（蓝色高亮设计，Monitor 图标）
+- **路由路径**：`/smart/code` → `/ai/smart`
+- **组件结构**：
+  - `AiSmartCenter.vue`：AI智管主页面（二级选项卡容器）
+  - `AiCustomerHome.vue`：AI客户宝经营工作台（默认首页）
+  - `ProgrammingCenter.vue`：原编程中心（AI智管内部模块）
+- **功能模块**：
+  - AI客户宝：获客·销售·成交·利润
+  - 编程中心：持续开发与优化（保留原功能）
+  - 功能中心：AI基础能力管理（开发中）
+  - 智能体：AI员工管理（开发中）
+  - 任务中心：任务执行与监控（开发中）
 

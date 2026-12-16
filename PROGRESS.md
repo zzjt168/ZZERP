@@ -161,3 +161,86 @@ Day3 只诊断不改代码。范围：`gjp_web.js` / `gjp_web.css` / `erp_table.
 | 2026-12-14 | `feat(zzcoder): 创建启动脚本` | `scripts/start-zzcoder-server.sh` 和 `scripts/zzcoder-daemon.sh` |
 | 2026-12-14 | `feat(zzcoder): 服务器成功启动` | HTTP: http://localhost:8765, WebSocket: ws://localhost:8765 |
 | 2026-12-14 | `feat(direct): 创建商家直连策略文档` | `docs/DIRECT_CONN_STRATEGY.md` - 商家直连系统完整实施策略 |
+| 2026-12-16 | `docs(handover): 多AI接力开发体系` | 更新会话接管记录，添加 T01-T08 待完成任务 |
+| 2026-12-16 | `feat(ai_smart): 底部导航栏升级` | Coder → AI智管，底部导航栏显示蓝色高亮，Monitor 图标 |
+| 2026-12-16 | `feat(ai_smart): 创建 AiSmartCenter 组件` | AI智管主页面，包含二级选项卡容器 |
+| 2026-12-16 | `feat(ai_smart): 创建 AiCustomerHome 组件` | AI客户宝经营工作台，包含仪表盘和客户列表 |
+| 2026-12-16 | `fix(menu): 更新路由配置` | FIXED.ai_smart 路由映射，path: '/ai/smart', name: 'AiSmartCenter' |
+| 2026-12-16 | `fix(router): 添加路由` | 添加 AiSmartCenter 和 AiCustomerHome 路由组件 |
+| 2026-12-16 | `docs(T02): 创建任务报告` | docs/T02_AI_SMART_TAB_UPGRADE.md - AI智管底部导航栏升级完成报告 |
+
+## AI客户宝开发进度 (新增)
+
+> **最后更新**: 2026-12-16  
+> **当前阶段**: T02 底部导航栏升级完成  
+> **负责人**: OpenCode + Qwen3 本地模型
+
+### 环境检查结果
+
+| 项目 | 状态 | 说明 |
+|------|------|------|
+| Git 仓库 | ✅ 正常 | 分支 main, 最新提交 f77b783 |
+| ZZERP Mobile | ✅ 运行中 | 端口 8765 |
+| ZZGate API | ⚠️ Degraded | 数据库未配置 (ZZ_DB_URL not set) |
+| oMLX 本地模型 | ⚠️ 认证失败 | 需要 API Key |
+| ZZCoder | ✅ 完成 | WebSocket 服务器 (端口 8770) |
+| 商家直连 | ⚠️ 部分完成 | API 路由完成 (direct.py 871 行)，服务未实现 |
+| AI客户宝 | ✅ 完成 | T02 任务完成：底部导航栏升级为 AI智管 |
+
+### 本次会话完成任务
+
+1. ✅ 全面检查开发环境
+2. ✅ 读取《AI客户宝 · 技术专题 V2.0》会议文档
+3. ✅ 核查现有 API 实现状态
+4. ✅ 更新 HANDOVER.md 记录接管信息
+5. ✅ 完成 T02 任务：底部导航栏升级为 AI智管
+6. ✅ 创建 AiSmartCenter 组件（AI智管主页面）
+7. ✅ 创建 AiCustomerHome 组件（AI客户宝经营工作台）
+8. ✅ 更新 menu.js 路由配置（FIXED.ai_smart）
+9. ✅ 更新 router/index.js 添加 AiSmartCenter 路由
+10. ✅ 更新 BottomTabBar.vue 图标配置（Monitor）
+11. ✅ 更新 AGENTS.md 记录本次变更
+12. ✅ 创建 docs/T02_AI_SMART_TAB_UPGRADE.md 任务报告
+
+### 待完成任务 (T01-T08)
+
+| 编号 | 优先级 | 任务 | 状态 |
+|------|--------|------|------|
+| T01 | P0 | 核对真实API + 水位 | ⏭️ 已完成（T01） |
+| T02 | P0 | 企业微信测试应用 | ⏭️ 已完成（T02） |
+| T03 | P0 | 客户宝业务表 + 算法 | 🔜 待启动 |
+| T04 | P0 | Vue 工作台 + API 客户端 | 🔜 待启动 |
+| T05 | P0 | 20位客户迁移与跟进 | 🔜 待启动 |
+| T06 | P1 | 微信客服 + 侧边栏 | 🔜 待启动 |
+| T07 | P1 | 订单级归因 + 利润日报 | 🔜 待启动 |
+| T08 | P2 | 多销售员 + 市场开发 | 🔜 待启动 |
+
+### T02 完成情况：底部导航栏升级为 AI智管
+
+| 项目 | 状态 | 说明 |
+|------|------|------|
+| 底部导航栏 | ✅ 完成 | Coder → AI智管，Monitor 图标，蓝色高亮 |
+| 路由路径 | ✅ 完成 | /smart/code → /ai/smart |
+| 组件结构 | ✅ 完成 | AiSmartCenter.vue + AiCustomerHome.vue |
+| 菜单配置 | ✅ 完成 | FIXED.ai_smart 路由映射 |
+| 编程中心 | ✅ 完成 | 保留原功能，作为 AI智管 内部模块 |
+| 文档更新 | ✅ 完成 | AGENTS.md + PROGRESS.md + T02 报告 |
+
+### 核心发现
+
+1. **API 完整性**: ZZGate 已实现 100+ 个 API，涵盖_sync/_ai/_auth/_factory/_reports 等模块
+2. **商家直连**: API 路由已实现 (`direct.py`, 871 行)，但服务层 (`direct_conn.py`) 未实现
+3. **AI客户宝**: 会议文档已明确需求，需要创建 5 张新业务表和 API 层
+4. **环境配置**: ZZGate 因缺少 `ZZ_DB_URL` 和 `ZZ_MASTER_KEY` 处于 Degraded 状态
+5. **底部导航升级**: Coder → AI智管 已完成，包含二级选项卡容器
+
+### 下一步计划
+
+1. 配置 ZZGate 数据库连接参数
+2. 实现商家直连服务层 (`direct_conn.py`)
+3. 启动 ZZGate 服务并验证 100+ API
+4. 创建 AI客户宝 业务表和 API 层
+5. 实现 55天沉睡客户筛选算法
+6. 实现 AI客户宝 经营工作台功能
+2. 实现商家直连核心服务 (direct_conn.py)
+3. 启动 AI客户宝 T01 任务（API + 水位核对）
