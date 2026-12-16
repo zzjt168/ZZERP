@@ -52,6 +52,18 @@ Object.assign(realViews, {
   Overview: () => import('@/views/OverviewDashboard.vue'),
   AiSmartCenter: () => import('@/views/AiSmartCenter.vue'),
   AiCustomerHome: () => import('@/views/AiCustomerHome.vue'),
+  AIGroupLeader: () => import('@/views/AIGroup/AIGroupLeader.vue'),
+  AICustomerBusiness: () => import('@/views/AIGroup/AICustomerBusiness.vue'),
+  AITaskCenter: () => import('@/views/AIGroup/AITaskCenter.vue'),
+  AIAgentsCenter: () => import('@/views/AIGroup/AIAgentsCenter.vue'),
+  AIFreefallCenter: () => import('@/views/AIGroup/AIFreefallCenter.vue'),
+  AIRAGFlowCenter: () => import('@/views/AIGroup/AIRAGFlowCenter.vue'),
+  AIMemoryCenter: () => import('@/views/AIGroup/AIMemoryCenter.vue'),
+  AISkillsCenter: () => import('@/views/AIGroup/AISkillsCenter.vue'),
+  AIAnalyticsCenter: () => import('@/views/AIGroup/AIAnalyticsCenter.vue'),
+  AIProgrammingCenter: () => import('@/views/AIGroup/AIProgrammingCenter.vue'),
+  AIGateCenter: () => import('@/views/AIGroup/AIGateCenter.vue'),
+  AISystemMonitor: () => import('@/views/AIGroup/AISystemMonitor.vue'),
 });
 // 客户分类 / 供应商分类：树形列表
 for (const k of Object.keys(CATEGORY_KINDS)) realViews[CATEGORY_KINDS[k].routeName] = categoryListView(CATEGORY_KINDS[k].routeName, k);
@@ -153,6 +165,8 @@ function childRoutes() {
 const routes = [
   { path: '/login', name: 'Login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
   { path: '/', component: () => import('@/layouts/Layout.vue'), children: childRoutes() },
+  // 窄屏 AI智管 专用路由
+  { path: '/m/group/ai_smart', name: 'MobileAiSmart', component: () => import('@/views/mobile/MobileGroup.vue'), meta: { title: 'AI智管', cacheName: 'MobileGroup', crumbs: ['AI智管'] } },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ];
 

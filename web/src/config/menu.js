@@ -111,6 +111,18 @@ FIXED.svc_guide = { path: '/service/guide', name: 'SvcGuide', view: true };
 FIXED.absorb_gjp = { path: '/smart/absorb', name: 'AbsorbGjp', view: true };
 FIXED[SEAL_PAGE.menuId] = { path: SEAL_PAGE.path, name: SEAL_PAGE.routeName, view: true };
 FIXED.ai_smart = { path: '/ai/smart', name: 'AiSmartCenter', view: true };
+FIXED.ai_leader = { path: '/ai/leader', name: 'AIGroupLeader', view: true };
+FIXED.ai_customer = { path: '/ai/customer', name: 'AICustomerBusiness', view: true };
+FIXED.ai_task = { path: '/ai/task', name: 'AITaskCenter', view: true };
+FIXED.ai_agents = { path: '/ai/agents', name: 'AIAgentsCenter', view: true };
+FIXED.ai_freefall = { path: '/ai/freefall', name: 'AIFreefallCenter', view: true };
+FIXED.ai_ragflow = { path: '/ai/ragflow', name: 'AIRAGFlowCenter', view: true };
+FIXED.ai_memory = { path: '/ai/memory', name: 'AIMemoryCenter', view: true };
+FIXED.ai_skills = { path: '/ai/skills', name: 'AISkillsCenter', view: true };
+FIXED.ai_analytics = { path: '/ai/analytics', name: 'AIAnalyticsCenter', view: true };
+FIXED.ai_programming = { path: '/ai/programming', name: 'AIProgrammingCenter', view: true };
+FIXED.ai_gate = { path: '/ai/gate', name: 'AIGateCenter', view: true };
+FIXED.ai_monitor = { path: '/ai/monitor', name: 'AISystemMonitor', view: true };
 
 // 高危四页（第十三批）：成本重算 / 结存 / 数据备份还原 / 系统初始化；到这里侧栏不再有内嵌旧版项
 for (const pg of [COST_RECALC_PAGE, CLOSING_PAGE, BACKUP_PAGE, INIT_PAGE]) {
@@ -314,16 +326,31 @@ export const menuConfig = [
     col('短信报表', [it('sms_vol', '短信发送量统计'), it('sms_detail', '短信发送明细')]),
   ], { crumb: '短信' }),
   group('info', '信息', InfoFilled, [col('单据同步', [it('gjp_sync_passthru', '单据同步穿透')])], { crumb: '信息' }),
-  group('ai_smart', 'AI智管', Monitor, [
-    col('日常办公', [it('smart_todo', '我的待办'), it('smart_report', '工作汇报')]),
-    col('经营指挥', [
-      it('smart_onboard', '新手入门'), it('smart_advisor', '经营参谋'), it('smart_ai_order', 'AI助手录单'),
-      it('smart_sales', '销售作战'), it('smart_payroll', '人效薪酬'),
-    ]),
-    col('决策组织', [it('smart_ai_center', 'AI组织中枢'), it('smart_cash', '资金风控'), it('smart_command', '司令台'), it('smart_org', '组织人才')]),
-    col('编程提效', [{ id: 'smart_code', title: '编程中心', legacy: '', view: true, path: '/smart/code', name: 'SmartCode' }]),
-    col('快捷入口', [it('smart_msg', '消息'), it('smart_fund_turn', '资金周转'), it('smart_help', '帮助'), it('absorb_gjp', '吸收管家婆')]),
-  ], { crumb: 'AI智管', path: '/ai/smart', name: 'AiSmartCenter', view: true }),
+  // AI智管：企业AI系统 - 12大核心模块
+  // 一、核心指挥中枢
+  group('ai_leader', 'AI总管', Monitor, [col('核心功能', [it('ai_leader_dialog', '对话交互', true), it('ai_leader_advisor', '经营参谋', true), it('ai_leader_command', '司令台', true), it('ai_leader_center', 'AI组织中枢', true), it('ai_leader_goal', '经营目标', true), it('ai_leader_approve', '决策审批', true)])], { crumb: 'AI总管', path: '/ai/leader', name: 'AIGroupLeader', view: true }),
+  group('ai_customer', 'AI客户宝', Monitor, [col('销售业务', [it('ai_customer_dashboard', '销售驾驶舱', true), it('ai_customer_acquire', '新客户开发', true), it('ai_customer_wechat', '企业微信', true), it('ai_customer_grading', '客户分级', true), it('ai_customer_activate', '老客户激活', true), it('ai_customer_reply', '智能回复', true), it('ai_customer_followup', '智能跟进', true), it('ai_customer_recommend', '产品推荐', true), it('ai_customer_sales', '销售作战', true), it('ai_customer_quote', '报价成交', true), it('ai_customer_order', 'AI助手录单', true), it('ai_customer_profit', '销售利润', true)])], { crumb: 'AI客户宝', path: '/ai/customer', name: 'AICustomerBusiness', view: true }),
+  
+  // 二、任务执行体系
+  group('ai_task', '任务中心', Monitor, [col('任务管理', [it('ai_task_todo', '我的待办', true), it('ai_task_execute', 'AI执行任务', true), it('ai_task_cron', '定时任务', true), it('ai_task_report', '工作汇报', true), it('ai_task_accept', '任务验收', true), it('ai_task_message', '消息中心', true)])], { crumb: '任务中心', path: '/ai/task', name: 'AITaskCenter', view: true }),
+  group('ai_agents', 'Agents智能体', Monitor, [col('智能体中心', [it('ai_agents_sales', 'AI销售员', true), it('ai_agents_purchase', 'AI采购员', true), it('ai_agents_order', 'AI跟单员', true), it('ai_agents_operation', 'AI运营员', true), it('ai_agents_accounting', 'AI财务员', true), it('ai_agents_manage', 'AI员工管理', true)])], { crumb: 'Agents', path: '/ai/agents', name: 'AIAgentsCenter', view: true }),
+  group('ai_freefall', 'Freefall操作中心', Monitor, [col('电脑操作', [it('ai_freefall_mac', 'Mac电脑管理', true), it('ai_freefall_windows', 'Windows电脑管理', true), it('ai_freefall_browser', '浏览器操作', true), it('ai_freefall_app', '软件操作', true), it('ai_freefall_record', '执行记录', true)])], { crumb: 'Freefall', path: '/ai/freefall', name: 'AIFreefallCenter', view: true }),
+  
+  // 三、知识与成长体系
+  group('ai_ragflow', 'RAGFlow知识中心', Monitor, [col('知识库管理', [it('ai_ragflow_company', '企业知识库', true), it('ai_ragflow_product', '产品知识库', true), it('ai_ragflow_draw', '技术图纸库', true), it('ai_ragflow_sales', '销售知识库', true), it('ai_ragflow_industry', '行业知识库', true)])], { crumb: 'RAGFlow', path: '/ai/ragflow', name: 'AIRAGFlowCenter', view: true }),
+  group('ai_memory', 'Memory记忆中心', Monitor, [col('记忆管理', [it('ai_memory_long', '企业长期记忆', true), it('ai_memory_customer', '客户习惯记忆', true), it('ai_memory_decision', '历史决策记忆', true), it('ai_memory_success', '成功经验', true), it('ai_memory_fail', '失败教训', true)])], { crumb: 'Memory', path: '/ai/memory', name: 'AIMemoryCenter', view: true }),
+  group('ai_skills', 'Skills技能中心', Monitor, [col('技能管理', [it('ai_skills_acquire', '获客技能', true), it('ai_skills_sale', '销售技能', true), it('ai_skills_quote', '报价技能', true), it('ai_skills_order', '跟单技能', true), it('ai_skills_office', '办公技能', true)])], { crumb: 'Skills', path: '/ai/skills', name: 'AISkillsCenter', view: true }),
+  
+  // 四、经营决策体系
+  group('ai_analytics', '数据分析中心', Monitor, [col('数据分析', [it('ai_analytics_sale', '销售分析', true), it('ai_analytics_profit', '利润分析', true), it('ai_analytics_risk', '资金风控', true), it('ai_analytics_turn', '资金周转', true), it('ai_analytics_efficiency', '人效薪酬', true), it('ai_analytics_diagnosis', '经营问题诊断', true)])], { crumb: '数据分析', path: '/ai/analytics', name: 'AIAnalyticsCenter', view: true }),
+  
+  // 五、技术与基础设施
+  group('ai_programming', 'Coder编程中心', Monitor, [col('开发工具', [it('ai_programming_opencode', 'OpenCode', true), it('ai_programming_codex', 'Codex', true), it('ai_programming_github', 'GitHub仓库', true), it('ai_programming_task', '开发任务', true), it('ai_programming_deploy', '测试部署', true), it('ai_programming_absorb', '吸收管家婆', true)])], { crumb: 'Coder', path: '/ai/programming', name: 'AIProgrammingCenter', view: true }),
+  group('ai_gate', 'Gate模型网关', Monitor, [col('模型管理', [it('ai_gate_cloud', '云端模型', true), it('ai_gate_local', '本地模型', true), it('ai_gate_api', 'API管理', true), it('ai_gate_schedule', '模型智能调度', true), it('ai_gate_cost', 'AI费用控制', true)])], { crumb: 'Gate', path: '/ai/gate', name: 'AIGateCenter', view: true }),
+  group('ai_monitor', '系统运行监控', Monitor, [col('系统监控', [it('ai_monitor_status', '服务运行状态', true), it('ai_monitor_erp', 'ERP数据连接', true), it('ai_monitor_mcp', 'MCP工具管理', true), it('ai_monitor_external', '外部系统连接', true), it('ai_monitor_security', '安全权限管理', true), it('ai_monitor_alert', '异常报警', true), it('ai_monitor_log', '操作日志', true), it('ai_monitor_help', '帮助中心', true)])], { crumb: '系统监控', path: '/ai/monitor', name: 'AISystemMonitor', view: true }),
+  
+  // 旧版AI智管：重定向到新版
+  group('ai_smart', 'AI智管', Monitor, [col('旧版入口', [{ id: 'ai_smart_redirect', title: 'AI智管 (旧版)', legacy: '', view: true, path: '/ai/smart', name: 'AiSmartCenter' }])], { crumb: 'AI智管', path: '/ai/smart', name: 'AiSmartCenter', view: true, redirect: true }),
 ];
 
 /** 旧版内嵌路径的 key 约定：同一组内同 id 可能出现在不同列（如「报表」里 r_open_orders 两次），用 组/列序号/id 区分 */

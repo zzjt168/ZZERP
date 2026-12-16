@@ -55,12 +55,14 @@ import sessionRoutes from './routes/session.js';
 import nodeRoutes from './routes/node.js';
 import taskRoutes from './routes/task.js';
 import messageRoutes from './routes/message.js';
+import aiSmartRoutes from './routes/aiSmart.js';
 
 app.use('/api/auth', authRoutes);
 app.use('/api/session', sessionRoutes);
 app.use('/api/node', nodeRoutes);
 app.use('/api/task', taskRoutes);
 app.use('/api/message', messageRoutes);
+app.use('/api/ai', aiSmartRoutes);
 
 // 健康检查
 app.get('/health', (req, res) => {
