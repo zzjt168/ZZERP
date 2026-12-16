@@ -35,7 +35,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section("电脑服务地址") {
-                    TextField("http://192.168.2.114:8765/", text: $draft)
+                    TextField("https://cn.zzjt.net:8443/web", text: $draft)
                         .textInputAutocapitalization(.never)
                         .keyboardType(.URL)
                         .autocorrectionDisabled()
@@ -45,7 +45,7 @@ struct SettingsView: View {
                     }
                 }
                 Section {
-                    Text("手机与 Mac 同一 Wi‑Fi。打开 App 后进「进销存 → 商品列表」可看库存商品。")
+                    Text("手机与 Mac 同一 Wi‑Fi。打开 App 后进「进销存 → 商品列表」可看库存商品。\n\n公网地址：https://cn.zzjt.net:8443/web（如打不开请尝试 https://cn.zzjt.net:8443/web）")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
