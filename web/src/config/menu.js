@@ -349,8 +349,8 @@ export const menuConfig = [
   group('ai_gate', 'Gate模型网关', Monitor, [col('模型管理', [it('ai_gate_cloud', '云端模型', true), it('ai_gate_local', '本地模型', true), it('ai_gate_api', 'API管理', true), it('ai_gate_schedule', '模型智能调度', true), it('ai_gate_cost', 'AI费用控制', true)])], { crumb: 'Gate', path: '/ai/gate', name: 'AIGateCenter', view: true }),
   group('ai_monitor', '系统运行监控', Monitor, [col('系统监控', [it('ai_monitor_status', '服务运行状态', true), it('ai_monitor_erp', 'ERP数据连接', true), it('ai_monitor_mcp', 'MCP工具管理', true), it('ai_monitor_external', '外部系统连接', true), it('ai_monitor_security', '安全权限管理', true), it('ai_monitor_alert', '异常报警', true), it('ai_monitor_log', '操作日志', true), it('ai_monitor_help', '帮助中心', true)])], { crumb: '系统监控', path: '/ai/monitor', name: 'AISystemMonitor', view: true }),
   
-  // 旧版AI智管：重定向到新版
-  group('ai_smart', 'AI智管', Monitor, [col('旧版入口', [{ id: 'ai_smart_redirect', title: 'AI智管 (旧版)', legacy: '', view: true, path: '/ai/smart', name: 'AiSmartCenter' }])], { crumb: 'AI智管', path: '/ai/smart', name: 'AiSmartCenter', view: true, redirect: true }),
+  // AI智管：新旧版共存（MobileGroup 只读 ai_smart 分组，用于窄屏入口）
+  group('ai_smart', 'AI智管', Monitor, [col('AI经营指挥中心', [{ id: 'ai_smart_home', title: 'AI智管首页', legacy: '', view: true, path: '/ai/smart', name: 'AiSmartCenter' }])], { crumb: 'AI智管', path: '/ai/smart', name: 'AiSmartCenter', view: true }),
 ];
 
 /** 旧版内嵌路径的 key 约定：同一组内同 id 可能出现在不同列（如「报表」里 r_open_orders 两次），用 组/列序号/id 区分 */
