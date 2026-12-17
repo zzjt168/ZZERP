@@ -2,9 +2,11 @@
 // AI客户宝：获客、销售、成交、利润
 defineOptions({ name: 'AiCustomerHome' });
 import { ref, onMounted } from 'vue';
-import { User, Monitor, Box, Document, Warning } from '@element-plus/icons-vue';
+import { User, Monitor, Box, Document, Warning, BugReport } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 import { fetchMetrics, fetchDormantCustomers, fetchTopSellers, activateAllDormantCustomers, analyzeCustomer, generateActivationMessage, activateCustomer } from '@/api/aiSmart';
+import { essenceFindData, essenceFindDirection, essenceGetLoopStatus } from '@/api/smart';
+import { useRouter } from 'vue-router';
 
 // 经营数据
 const metrics = ref({
@@ -94,6 +96,14 @@ async function loadInsights() {
   }
 }
 
+// 路由跳转
+const router = useRouter();
+
+// 打开AI优化闭环面板
+function openEssencePanel(step = 'find') {
+  router.push(`/ai/smart/essence?step=${step}`);
+}
+
 // 激活操作
 async function handleActivateAll() {
   try {
@@ -154,6 +164,22 @@ onMounted(() => {
   loadDormantCustomers();
   loadTopSellers();
   loadInsights();
+});
+
+// AI 优化闭环状态检查
+const loopStatus = ref(null);
+
+async function checkLoopStatus() {
+  try {
+    const status = await essenceGetLoopStatus();
+    loopStatus.value = status;
+  } catch (err) {
+    console.error('检查AI优化闭环状态失败:', err);
+  }
+}
+
+onMounted(() => {
+  checkLoopStatus();
 });
 </script>
 
@@ -243,6 +269,33 @@ onMounted(() => {
         <div class="report-item success">
           <span class="label">AI ROI</span>
           <span class="value">{{ metrics.aiProfit > 0 ? ((metrics.aiProfit / 30000).toFixed(1)) + 'x' : '0x' }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI 优化闭环三步走入口 -->
+    <div class="ai-essence-section">
+      <div class="section-header">
+        <h3>🤖 AI 优化闭环三步走</h3>
+        <el-button size="small" type="primary" :icon="BugReport" @click="openEssencePanel('find')">
+          立即开始
+        </el-button>
+      </div>
+      <div class="essence-cards">
+        <div class="essence-card" @click="openEssencePanel('find')">
+          <div class="card-icon"><el-icon><Monitor /></el-icon></div>
+          <h4>第一步：找数据</h4>
+          <p>自然语言查询经营数据</p>
+        </div>
+        <div class="essence-card" @click="openEssencePanel('direction')">
+          <div class="card-icon"><el-icon><Warning /></el-icon></div>
+          <h4>第二步：找方向</h4>
+          <p>AI分析问题并生成建议</p>
+        </div>
+        <div class="essence-card" @click="openEssencePanel('kill')">
+          <div class="card-icon"><el-icon><BugReport /></el-icon></div>
+          <h4>第三步：消灭问题</h4>
+          <p>执行优化方案</p>
         </div>
       </div>
     </div>
@@ -551,5 +604,69 @@ onMounted(() => {
 
 .strategy-actions :deep(.el-button) {
   min-height: var(--zz-tap-min);
+}
+
+/* AI 优化闭环三步走样式 */
+.ai-essence-section {
+  background: white;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.ai-essence-section h3 {
+  margin: 0 0 16px 0;
+  font-size: 18px;
+  color: #303133;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.essence-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.essence-card {
+  border: 1px solid #e4e7ed;
+  border-radius: 8px;
+  padding: 20px;
+  background: #f8f9fa;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.essence-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  border-color: #409eff;
+  transform: translateY(-2px);
+}
+
+.card-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: #ecf5ff;
+  color: #409eff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.essence-card h4 {
+  margin: 0 0 8px 0;
+  font-size: 16px;
+  color: #303133;
+}
+
+.essence-card p {
+  margin: 0;
+  font-size: 14px;
+  color: #606266;
+  line-height: 1.5;
 }
 </style>

@@ -52,6 +52,7 @@ Object.assign(realViews, {
   Overview: () => import('@/views/OverviewDashboard.vue'),
   AiSmartCenter: () => import('@/views/AiSmartCenter.vue'),
   AiCustomerHome: () => import('@/views/AiCustomerHome.vue'),
+  EssenceRouter: () => import('@/views/smart/essence/EssenceRouter.vue'),
   AIGroupLeader: () => import('@/views/AIGroup/AIGroupLeader.vue'),
   AICustomerBusiness: () => import('@/views/AIGroup/AICustomerBusiness.vue'),
   AITaskCenter: () => import('@/views/AIGroup/AITaskCenter.vue'),

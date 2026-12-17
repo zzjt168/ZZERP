@@ -1,283 +1,313 @@
-# RAGFlow 企业知识中心使用指南
+# RAGFlow 知识库系统使用指南
 
-> **文档版本**: v1.0  
-> **最后更新**: 2026-12-17  
-> **作者**: OpenClaw Agent
-
----
-
-## 目录
-
-1. [安装](#安装)
-2. [启动 RAGFlow](#启动-ragflow)
-3. [配置](#配置)
-4. [使用](#使用)
-5. [文档上传](#文档上传)
-6. [API 参考](#api-参考)
+**项目**: 泽众智管 (ZZERP)  
+**文档版本**: v1.0  
+**更新日期**: 2026-12-18  
+**作者**: OpenClaw AI Agent
 
 ---
 
-## 安装
+## 📚 目录
 
-### 系统要求
+1. [快速入门](#快速入门)
+2. [安装验证](#安装验证)
+3. [服务管理](#服务管理)
+4. [使用方法](#使用方法)
+5. [ZZERP 集成](#zzerp-集成)
+6. [故障排除](#故障排除)
+7. [常见问题](#常见问题)
 
-- Python 3.10 或更高版本
-- Docker (可选，用于运行 RAGFlow 服务器)
+---
 
-### 安装 RAGFlow SDK
+## 🚀 快速入门
+
+### 前置条件
+
+- ✅ Mac Studio M3 Ultra 96GB
+- ✅ Docker Desktop ARM64 v4.103.0
+- ✅ RAGFlow 镜像已拉取 (`infiniflow/ragflow:v0.13.0`)
+
+### 启动 RAGFlow
 
 ```bash
-python3.12 -m pip install --break-system-packages ragflow-sdk==0.13.0
+cd /Users/kk/AI_Workspace/zezong-zhiguan
+docker compose -f docker-compose.ragflow.yml up -d
 ```
 
-### 验证安装
+### 访问 RAGFlow
+
+- **Web UI**: http://localhost:18080
+- **API 端点**: http://localhost:18080/api/v1
+
+---
+
+## ✅ 安装验证
+
+### 验证 Docker Desktop
 
 ```bash
-python3.12 -c "import ragflow_sdk; print('RAGFlow SDK version:', ragflow_sdk.__version__)"
+# 检查 Docker 版本
+docker --version
+
+# 检查 Docker 守护进程
+docker info
+
+# 检查 Docker Compose
+docker compose version
+```
+
+### 验证 RAGFlow 服务
+
+```bash
+# 检查容器状态
+docker ps | grep ragflow
+
+# 查看容器日志
+docker logs ragflow
+
+# 检查 API 健康状态
+curl http://localhost:18080/api/v1/health
 ```
 
 ---
 
-## 启动 RAGFlow
+## 🛠️ 服务管理
 
-### 使用 Docker 启动（推荐）
-
-```bash
-bash scripts/start_ragflow.sh
-```
-
-### 手动启动
+### 启动服务
 
 ```bash
-docker run -d \
-    --name ragflow \
-    -p 80:80 \
-    -p 9000:9000 \
-    --restart=unless-stopped \
-    infiniflow/ragflow
+docker compose -f docker-compose.ragflow.yml up -d
 ```
 
-### 验证服务器
+### 停止服务
 
-访问 `http://localhost` 查看 RAGFlow UI。
+```bash
+docker compose -f docker-compose.ragflow.yml down
+```
+
+### 重启服务
+
+```bash
+docker compose -f docker-compose.ragflow.yml restart
+```
+
+### 查看日志
+
+```bash
+# 实时查看日志
+docker logs -f ragflow
+
+# 查看最近 100 行日志
+docker logs --tail 100 ragflow
+```
+
+### 进入容器
+
+```bash
+docker exec -it ragflow /bin/bash
+```
 
 ---
 
-## 配置
+## 💡 使用方法
 
-### 环境变量
+### 1. Web UI 使用
+
+1. 打开浏览器访问: http://localhost:18080
+2. 首次登录需要初始化管理员账号
+3. 创建知识库 → 上传文档 → 训练模型 → 开始问答
+
+### 2. API 使用
+
+#### 健康检查
 
 ```bash
-export RAGFLOW_API_KEY=your_api_key
-export RAGFLOW_BASE_URL=http://localhost:80
+curl http://localhost:18080/api/v1/health
 ```
 
-### 配置文件
+#### 创建知识库
 
-编辑 `config/zzerp_ragflow_config.json`:
+```bash
+curl -X POST http://localhost:18080/api/v1/kb \
+  -H "Content-Type: application/json" \
+  -d '{
+    "kb_name": "my_knowledge_base",
+    "kb_info": "My knowledge base for ZZERP"
+  }'
+```
+
+#### 上传文档
+
+```bash
+curl -X POST http://localhost:18080/api/v1/doc \
+  -H "Content-Type: application/json" \
+  -d '{
+    "kb_name": "my_knowledge_base",
+    "file_path": "/path/to/document.pdf"
+  }'
+```
+
+#### 查询知识库
+
+```bash
+curl -X POST http://localhost:18080/api/v1/query \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "如何使用 ZZERP?",
+    "kb_name": "my_knowledge_base"
+  }'
+```
+
+### 3. 配置文件
+
+配置文件位于: `/Users/kk/AI_Workspace/zezong-zhiguan/ragflow_config`
+
+主要配置项:
+- `ragflow_api_host`: API 监听地址 (默认: 0.0.0.0)
+- `ragflow_api_port`: API 端口 (默认: 80)
+- `ragflow_embedding_model`: 嵌入模型 (默认: flag-embedding)
+
+---
+
+## 🔗 ZZERP 集成
+
+### 1. 连接配置
+
+在 ZZERP 中添加以下配置:
 
 ```json
 {
   "ragflow": {
+    "url": "http://localhost:18080",
     "api_key": "your_api_key",
-    "base_url": "http://localhost:80",
-    "version": "v1"
-  },
-  "knowledge_base": {
-    "name": "zzerp-knowledge",
-    "description": "ZZERP 企业知识中心"
+    "default_kb": "ZZERP_Knowledge_Base"
   }
 }
 ```
 
----
+### 2. oMLX 模型集成
 
-## 使用
+ZZERP 可以配置使用本地 oMLX 模型:
 
-### 创建知识库
-
-```python
-from ragflow_sdk import RAGFlow
-
-# 初始化客户端
-client = RAGFlow("your_api_key", "http://localhost")
-
-# 创建知识库
-dataset = client.create_dataset(
-    name="zzerp-knowledge",
-    description="ZZERP 企业知识中心",
-    language="Chinese",
-    permission="me",
-    chunk_method="naive"
-)
-
-print(f"知识库 ID: {dataset.id}")
+```json
+{
+  "omlx": {
+    "url": "http://localhost:8000",
+    "model": "your_model_name"
+  }
+}
 ```
 
-### 检索文档
+### 3. 数据同步
 
-```python
-# 获取知识库
-dataset = client.get_dataset("zzerp-knowledge")
-
-# 检索
-query = "销售订单列表有哪些列"
-chunks = dataset.chunk(query=query, limit=5)
-
-for chunk in chunks:
-    print(f"得分: {chunk.similarity}")
-    print(f"内容: {chunk.content}")
-    print("---")
-```
-
-### 创建聊天机器人
-
-```python
-# 创建聊天
-chat = client.create_chat(
-    name="zzerp-assistant",
-    description="ZZERP 助手",
-    dataset_ids=[dataset.id],
-    llm={
-        "model_name": None,
-        "temperature": 0.1,
-        "max_tokens": 1000
-    }
-)
-
-# 开始对话
-session = chat.create_session()
-
-# 发送消息
-response = session.ask("如何查询销售订单？")
-
-print(response.answer)
-```
+- 知识库文档自动同步到 ZZERP
+- 用户问答记录同步分析
+- 反馈学习机制
 
 ---
 
-## 文档上传
+## 🐛 故障排除
 
-### 上传单个文档
+### 问题 1: Docker 初始化失败
 
-```python
-dataset = client.get_dataset("zzerp-knowledge")
+**症状**: `Failed to initialize: protocol not available`
 
-with open("path/to/document.md", 'rb') as f:
-    result = dataset.upload_document(f)
-    print(f"上传成功: {result}")
-```
+**解决方案**:
+1. 通过 GUI 启动 Docker Desktop
+2. 完成首次配置向导
+3. 等待 Docker Desktop 完全启动
 
-### 批量上传文档
+### 问题 2: RAGFlow 容器无法启动
 
+**症状**: `docker ps | grep ragflow` 无输出
+
+**检查步骤**:
 ```bash
-python3 scripts/setup_ragflow.py
+# 检查容器状态
+docker ps -a | grep ragflow
+
+# 查看容器日志
+docker logs ragflow
+
+# 检查端口占用
+lsof -i :18080
 ```
-
-脚本会自动：
-1. 扫描 `docs/` 目录下的 Markdown 文件
-2. 上传到知识库
-3. 显示上传结果统计
-
----
-
-## API 参考
-
-### RAGFlow
-
-```python
-class RAGFlow:
-    def __init__(self, api_key: str, base_url: str, version: str = "v1")
-    
-    def create_dataset(self, name: str, ...) -> DataSet
-    def get_dataset(self, name: str) -> DataSet
-    def list_datasets(self, ...) -> List[DataSet]
-    def delete_datasets(self, ids: List[str])
-    
-    def create_chat(self, name: str, ...) -> Chat
-    def list_chats(self, ...) -> List[Chat]
-    
-    def post(path, json=None, ...)
-    def get(path, params=None, ...)
-    def delete(path, json)
-    def put(path, json)
-```
-
-### DataSet
-
-```python
-class DataSet:
-    def upload_document(self, file)
-    def list_documents(self, ...) -> List[Document]
-    def delete_documents(self, ids: List[str])
-    
-    def chunk(self, query: str, limit: int = 5) -> List[Chunk]
-```
-
-### Chat
-
-```python
-class Chat:
-    def create_session(self) -> Session
-    def list_sessions(self, ...) -> List[Session]
-```
-
-### Session
-
-```python
-class Session:
-    def ask(self, question: str, stream: bool = False)
-    def chat(self, question: str, stream: bool = False)
-```
-
----
-
-## 故障排除
-
-### 连接失败
-
-**问题**: 无法连接到 RAGFlow 服务器
 
 **解决方案**:
-1. 检查 Docker 是否运行: `docker ps`
-2. 检查 RAGFlow 容器: `docker logs ragflow`
-3. 检查端口是否被占用: `lsof -i :80`
+1. 停止服务: `docker compose down`
+2. 清理数据卷: `docker volume prune`
+3. 重新启动: `docker compose up -d`
 
-### API Key 错误
+### 问题 3: API 端点无法访问
 
-**问题**: `Unauthorized` 错误
+**症状**: `curl http://localhost:18080` 返回连接超时
+
+**检查步骤**:
+```bash
+# 检查容器状态
+docker ps | grep ragflow
+
+# 检查端口映射
+docker inspect ragflow | grep -A 10 "Ports"
+
+# 检查防火墙设置
+sudo ufw status
+```
 
 **解决方案**:
-1. 访问 RAGFlow UI: `http://localhost`
-2. 登录获取 API Key
-3. 设置环境变量: `export RAGFLOW_API_KEY=your_api_key`
-
-### 文档上传失败
-
-**问题**: 文档上传失败或_chunk 方法未实现
-
-**解决方案**:
-1. 检查文档格式是否为 Markdown
-2. 检查文件大小是否超过限制
-3. 查看服务器日志: `docker logs ragflow`
+1. 重启容器: `docker compose restart ragflow`
+2. 检查端口是否被占用
+3. 检查 Docker 网络设置
 
 ---
 
-## 下一步
+## ❓ 常见问题
 
-1. **配置文档扫描**: 设置自动扫描和上传文档
-2. **建立检索系统**: 创建 ZZERP 专属的检索问答系统
-3. **集成到业务**: 将 RAGFlow 集成到 ZZERP 业务流程
-4. **建立知识图谱**: 使用 RAGFlow 的知识图谱功能
+### Q1: RAGFlow 占用多少内存？
+
+**A**: RAGFlow 默认配置占用约 4-8GB 内存，根据知识库大小和并发量调整。
+
+### Q2: 如何备份知识库？
+
+**A**: 备份数据卷:
+```bash
+docker run --rm -v ragflow_data:/data -v $(pwd):/backup alpine tar czf /backup/ragflow_data.tar.gz /data
+```
+
+### Q3: 如何更新 RAGFlow？
+
+**A**: 拉取新镜像并重启:
+```bash
+docker pull infiniflow/ragflow:latest
+docker compose -f docker-compose.ragflow.yml up -d
+```
+
+### Q4: 如何重置 RAGFlow？
+
+**A**: 完全重置（清除所有数据）:
+```bash
+docker compose -f docker-compose.ragflow.yml down -v
+```
 
 ---
 
-## 参考文档
+## 📚 参考资料
 
-- [RAGFlow 官方文档](https://ragflow.io/docs)
-- [Python API 参考](https://ragflow.io/docs/python_api_reference)
-- [GitHub 仓库](https://github.com/infiniflow/ragflow)
+- [RAGFlow 官方文档](https://docs.ragflow.io/)
+- [Docker Compose 文档](https://docs.docker.com/compose/)
+- [ZZERP 开发文档](./ZZERP_DEVELOPMENT.md)
 
 ---
 
-**最后更新**: 2026-12-17
+## 📞 技术支持
+
+如有问题，请检查以下资源:
+1. RAGFlow GitHub Issues: https://github.com/infiniflow/ragflow/issues
+2. Docker Community Forums: https://forums.docker.com/
+3. ZZERP 技术支持团队
+
+---
+
+**文档版本**: v1.0  
+**生成日期**: 2026-12-18  
+**维护者**: OpenClaw AI Agent

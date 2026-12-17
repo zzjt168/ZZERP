@@ -1173,6 +1173,31 @@ def handle_erp_get(
         out["user"] = user
         return out
 
+    if path == "/api/erp/essence/find_data":
+        from .essence_loop import find_data
+
+        user_query = (_q1(query, "user_query", "") or "").strip()
+        try:
+            top_k = int(_q1(query, "top_k", "10") or 10)
+        except ValueError:
+            top_k = 10
+        out = find_data(user_query=user_query, top_k=top_k)
+        out["user"] = user
+        return out
+
+    if path == "/api/erp/essence/find_dir":
+        from .essence_loop import find_dir
+
+        user_query = (_q1(query, "user_query", "") or "").strip()
+        try:
+            import json
+            data_samples = json.loads(_q1(query, "data_samples", "[]") or "[]")
+        except Exception:
+            data_samples = []
+        out = find_dir(user_query=user_query, data_samples=data_samples)
+        out["user"] = user
+        return out
+
     if path == "/api/erp/essence/plan":
         from .essence_loop import get_or_build_plan
 

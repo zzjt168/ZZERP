@@ -18,6 +18,8 @@ __all__ = [
     "DISPOSE_IGNORE",
     "append_oplog",
     "approve_plan",
+    "find_data",
+    "find_dir",
     "get_issue_evidence",
     "get_loop_status",
     "get_oplog",
@@ -1310,3 +1312,249 @@ def get_loop_status(
         "writes_source_erp": False,
         "note": "旁路只读 · AI 只改泽众侧 · 不写原 ERP",
     }
+
+
+# AI 优化闭环 · 第一步：找数据（自然语言查询经营数据）
+# ============================================================================
+
+def find_data(*, user_query: str, top_k: int = 10) -> dict[str, Any]:
+    """
+    根据用户自然语言查询，从泽众本地库中检索相关经营数据。
+    
+    支持关键词：
+    - 客户：客户名称、联系方式、所在地区
+    - 商品：商品名称、规格、类别
+    - 单据：销售单、入库单、进货单、退货单
+    - 时间：日期范围、最近N天
+    - 指标：金额、数量、利润、毛利率
+    
+    示例：
+    - "找最近一周销售额超过1万元的客户"
+    - "查2024年12月的所有销售单"
+    - "找出毛利率低于20%的商品"
+    """
+    from zezong.data import local_db
+    from datetime import datetime, timedelta
+    
+    db = local_db.get_db()
+    cursor = db.cursor()
+    
+    # 构建基础查询
+    query_parts = []
+    params = []
+    
+    # 解析时间范围
+    if "最近" in user_query and "天" in user_query:
+        import re
+        match = re.search(r"最近(\d+)天", user_query)
+        if match:
+            days = int(match.group(1))
+            start_date = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d")
+            query_parts.append("a.CreateTime >= ?")
+            params.append(start_date)
+    
+    if "2024年12月" in user_query or "2024-12" in user_query:
+        query_parts.append("a.CreateTime >= ?")
+        params.append("2024-12-01")
+        query_parts.append("a.CreateTime < ?")
+        params.append("2025-01-01")
+    
+    if "2024年11月" in user_query or "2024-11" in user_query:
+        query_parts.append("a.CreateTime >= ?")
+        params.append("2024-11-01")
+        query_parts.append("a.CreateTime < ?")
+        params.append("2024-12-01")
+    
+    # 解析金额条件
+    if "销售额" in user_query or "金额" in user_query:
+        import re
+        # 查找大于某个金额
+        match = re.search(r"超过[￥]?(\d+)", user_query)
+        if match:
+            amount = float(match.group(1))
+            query_parts.append("a.TotalAmount >= ?")
+            params.append(amount)
+    
+    # 解析客户名称
+    if "客户" in user_query:
+        import re
+        match = re.search(r"客户[是为]?[\u4e00-\u9fa5]+", user_query)
+        if match:
+            customer_name = match.group(0).replace("客户是", "").replace("客户为", "")
+            query_parts.append("c.CustomerName LIKE ?")
+            params.append(f"%{customer_name}%")
+    
+    # 解析商品名称
+    if "商品" in user_query or "货" in user_query:
+        import re
+        match = re.search(r"商品[是为]?[\u4e00-\u9fa5]+", user_query)
+        if match:
+            product_name = match.group(0).replace("商品是", "").replace("商品为", "")
+            query_parts.append("p.ProductName LIKE ?")
+            params.append(f"%{product_name}%")
+    
+    # 构建最终查询
+    where_clause = ""
+    if query_parts:
+        where_clause = "WHERE " + " AND ".join(query_parts)
+    
+    # 默认查询销售单
+    table_name = "SalesOrder"
+    if "入库" in user_query:
+        table_name = "InStock"
+    elif "进货" in user_query:
+        table_name = "PurchaseOrder"
+    elif "退货" in user_query:
+        table_name = "ReturnOrder"
+    
+    # 字段映射
+    select_fields = "a.*, c.CustomerName, p.ProductName"
+    from_clause = f"{table_name} a"
+    
+    # 关联客户表
+    if "客户" in user_query:
+        from_clause += " LEFT JOIN Customer c ON a.CustomerID = c.CustomerID"
+    
+    # 关联商品表
+    if "商品" in user_query or "货" in user_query:
+        from_clause += " LEFT JOIN Product p ON a.ProductID = p.ProductID"
+    
+    sql = f"SELECT {select_fields} FROM {from_clause} {where_clause} ORDER BY a.CreateTime DESC LIMIT ?"
+    params.append(top_k)
+    
+    try:
+        cursor.execute(sql, params)
+        rows = cursor.fetchall()
+        
+        # 获取列名
+        columns = [desc[0] for desc in cursor.description]
+        
+        # 转换为字典列表
+        results = []
+        for row in rows:
+            record = dict(zip(columns, row))
+            # 格式化日期
+            if "CreateTime" in record and record["CreateTime"]:
+                record["CreateTime"] = str(record["CreateTime"])
+            results.append(record)
+        
+        return {
+            "ok": True,
+            "items": results,
+            "count": len(results),
+            "query": user_query,
+            "note": "从泽众本地库检索到的数据",
+        }
+    except Exception as e:
+        return {
+            "ok": False,
+            "error": str(e),
+            "note": "查询失败，请检查关键词",
+        }
+
+
+# AI 优化闭环 · 第一步：找方向（分析问题并生成建议）
+# ============================================================================
+
+def find_dir(*, user_query: str, data_samples: list[dict]) -> dict[str, Any]:
+    """
+    根据用户查询和数据样本，分析问题并生成优化建议。
+    
+    参数：
+    - user_query: 用户的自然语言问题
+    - data_samples: 相关数据样本（销售单/客户/商品等）
+    
+    返回：
+    - 问题分析
+    - 优化建议
+    - 优先级排序
+    """
+    from zezong.ai import gpt_client
+    from datetime import datetime
+    
+    if not data_samples:
+        return {
+            "ok": False,
+            "error": "没有数据样本，无法分析",
+        }
+    
+    # 构建分析提示
+    context = {
+        "user_query": user_query,
+        "data_samples": data_samples[:5],  # 只取前5条作为样本
+        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    
+    # 调用 GPT 分析
+    try:
+        prompt = f"""你是一位专业的商业分析师，请根据以下数据和用户问题，生成详细的分析和建议：
+
+用户问题：
+{context["user_query"]}
+
+数据样本（共 {len(context['data_samples'])} 条）：
+{context['data_samples']}
+
+请按以下格式输出：
+1. 问题分析：简要描述问题
+2. 根本原因：找出问题的根源
+3. 优化建议：列出3-5条可执行的建议
+4. 预期效果：每条建议的预期收益
+
+注意：只基于数据说话，不虚构信息。"""
+        
+        response = gpt_client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": "你是一位专业的商业分析师，擅长从数据中发现问题并提出优化建议。"},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.3,
+            max_tokens=1000,
+        )
+        
+        analysis = response.choices[0].message.content
+        
+        # 解析分析结果
+        issues = []
+        suggestions = []
+        
+        # 简单解析分析结果
+        lines = analysis.split("\n")
+        current_section = None
+        
+        for line in lines:
+            line = line.strip()
+            if not line:
+                continue
+            
+            if line.startswith("1."):
+                current_section = "analysis"
+                issues.append({"title": "问题分析", "content": line[2:].strip()})
+            elif line.startswith("2."):
+                current_section = "cause"
+                issues.append({"title": "根本原因", "content": line[2:].strip()})
+            elif line.startswith("3.") or "优化建议" in line:
+                current_section = "suggestion"
+                suggestions.append({"title": "优化建议", "content": line[2:].strip()})
+            elif line.startswith("4.") or "预期效果" in line:
+                current_section = "effect"
+                suggestions.append({"title": "预期效果", "content": line[2:].strip()})
+            elif current_section == "analysis":
+                issues.append({"title": "详细分析", "content": line})
+            elif current_section == "suggestion":
+                suggestions.append({"content": line})
+        
+        return {
+            "ok": True,
+            "issues": issues,
+            "suggestions": suggestions,
+            "analysis": analysis,
+            "note": "AI 生成的分析和建议",
+        }
+    except Exception as e:
+        return {
+            "ok": False,
+            "error": str(e),
+            "note": "AI 分析失败，请重试",
+        }

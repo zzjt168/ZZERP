@@ -7,10 +7,11 @@
 defineOptions({ name: 'AiSmartCenter' });
 import { ref, computed } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { Monitor, Money, Setting, Document, Warning, Share } from '@element-plus/icons-vue';
+import { Monitor, Money, Setting, Document, Warning, Share, BugReport } from '@element-plus/icons-vue';
 import AiCustomerHome from './AiCustomerHome.vue';
 import ProgrammingCenter from './AIGroup/AIProgrammingCenter.vue';
 import AbsorbGjp from './AbsorbGjp.vue';
+import EssenceRouter from './smart/essence/EssenceRouter.vue';
 
 const router = useRouter();
 const route = useRoute();
@@ -29,6 +30,7 @@ const TABS = [
   // 重要支撑
   { key: 'fund_turn', label: '资金周转', icon: Document, desc: '资金计划·周转管理', priority: 9 },
   { key: 'absorb_gjp', label: '吸收管家婆', icon: Document, desc: '数据迁移·系统对接', priority: 10 },
+  { key: 'essence', label: 'AI优化闭环', icon: BugReport, desc: '找数据·找方向·消灭问题', priority: 10.5 },
   
   // 管理工具
   { key: 'center', label: 'AI组织中枢', icon: Monitor, desc: '团队管理·绩效激励', priority: 11 },
@@ -199,6 +201,11 @@ function switchTab(key) {
                 <p>帮助开发中...</p>
                 <p class="ai-sub-desc">帮助文档 · 使用指南 · 视频教程</p>
               </div>
+            </div>
+            
+            <!-- AI 优化闭环三步走 -->
+            <div v-if="tab.key === 'essence'">
+              <EssenceRouter />
             </div>
           </div>
         </template>

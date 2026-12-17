@@ -1,0 +1,32 @@
+version: '3.3'
+services:
+  ragflow:
+    image: infiniflow/ragflow:v0.13.0
+    container_name: ragflow
+    restart: always
+    environment:
+      - RAGFLOW_API_HOST=0.0.0.0
+      - RAGFLOW_API_PORT=18080
+      - RAGFLOW_DEFAULT_EMBEDDING_MODEL=flag-embedding
+    ports:
+      - "18080:80"
+    volumes:
+      - ragflow_data:/root/ragflow/data
+      - ragflow_logs:/root/ragflow/logs
+      - ./ragflow_config:/root/ragflow/config
+    networks:
+      - ragflow_network
+    deploy:
+      resources:
+        limits:
+          memory: 24G
+        reservations:
+          memory: 16G
+
+volumes:
+  ragflow_data:
+  ragflow_logs:
+
+networks:
+  ragflow_network:
+    driver: bridge

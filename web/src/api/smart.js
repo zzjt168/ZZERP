@@ -114,13 +114,16 @@ export async function absorbGjp() {
 }
 
 /* AI 优化闭环三步走 */
-export async function essenceFindData() {
-  const j = unwrap(await http.get('/api/erp/essence/find_data'));
+export async function essenceFindData(params = {}) {
+  const { user_query, top_k = 10 } = params;
+  const query = new URLSearchParams({ user_query, top_k }).toString();
+  const j = unwrap(await http.get(`/api/erp/essence/find_data?${query}`));
   return j;
 }
 
-export async function essenceFindDirection() {
-  const j = unwrap(await http.get('/api/erp/essence/find_dir'));
+export async function essenceFindDirection(params = {}) {
+  const { user_query, data_samples = [] } = params;
+  const j = unwrap(await http.post('/api/erp/essence/find_dir', { user_query, data_samples }));
   return j;
 }
 
