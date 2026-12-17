@@ -110,7 +110,7 @@ export const ME_ENTRIES = [
   { key: 'audit', title: '审核中心', desc: '销售，进货等单据审核', menuId: 'drafts' },
   { key: 'ui', title: '字体与账号安全', desc: '字体大小，修改密码，添加到主屏幕', to: '/settings' },
   { key: 'help', title: '帮助中心', desc: '新手入门，使用帮助', to: '/service/guide' },
-  { key: 'smart', title: 'AI 智管', desc: 'AI总管，待办，汇报，经营参谋', to: '/m/group/ai_smart' },
+  { key: 'smart', title: 'AI 智管', desc: 'AI总管，待办，汇报，经营参谋', to: '/ai/smart' },
   { key: 'service', title: '服务', desc: '购买续期，官方商城', to: '/m/group/service' },
 ];
 

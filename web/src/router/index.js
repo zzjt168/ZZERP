@@ -160,9 +160,9 @@ function childRoutes() {
     }
   }
   // AI智管专用路由必须在 mobileRoutes 之前，避免被动态路由 m/group/:id 拦截
-  // 新路由：/ai/smart 指向 AiSmartCenter 统一首页
+  // 主路由：/ai/smart 指向 AiSmartCenter 统一首页（含16个Tab页）
   const aiSmartRoute = { path: '/ai/smart', name: 'AiSmartCenter', component: () => import('@/views/AiSmartCenter.vue'), meta: { title: 'AI智管', cacheName: 'AiSmartCenter', crumbs: ['AI智管'] } };
-  // 旧路由：/m/group/ai_smart 指向 MobileGroup.vue，由 MobileGroup.vue 加载 ai_smart 分组
+  // 备用路由：/m/group/ai_smart 指向 MobileGroup.vue（窄屏四宫格专用）
   const aiSmartGroupRoute = { path: '/m/group/ai_smart', name: 'MobileAiSmart', component: () => import('@/views/mobile/MobileGroup.vue'), meta: { title: 'AI智管', cacheName: 'MobileGroup', crumbs: ['AI智管'] } };
   return [...out, aiSmartRoute, aiSmartGroupRoute, ...mobileRoutes, ...saleOrderEditRoutes, ...docEditRoutes];
 }

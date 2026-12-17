@@ -23,6 +23,7 @@ const menu = useMenuStore();
 
 const group = computed(() => {
   // 如果是 ai_smart 分组，使用 ai_smart_home 菜单 ID
+  // 注意：/ai/smart 路由指向 AiSmartCenter.vue，这里只处理 /m/group/ai_smart
   const groupId = route.params.id === 'ai_smart' ? 'ai_smart_home' : route.params.id;
   return menu.groups.find((g) => g.id === groupId) || null;
 });

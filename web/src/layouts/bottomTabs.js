@@ -7,7 +7,7 @@ export const BOTTOM_TABS = [
   { key: 'goods', label: '商品', to: '/goods', match: (p) => p === '/goods' || p.startsWith('/goods/') },
   { key: 'report', label: '报表', to: '/reports', match: (p) => p === '/reports' || p === '/m/group/reports' },
   { key: 'chat', label: '沟通', to: '/chat', match: (p) => p === '/chat' || p.startsWith('/chat/') },
-  { key: 'ai_smart', label: 'AI智管', to: '/m/group/ai_smart', match: (p) => p === '/m/group/ai_smart' || p.startsWith('/m/group/ai_smart/') },
+  { key: 'ai_smart', label: 'AI智管', to: '/ai/smart', match: (p) => p === '/ai/smart' || p.startsWith('/ai/smart/') },
   { key: 'me', label: '我的', to: '/me', match: (p) => p === '/me' || p.startsWith('/settings') || /^\/m\/group\/(archive|settings|service)\/?$/.test(p) },
 ];
 
