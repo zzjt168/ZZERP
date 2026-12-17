@@ -155,7 +155,7 @@ const msgItem = computed(() => indexItems(menu.groups).get('smart_msg'));
   <div class="m-page mh" data-m-page="home">
     <header class="mh-top">
       <button type="button" class="m-icon-btn" aria-label="菜单" data-mh-menu @click="drawer.show()"><svg class="mh-bars" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></button>
-      <h1 class="mh-title">ZZERP</h1>
+      <!-- 品牌名称移至侧边栏，此处删除以释放空间 -->
       <button type="button" class="m-icon-btn" aria-label="扫码" data-mh-scan @click="scanOpen = true"><el-icon><Camera /></el-icon></button>
       <label class="m-search">
         <el-icon><Search /></el-icon>

@@ -105,8 +105,8 @@ watch(() => props.narrow, () => (fly.value = null));
 <template>
   <aside ref="side" class="zz-side" :class="{ 'is-collapsed': collapsed, 'is-drawer': narrow, 'is-open': narrow && open }">
     <div class="zz-logo">
-      <img :src="logo" alt="泽众" />
-      <span v-show="!collapsed">泽众智管</span>
+      <img :src="logo" alt="ZZERP" />
+      <span v-show="!collapsed">ZZERP</span>
     </div>
     <nav v-if="narrow && menuStore.ready" class="zz-nav" aria-label="主菜单">
       <button

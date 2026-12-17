@@ -8,7 +8,6 @@ struct ContentView: View {
         NavigationStack {
             WebContainer(url: model.homeURL)
                 .ignoresSafeArea(edges: .bottom)
-                .navigationTitle("ZZERP")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {

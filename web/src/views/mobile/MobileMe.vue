@@ -54,7 +54,7 @@ function logout() {
     <div class="m-scroll">
       <button type="button" class="me-company" @click="router.push('/settings')">
         <el-icon class="me-avatar"><Avatar /></el-icon>
-        <span class="me-name">{{ company || '泽众智管' }}</span>
+        <span class="me-name">{{ company || 'ZZERP' }}</span>
         <span class="me-tag">当前企业</span>
         <el-icon class="me-arrow"><ArrowRight /></el-icon>
       </button>
