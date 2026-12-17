@@ -53,9 +53,9 @@ async def list_products(
         )
     except Exception as e:
         return err_response(
-            error_code="PRODUCT_LIST_ERROR",
+            request_id="unknown",
+            code=1101,
             message=f"查询商品失败: {str(e)}",
-            status_code=500,
         )
 
 
@@ -75,9 +75,9 @@ async def get_product(product_id: int):
         raise
     except Exception as e:
         return err_response(
-            error_code="PRODUCT_GET_ERROR",
+            request_id="unknown",
+            code=1103,
             message=f"查询商品详情失败: {str(e)}",
-            status_code=500,
         )
 
 
@@ -89,12 +89,12 @@ async def create_product(request: ProductCreateRequest = Body(...)):
         service = DirectConnService(store)
         
         product = service.create_product(request)
-        return ok_response(data=product, status_code=201)
+        return ok_response(data=product)
     except Exception as e:
         return err_response(
-            error_code="PRODUCT_CREATE_ERROR",
+            request_id="unknown",
+            code=1104,
             message=f"创建商品失败: {str(e)}",
-            status_code=500,
         )
 
 
@@ -114,9 +114,9 @@ async def update_product(product_id: int, request: ProductUpdateRequest = Body(.
         raise
     except Exception as e:
         return err_response(
-            error_code="PRODUCT_UPDATE_ERROR",
+            request_id="unknown",
+            code=1105,
             message=f"更新商品失败: {str(e)}",
-            status_code=500,
         )
 
 
@@ -136,9 +136,9 @@ async def delete_product(product_id: int):
         raise
     except Exception as e:
         return err_response(
-            error_code="PRODUCT_DELETE_ERROR",
+            request_id="unknown",
+            code=1106,
             message=f"删除商品失败: {str(e)}",
-            status_code=500,
         )
 
 
@@ -169,9 +169,9 @@ async def search_products(
         )
     except Exception as e:
         return err_response(
-            error_code="PRODUCT_SEARCH_ERROR",
+            request_id="unknown",
+            code=1107,
             message=f"搜索商品失败: {str(e)}",
-            status_code=500,
         )
 
 
@@ -186,7 +186,7 @@ async def sync_product(request: ProductSyncRequest = Body(...)):
         return ok_response(data=result)
     except Exception as e:
         return err_response(
-            error_code="PRODUCT_SYNC_ERROR",
+            request_id="unknown",
+            code=1108,
             message=f"同步商品失败: {str(e)}",
-            status_code=500,
         )
