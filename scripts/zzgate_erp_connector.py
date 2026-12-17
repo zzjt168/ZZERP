@@ -32,22 +32,63 @@ class ZZGateErpConnector:
         Args:
             db_path: ERP 数据库路径，默认从环境变量或默认路径读取
         """
+        # 确保 db_path 指向数据库文件，不是父目录
         self.db_path = db_path or self._get_default_db_path()
-        self.cfg = {"data_hub": Path(self.db_path).parent}
+        db_file = Path(self.db_path)
+        
+        # zzgate_erp_connector 的任务：直接使用完整数据库路径
+        # ErpStore 会从 config["data_hub"] + "_系统/zezong_erp.db" 构建路径
+        # 所以这里 config["data_hub"] 应该是 /Users/kk/zzerp/data（不带 _系统）
+        # 让 ErpStore 自己去拼接 _系统/zezong_erp.db
+        
+        # 如果路径是数据库文件本身，data_hub 应该是祖父目录（/Users/kk/zzerp/data）
+        # 如果路径是父目录（如 /Users/kk/zzerp/data/_系统），则 data_hub 是父目录
+        if db_file.name == "zezong_erp.db" or db_file.suffix == ".db":
+            # 路径是数据库文件，data_hub 应该是祖父目录
+            self.cfg = {"data_hub": db_file.parent.parent}
+        else:
+            # 路径是目录，data_hub 是父目录
+            self.cfg = {"data_hub": db_file.parent}
+        
         self.store = ErpStore(self.cfg)
         print(f"[ZZGateErpConnector] 使用 ERP 数据库: {self.db_path}")
+        print(f"[ZZGateErpConnector] config.data_hub: {self.cfg.get('data_hub')}")
     
     @staticmethod
     def _get_default_db_path() -> str:
-        """获取默认数据库路径"""
+        """获取默认数据库路径
+        
+        优先使用 config.json 中的 data_hub 配置
+        """
         import os
+        import json
         from pathlib import Path
         
-        # 尝试多个可能的路径
+        # 优先从 config.json 读取 data_hub 配置
+        config_path = Path(__file__).resolve().parents[1] / "config.json"
+        if config_path.exists():
+            try:
+                with open(config_path, 'r', encoding='utf-8') as f:
+                    config = json.load(f)
+                data_hub = config.get("data_hub")
+                if data_hub:
+                    data_hub_path = Path(data_hub)
+                    if data_hub_path.exists():
+                        # 遵循原ERP逻辑，在 data_hub 后面加 _系统/zezong_erp.db
+                        db_path = data_hub_path / "_系统" / "zezong_erp.db"
+                        if db_path.exists():
+                            print(f"[ZZGateErpConnector] 从 config.json 读取 data_hub: {data_hub}")
+                            print(f"[ZZGateErpConnector] 拼接数据库路径: {db_path}")
+                            return str(db_path)
+            except Exception as e:
+                print(f"[ZZGateErpConnector] 读取 config.json 失败: {e}")
+        
+        # 尝试多个可能的路径（兼容旧配置）
         possible_paths = [
             os.environ.get("ZZ_ERP_DB_PATH"),
             os.environ.get("ERP_DB_PATH"),
             "/Users/admin/ai-hq/泽众人效管理系统/_系统/zezong_erp.db",
+            "/Users/kk/zzerp/data/_系统/zezong_erp.db",  # 本机实际路径
             "/Users/kk/AI_Workspace/zezong-zhiguan/zezong_erp.db",
             str(Path(__file__).resolve().parents[2] / "zezong_erp.db"),
         ]
