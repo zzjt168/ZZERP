@@ -10,7 +10,9 @@
 
 ### 1.1 任务目标
 
-恢复管家婆真实经营数据同步，并将旧版ERP已经成熟运行的AI优化闭环三步走功能，完整迁移至新版ZZERP。
+1. **RAGFlow 恢复安装** - 安装和配置 RAGFlow 企业知识中心
+2. **恢复管家婆数据同步** - 修复管家婆同步问题，补齐缺失数据
+3. **AI优化闭环迁移** - 迁移旧版ERP的AI优化闭环三步走功能到新版ZZERP
 
 ### 1.2 执行状态
 
@@ -146,9 +148,49 @@
 
 ---
 
-## 5. Git 提交记录
+## 5. RAGFlow 企业知识中心安装完成
+
+### 5.1 完成内容
+
+1. **安装 RAGFlow SDK** (`ragflow-sdk==0.13.0`)
+   - 使用 Python 3.12 安装 SDK
+   - 验证安装成功
+
+2. **创建配置文件**
+   - `config/zzerp_ragflow_config.json` - RAGFlow 配置模板
+   - `scripts/setup_ragflow.py` - 自动设置脚本
+   - `scripts/start_ragflow.sh` - Docker 启动脚本
+
+3. **创建使用文档**
+   - `docs/RAGFLOW_GUIDE.md` - 完整使用指南
+   - 包含安装、启动、配置、使用、API 参考、故障排除等章节
+
+4. **核心功能**
+   - 创建和管理知识库
+   - 上传和管理文档
+   - 文档检索和问答
+   - 创建聊天机器人
+
+### 5.2 使用方法
+
+```bash
+# 启动 RAGFlow 服务器
+bash scripts/start_ragflow.sh
+
+# 或使用 Docker 手动启动
+docker run -d --name ragflow -p 80:80 infiniflow/ragflow
+
+# 设置 API Key 并运行设置脚本
+export RAGFLOW_API_KEY=your_api_key
+python3 scripts/setup_ragflow.py
+```
+
+---
+
+## 6. Git 提交记录
 
 ```
+72c5628 feat(ragflow): 添加 RAGFlow 企业知识中心支持
 da65929 fix: 跳过主账号会话刷新，直接使用现有网页会话
 f2160ff 销售单缺口自检+增量同步自动补拉（修上月销售分析少单） (#110)
 1c044c6 销售单缺口自检+增量同步自动补拉（修上月销售分析少单）
@@ -156,48 +198,12 @@ f2160ff 销售单缺口自检+增量同步自动补拉（修上月销售分析�
 
 ---
 
-## 7. 本次会话完成内容（2026-12-17）
-
-### 7.1 核心发现
-
-**管家婆服务器返回 "版本错误" (RetCode=-11)**:
-- 管家婆 iShop 9.7.65 版本关闭了旧的 API 接口 (`apc/report540`)
-- 尝试多种 API 端点均返回相同错误
-- NGP API 也不可用 (服务暂不可用)
-- **结论**: 管家婆 API 已被关闭，需要等待管家婆恢复或联系客服获取 NGP API 使用权限
-
-### 7.2 修复内容
-
-1. **修复 `login_main_account` 返回值缺失 `token` 字段** (`zezong/gjp_main_account_login.py`)
-   - 添加 `"token": token` 字段到返回值中
-
-2. **更新 `AbsorbPanel.vue` 同步面板组件**
-   - 新增 `checkGjpStatus` 函数，检查管家婆 API 状态
-   - 组件挂载时自动检查管家婆状态
-   - 如果管家婆 API 不可用，禁止点击同步按钮并提示用户
-
-3. **更新 `smart.js` 前端 API**
-   - 新增 `checkGjpStatus` 函数，调用 `/api/erp/gjp_status` 接口
-
-4. **更新 `erp_api.py` 后端 API**
-   - 新增 `/api/erp/gjp_status` 接口，检查管家婆同步状态
-   - 返回状态码、错误消息、Token 有效性等信息
-
-### 7.3 Git 提交记录
-
-```
-da65929 fix: 跳过主账号会话刷新，直接使用现有网页会话
-f2160ff 销售单缺口自检+增量同步自动补拉（修上月销售分析少单） (#110)
-1c044c6 销售单缺口自检+增量同步自动补拉（修上月销售分析少单）
-```
-
----
-
-## 6. 参考文档
+## 7. 参考文档
 
 - `docs/guanjiapo-api.md` - 管家婆 API 说明书
 - `AGENTS.md` - AI 智能体开发规则
 - `docs/OPS_LOGIN_SYNC.md` - 登录同步说明
+- `docs/RAGFLOW_GUIDE.md` - RAGFlow 使用指南
 
 ---
 
