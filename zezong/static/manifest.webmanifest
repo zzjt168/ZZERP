@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "泽众智管 · 进销存",
-  "short_name": "泽众智管",
-  "description": "泽众智管 ZZ ERP：进销存 · 员工手机可添加到主屏幕，全屏接近 App",
+  "name": "ZZERP · 进销存",
+  "short_name": "ZZERP",
+  "description": "ZZERP：进销存 · 员工手机可添加到主屏幕，全屏接近 App",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",

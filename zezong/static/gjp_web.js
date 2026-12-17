@@ -1241,7 +1241,7 @@
     menu = j.navs || j.menu || [];
     // Guideline 2.3.8：商店壳内菜单/飞出标题不得残留「AI智管」
     if (isNativeApp()) {
-      const scrub = (s) => (s || '').replace(/AI\s*智管/g, '泽众智管');
+      const scrub = (s) => (s || '').replace(/AI\s*智管/g, 'ZZERP');
       const walk = (nodes) => {
         (nodes || []).forEach((n) => {
           if (!n || typeof n !== 'object') return;
@@ -6698,9 +6698,9 @@
     } catch (_) { return false; }
   }
 
-  // 商店名 SSOT：对外一律「泽众智管」（Guideline 2.3.8）。
+  // 商店名 SSOT：对外一律「ZZERP」（Guideline 2.3.8）。
   function appBrand() {
-    return '泽众智管';
+    return 'ZZERP';
   }
 
   function usePhoneShell() {
@@ -6724,12 +6724,12 @@
     document.querySelectorAll('.b-title').forEach((el) => {
       const span = el.querySelector('span');
       el.childNodes.forEach((n) => {
-        if (n.nodeType === 3 && /AI\s*智管|泽众智管/.test(n.textContent || '')) n.textContent = brand + '\n';
+        if (n.nodeType === 3 && /AI\s*智管|ZZERP/.test(n.textContent || '')) n.textContent = brand + '\n';
       });
-      if (!span && /AI\s*智管|泽众智管/.test(el.textContent || '')) el.innerHTML = brand + ' <span>· 进销存 ·</span>';
+      if (!span && /AI\s*智管|ZZERP/.test(el.textContent || '')) el.innerHTML = brand + ' <span>· 进销存 ·</span>';
     });
     document.querySelectorAll('.b-logo div').forEach((el) => {
-      if (/ZZERP|AI\s*智管|泽众智管/.test(el.textContent || '')) el.textContent = 'ZZERP · ' + brand;
+      if (/ZZERP|AI\s*智管|ZZERP/.test(el.textContent || '')) el.textContent = 'ZZERP · ' + brand;
     });
     document.querySelectorAll('.b-mark').forEach((el) => {
       const t = (el.textContent || '').trim();
@@ -6741,7 +6741,7 @@
     });
     if (native) {
       // 兜底：全文替换残留「AI智管 / AI 智管」
-      const scrub = (s) => (s || '').replace(/AI\s*智管/g, '泽众智管');
+      const scrub = (s) => (s || '').replace(/AI\s*智管/g, 'ZZERP');
       const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       let n;
       while ((n = w.nextNode())) {
