@@ -34,6 +34,28 @@
 - [x] 添加错误详情展示
 - [x] 添加重新检查和打开管家婆登录页按钮
 
+### 1.8 任务纠偏和RAGFlow完整安装
+
+**问题识别**:
+- 任务偏离：将安装SDK误认为安装完整系统
+- Docker未安装，RAGFlow服务端未运行
+- oMLX本地模型服务需要验证
+
+**执行情况**:
+- [x] 安装 Docker Desktop 安装包 (~/Downloads/Docker.dmg)
+- [x] 创建完整安装脚本 `scripts/install_ragflow_complete.sh`
+- [x] 创建连接测试脚本 `scripts/test_ragflow_connection.py`
+- [ ] Docker Desktop 需要用户手动安装
+- [ ] RAGFlow 服务需要 Docker 启动后才能部署
+- [ ] oMLX 模型服务需要验证连接
+
+**待完成任务**:
+- [ ] 安装 Docker Desktop
+- [ ] 启动 RAGFlow 服务
+- [ ] 恢复历史知识库
+- [ ] 接入 oMLX 本地模型
+- [ ] 完整验收测试
+
 ### 1.3 核心发现
 
 **管家婆服务器端返回 "版本错误"**:
