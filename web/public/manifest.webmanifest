@@ -1,7 +1,7 @@
 {
-  "name": "泽众智管 · 进销存",
-  "short_name": "泽众智管",
-  "description": "泽众智管 ZZ ERP：进销存，添加到主屏幕后全屏使用",
+  "name": "ZZERP · 进销存",
+  "short_name": "ZZERP",
+  "description": "ZZERP：进销存，添加到主屏幕后全屏使用",
   "start_url": "./?source=pwa",
   "scope": "./",
   "display": "standalone",
