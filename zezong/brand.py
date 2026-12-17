@@ -1,4 +1,4 @@
-"""泽众智管 · 多端统一品牌（SSOT）。
+"""ZZERP · 多端统一品牌（SSOT）。
 
 手机（安卓 / 鸿蒙 / iOS Safari）与 Mac 共用同一套色板与命名。
 改这里 → 同步 brand.css（Web）与 mac_qss()（PyQt）。
@@ -6,8 +6,8 @@
 from __future__ import annotations
 
 # —— 品牌命名 ——
-BRAND_NAME = "泽众智管"
-BRAND_TAGLINE = "集团智能工作台"
+BRAND_NAME = "ZZERP"
+BRAND_TAGLINE = "制造企业数字化伙伴"
 BRAND_MAC_SUB = "集团指挥台"
 BRAND_MOBILE_SUB = "手机工作台 · 部门权限"
 

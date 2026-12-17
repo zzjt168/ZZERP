@@ -659,7 +659,7 @@ class ErpPage(QWidget):
         side_lay = QVBoxLayout(self.drawer_panel)
         side_lay.setContentsMargins(0, 0, 0, 8)
         side_lay.setSpacing(0)
-        brand = QLabel("泽众智管 · 进销存")
+        brand = QLabel("ZZERP · 进销存")
         brand.setAlignment(Qt.AlignmentFlag.AlignCenter)
         brand.setStyleSheet(
             f"color:#FFF; font-weight:700; font-size:13px; padding:14px 8px; background:{ACCENT};"
