@@ -537,6 +537,24 @@ ITEM_VIEW_PERM: dict[str, str] = {
     "r_balance": "erp.finance.view",
     "r_pl": "erp.finance.view",
     "r_cf": "erp.finance.view",
+    # AI智管相关项（默认 workbench 权限即可）
+    "smart_advisor": "erp.workbench",
+    "smart_todo": "erp.workbench",
+    "smart_report": "erp.workbench",
+    "smart_onboard": "erp.workbench",
+    "smart_ai_order": "erp.workbench",
+    "smart_sales": "erp.workbench",
+    "smart_payroll": "erp.workbench",
+    "smart_ai_center": "erp.workbench",
+    "smart_cash": "erp.workbench",
+    "smart_command": "erp.workbench",
+    "smart_org": "erp.workbench",
+    "smart_msg": "erp.workbench",
+    "smart_fund_turn": "erp.workbench",
+    "smart_help": "erp.workbench",
+    "absorb_gjp": "erp.workbench",
+    # AI智管分组入口（窄屏 MobileGroup 使用）
+    "ai_smart": "erp.workbench",
 }
 
 STOCK_MUTATE_TYPES: frozenset[str] = frozenset(
