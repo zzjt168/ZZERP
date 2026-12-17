@@ -9,7 +9,7 @@ import { ref, computed } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { Monitor, Money, Setting, Document, Warning } from '@element-plus/icons-vue';
 import AiCustomerHome from './AiCustomerHome.vue';
-import ProgrammingCenter from './AIGroup/ProgrammingCenter.vue';
+import ProgrammingCenter from './AIGroup/AIProgrammingCenter.vue';
 
 const router = useRouter();
 const route = useRoute();
