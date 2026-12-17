@@ -179,6 +179,17 @@ SyntaxError: The requested module './routes/auth.js' does not provide an export 
 
 ---
 
+---
+
+## P0 级问题处理（2026-12-17）
+
+| # | 问题 | 状态 | 备注 |
+|---|------|------|------|
+| F7 | 管家婆同步 RetCode=-11 "版本错误" | ⏭️ 待解决 | 管家婆服务器端问题，已多次重新登录尝试 |
+| F8 | 12月16-17日经营数据缺失 | ⏭️ 待解决 | 需要先解决 F7 |
+
+---
+
 ## 问题处理流程
 
 1. **发现问题** → 记录到 `KNOWN_ISSUES.md`
@@ -192,12 +203,14 @@ SyntaxError: The requested module './routes/auth.js' does not provide an export 
 
 ## 下一步计划
 
-1. 创建前端 API 封装 (`useWebSocket.js`, `session.js`, `node.js`, `task.js`)
-2. 实现数据库持久化
-3. 改进认证安全机制
-4. 创建前端页面
-5. 引入日志系统
+1. 解决管家婆同步 RetCode=-11 "版本错误" 问题（联系管家婆客服或检查是否有新的 API 地址）
+2. 补齐 12 月 16-17 日缺失的经营数据
+3. 创建前端 API 封装 (`useWebSocket.js`, `session.js`, `node.js`, `task.js`)
+4. 实现数据库持久化
+5. 改进认证安全机制
+6. 创建前端页面
+7. 引入日志系统
 
 ---
 
-**最后更新**: 2026-12-14
+**最后更新**: 2026-12-17
