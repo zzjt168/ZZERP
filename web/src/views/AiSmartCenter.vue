@@ -7,7 +7,7 @@
 defineOptions({ name: 'AiSmartCenter' });
 import { ref, computed } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { Monitor, Money, Setting, Document, Warning } from '@element-plus/icons-vue';
+import { Monitor, Money, Setting, Document, Warning, Share } from '@element-plus/icons-vue';
 import AiCustomerHome from './AiCustomerHome.vue';
 import ProgrammingCenter from './AIGroup/AIProgrammingCenter.vue';
 
