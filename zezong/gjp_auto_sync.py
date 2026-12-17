@@ -149,15 +149,17 @@ def main() -> int:
         cfg = load_config()
         started = datetime.now().isoformat(timespec="seconds")
 
-        # 优先主账号登录刷新会话（有本机凭证才做）
-        refresh = _refresh_main_account_session(cfg)
-        if refresh.get("ok"):
-            _log(
-                f"[AUTH] main_account login ok phone={refresh.get('phone')} "
-                f"api={refresh.get('api_base')} token_len={refresh.get('token_len')}\n"
-            )
-        elif not refresh.get("skipped"):
-            _log(f"[AUTH] main_account login fail: {refresh.get('error')}\n")
+        # 跳过主账号会话刷新（避免管家婆服务器端频繁登录限制）
+        # 直接使用现有的网页会话（gjp_web_session.local.json）
+        # refresh = _refresh_main_account_session(cfg)
+        # if refresh.get("ok"):
+        #     _log(
+        #         f"[AUTH] main_account login ok phone={refresh.get('phone')} "
+        #         f"api={refresh.get('api_base')} token_len={refresh.get('token_len')}\n"
+        #     )
+        # elif not refresh.get("skipped"):
+        #     _log(f"[AUTH] main_account login fail: {refresh.get('error')}\n")
+        _log("[AUTH] skip main_account refresh (use existing web session)\n")
 
         # 开跑前探针：失效则立刻告警，仍进入重试（会话可能中途被人刷新）
         probe = probe_session(cfg, timeout=10)
