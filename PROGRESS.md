@@ -41,6 +41,45 @@
 
 ---
 
+## RAGFlow 企业知识中心安装完成 (2026-12-17)
+
+### 完成内容
+
+1. **安装 RAGFlow SDK** (`ragflow-sdk==0.13.0`)
+   - 使用 Python 3.12 安装 SDK
+   - 验证安装成功
+
+2. **创建配置文件**
+   - `config/zzerp_ragflow_config.json` - RAGFlow 配置模板
+   - `scripts/setup_ragflow.py` - 自动设置脚本
+   - `scripts/start_ragflow.sh` - Docker 启动脚本
+
+3. **创建使用文档**
+   - `docs/RAGFLOW_GUIDE.md` - 完整使用指南
+   - 包含安装、启动、配置、使用、API 参考、故障排除等章节
+
+4. **核心功能**
+   - 创建和管理知识库
+   - 上传和管理文档
+   - 文档检索和问答
+   - 创建聊天机器人
+
+### 使用方法
+
+```bash
+# 启动 RAGFlow 服务器
+bash scripts/start_ragflow.sh
+
+# 或使用 Docker 手动启动
+docker run -d --name ragflow -p 80:80 infiniflow/ragflow
+
+# 设置 API Key 并运行设置脚本
+export RAGFLOW_API_KEY=your_api_key
+python3 scripts/setup_ragflow.py
+```
+
+---
+
 ## ZZCoder 编程中心 - 开发进度
 
 > **最后更新**: 2026-12-17  
