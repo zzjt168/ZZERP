@@ -315,11 +315,13 @@ router.post('/activate-all', async (req, res) => {
     }
     
     // 检查批量激活权限
-    // 注：所有权账号默认拥有所有权限，跳过权限检查
-    if (!req.user?.permissions?.includes('activate_customers') && req.user?.permissions?.length > 0) {
+    // 管理员（permissions: ['*']）或拥有 activate_customers 权限的用户可以执行
+    const hasActivatePermission = req.user?.permissions?.includes('activate_customers') || 
+                                   req.user?.permissions?.includes('*');
+    if (!hasActivatePermission) {
       return res.status(403).json({
         ok: false,
-        error: '无权限执行批量客户激活',
+        error: '无权限执行批量客户激活，请联系管理员授予 activate_customers 权限',
       });
     }
     
