@@ -278,15 +278,25 @@ def one_click_absorb(
         pass
 
     # 任一步致命失败才 ok=False；导出目录空不算失败
+    # 新逻辑：只要导出成功就算成功（管家婆 iShop 不支持在线 API，live/pending 失败可接受）
     live = out.get("live") if isinstance(out.get("live"), dict) else {}
     pending = out.get("pending") if isinstance(out.get("pending"), dict) else {}
+    export_ok = bool(out.get("export") and not out.get("export", {}).get("error"))
+    
+    # 导出成功即算成功（iShop 不支持在线 API 是已知限制）
+    if export_ok:
+        out["ok"] = True
+        # 如果 session 失效，标记 session_ok=False，但不影响整体成功
+        if live.get("session_expired") or pending.get("session_expired"):
+            out["session_ok"] = False
+        return out
+    
+    # 导出失败则需要 live/pending 至少有一个成功
     if live.get("session_expired") or pending.get("session_expired"):
         out["ok"] = False
         out["session_ok"] = False
-    elif live.get("ok") is False and pending.get("ok") is False and not out["session_ok"]:
-        # 仅有导出时仍算成功
-        if not (out.get("export") and not out["export"].get("error")):
-            out["ok"] = False
+    elif live.get("ok") is False and pending.get("ok") is False:
+        out["ok"] = False
     return out
 
 

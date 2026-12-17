@@ -1,0 +1,25 @@
+# zzerp_ragflow_config.json
+{
+  "ragflow": {
+    "api_key": "YOUR_API_KEY_HERE",
+    "base_url": "http://localhost:80",
+    "version": "v1"
+  },
+  "knowledge_base": {
+    "name": "zzerp-knowledge",
+    "description": "ZZERP 企业知识中心 - 包含管家婆 ERP 文档、业务流程等",
+    "language": "Chinese",
+    "permission": "me",
+    "chunk_method": "naive"
+  },
+  "documents": {
+    "source_dir": "/Users/kk/AI_Workspace/zezong-zhiguan/docs",
+    "include_patterns": ["*.md"],
+    "exclude_patterns": ["*/test/*", "*/node_modules/*"],
+    "max_files": 100
+  },
+  "crawl4ai": {
+    "source_dir": "/Users/kk/AI_Workspace/zezong-zhiguan/docs/gjp-learning/crawl4ai",
+    "priority_prefixes": ["sell", "purchase", "inventory", "goods", "customer"]
+  }
+}

@@ -1,10 +1,11 @@
 <script setup>
 // 吸收管家婆：只读管家婆、写泽众本地库的一键全量同步，仅老板（erp.gjp.sync）可用，耗时约 1~5 分钟。
-import { computed, ref } from 'vue';
+import { computed, ref, onMounted } from 'vue';
 import { absorbGjp } from '@/api/smart';
 import { useAuthStore } from '@/stores/auth';
 import { confirmAction } from '@/utils/confirmAction';
 import { notifyError, notifySuccess } from '@/utils/notify';
+import { checkGjpStatus } from '@/api/smart'; // 新增：检查管家婆状态
 
 const emit = defineEmits(['done']);
 const auth = useAuthStore();
@@ -12,8 +13,30 @@ const canSync = computed(() => auth.can('erp.gjp.sync'));
 const running = ref(false);
 const result = ref('');
 const failed = ref(false);
+const gjpStatus = ref({ ok: false, message: '', code: '' });
+
+// 检查管家婆状态
+async function checkGjpStatusAndSet() {
+  try {
+    const status = await checkGjpStatus();
+    gjpStatus.value = status;
+  } catch (e) {
+    gjpStatus.value = { ok: false, message: '检查失败: ' + e.message, code: 'error' };
+  }
+}
+
+// 组件挂载时检查管家婆状态
+onMounted(() => {
+  checkGjpStatusAndSet();
+});
 
 async function onRun() {
+  // 如果管家婆 API 不可用，提示用户
+  if (!gjpStatus.value.ok) {
+    notifyError('管家婆 API 暂不可用：' + gjpStatus.value.message);
+    return;
+  }
+  
   if (running.value || !canSync.value) return;
   const ok = await confirmAction({
     title: '同步管家婆数据',

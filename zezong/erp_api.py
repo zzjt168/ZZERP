@@ -2177,6 +2177,21 @@ def handle_erp_post(
         )
         return {"ok": True, "sync": out, "writes_source_erp": False, "user": user}
 
+    if path == "/api/erp/gjp_status":
+        """检查管家婆同步状态"""
+        from .gjp_web_client import probe_session
+        
+        result = probe_session(cfg)
+        ok = bool(result.get("ok", False))
+        return {
+            "ok": ok,
+            "message": result.get("message", "检查失败" if not ok else "管家婆 API 正常"),
+            "code": result.get("code", "error" if not ok else "ok"),
+            "token_valid": result.get("has_token", False),
+            "expired": result.get("expired", True),
+            "user": user,
+        }
+
     if path == "/api/erp/absorb":
         """一键吸收：导出 + 落盘包 + 全量单据状态覆盖 + 空明细补齐 + 订单状态重算。仅老板。"""
         from .erp_rbac import require_boss_absorb

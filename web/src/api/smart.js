@@ -99,10 +99,82 @@ export async function feedAdvisor(text, title) {
   return { parsed: Number(j.parsed_count) || 0 };
 }
 
+/* 检查管家婆状态 */
+export async function checkGjpStatus() {
+  const j = await http.get('/api/erp/gjp_status');
+  return j || { ok: false, message: '状态检查失败', code: 'error' };
+}
+
 /* 吸收管家婆（只读管家婆、写泽众本地库；老板专用，耗时 1~5 分钟） */
 export async function absorbGjp() {
   const j = await http.post('/api/erp/absorb', { full_cover: true, pagesize: 100, detail_limit: 80, limit: 800, refresh_states: true }, { timeout: 600000 });
   const d = j || {};
   if (d.ok === false) throw new Error(str(d.summary || d.error) || '同步失败');
   return str(d.summary) || '搞定';
+}
+
+/* AI 优化闭环三步走 */
+export async function essenceFindData() {
+  const j = unwrap(await http.get('/api/erp/essence/find_data'));
+  return j;
+}
+
+export async function essenceFindDirection() {
+  const j = unwrap(await http.get('/api/erp/essence/find_dir'));
+  return j;
+}
+
+export async function essenceKill(issueId, action) {
+  const j = unwrap(await http.post('/api/erp/essence/set_disposition', { issue_id: issueId, action }));
+  return j;
+}
+
+export async function essenceGetPlan() {
+  const j = unwrap(await http.get('/api/erp/essence/get_plan'));
+  return j;
+}
+
+export async function essenceApprovePlan() {
+  const j = unwrap(await http.post('/api/erp/essence/approve_plan'));
+  return j;
+}
+
+export async function essenceRejectPlan() {
+  const j = unwrap(await http.post('/api/erp/essence/reject_plan'));
+  return j;
+}
+
+export async function essenceResolvePlan() {
+  const j = unwrap(await http.post('/api/erp/essence/resolve_plan'));
+  return j;
+}
+
+export async function essenceGetLoopStatus() {
+  const j = unwrap(await http.get('/api/erp/essence/loop_status'));
+  return j;
+}
+
+export async function essenceGetIssueEvidence(issueId) {
+  const j = unwrap(await http.get(`/api/erp/essence/evidence?issue_id=${encodeURIComponent(issueId)}`));
+  return j;
+}
+
+export async function essenceListIssues() {
+  const j = unwrap(await http.get('/api/erp/essence/list_issues'));
+  return j;
+}
+
+export async function essenceSyncState() {
+  const j = unwrap(await http.get('/api/erp/essence/sync_state'));
+  return j;
+}
+
+export async function essenceOplog() {
+  const j = unwrap(await http.get('/api/erp/essence/oplog'));
+  return j;
+}
+
+export async function essenceReset() {
+  const j = unwrap(await http.post('/api/erp/essence/reset'));
+  return j;
 }

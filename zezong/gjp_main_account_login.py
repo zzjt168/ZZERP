@@ -210,6 +210,7 @@ def login_main_account(
         "esn": esn_out,
         "api_base": API_BASE_BUSINESS,
         "tid": obj.get("TID"),
+        "token": token,  # 新增：返回 token
         "token_len": len(token),
         "pc_url": obj.get("PCUrl"),
     }
