@@ -8,29 +8,29 @@
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
-<meta name="apple-mobile-web-app-title" content="泽众智管"/>
-<meta name="application-name" content="泽众智管"/>
-<meta name="description" content="泽众智管 ZZ ERP 进销存。手机浏览器打开后可「添加到主屏幕」，全屏接近 App。"/>
-<title>泽众智管</title>
+<meta name="apple-mobile-web-app-title" content="ZZERP"/>
+<meta name="application-name" content="ZZERP"/>
+<meta name="description" content="ZZERP 进销存。手机浏览器打开后可「添加到主屏幕」，全屏接近 App。"/>
+<title>ZZERP</title>
 <script>
 /* 商店壳（native）对外永远「泽众智管」。浏览器可显示内部名。 */
 (function () {
   try {
     var native = (window.ZZ_NATIVE_APP === true) ||
       (new URLSearchParams(location.search).get('native') === '1');
-    var brand = '泽众智管';
-    if (!native) brand = '泽众智管'; // 审包期间登录页也不再露出另一套产品名
+    var brand = 'ZZERP';
+    if (!native) brand = 'ZZERP'; // 审包期间登录页也不再露出另一套产品名
     document.title = brand;
     var m1 = document.querySelector('meta[name="apple-mobile-web-app-title"]');
     var m2 = document.querySelector('meta[name="application-name"]');
     var m3 = document.querySelector('meta[name="description"]');
     if (m1) m1.setAttribute('content', brand);
     if (m2) m2.setAttribute('content', brand);
-    if (m3) m3.setAttribute('content', brand + ' ZZ ERP 进销存（移动端）。');
+    if (m3) m3.setAttribute('content', brand + ' 进销存（移动端）。');
     document.documentElement.setAttribute('data-store-brand', brand);
     if (!native) return;
     // Guideline 2.3.8：首屏 scrub 旧内部名（AI + 智管，含空格）
-    var scrubText = function (s) { return (s || '').replace(/AI\s*智管/g, '泽众智管'); };
+    var scrubText = function (s) { return (s || '').replace(/AI\s*智管/g, 'ZZERP'); };
     var scrubDom = function () {
       if (!document.body) return;
       var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -71,17 +71,17 @@
     <aside class="brand-pane">
       <div class="b-logo">
         <div class="b-mark">泽</div>
-        <div>ZZERP · 泽众智管</div>
+        <div>ZZERP</div>
       </div>
       <div class="b-title">
-        泽众智管
+        ZZERP
         <span>· 进销存 ·</span>
       </div>
       <p class="b-slogan">把工厂、订单、库存、客户收进一个口袋。<br/>随时随地，手机电脑数据实时同步。</p>
       <ul class="b-features">
         <li>客商 · 商品 · 价格策略</li>
         <li>采购 · 销售 · 库存对账</li>
-        <li>泽众智管 · 委外审计</li>
+        <li>ZZERP · 委外审计</li>
         <li>iShop / 微信小程序无缝衔接</li>
       </ul>
       <p class="b-slogan" style="margin-top:14px;opacity:.95">企业开通 <b>¥6,800 / 年</b><br/>人效增强 +¥20,000+ / 年 · 咨询 18550127168</p>
@@ -118,7 +118,7 @@
     <a class="company-logo" id="companyLogo" href="#home" title="公司首页">
       <img src="/static/brand/zezong-logo.png" alt="泽众" width="36" height="36" />
     </a>
-    <div class="mobile-top-title" id="mobileTopTitle">泽众智管</div>
+    <div class="mobile-top-title" id="mobileTopTitle">ZZERP</div>
     <div class="search" id="globalSearch">
       <input id="globalQ" type="search" placeholder="搜索单据、客户、商品…" autocomplete="off" enterkeyhint="search"/>
       <button type="button" class="search-go-btn" id="btnSearchGo" title="搜索" aria-label="搜索">⌕</button>
@@ -139,8 +139,8 @@
       消息<span class="tb-msg-badge" id="tbMsgBadge" hidden>0</span>
     </button>
     <div class="tb-ai-wrap" id="tbAiWrap">
-      <button type="button" class="tb-ai-btn" id="tbAiSmart" aria-expanded="false" aria-haspopup="true" title="泽众智管">泽众智管</button>
-      <div class="tb-ai-drop" id="tbAiDrop" hidden role="menu" aria-label="泽众智管"></div>
+      <button type="button" class="tb-ai-btn" id="tbAiSmart" aria-expanded="false" aria-haspopup="true" title="ZZERP">ZZERP</button>
+      <div class="tb-ai-drop" id="tbAiDrop" hidden role="menu" aria-label="ZZERP"></div>
     </div>
     <span class="user" id="who">—</span>
     <button type="button" class="icon-btn" id="btnLogout" title="切换账号">⎋</button>
