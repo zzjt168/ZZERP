@@ -163,7 +163,7 @@ SyntaxError: The requested module './routes/auth.js' does not provide an export 
 | oMLX 本地模型 | ⚠️ 认证失败 | 需要 API Key |
 | ZZCoder | ✅ 完成 | WebSocket 服务器 |
 | 商家直连 | ⚠️ 部分完成 | API 路由完成, 服务未实现 |
-| AI客户宝 | 🔜 待启动 | T01 任务待执行 |
+| AI客户宝 | ⏭️ P1 级任务 | T01 任务待启动 |
 
 ### 本次会话完成任务
 
@@ -171,32 +171,18 @@ SyntaxError: The requested module './routes/auth.js' does not provide an export 
 2. ✅ 读取《AI客户宝 · 技术专题 V2.0》会议文档
 3. ✅ 核查现有 API 实现状态
 4. ✅ 更新 HANDOVER.md 记录接管信息
+5. ✅ 制定 P1 级任务计划
 
-### 待完成任务
+### P1 级任务清单
 
-#### T01 / P0 - 核对真实API + 水位
-- [ ] 检查 ERP 现有 API 状态
-- [ ] 验证数据主账同步水位
-- [ ] 输出脱敏样本和接口契约
-
-#### T02 / P0 - 企业微信测试应用
-- [ ] 创建企业微信测试应用
-- [ ] 配置连接器、回调、客户同步
-- [ ] 验签和去重测试
-
-#### T03 / P0 - 客户宝业务表
-- [ ] 创建 ai_customer_contact 表
-- [ ] 创建 ai_customer_profile 表
-- [ ] 创建 ai_customer_touch/task 表
-- [ ] 创建 ai_customer_opportunity/quote 表
-- [ ] 创建 ai_customer_event 表
-- [ ] 实现 55 天筛选算法
-
-#### T04 / P0 - Vue 工作台
-- [ ] 工作台页面
-- [ ] 客户详情页
-- [ ] 跟进任务页
-- [ ] 审批页
+| 编号 | 优先级 | 任务 | 状态 |
+|------|--------|------|------|
+| P1-01 | P1 | AI智管十二大核心模块路由整合 | ✅ 已完成 |
+| P1-02 | P1 | 核查ZZAPI真实数据来源 | 🔜 待启动 |
+| P1-03 | P1 | 建立防止重复BUG的测试机制 | 🔜 待启动 |
+| P1-04 | P1 | 修复商家直连核心服务 direct_conn.py | 🔜 待启动 |
+| P1-05 | P1 | 配置ZZGate数据库连接参数 | 🔜 待启动 |
+| P1-06 | P1 | AI客户宝 T01 任务 - API + 水位核对 | 🔜 待启动 |
 
 ### 核心发现
 
@@ -207,18 +193,75 @@ SyntaxError: The requested module './routes/auth.js' does not provide an export 
 
 ### 下一步计划
 
-1. 配置 ZZGate 数据库连接参数
-2. 实现商家直连核心服务 (direct_conn.py)
-3. 启动 AI客户宝 T01 任务（API + 水位核对）
+1. 配置 ZZGate 数据库连接参数（P1-05）
+2. 实现商家直连核心服务 (direct_conn.py)（P1-04）
+3. 核查ZZAPI真实数据来源（P1-02）
+4. 建立防止重复BUG的测试机制（P1-03）
+5. 启动 AI客户宝 T01 任务（API + 水位核对）（P1-06）
 
 ---
 
-**会话结束时间**: 2026-12-16  
-**下次会话计划**: 配置 ZZGate 数据库 + 实现商家直连核心服务
+**会话结束时间**: 2026-12-17  
+**下次会话计划**: 启动 P1-05 任务 - 配置 ZZGate 数据库连接参数
 
 ---
 
 ## 会话历史记录
+
+### 2026-12-17 - P1 级任务启动
+
+## 会话历史记录
+
+### 2026-12-17 - P1 级任务启动
+
+**背景**: P0 级整改完成，开始执行 P1 级任务
+
+**执行任务**:
+1. ✅ 读取项目文档（HANDOVER.md, PROGRESS.md, AGENTS.md）
+2. ✅ 检查 AI中心任务清单（TASK-1001 至 TASK-1005）
+3. ✅ 制定 P1 级任务计划
+4. ✅ 更新 HANDOVER.md 和 PROGRESS.md
+
+**P1 级任务清单**:
+
+| 编号 | 优先级 | 任务 | 状态 | 备注 |
+|------|--------|------|------|------|
+| P1-01 | P1 | AI智管十二大核心模块路由整合 | ✅ 已完成 | 2026-12-16 完成 |
+| P1-02 | P1 | 核查ZZAPI真实数据来源 | 🔜 待启动 | 需要 ZZ_DB_URL 配置 |
+| P1-03 | P1 | 建立防止重复BUG的测试机制 | 🔜 待启动 | 需要 ZZ_DB_URL 配置 |
+| P1-04 | P1 | 修复商家直连核心服务 direct_conn.py | ⏭️ 进行中 | 服务层已实现，待配置验证 |
+| P1-05 | P1 | 配置ZZGate数据库连接参数 | 🔜 待启动 | 需要 ZZ_DB_URL, ZZ_MASTER_KEY, ZZ_REDIS_URL |
+| P1-06 | P1 | AI客户宝 T01 任务 - API + 水位核对 | 🔜 待启动 | 需要 ZZ_DB_URL 配置 |
+
+**当前状态**:
+- ✅ P1-01 已完成：AI智管底部导航升级、十二大核心模块路由正常
+- ⏭️ P1-04 基本完成：商家直连服务层 direct_conn.py 已实现
+- 🔜 P1-05 阻塞：ZZGate 因缺少 ZZ_DB_URL, ZZ_MASTER_KEY, ZZ_REDIS_URL 配置无法启动
+
+**配置需求**:
+```bash
+# 必需的环境变量
+ZZ_DB_URL=postgresql://user:password@host:5432/database
+ZZ_MASTER_KEY=<32-character-key>
+ZZ_REDIS_URL=redis://127.0.0.1:6379/0
+
+# 可选的环境变量
+ZZ_GJP_DSN=driver://user:password@dsn
+ZZ_ENV=development|staging|production
+ZZ_CRYPTO_BACKEND=fernet|aesgcm
+```
+
+**核心发现**:
+1. **P0 级任务完成**: AI智管底部导航升级、十二大核心模块显示正常
+2. **P1-04 基本完成**: 商家直连服务层 direct_conn.py 已实现（300+ 行）
+3. **P1-05 阻塞**: ZZGate 因缺少 ZZ_DB_URL, ZZ_MASTER_KEY, ZZ_REDIS_URL 配置无法启动
+4. **环境状态**: ZZGate 处于 Degraded 状态（数据库未配置）
+
+**下一步计划**:
+1. 等待用户提供 ZZ_DB_URL, ZZ_MASTER_KEY, ZZ_REDIS_URL 配置
+2. 启动 P1-05: 配置 ZZGate 数据库连接参数
+3. 启动 P1-02: 核查ZZAPI真实数据来源
+4. 启动 P1-03: 建立防止重复BUG的测试机制
 
 ### 2026-12-14 - 内存不足会话接管
 
