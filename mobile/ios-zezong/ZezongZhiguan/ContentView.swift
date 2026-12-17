@@ -8,7 +8,7 @@ struct ContentView: View {
         NavigationStack {
             WebContainer(url: model.homeURL)
                 .ignoresSafeArea(edges: .bottom)
-                .navigationTitle("泽众智管")
+                .navigationTitle("ZZERP")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {

@@ -160,8 +160,11 @@ function childRoutes() {
     }
   }
   // AI智管专用路由必须在 mobileRoutes 之前，避免被动态路由 m/group/:id 拦截
-  const aiSmartRoute = { path: '/m/group/ai_smart', name: 'MobileAiSmart', component: () => import('@/views/mobile/MobileGroup.vue'), meta: { title: 'AI智管', cacheName: 'MobileGroup', crumbs: ['AI智管'] } };
-  return [...out, aiSmartRoute, ...mobileRoutes, ...saleOrderEditRoutes, ...docEditRoutes];
+  // 新路由：/ai/smart 指向 AiSmartCenter 统一首页
+  // 旧路由：/m/group/ai_smart 重定向到 /ai/smart
+  const aiSmartRoute = { path: '/ai/smart', name: 'AiSmartCenter', component: () => import('@/views/AiSmartCenter.vue'), meta: { title: 'AI智管', cacheName: 'AiSmartCenter', crumbs: ['AI智管'] } };
+  const aiSmartRedirect = { path: '/m/group/ai_smart', redirect: '/ai/smart' };
+  return [...out, aiSmartRoute, aiSmartRedirect, ...mobileRoutes, ...saleOrderEditRoutes, ...docEditRoutes];
 }
 
 const routes = [

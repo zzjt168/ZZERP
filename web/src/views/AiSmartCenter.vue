@@ -18,7 +18,7 @@ const TABS = [
   // AI销售主线（核心功能）
   { key: 'customer', label: 'AI客户宝', icon: Monitor, desc: '获客·销售·成交·利润', priority: 1 },
   { key: 'advisor', label: '经营参谋', icon: Warning, desc: 'AI分析·问题诊断·方向指引', priority: 2 },
-  { key: 'sales', label: '销售作战', icon: SalesMovement, desc: '策略·渠道·目标管理', priority: 3 },
+  { key: 'sales', label: '销售作战', icon: Share, desc: '策略·渠道·目标管理', priority: 3 },
   { key: 'ai_order', label: 'AI助手录单', icon: Document, desc: '智能填单·历史参考·快速录入', priority: 4 },
   { key: 'todo', label: '我的待办', icon: Document, desc: '审批·待办·提醒', priority: 5 },
   { key: 'report', label: '工作汇报', icon: Document, desc: '日报·周报·月报', priority: 6 },
