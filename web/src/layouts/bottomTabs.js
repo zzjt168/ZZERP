@@ -25,7 +25,7 @@ export function hidesBottomTabs(meta) {
 }
 
 /** 窄屏下自带页头的页面（首页 / 客户 / 供应商 / 商品 / 报表中心 / 沟通 / 编程中心 / 我的 / 功能分组）：壳层顶栏与标签条让位 */
-const OWN_HEADER = /^(\/|\/customers|\/suppliers|\/goods|\/reports|\/me|\/chat|\/chat\/report|\/chat\/dm\/[^/]+|\/smart\/code|\/m\/group\/[a-z_]+)\/?$/;
+const OWN_HEADER = /^(\/|\/customers|\/suppliers|\/goods|\/reports|\/me|\/chat|\/chat\/report|\/chat\/dm\/[^/]+|\/ai\/smart|\/m\/group\/[a-z_]+)\/?$/;
 export function hasOwnHeader(path) {
   return OWN_HEADER.test(String(path || '/'));
 }
