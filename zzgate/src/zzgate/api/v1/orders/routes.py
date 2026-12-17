@@ -46,6 +46,7 @@ async def list_orders(
         )
         
         return ok_response(
+            request_id="unknown",
             data={
                 "items": orders,
                 "total": total,
@@ -55,9 +56,9 @@ async def list_orders(
         )
     except Exception as e:
         return err_response(
-            error_code="ORDER_LIST_ERROR",
+            request_id="unknown",
+            code=1201,
             message=f"查询订单失败: {str(e)}",
-            status_code=500,
         )
 
 
@@ -72,14 +73,14 @@ async def get_order(order_id: int):
         if not order:
             raise HTTPException(status_code=404, detail="订单不存在")
         
-        return ok_response(data=order)
+        return ok_response(request_id="unknown", data=order)
     except HTTPException:
         raise
     except Exception as e:
         return err_response(
-            error_code="ORDER_GET_ERROR",
+            request_id="unknown",
+            code=1203,
             message=f"查询订单详情失败: {str(e)}",
-            status_code=500,
         )
 
 
@@ -91,12 +92,12 @@ async def create_order(request: OrderCreateRequest = Body(...)):
         service = DirectConnService(store)
         
         order = service.create_order(request)
-        return ok_response(data=order, status_code=201)
+        return ok_response(request_id="unknown", data=order)
     except Exception as e:
         return err_response(
-            error_code="ORDER_CREATE_ERROR",
+            request_id="unknown",
+            code=1204,
             message=f"创建订单失败: {str(e)}",
-            status_code=500,
         )
 
 
@@ -111,14 +112,14 @@ async def update_order(order_id: int, request: OrderUpdateRequest = Body(...)):
         if not order:
             raise HTTPException(status_code=404, detail="订单不存在")
         
-        return ok_response(data=order)
+        return ok_response(request_id="unknown", data=order)
     except HTTPException:
         raise
     except Exception as e:
         return err_response(
-            error_code="ORDER_UPDATE_ERROR",
+            request_id="unknown",
+            code=1205,
             message=f"更新订单失败: {str(e)}",
-            status_code=500,
         )
 
 
@@ -133,14 +134,14 @@ async def delete_order(order_id: int):
         if not result:
             raise HTTPException(status_code=404, detail="订单不存在")
         
-        return ok_response(data={"message": "删除成功"})
+        return ok_response(request_id="unknown", data={"message": "删除成功"})
     except HTTPException:
         raise
     except Exception as e:
         return err_response(
-            error_code="ORDER_DELETE_ERROR",
+            request_id="unknown",
+            code=1206,
             message=f"删除订单失败: {str(e)}",
-            status_code=500,
         )
 
 
@@ -155,14 +156,14 @@ async def order_action(order_id: int, request: OrderActionRequest = Body(...)):
         if not result:
             raise HTTPException(status_code=404, detail="订单不存在")
         
-        return ok_response(data=result)
+        return ok_response(request_id="unknown", data=result)
     except HTTPException:
         raise
     except Exception as e:
         return err_response(
-            error_code="ORDER_ACTION_ERROR",
+            request_id="unknown",
+            code=1209,
             message=f"订单操作失败: {str(e)}",
-            status_code=500,
         )
 
 
@@ -184,6 +185,7 @@ async def search_orders(
         )
         
         return ok_response(
+            request_id="unknown",
             data={
                 "items": orders,
                 "total": total,
@@ -193,9 +195,9 @@ async def search_orders(
         )
     except Exception as e:
         return err_response(
-            error_code="ORDER_SEARCH_ERROR",
+            request_id="unknown",
+            code=1202,
             message=f"搜索订单失败: {str(e)}",
-            status_code=500,
         )
 
 
@@ -207,10 +209,10 @@ async def sync_order(request: OrderSyncRequest = Body(...)):
         service = DirectConnService(store)
         
         result = service.sync_order(request)
-        return ok_response(data=result)
+        return ok_response(request_id="unknown", data=result)
     except Exception as e:
         return err_response(
-            error_code="ORDER_SYNC_ERROR",
+            request_id="unknown",
+            code=1210,
             message=f"同步订单失败: {str(e)}",
-            status_code=500,
         )

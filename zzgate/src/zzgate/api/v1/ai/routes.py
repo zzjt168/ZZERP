@@ -123,12 +123,12 @@ async def ai_generate_product_description(request: AIProductDescriptionRequest =
     """生成商品描述"""
     try:
         result = await AIProxy.generate_product_description(request)
-        return ok_response(data=result)
+        return ok_response(request_id="unknown", data=result)
     except Exception as e:
         return err_response(
-            error_code="AI_GENERATION_ERROR",
+            request_id="unknown",
+            code=1301,
             message=f"AI 生成失败: {str(e)}",
-            status_code=500,
         )
 
 
@@ -137,12 +137,12 @@ async def ai_generate_order_summary(request: AIOrderSummaryRequest = Body(...)):
     """生成订单摘要"""
     try:
         result = await AIProxy.generate_order_summary(request)
-        return ok_response(data=result)
+        return ok_response(request_id="unknown", data=result)
     except Exception as e:
         return err_response(
-            error_code="AI_SUMMARY_ERROR",
+            request_id="unknown",
+            code=1302,
             message=f"AI 摘要生成失败: {str(e)}",
-            status_code=500,
         )
 
 
@@ -151,12 +151,12 @@ async def ai_generate_marketing_copy(request: AIMarketingCopyRequest = Body(...)
     """生成营销文案"""
     try:
         result = await AIProxy.generate_marketing_copy(request)
-        return ok_response(data=result)
+        return ok_response(request_id="unknown", data=result)
     except Exception as e:
         return err_response(
-            error_code="AI_COPY_ERROR",
+            request_id="unknown",
+            code=1303,
             message=f"AI 文案生成失败: {str(e)}",
-            status_code=500,
         )
 
 
@@ -165,12 +165,12 @@ async def ai_chat(request: AIChatRequest = Body(...)):
     """AI 对话"""
     try:
         result = await AIProxy.chat(request)
-        return ok_response(data=result)
+        return ok_response(request_id="unknown", data=result)
     except Exception as e:
         return err_response(
-            error_code="AI_CHAT_ERROR",
+            request_id="unknown",
+            code=1304,
             message=f"AI 对话失败: {str(e)}",
-            status_code=500,
         )
 
 
@@ -179,10 +179,10 @@ async def ai_generate_image(request: AIImageRequest = Body(...)):
     """生成图片"""
     try:
         result = await AIProxy.generate_image(request)
-        return ok_response(data=result)
+        return ok_response(request_id="unknown", data=result)
     except Exception as e:
         return err_response(
-            error_code="AI_IMAGE_ERROR",
+            request_id="unknown",
+            code=1305,
             message=f"AI 图片生成失败: {str(e)}",
-            status_code=500,
         )
