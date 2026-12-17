@@ -10,6 +10,7 @@ import { useRouter, useRoute } from 'vue-router';
 import { Monitor, Money, Setting, Document, Warning, Share } from '@element-plus/icons-vue';
 import AiCustomerHome from './AiCustomerHome.vue';
 import ProgrammingCenter from './AIGroup/AIProgrammingCenter.vue';
+import AbsorbGjp from './AbsorbGjp.vue';
 
 const router = useRouter();
 const route = useRoute();
@@ -145,13 +146,9 @@ function switchTab(key) {
               </div>
             </div>
             
-            <!-- 吸收管家婆（占位） -->
+            <!-- 吸收管家婆 -->
             <div v-if="tab.key === 'absorb_gjp'">
-              <div class="ai-placeholder">
-                <el-icon :size="64" color="#67c23a"><Document /></el-icon>
-                <p>吸收管家婆开发中...</p>
-                <p class="ai-sub-desc">数据迁移 · 系统对接 · 历史数据导入</p>
-              </div>
+              <AbsorbGjp />
             </div>
             
             <!-- AI组织中枢（占位） -->
