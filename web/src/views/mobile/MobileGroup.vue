@@ -21,7 +21,11 @@ const router = useRouter();
 const auth = useAuthStore();
 const menu = useMenuStore();
 
-const group = computed(() => menu.groups.find((g) => g.id === route.params.id) || null);
+const group = computed(() => {
+  // 如果是 ai_smart 分组，使用 ai_smart_home 菜单 ID
+  const groupId = route.params.id === 'ai_smart' ? 'ai_smart_home' : route.params.id;
+  return menu.groups.find((g) => g.id === groupId) || null;
+});
 const sections = computed(() =>
   groupSections(group.value).map((s, ci) => ({
     title: s.title,
