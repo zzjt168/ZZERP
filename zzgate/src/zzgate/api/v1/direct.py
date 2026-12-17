@@ -17,13 +17,13 @@ from zzgate.api.v1.products import router as products_router
 from zzgate.api.v1.orders import router as orders_router
 from zzgate.api.v1.ai import router as ai_router
 
-router = APIRouter(prefix="/direct/v1", tags=["direct"])
+router = APIRouter(prefix="", tags=["direct"])
 
 # Include sub-routers
-router.include_router(merchants_router, prefix="/merchants")
-router.include_router(products_router, prefix="/products")
-router.include_router(orders_router, prefix="/orders")
-router.include_router(ai_router, prefix="/ai")
+router.include_router(merchants_router)
+router.include_router(products_router)
+router.include_router(orders_router)
+router.include_router(ai_router)
 
 
 # Keep legacy endpoints for backward compatibility
