@@ -46,6 +46,7 @@ async def list_orders(
         )
         
         return ok_response(
+            request_id="unknown",
             data={
                 "items": orders,
                 "total": total,
@@ -72,7 +73,7 @@ async def get_order(order_id: int):
         if not order:
             raise HTTPException(status_code=404, detail="订单不存在")
         
-        return ok_response(data=order)
+        return ok_response(request_id="unknown", data=order)
     except HTTPException:
         raise
     except Exception as e:
@@ -91,7 +92,7 @@ async def create_order(request: OrderCreateRequest = Body(...)):
         service = DirectConnService(store)
         
         order = service.create_order(request)
-        return ok_response(data=order)
+        return ok_response(request_id="unknown", data=order)
     except Exception as e:
         return err_response(
             request_id="unknown",
@@ -111,7 +112,7 @@ async def update_order(order_id: int, request: OrderUpdateRequest = Body(...)):
         if not order:
             raise HTTPException(status_code=404, detail="订单不存在")
         
-        return ok_response(data=order)
+        return ok_response(request_id="unknown", data=order)
     except HTTPException:
         raise
     except Exception as e:
@@ -133,7 +134,7 @@ async def delete_order(order_id: int):
         if not result:
             raise HTTPException(status_code=404, detail="订单不存在")
         
-        return ok_response(data={"message": "删除成功"})
+        return ok_response(request_id="unknown", data={"message": "删除成功"})
     except HTTPException:
         raise
     except Exception as e:
@@ -155,7 +156,7 @@ async def order_action(order_id: int, request: OrderActionRequest = Body(...)):
         if not result:
             raise HTTPException(status_code=404, detail="订单不存在")
         
-        return ok_response(data=result)
+        return ok_response(request_id="unknown", data=result)
     except HTTPException:
         raise
     except Exception as e:
@@ -184,6 +185,7 @@ async def search_orders(
         )
         
         return ok_response(
+            request_id="unknown",
             data={
                 "items": orders,
                 "total": total,
@@ -207,7 +209,7 @@ async def sync_order(request: OrderSyncRequest = Body(...)):
         service = DirectConnService(store)
         
         result = service.sync_order(request)
-        return ok_response(data=result)
+        return ok_response(request_id="unknown", data=result)
     except Exception as e:
         return err_response(
             request_id="unknown",

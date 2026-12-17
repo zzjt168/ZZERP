@@ -40,6 +40,7 @@ async def list_merchants(
         )
         
         return ok_response(
+            request_id="unknown",
             data={
                 "items": merchants,
                 "total": total,
@@ -66,7 +67,7 @@ async def get_merchant(merchant_id: int):
         if not merchant:
             raise HTTPException(status_code=404, detail="商家不存在")
         
-        return ok_response(data=merchant)
+        return ok_response(request_id="unknown", data=merchant)
     except HTTPException:
         raise
     except Exception as e:
@@ -85,7 +86,7 @@ async def create_merchant(request: MerchantCreateRequest = Body(...)):
         service = DirectConnService(store)
         
         merchant = service.create_merchant(request)
-        return ok_response(data=merchant, status_code=201)
+        return ok_response(request_id="unknown", data=merchant)
     except Exception as e:
         return err_response(
             request_id="unknown",
@@ -105,7 +106,7 @@ async def update_merchant(merchant_id: int, request: MerchantUpdateRequest = Bod
         if not merchant:
             raise HTTPException(status_code=404, detail="商家不存在")
         
-        return ok_response(data=merchant)
+        return ok_response(request_id="unknown", data=merchant)
     except HTTPException:
         raise
     except Exception as e:
@@ -127,7 +128,7 @@ async def delete_merchant(merchant_id: int):
         if not result:
             raise HTTPException(status_code=404, detail="商家不存在")
         
-        return ok_response(data={"message": "删除成功"})
+        return ok_response(request_id="unknown", data={"message": "删除成功"})
     except HTTPException:
         raise
     except Exception as e:
@@ -156,6 +157,7 @@ async def search_merchants(
         )
         
         return ok_response(
+            request_id="unknown",
             data={
                 "items": merchants,
                 "total": total,

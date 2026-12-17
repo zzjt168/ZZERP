@@ -123,7 +123,7 @@ async def ai_generate_product_description(request: AIProductDescriptionRequest =
     """生成商品描述"""
     try:
         result = await AIProxy.generate_product_description(request)
-        return ok_response(data=result)
+        return ok_response(request_id="unknown", data=result)
     except Exception as e:
         return err_response(
             request_id="unknown",
@@ -137,7 +137,7 @@ async def ai_generate_order_summary(request: AIOrderSummaryRequest = Body(...)):
     """生成订单摘要"""
     try:
         result = await AIProxy.generate_order_summary(request)
-        return ok_response(data=result)
+        return ok_response(request_id="unknown", data=result)
     except Exception as e:
         return err_response(
             request_id="unknown",
@@ -151,7 +151,7 @@ async def ai_generate_marketing_copy(request: AIMarketingCopyRequest = Body(...)
     """生成营销文案"""
     try:
         result = await AIProxy.generate_marketing_copy(request)
-        return ok_response(data=result)
+        return ok_response(request_id="unknown", data=result)
     except Exception as e:
         return err_response(
             request_id="unknown",
@@ -165,7 +165,7 @@ async def ai_chat(request: AIChatRequest = Body(...)):
     """AI 对话"""
     try:
         result = await AIProxy.chat(request)
-        return ok_response(data=result)
+        return ok_response(request_id="unknown", data=result)
     except Exception as e:
         return err_response(
             request_id="unknown",
@@ -179,7 +179,7 @@ async def ai_generate_image(request: AIImageRequest = Body(...)):
     """生成图片"""
     try:
         result = await AIProxy.generate_image(request)
-        return ok_response(data=result)
+        return ok_response(request_id="unknown", data=result)
     except Exception as e:
         return err_response(
             request_id="unknown",
