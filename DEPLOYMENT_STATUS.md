@@ -232,6 +232,50 @@ curl http://127.0.0.1:8000/api/v1/data-health
 
 ---
 
+## ZZGate 真实 ERP 数据连接修复
+
+### 问题诊断
+
+ZZGate API 当前使用的是内存/fixture 数据，没有连接到真实 ERP 数据库。
+
+**影响范围**:
+- 客户查询 / 商品查询 / 库存查询 / 订单查询等 10+ 个 API
+- 所有 API 都返回空数据或演示数据，而非真实 ERP 数据
+
+### 已完成的工作
+
+1. **创建 ERP 连接器** (`scripts/zzgate_erp_connector.py`)
+   - ✅ 连接器可以正常工作
+   - ⚠️ 本地没有 ERP 数据库文件 (`zezong_erp.db`)
+
+2. **创建修复方案文档**
+   - ✅ `docs/ZZERP_ZZGATE_CONNECTION_FIX.md` - 完整修复方案文档
+   - ✅ `scripts/demo_data.sql` - 示例数据脚本
+   - ✅ `HANDOVER_ZZGATE_CONNECTION_FIX.md` - 执行报告
+
+### 下一步行动
+
+1. **确认 ERP 数据库位置**
+   - 检查生产环境数据库路径
+   - 如果本地没有，需要从生产环境复制
+
+2. **创建 ERP 连接器完整实现**
+   - 实现所有业务 API 的数据库连接
+   - 添加错误处理和日志记录
+
+3. **验证修复效果**
+   - 运行 `python3 scripts/zzgate_erp_connector.py`
+   - 确认所有 API 返回真实数据
+
+### 相关文档
+
+- **修复方案**: `docs/ZZERP_ZZGATE_CONNECTION_FIX.md`
+- **执行报告**: `HANDOVER_ZZGATE_CONNECTION_FIX.md`
+- **示例数据**: `scripts/demo_data.sql`
+- **ERP 连接器**: `scripts/zzgate_erp_connector.py`
+
+---
+
 ## 更新记录
 
 | 日期 | 更新内容 | 更新人 |
