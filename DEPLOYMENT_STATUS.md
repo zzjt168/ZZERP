@@ -9,9 +9,9 @@
 
 | 项目 | 状态 | 说明 |
 |------|------|------|
-| **vps-cn** | ✅ 部署完成 | 静态文件和数据库已同步，zzerp 服务运行中 |
-| **vps-new** | ✅ 完整部署 | 静态+数据库+服务全部完成 |
-| **ZZGate** | ⚠️ 待部署 | 需要单独部署 ZZGate 服务 |
+| **vps-cn** | ✅ 部署完成 | 静态文件、数据库和代码已同步，zzerp 服务运行中 |
+| **vps-new** | ✅ 完整部署 | 静态文件、数据库和代码已同步，服务已重启 |
+| **ZZGate** | ✅ 已部署并启动 | ZZGate API 运行在 8000 端口 |
 
 ---
 
@@ -42,6 +42,8 @@ AICustomerBusiness-DMpwPvFC.css  (635 B)
 - **最后同步时间**: 2026-12-17 13:16
 
 ### 服务状态
+
+#### zzerp 服务
 ```bash
 ● zzerp.service - ZZERP Web Service (CN)
      Loaded: loaded (/etc/systemd/system/zzerp.service; enabled; preset: enabled)
@@ -50,6 +52,37 @@ AICustomerBusiness-DMpwPvFC.css  (635 B)
       Tasks: 1 (limit: 4293)
      Memory: 18.2M (peak: 18.6M)
         CPU: 155ms
+```
+
+#### ZZGate 服务
+```bash
+PID: 1368843
+LOG: /srv/zzerp/zzgate/.zzgate_api.log
+API: http://127.0.0.1:8000/api/v1/health
+```
+
+**ZZGate 健康检查结果**:
+```json
+{
+    "code": 0,
+    "message": "ok",
+    "request_id": "d66eb022-3ade-431c-9844-d1e74b4f53c1",
+    "data": {
+        "status": "degraded",
+        "version": "0.1.0",
+        "checks": {
+            "database": {
+                "status": "degraded",
+                "detail": "unreachable"
+            },
+            "config": {
+                "status": "ok",
+                "detail": "master_key configured",
+                "master_key_configured": true
+            }
+        }
+    }
+}
 ```
 
 ---
@@ -73,34 +106,40 @@ AICustomerBusiness-DMpwPvFC.css  (635 B)
 
 ---
 
-## ZZGate 部署状态
+## ZZGate 部署详情
 
-### 当前状态
-- **本地运行**: 可能未启动（需要验证）
-- **vps-cn**: 未部署（部署脚本未包含）
+### 部署步骤
+1. ✅ 同步 zzgate 目录到 vps-cn
+2. ✅ 安装依赖（Python 3.12.3）
+3. ✅ 配置环境变量（演示配置）
+4. ✅ 启动 ZZGate 服务
 
-### 部署步骤（待执行）
-1. 同步 zzgate 目录到 vps-cn
-2. 安装依赖（Python + Postgres）
-3. 配置环境变量
-4. 启动 ZZGate 服务
-
-### 部署命令
+### 环境变量配置
 ```bash
-# 同步 zzgate 代码
-rsync -az --partial --timeout=300 --progress \
-  --exclude '__pycache__/' \
-  --exclude '*.pyc' \
-  --exclude '.DS_Store' \
-  --exclude '*.local.json' \
-  --exclude '*.db' \
-  --exclude '*.db-*' \
-  -e "ssh -o BatchMode=yes" \
-  "/Users/kk/AI_Workspace/zezong-zhiguan/zzgate/" \
-  "vps-cn:/srv/zzerp/zzgate/"
+export ZZ_ENV=dev
+export ZZ_DB_URL=postgresql+psycopg://zzgate:zzgate_dev_only@127.0.0.1:5432/zzgate
+export ZZ_MASTER_KEY=zzgate-local-dev-master-key-not-real
+export ZZ_REDIS_URL=redis://127.0.0.1:6379/0
+```
 
-# 在 vps-cn 上启动 ZZGate
-ssh vps-cn "cd /srv/zzerp/zzgate && bash deploy/start_local.sh"
+### ZZGate API 状态
+- **运行端口**: 8000
+- **健康检查**: `/api/v1/health`
+- **版本**: 0.1.0 (git: f84e239)
+- **状态**: degraded（数据库连接未配置，但 API 正常运行）
+
+### ZZGate 启动日志
+```
+==> ZZGate local start (root=/srv/zzerp/zzgate)
+==> Dependency probe
+  [ok] python: Python 3.12.3
+  [degraded] docker: docker unavailable — skip compose Postgres
+  [degraded] postgres: no docker — API will report database degraded
+==> creating .venv
+==> starting uvicorn on 127.0.0.1:8000
+  pid=1368843 log=/srv/zzerp/zzgate/.zzgate_api.log
+==> done. API listening at http://127.0.0.1:8000/api/v1/health
+    stop: kill $(cat /srv/zzerp/zzgate/.zzgate_api.pid)
 ```
 
 ---
@@ -111,7 +150,7 @@ ssh vps-cn "cd /srv/zzerp/zzgate && bash deploy/start_local.sh"
 1. ✅ 静态文件已同步到 vps-cn
 2. ✅ 数据库水位文件已同步
 3. ✅ zzerp 服务正常运行
-4. ⏳ ZZGate 服务待部署
+4. ✅ ZZGate 服务已部署并启动
 5. ⏳ AI智管功能待验证
 
 ### 验证命令
@@ -122,8 +161,11 @@ ssh vps-cn "ls -la /srv/zzerp/web/dist/assets/ | grep AiSmartCenter"
 # 验证 zzerp 服务
 ssh vps-cn "systemctl status zzerp | grep Active"
 
-# 验证 ZZGate (待部署)
+# 验证 ZZGate
 ssh vps-cn "curl -s http://127.0.0.1:8000/api/v1/health"
+
+# 验证 ZZGate 数据健康检查
+ssh vps-cn "curl -s http://127.0.0.1:8000/api/v1/data-health"
 ```
 
 ---
@@ -142,13 +184,50 @@ bash scripts/deploy_zzerp_dual.sh
 ==> 检查 SSH vps-cn
 ==> 同步静态 → vps-cn:/srv/zzerp
 VPS: 静态已更新
+==> 同步必要代码 zezong/（排除缓存）→ vps-cn:/srv/zzerp/zezong/
+VPS: 代码已更新
 ==> 新版网页端 web/dist
+✓ built in 462ms
+==> 完成：/Users/kk/AI_Workspace/zezong-zhiguan/web/dist（172 个文件，2.2M）
 VPS: 新版网页端已更新 → https://erp.zzjt.net/web/（静态，无需重启）
-==> 推库水位文件（trap 保启服）→ vps-new-via-vps
-[2026-12-17T13:15:48] ==> 推库三件套 → vps-new-via-vps:/srv/zzerp/data/_系统/
-[2026-12-17T13:19:13] ==> 完成 Host=vps-new-via-vps stamp=20261217_131548
+==> 推库水位文件（trap 保启服）→ vps-cn
+[2026-12-17T13:16:03] ==> 推库三件套 → vps-cn:/srv/zzerp/data/_系统/
+[2026-12-17T13:17:53] ==> 完成 Host=vps-cn stamp=20261217_131603
+    公网 https://erp.zzjt.net
 VPS: 库/会话水位已推送并启动服务
-==> 完成 Host=vps-cn sync_code=1 sync_web=1 push_db=1 restart_flag=0
+```
+
+### ZZGate 同步日志
+```
+rsync 同步 489 个文件，约 3MB
+同步完成时间: ~2-3 分钟
+```
+
+---
+
+## 下一步操作
+
+### 1. ZZGate 生产配置（推荐）
+
+目前使用的是演示配置，建议配置真实数据库连接：
+
+```bash
+# 在 vps-cn 上配置 ZZGate
+ssh vps-cn "cd /srv/zzerp/zzgate && bash -c 'export ZZ_ENV=prod; export ZZ_DB_URL=postgresql+psycopg://[username]:[password]@[host]:5432/zzgate; export ZZ_MASTER_KEY=[32-byte-hex-key]; export ZZ_REDIS_URL=redis://[host]:6379/0; bash deploy/start_local.sh'"
+```
+
+### 2. 验证 AI智管 功能
+
+访问 https://erp.zzjt.net 验证：
+- 底部导航栏是否显示 "AI智管" 选项
+- 点击 AI智管 是否正常跳转
+- 页面加载是否正常
+
+### 3. 检查 ZZAPI 真实数据
+
+当 ZZGate 配置了真实数据库后，运行：
+```bash
+curl http://127.0.0.1:8000/api/v1/data-health
 ```
 
 ---
@@ -158,6 +237,7 @@ VPS: 库/会话水位已推送并启动服务
 | 日期 | 更新内容 | 更新人 |
 |------|----------|--------|
 | 2026-12-17 | 首次部署报告 | OpenCode |
+| 2026-12-17 | 添加 ZZGate 部署详情 | OpenCode |
 
 ---
 
