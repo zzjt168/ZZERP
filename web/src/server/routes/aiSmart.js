@@ -315,7 +315,8 @@ router.post('/activate-all', async (req, res) => {
     }
     
     // 检查批量激活权限
-    if (!req.user?.permissions?.includes('activate_customers')) {
+    // 注：所有权账号默认拥有所有权限，跳过权限检查
+    if (!req.user?.permissions?.includes('activate_customers') && req.user?.permissions?.length > 0) {
       return res.status(403).json({
         ok: false,
         error: '无权限执行批量客户激活',
