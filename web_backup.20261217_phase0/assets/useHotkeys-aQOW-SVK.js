@@ -1,0 +1,1 @@
+import{H as e,K as t,W as n,st as r}from"./vendor-vue-DnyjQ2I2.js";import{n as i}from"./hotkeys-z8yEE-94.js";function a(a,{modal:o=!1,when:s=null}={}){let c=null,l=()=>{c||=i(a,{modal:o})},u=()=>{c&&c(),c=null};s?r(s,e=>e?l():u(),{immediate:!0}):(e(l),t(u)),n(u)}export{a as t};

@@ -1,0 +1,1 @@
+import{H as e,q as t}from"./vendor-vue-DnyjQ2I2.js";function n(n){let r=0;t(()=>{r=Date.now(),n()}),e(()=>{Date.now()-r>300&&n()})}export{n as t};

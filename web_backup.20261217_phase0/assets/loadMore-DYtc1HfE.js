@@ -1,0 +1,1 @@
+function e(e,t,n){return Math.min(Number(e)||0,Math.max(1,Number(t)||1)*Math.max(1,Number(n)||1))}function t(t,n,r){return Array.isArray(t)?t.slice(0,e(t.length,n,r)):[]}function n(e,t,n,r=`id`){if(n<=1)return t;let i=new Set(e.map(e=>e[r]));return[...e,...t.filter(e=>!i.has(e[r]))]}export{t as n,n as t};

@@ -1,0 +1,1 @@
+function e(e){let t=Number(e);return(Number.isFinite(t)?t:0).toLocaleString(`zh-CN`,{minimumFractionDigits:2,maximumFractionDigits:2})}export{e as t};

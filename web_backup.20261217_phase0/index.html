@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#3b78e7" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="ZZERP" />
+    <meta name="application-name" content="ZZERP" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/static/icon-192.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png" />
+    <title>ZZERP · 新版</title>
+    <script type="module" crossorigin src="/assets/index-DBcT_W91.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-BLXQ4ufn.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-vue-DnyjQ2I2.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-D0SiS2jM.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-element-Cpko_ZEr.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-axios-BKt4ERxc.js">
+    <link rel="stylesheet" crossorigin href="/assets/vendor-element-CFun-hfO.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-BP0OT5VU.css">
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      // 提前发 /api/me：不等 JS 包下载 + 路由守卫，和包加载并行（api/auth.js 的 fetchMe 取用；token 对不上/超时/失败就走正常请求）
+      (function () {
+        try {
+          var t = localStorage.getItem('zezong_token');
+          if (!t) return;
+          window.__zzEarlyMe = {
+            token: t,
+            at: Date.now(),
+            p: fetch('/api/me', { headers: { 'X-Zezong-Token': t } }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+          };
+        } catch (e) {}
+      })();
+    </script>
+    <script>
+      // 启动看门狗：新版 10 秒内没渲染出任何内容（接口卡住 / 旧缓存引用的 JS 已被新版部署清掉），给出「重新加载」出口，避免手机上一直白屏。
+      (function () {
+        var shown = false;
+        function fallback() {
+          var app = document.getElementById('app');
+          if (shown || !app || app.firstElementChild) return;
+          shown = true;
+          app.innerHTML =
+            '<div style="max-width:320px;margin:30vh auto 0;padding:0 24px;text-align:center;font:15px/1.7 -apple-system,PingFang SC,sans-serif;color:#555">' +
+            '<p style="font-size:17px;color:#222;margin:0 0 6px">页面加载较慢</p><p style="margin:0 0 18px">网络不稳或页面缓存过旧，点下面重新加载。</p>' +
+            '<a href="javascript:location.reload()" style="display:block;padding:11px;border-radius:6px;background:#3b78e7;color:#fff;text-decoration:none">重新加载</a></div>';
+        }
+        setTimeout(fallback, 10000);
+        window.addEventListener('error', function (e) {
+          var t = e.target;
+          if (t && t.tagName === 'SCRIPT') fallback();
+        }, true);
+      })();
+    </script>
+  </body>
+</html>

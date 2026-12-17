@@ -1,0 +1,1 @@
+import{_t as e}from"./vendor-vue-DnyjQ2I2.js";var t=e(!1);function n(){return{open:t,show:()=>t.value=!0,close:()=>t.value=!1,toggle:()=>t.value=!t.value}}export{n as t};

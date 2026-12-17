@@ -1,0 +1,1 @@
+var e=e=>{if(e==null||typeof e==`object`)return 0;let t=Number(e);return Number.isFinite(t)?t:0},t=e=>{if(e==null)return``;let t=typeof e;return t===`string`?e:t===`number`||t===`boolean`?String(e):``},n=e=>Array.isArray(e)?e:[],r=e=>e&&typeof e==`object`&&!Array.isArray(e)?e:{},i=e=>n(e).filter(e=>e&&typeof e==`object`);export{t as a,e as i,r as n,i as r,n as t};

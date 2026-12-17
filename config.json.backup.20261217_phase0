@@ -1,0 +1,174 @@
+{
+  "app_name": "泽众智管 · 集团指挥台",
+  "llm": {
+    "provider": "omlx_coder",
+    "base_url": "http://127.0.0.1:18080/v1",
+    "gateway_url": "http://127.0.0.1:18080/v1",
+    "unsloth_base_url": "http://127.0.0.1:1234/v1",
+    "omlx_base_url": "http://127.0.0.1:8000/v1",
+    "prefer_order": [
+      "coder",
+      "gateway"
+    ],
+    "fallback_base_urls": [],
+    "enable_omlx_fallback": false,
+    "enable_omlx_autostart": false,
+    "api_key": "sk-omlx-local-coder",
+    "api_key_file_glob": "~/.unsloth/studio/auth/.cli_api_key_cli_*",
+    "model": "Qwen3-Coder-Next-4bit",
+    "timeout_sec": 180,
+    "temperature": 0.2,
+    "model_dir": "/path/to/omlx/models",
+    "notes": "Primary 2026-12-11: oMLX Qwen3-Coder-Next-4bit :18080. Unsloth demoted."
+  },
+  "database_path": "/Users/kk/zzerp/data/_系统/zezong.db",
+  "ocr": {
+    "enabled": false,
+    "engine": "rapidocr"
+  },
+  "efficiency": {
+    "formula": "output_count / max(hours, 0.5)",
+    "min_hours_floor": 0.5,
+    "weights": {
+      "efficiency": 0.35,
+      "output_count": 0.35,
+      "quality_hint": 0.15,
+      "consistency": 0.15
+    }
+  },
+  "bonus": {
+    "monthly_pool_cny": 20000,
+    "min_score_to_bonus": 40,
+    "score_to_share_power": 1.2,
+    "mode": "score_share_of_pool"
+  },
+  "termination": {
+    "warn_score_below": 45,
+    "suggest_exit_below": 30,
+    "min_reports_for_exit": 3,
+    "low_efficiency_days_ratio": 0.7
+  },
+  "ui": {
+    "window_width": 1480,
+    "window_height": 920,
+    "theme": "light"
+  },
+  "salary": {
+    "wecom_sheet_url": "https://doc.weixin.qq.com/sheet/YOUR_SHEET",
+    "import_dir": "./data/salary_imports",
+    "column_aliases": {
+      "person_name": [
+        "姓名",
+        "员工",
+        "员工姓名",
+        "名字",
+        "name"
+      ],
+      "base_salary": [
+        "基本工资",
+        "底薪",
+        "基本薪资",
+        "工资",
+        "应发基本工资",
+        "基本工资(元)"
+      ],
+      "position_salary": [
+        "岗位工资",
+        "职务工资",
+        "岗位薪资"
+      ],
+      "allowance": [
+        "补贴",
+        "津贴",
+        "餐补",
+        "交通补贴",
+        "合计补贴"
+      ],
+      "social_company": [
+        "公司社保",
+        "单位社保",
+        "社保公司部分"
+      ],
+      "social_personal": [
+        "个人社保",
+        "社保个人部分"
+      ],
+      "tax": [
+        "个税",
+        "个人所得税"
+      ],
+      "other": [
+        "其他",
+        "其他加减项"
+      ],
+      "net_pay": [
+        "实发",
+        "实发工资",
+        "实发合计",
+        "到手"
+      ],
+      "gross_pay": [
+        "应发",
+        "应发工资",
+        "应发合计"
+      ],
+      "dept": [
+        "部门",
+        "组别",
+        "团队"
+      ],
+      "title": [
+        "岗位",
+        "职位",
+        "职务"
+      ]
+    },
+    "fixed_base_cny": 2000,
+    "use_fixed_base": true
+  },
+  "payroll": {
+    "finance_maintain_by_day": 31,
+    "boss_review_day": 7,
+    "bonus_as_percent_of_base_cap": 1.0,
+    "notes": "工资所属月=销售毛利月；次月7号发放。例：7月底录7月毛利→出7月工资建议→8月7日发。"
+  },
+  "data_hub": "/Users/kk/zzerp/data",
+  "reports_dir": "/Users/kk/zzerp/data/工作汇报",
+  "sales": {
+    "pay_ratio_of_gross_profit": 0.25,
+    "role_allowance_default": 1000,
+    "pen_names": {
+      "马经理": "马洁",
+      "李飞扬": "李力",
+      "王经理": "饶小川",
+      "贺青山": "贺茂华",
+      "裴珩": "裴衣非",
+      "王好": "王霜琴",
+      "陈经理": "陈犇",
+      "李蓉": "李荣",
+      "刘主任": "刘毅"
+    },
+    "skip_pen_names": [
+      "张总开发/陈犇跟进",
+      "张总开发"
+    ],
+    "notes": "有销售毛利：薪资+奖励≤毛利×25%；任职岗位额外津贴默认每岗1000可叠加（行政总监单独定价）。笔名自动对照真名；管理员号不登记。"
+  },
+  "zzjt": {
+    "base_url": "https://zzjt.net",
+    "zh_home": "https://zzjt.net/zh",
+    "admin_rfqs_url": "https://zzjt.net/admin/rfqs",
+    "admin_orders_url": "https://zzjt.net/admin/orders",
+    "admin_email": "you@example.com",
+    "notes": "端子+包装走独立站；绣花走 rbjtglobal。凭证放资料库 _系统/zzjt_credentials.local.json（勿提交）。点销售作战「刷新网站询盘」。"
+  },
+  "access": {
+    "last_user": "",
+    "auto_login": false,
+    "finance_extra_users": [],
+    "notes": "试用期不设登录密码（require_password=false）。成熟后改为 true 即恢复密码。",
+    "require_password": false
+  },
+  "host": "127.0.0.1",
+  "port": 8765
+}

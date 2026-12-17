@@ -1,0 +1,1 @@
+import{Ht as e,O as t,X as n,zt as r}from"./vendor-vue-DnyjQ2I2.js";import{D as i}from"./index-DBcT_W91.js";var a=i({__name:`StatusTag`,props:{label:{type:String,default:``},tone:{type:String,default:`muted`}},setup(i){return(a,o)=>(n(),t(`span`,{class:r([`zz-status`,`is-${i.tone}`])},e(i.label||`—`),3))}},[[`__scopeId`,`data-v-5aa63296`]]);export{a as t};

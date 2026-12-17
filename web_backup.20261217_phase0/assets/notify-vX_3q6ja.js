@@ -1,0 +1,1 @@
+import"./rolldown-runtime-BLXQ4ufn.js";import{i as e}from"./vendor-element-Cpko_ZEr.js";import{b as t,x as n}from"./index-DBcT_W91.js";function r(r,i=`操作失败`){if(!r||n(r)||r.handled)return;let{message:a}=t(r);e.error({message:a||i,grouping:!0})}var i=t=>e.success({message:t,grouping:!0});export{i as n,r as t};
