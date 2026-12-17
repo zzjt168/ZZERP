@@ -43,3 +43,7 @@ def create_app(
     app.add_exception_handler(HTTPException, auth_exception_handler)
     app.include_router(api_v1_router)
     return app
+
+
+# Create default app instance for uvicorn
+app = create_app()

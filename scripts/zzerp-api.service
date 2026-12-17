@@ -1,0 +1,20 @@
+[Unit]
+Description=ZZGate API Server (FastAPI)
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/srv/zzerp
+Environment=PYTHONPATH=/srv/zzerp
+Environment=HOME=/home/ubuntu
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/srv/zzerp/scripts/start_zzgate.sh
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
