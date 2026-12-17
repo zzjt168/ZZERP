@@ -97,7 +97,7 @@ async function submit() {
 <template>
   <div class="zz-login">
     <form class="zz-login-card" @submit.prevent="submit">
-      <div class="zz-login-brand"><img :src="logo" alt="泽众" />泽众智管</div>
+      <div class="zz-login-brand"><img :src="logo" alt="ZZERP" />ZZERP</div>
       <el-select
         v-model="account"
         filterable

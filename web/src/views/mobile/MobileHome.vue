@@ -155,6 +155,7 @@ const msgItem = computed(() => indexItems(menu.groups).get('smart_msg'));
   <div class="m-page mh" data-m-page="home">
     <header class="mh-top">
       <button type="button" class="m-icon-btn" aria-label="菜单" data-mh-menu @click="drawer.show()"><svg class="mh-bars" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></button>
+      <h1 class="mh-title">ZZERP</h1>
       <button type="button" class="m-icon-btn" aria-label="扫码" data-mh-scan @click="scanOpen = true"><el-icon><Camera /></el-icon></button>
       <label class="m-search">
         <el-icon><Search /></el-icon>
@@ -213,6 +214,7 @@ const msgItem = computed(() => indexItems(menu.groups).get('smart_msg'));
 .mh { background: #f5f5f5; }
 .mh-top { flex-shrink: 0; display: flex; align-items: center; gap: var(--zz-space-4); padding: var(--zz-space-8) var(--zz-space-8); background: #fff; }
 .mh-top .m-icon-btn { width: 36px; }
+.mh-top .mh-title { flex: 1; text-align: center; margin: 0; font-size: var(--zz-fs-16); font-weight: bold; color: #000; }
 .mh-top .m-search { gap: var(--zz-space-4); padding: 0 var(--zz-space-8); }
 .mh-ai { flex-shrink: 0; display: flex; align-items: center; gap: 2px; padding: 2px 6px; border: 1px solid var(--zz-border); border-radius: 18px; }
 .mh-ai button { display: inline-flex; align-items: center; gap: 2px; min-height: 36px; padding: 0 6px; font: inherit; font-size: var(--zz-fs-12); color: var(--zz-text); background: transparent; border: 0; cursor: pointer; touch-action: manipulation; }
