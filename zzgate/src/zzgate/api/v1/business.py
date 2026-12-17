@@ -19,10 +19,14 @@ from pydantic import BaseModel, Field
 import uuid
 
 from zzgate.api.responses import ok_response, err_response, ERROR_CODE_INTERNAL_ERROR
-from zzgate.repo.udm_store import MemoryUdmStore
+from zzgate.api.v1.zzgate_erp_connector import ZZGateErpConnector
+from zzgate.api.v1.erp_data_access import ErpDataAccess
 
 # 创建路由器
 router = APIRouter(prefix="/business", tags=["business"])
+
+# 创建数据访问实例
+erp_data_access = ErpDataAccess()
 
 
 # ==================== 客户 API ====================
@@ -56,66 +60,13 @@ async def query_customers(
         if not request_id:
             request_id = str(uuid.uuid4())
         
-        store = MemoryUdmStore()
-        
-        # 构建查询条件
-        filters = {"tenant_id": tenant_id}
-        
-        if name:
-            # 模糊匹配
-            filters["partner_name"] = "%{name}%"
-        if code:
-            filters["partner_code"] = code
-        if level:
-            filters["level"] = level
-        if category:
-            filters["category"] = category
-        if phone:
-            filters["phone"] = phone
-        
-        # 计算偏移量
-        offset = (page - 1) * page_size
-        
-        # 查询数据
-        data = store.fetch(
-            entity="merchants",
-            tenant_id=tenant_id,
-            filters=filters,
-            limit=page_size,
-            offset=offset
+        # 使用真实 ERP 数据访问层
+        result = erp_data_access.get_customers(
+            page=page,
+            page_size=page_size,
+            name=name
         )
-        
-        # 计算总数
-        total = store.count(entity="md_partner", tenant_id=tenant_id)
-        
-        # 格式化数据
-        items = []
-        for row in data:
-            item = {
-                "id": row.get("partner_id", ""),
-                "name": row.get("name", ""),
-                "code": row.get("partner_code", ""),
-                "level": row.get("level", ""),
-                "category": row.get("category", ""),
-                "contact": row.get("contact", ""),
-                "phone": row.get("phone", ""),
-                "email": row.get("email", ""),
-                "address": row.get("address", ""),
-                "created_at": row.get("created_at", ""),
-                "updated_at": row.get("updated_at", ""),
-                "balance": row.get("balance", 0.0)
-            }
-            items.append(item)
-        
-        return ok_response(
-            request_id=request_id,
-            data={
-                "total": total,
-                "page": page,
-                "page_size": page_size,
-                "items": items
-            }
-        )
+        return result
     except Exception as e:
         return err_response(
             request_id=request_id or str(uuid.uuid4()),
@@ -160,7 +111,7 @@ async def query_sleeping_customers(
         offset = (page - 1) * page_size
         
         # 查询数据
-        data = MemoryUdmStore().fetch(
+        data = erp_data_access.fetch(
             entity="merchants",
             tenant_id=tenant_id,
             filters=filters,
@@ -169,7 +120,7 @@ async def query_sleeping_customers(
         )
         
         # 计算总数
-        total = MemoryUdmStore().count(entity="md_partner", tenant_id=tenant_id)
+        total = erp_data_access.count(entity="md_partner", tenant_id=tenant_id)
         
         # 格式化数据
         items = []
@@ -239,7 +190,7 @@ async def query_products(
         if not request_id:
             request_id = str(uuid.uuid4())
         
-        store = MemoryUdmStore()
+        store = erp_data_access
         
         # 构建查询条件
         filters = {"tenant_id": tenant_id}
@@ -321,7 +272,7 @@ async def query_products_by_category(
         if not request_id:
             request_id = str(uuid.uuid4())
         
-        store = MemoryUdmStore()
+        store = erp_data_access
         
         # 构建查询条件
         filters = {"tenant_id": tenant_id, "category": category}
@@ -406,7 +357,7 @@ async def query_orders(
         if not request_id:
             request_id = str(uuid.uuid4())
         
-        store = MemoryUdmStore()
+        store = erp_data_access
         
         # 构建查询条件
         filters = {"tenant_id": tenant_id}
@@ -500,7 +451,7 @@ async def query_stocks(
         if not request_id:
             request_id = str(uuid.uuid4())
         
-        store = MemoryUdmStore()
+        store = erp_data_access
         
         # 构建查询条件
         filters = {"tenant_id": tenant_id}
@@ -595,7 +546,7 @@ async def query_prices(
         if not request_id:
             request_id = str(uuid.uuid4())
         
-        store = MemoryUdmStore()
+        store = erp_data_access
         
         # 构建查询条件
         filters = {"tenant_id": tenant_id}
@@ -690,7 +641,7 @@ async def query_profits(
         if not request_id:
             request_id = str(uuid.uuid4())
         
-        store = MemoryUdmStore()
+        store = erp_data_access
         
         # 构建查询条件
         filters = {"tenant_id": tenant_id}
@@ -823,7 +774,7 @@ async def query_suppliers(
         if not request_id:
             request_id = str(uuid.uuid4())
         
-        store = MemoryUdmStore()
+        store = erp_data_access
         
         # 构建查询条件
         filters = {"tenant_id": tenant_id}
