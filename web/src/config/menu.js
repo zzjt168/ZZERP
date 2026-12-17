@@ -350,7 +350,32 @@ export const menuConfig = [
   group('ai_monitor', '系统运行监控', Monitor, [col('系统监控', [it('ai_monitor_status', '服务运行状态', true), it('ai_monitor_erp', 'ERP数据连接', true), it('ai_monitor_mcp', 'MCP工具管理', true), it('ai_monitor_external', '外部系统连接', true), it('ai_monitor_security', '安全权限管理', true), it('ai_monitor_alert', '异常报警', true), it('ai_monitor_log', '操作日志', true), it('ai_monitor_help', '帮助中心', true)])], { crumb: '系统监控', path: '/ai/monitor', name: 'AISystemMonitor', view: true }),
   
   // AI智管：新旧版共存（MobileGroup 只读 ai_smart 分组，用于窄屏入口）
-  group('ai_smart', 'AI智管', Monitor, [col('AI经营指挥中心', [{ id: 'ai_smart', title: 'AI智管首页', legacy: '', view: true, path: '/ai/smart', name: 'AiSmartCenter' }])], { crumb: 'AI智管', path: '/ai/smart', name: 'AiSmartCenter', view: true }),
+  // 包含完整的十二大核心模块（AI总管、AI客户宝、任务中心、Agents、Freefall、RAGFlow、Memory、Skills、数据分析、编程中心、Gate、系统监控）
+  group('ai_smart', 'AI智管', Monitor, [
+    col('核心指挥中枢', [
+      { id: 'ai_smart_home', title: 'AI智管首页', legacy: '', view: true, path: '/ai/smart', name: 'AiSmartCenter' },
+      { id: 'ai_leader', title: 'AI总管', legacy: '', view: true, path: '/ai/leader', name: 'AIGroupLeader' },
+      { id: 'ai_customer', title: 'AI客户宝', legacy: '', view: true, path: '/ai/customer', name: 'AICustomerBusiness' },
+    ]),
+    col('任务执行体系', [
+      { id: 'ai_task', title: '任务中心', legacy: '', view: true, path: '/ai/task', name: 'AITaskCenter' },
+      { id: 'ai_agents', title: 'Agents智能体', legacy: '', view: true, path: '/ai/agents', name: 'AIAgentsCenter' },
+      { id: 'ai_freefall', title: 'Freefall操作中心', legacy: '', view: true, path: '/ai/freefall', name: 'AIFreefallCenter' },
+    ]),
+    col('知识与成长体系', [
+      { id: 'ai_ragflow', title: 'RAGFlow知识中心', legacy: '', view: true, path: '/ai/ragflow', name: 'AIRAGFlowCenter' },
+      { id: 'ai_memory', title: 'Memory记忆中心', legacy: '', view: true, path: '/ai/memory', name: 'AIMemoryCenter' },
+      { id: 'ai_skills', title: 'Skills技能中心', legacy: '', view: true, path: '/ai/skills', name: 'AISkillsCenter' },
+    ]),
+    col('经营决策体系', [
+      { id: 'ai_analytics', title: '数据分析中心', legacy: '', view: true, path: '/ai/analytics', name: 'AIAnalyticsCenter' },
+    ]),
+    col('技术与基础设施', [
+      { id: 'ai_programming', title: 'Coder编程中心', legacy: '', view: true, path: '/ai/programming', name: 'AIProgrammingCenter' },
+      { id: 'ai_gate', title: 'Gate模型网关', legacy: '', view: true, path: '/ai/gate', name: 'AIGateCenter' },
+      { id: 'ai_monitor', title: '系统运行监控', legacy: '', view: true, path: '/ai/monitor', name: 'AISystemMonitor' },
+    ]),
+  ], { crumb: 'AI智管', path: '/ai/smart', name: 'AiSmartCenter', view: true }),
 ];
 
 /** 旧版内嵌路径的 key 约定：同一组内同 id 可能出现在不同列（如「报表」里 r_open_orders 两次），用 组/列序号/id 区分 */
