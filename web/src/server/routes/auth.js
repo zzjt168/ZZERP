@@ -81,13 +81,17 @@ router.get('/me', (req, res) => {
   const user = users.find(u => u.id === userId);
   
   if (user) {
+    // 设置权限：管理员拥有所有权限，普通用户无额外权限
+    const permissions = user.role === 'admin' ? ['*'] : [];
+    
     res.json({
       success: true,
       data: {
         id: user.id,
         username: user.username,
         name: user.name,
-        role: user.role
+        role: user.role,
+        permissions: permissions
       }
     });
   } else {
