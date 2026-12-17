@@ -16,7 +16,7 @@
 #   ZZERP_VPS_ROOT                 默认 /srv/zzerp
 #   ZZERP_DATA_HUB                 本机资料库根（默认读 config.json data_hub，否则 /Users/kk/zzerp/data）
 #   ZZERP_SYNC_CODE                默认 1：rsync zezong 包（py + static）
-#   ZZERP_PUSH_DB                  默认 1：推库三文件（先 backup → 停服务 → checkpoint → rsync → 启服务）
+#   ZZERP_PUSH_DB                  默认 0：不推库（普通代码发布；推库需要显式设置 ZZERP_PUSH_DB=1）
 #   ZZERP_RESTART                  默认：推了代码或库则重启；仅静态且未推库可不重启
 #   ZZERP_SYNC_WEB                 默认 1：新版网页端（web/dist → ${ZZERP_VPS_ROOT}/web/dist/，由 :8765 在 /web/ 下只读托管）
 #                                  有 node 则先 bash scripts/build_web.sh 构建；没有 node 就跳过构建并提示，
@@ -65,7 +65,7 @@ VPS_HOST="${NEW_VPS_HOST:-${ZZERP_VPS_HOST:-vps-new}}"
 VPS_ROOT="${ZZERP_VPS_ROOT:-/srv/zzerp}"
 SYNC_CODE="${ZZERP_SYNC_CODE:-1}"
 SYNC_WEB="${ZZERP_SYNC_WEB:-1}"
-PUSH_DB="${ZZERP_PUSH_DB:-1}"
+PUSH_DB="${ZZERP_PUSH_DB:-0}"
 NEED_RESTART=0
 DID_SERVICE_CYCLE=0
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=12 -o ServerAliveInterval=8 -o ServerAliveCountMax=3)
