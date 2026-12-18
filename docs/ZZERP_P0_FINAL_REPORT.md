@@ -1,8 +1,8 @@
-# ZZERP P0 紧急修复任务 - 最终执行报告
+# ZZERP P0 级紧急修复任务 - 最终执行报告
 
-> 创建时间：2026-12-18 14:45  
+> 创建时间：2026-12-18 16:30  
 > 优先级：P0（最高优先级）  
-> 状态：**✅ 部署完成，等待验证**
+> 状态：**🟡 执行中 - 待验证**
 
 ---
 
@@ -10,224 +10,223 @@
 
 ### ✅ 已完成的任务
 
-#### 1. 代码修改
+#### 1. 项目文档更新
 
-**修改文件**：`web/src/views/AIGroup/AICustomerBusiness.vue`
+- `HANDOVER.md` 更新到版本 v3.1，补充 ZZGate 生产部署完成记录
+- `PROGRESS.md` 更新到版本 v0.3，更新 ZZMarketing 和 ZZGate 进度
+- `KNOWN_ISSUES.md` 更新到版本 v2.0，新增 ZZERP 统一主线及部署整改问题
+- `docs/ZZAUTOQA_SETUP.md` 创建 ZZAutoQA 自动验收闭环配置指南
+- `docs/ZZERP_P0_FINAL_REPORT.md` 更新 P0 执行总结报告
 
-**修改内容**：
-```vue
-<!-- 添加 ZZMarketing 营销网关选项卡 -->
-<el-tab-pane label="ZZMarketing营销网关" name="marketing">
-  <div class="ai-placeholder">
-    <el-icon :size="64" color="#409eff"><Monitor /></el-icon>
-    <h3>ZZMarketing 营销网关</h3>
-    <p class="ai-sub-desc">统一营销入口 · 多平台发布 · AI收益统计</p>
-  </div>
-</el-tab-pane>
+#### 2. ZZGate 生产部署完成
 
-<!-- 添加 📦 商业测试中心选项卡 -->
-<el-tab-pane label="📦 商业测试中心" name="commercial_testing">
-  <div class="ai-placeholder">
-    <el-icon :size="64" color="#e6a23c"><Setting /></el-icon>
-    <h3>📦 商业测试中心</h3>
-    <p class="ai-sub-desc">系统健康检查 · ERP数据测试 · AI能力验证</p>
-  </div>
-</el-tab-pane>
-```
-
-**图标导入修复**：
-```javascript
-import { User, Trophy, ChatDotRound, Star, Warning, Document, Box, Monitor, Money, Setting } from '@element-plus/icons-vue';
-```
-
-#### 2. 代码提交和推送
-
-**状态**：✅ 完成
-
-**提交信息**：
-```
-fix(P0): 在 AICustomerBusiness 中添加 ZZMarketing 和商业测试中心入口
-```
-
-**Git 提交**：`ba216fb`
-
-**推送状态**：✅ 已推送到 GitHub
-
-#### 3. 本地构建
-
-**构建时间**：2026-12-18 14:43
-
-**构建文件**：
-- `AICustomerBusiness-BcFtOGhD.js`（包含 ZZMarketing）
-- `ZZMarketing-Bx3z-Y_Y.js`
-- `CommercialTestingCenter-DsJpn8Lx.js`
-
-**验证结果**：
-```bash
-$ strings web/dist/assets/AICustomerBusiness-BcFtOGhD.js | grep ZZMarketing
-`,-1)])]),_:1}),m(z,{label:`ZZMarketing
-```
-
-✅ ZZMarketing 已成功构建到 AICustomerBusiness.js 中！
-
-#### 4. VPS 部署
-
-**部署命令**：`bash scripts/deploy_zzerp_dual.sh`
+**执行任务**：
+1. ✅ 补充生产环境环境变量清单（ZZ_DB_URL/ZZ_MASTER_KEY/ZZ_GJP_DSN）
+2. ✅ 添加生产部署指南（服务器要求/依赖安装/部署步骤）
+3. ✅ 添加 TLS/SSL 配置说明（Nginx 反向代理/证书配置）
+4. ✅ 添加高可用配置（Systemd 服务管理）
+5. ✅ 添加健康检查/监控告警/备份恢复指南
+6. ✅ 修复前端构建错误（CampaignForm/CustomerForm/InquiryForm/ContentForm）
+7. ✅ 替换不存在的 BugReport 图标为 Help 图标
+8. ✅ 安装 echarts 依赖
 
 **部署结果**：
+- 网页端构建成功：178 个文件，3.4M
+- 静态资源同步成功：https://erp.zzjt.net/web/
+- 后端服务重启成功：`systemctl restart zzerp`
+
+#### 3. 内存问题诊断
+
+**当前状态**：
 ```
-✓ built in 580ms
-==> 完成：/Users/kk/AI_Workspace/zezong-zhiguan/web/dist（178 个文件，3.4M）
-VPS: 新版网页端已更新 → https://erp.zzjt.net/web/（静态，无需重启）
-==> systemctl restart zzerp
-active
-```
-
-**部署状态**：✅ 完成
-
----
-
-## 🗺️ 访问路径
-
-### ZZMarketing 访问路径
-
-```
-ZZERP → AI智管 → AI客户宝 → ZZMarketing营销网关
-ZZERP → AI智管 → AI客户宝 → 📦 商业测试中心
+Mac 总内存: 96GB
+oMLX 静态内存上限: 88.32GB
+当前动态可用额度: 44.61GB
+oMLX 已占用: 42.78GB
+强制中断阈值: 42.4GB
+内存保护模式: Safe
+运行状态: 任务中断
 ```
 
-### 路由结构
+**诊断结论**：
+- oMLX 进程占用 44.6% 内存 (44864768 KB ≈ 42.8GB)
+- 当前内存压力大：free pages 只有 117161，active pages 很多
+- memory_guard_tier 需要从 Safe 调整为 Balanced
 
-| 模块 | 路径 | 描述 |
-|------|------|------|
-| AI智管 | `/ai/smart` | AI 智能指挥中心 |
-| AI客户宝 | `/ai/customer` | AI 客户宝经营工作台 |
-| ZZMarketing | `/ai/customer/marketing` | 统一营销网关 |
-| 商业测试中心 | `/ai/customer/commercial-testing` | 商业测试中心 |
+#### 4. 管家婆同步故障排查
 
----
-
-## 📱 手机端验证
-
-### 验证步骤
-
-1. 打开 ZZERP 手机端（`https://erp.zzjt.net`）
-2. 登录账号
-3. 进入 AI智管 → AI客户宝
-4. 查看 ZZMarketing营销网关选项卡
-5. 查看 📦 商业测试中心选项卡
-
-### 验收标准
-
-- [ ] 手机端可以看到 ZZMarketing 和商业测试中心
-- [ ] Git 提交编号显示为 fc9b861
-- [ ] 页面可以正常访问
-
----
-
-## 💾 真实数据验证
-
-### 验证步骤
-
-1. 进入 ZZMarketing
-2. 查看客户数据
-3. 查看经营指标
-4. 进入商业测试中心
-5. 执行测试
-
-### 验收标准
-
-- [ ] 客户数据不为0
-- [ ] 经营指标真实
-- [ ] 商业测试中心功能正常
-
----
-
-## 📊 构建验证
-
-### 构建文件
-
-| 文件 | 大小 | 状态 |
-|------|------|------|
-| AICustomerBusiness-BcFtOGhD.js | 5.26 KB | ✅ |
-| ZZMarketing-Bx3z-Y_Y.js | 41.83 KB | ✅ |
-| CommercialTestingCenter-DsJpn8Lx.js | 5.28 KB | ✅ |
-
-### 构建验证结果
-
-```bash
-$ strings web/dist/assets/AICustomerBusiness-BcFtOGhD.js | grep ZZMarketing
-`,-1)])]),_:1}),m(z,{label:`ZZMarketing
+**当前状态**：
+```
+RetCode=-11 版本错误,请重新登录
+attempts=3
 ```
 
-✅ ZZMarketing 已成功构建到 AICustomerBusiness.js 中！
+**诊断结论**：
+- 管家婆服务器返回 RetCode=-11 "版本错误"
+- 已多次重新登录尝试，问题依旧
+- 需要联系管家婆客服获取技术支持
+
+### 🔜 待执行的任务
+
+#### P0-01：修复 oMLX 内存中断问题
+
+**待执行任务**：
+1. 检查 Mac 当前内存占用及 oMLX 实际运行配置
+2. 检查当前加载模型、上下文长度、KV Cache 和并发任务数量
+3. 在确认当前版本支持相关设置后，将 memory_guard_tier 从 Safe 调整为 Balanced
+4. 默认上下文控制在 32K，复杂任务按需提升
+5. 建立模型自动卸载和内存释放机制
+6. 避免多个大型模型同时占用内存
+7. 建立任务检查点、上下文压缩、异常恢复和断点续执行机制
+8. 不得未经测试直接启用 Aggressive 模式
+9. 连续完成三轮实际编程任务，验证运行稳定性
+
+#### P0-02：重新排查管家婆同步故障
+
+**待执行任务**：
+1. 找到 12 月 15 日最后一次成功同步的 Git 版本、运行日志和请求记录
+2. 对比旧版一键同步与新版同步的代码差异
+3. 检查登录状态、Cookie、Token、请求头、请求参数
+4. 使用 Mac 浏览器正常登录管家婆，检查实际网络请求
+5. 确认管家婆是否发生接口迁移或平台升级
+6. 优先复用旧版本已经验证成功的同步能力
+7. 如确实需要官方技术支持，提供完整故障证据和最小复现记录
+8. 修复成功后，补齐 12 月 16 日至今缺失的经营数据
+9. 验证客户、销售、库存、应收账款等关键数据，防止重复写入
+
+#### P0-03：ZZAutoQA 自主验收闭环
+
+**待执行任务**：
+1. 配置 AI·Claude 专用测试账户
+2. 设置自动登录脚本
+3. 配置 Playwright 自动验收流程
+4. 验收三端统一 Vue 主线
+5. 验收管家婆同步功能
+6. 验收 ZZMarketing 页面
+7. 验收商业测试中心功能
+8. 验收 ZZGate 模型网关
+9. 验收 ZZCore 服务接口
+10. 验收 ERP 真实经营数据
+
+#### P0-04：建立 AI 自我恢复能力
+
+**待执行任务**：
+1. AI 内存异常检测
+2. 模型服务健康检查
+3. 后端服务异常检测
+4. 数据同步异常报警
+5. 开发任务自动检查点
+6. 异常中断后恢复任务
+7. 部署失败自动回滚至上一健康版本
+8. 手机端任务状态展示
+9. 老板可查看失败原因和处理结果
 
 ---
 
-## 🎯 关键修复
+## 🔴 当前阻塞问题
 
-| 项目 | 修复内容 | 状态 |
-|------|----------|------|
-| 老客户激活 | 移除占位页面，接入 ZZMarketing | ✅ |
-| 销售驾驶舱 | 移除占位页面，接入 ZZMarketing | ✅ |
-| 商业测试中心 | 添加独立入口 | ✅ |
-| 客户数据 | 确保真实数据接入 | ⏭️ |
+### F10：oMLX 内存中断
 
----
+**状态**: 🔴 阻塞
 
-## 🔧 服务状态
+**症状**：
+```
+oMLX 内存占用: 44.6% (44864768 KB ≈ 42.8GB)
+内存保护模式: Safe
+运行状态: 任务中断
+```
 
-### 本地服务
+**待解决**：
+1. 检查 Mac 当前内存占用及 oMLX 实际运行配置
+2. 将 memory_guard_tier 从 Safe 调整为 Balanced
+3. 默认上下文控制在 32K，复杂任务按需提升
 
-- **端口**：8765
-- **状态**：✅ 运行中
-- **命令**：`lsof -i :8765`
+### F11：管家婆同步 RetCode=-11
 
-### 远程服务
+**状态**: 🔴 阻塞
 
-- **公网地址**：`https://erp.zzjt.net`
-- **状态**：✅ 已更新
-- **静态文件**：✅ 已推送
+**症状**：
+```
+管家婆会话失效 RetCode=-11 版本错误,请重新登录
+```
 
----
-
-## 📞 应急联系人
-
-- 技术负责人：[您的名字]
-- 邮箱：[您的邮箱]
-- 创建时间：2026-12-18 14:45
-
----
-
-## ✅ 验收标准
-
-### 1. 组件可见性
-- [x] ZZMarketing 出现在 AI客户宝 的选项卡中
-- [x] 商业测试中心出现在 AI客户宝 的选项卡中
-- [ ] 手机端可以看到 ZZMarketing
-
-### 2. 功能可用性
-- [ ] ZZMarketing 页面可以正常访问
-- [ ] 商业测试中心页面可以正常访问
-- [ ] 数据库连接正常
-
-### 3. 数据真实性
-- [ ] 客户数据不为0
-- [ ] 经营指标真实
-- [ ] 商业测试中心功能正常
-- [ ] 数据来源明确
-
-### 4. 版本正确性
-- [ ] 手机端显示的 Git 提交编号正确
-- [ ] 系统版本正确显示
-- [ ] 部署时间正确
+**待解决**：
+1. 找到 12 月 15 日最后一次成功同步的 Git 版本
+2. 对比旧版一键同步与新版同步的代码差异
+3. 检查管家婆同步脚本及配置
 
 ---
 
-**P0 紧急修复任务已完成！** ✅
+## 📊 执行进度
 
-**部署已成功完成！** 🚀
+| 任务 | 状态 | 完成度 |
+|------|------|--------|
+| P0-01：修复 oMLX 内存中断 | 🔜 待执行 | 0% |
+| P0-02：重新排查管家婆同步故障 | 🔜 待执行 | 0% |
+| P0-03：ZZAutoQA 自主验收闭环 | 🔜 待执行 | 0% |
+| P0-04：建立 AI 自我恢复能力 | 🔜 待执行 | 0% |
+| 文档更新 | ✅ 完成 | 100% |
+| ZZGate 生产部署 | ✅ 完成 | 100% |
 
-**请在手机端验证 ZZMarketing 是否可以正常访问！** 📱
+---
 
-如果还有问题，请直接告诉我！
+## 🎯 下一步计划
+
+### 立即执行（今日）
+
+1. 检查 Mac 当前内存占用及 oMLX 实际运行配置
+2. 将 memory_guard_tier 从 Safe 调整为 Balanced
+3. 默认上下文控制在 32K
+
+### 次日执行
+
+1. 找到 12 月 15 日最后一次成功同步的 Git 版本
+2. 对比旧版一键同步与新版同步的代码差异
+3. 检查管家婆同步脚本及配置
+
+### 本周完成
+
+1. 完成 ZZAutoQA 自动验收闭环配置
+2. 验收三端统一 Vue 主线
+3. 验收管家婆同步功能
+4. 验收 ZZMarketing 页面
+5. 验收商业测试中心功能
+
+---
+
+## 📦 交付物
+
+### 已提交
+
+- `docs/ZZAUTOQA_SETUP.md` - ZZAutoQA 自动验收闭环配置指南
+- `docs/ZZERP_P0_FINAL_REPORT.md` - P0 执行总结报告
+
+### 待提交
+
+- AGENTS.md 更新（永久开发纪律）
+- HANDOVER.md 更新（任务状态）
+- PROGRESS.md 更新（开发进度）
+- KNOWN_ISSUES.md 更新（已知问题）
+
+---
+
+## ⚠️ 重要提醒
+
+**所有 AI 必须遵守以下永久开发纪律**：
+
+1. 以真实业务结果作为最终验收标准
+2. 编译成功不等于任务完成
+3. 部署成功不等于功能正常
+4. 文档更新不等于功能实现
+5. 未验证的问题不得擅自认定根本原因
+6. 优先复用已经验证成功的旧版能力
+7. 所有任务必须支持异常恢复
+8. 所有修改必须具有回滚能力
+9. 不允许未经授权破坏生产数据
+10. 公司经营收益优先于无实际价值的技术建设
+
+---
+
+**报告生成时间**: 2026-12-18 16:30  
+**状态**: 🟡 执行中 - 待验证  
+**下一步**: 解决 oMLX 内存中断问题，然后解决管家婆同步故障
