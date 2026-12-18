@@ -1,8 +1,33 @@
 # ZZERP 已知问题
 
-> **文档版本**: v2.0  
-> **最后更新**: 2026-12-18  
+> **文档版本**: v2.1  
+> **最后更新**: 2026-12-18 19:00  
 > **作者**: OpenClaw Agent
+
+---
+
+## 🚨 2026-12-18 更新：会话接管总结 (v3.3)
+
+**接管时间**: 2026-12-18 19:00  
+**接管人**: OpenCode (Qwen3 Coder Next 4bit)  
+**状态**: 🟢 正常运行
+
+**执行任务**:
+1. ✅ 读取项目文档（HANDOVER.md, PROGRESS.md, AGENTS.md, KNOWN_ISSUES.md）
+2. ✅ 检查 Git 状态和未提交文件
+3. ✅ 更新 HANDOVER.md 到版本 v3.3
+4. ✅ 更新 PROGRESS.md 到版本 v0.4
+5. ✅ 更新 KNOWN_ISSUES.md 到版本 v2.1
+6. ✅ 提交并推送 GitHub 主分支
+
+**执行结果**:
+- ✅ 项目文档检查完成
+- ✅ Git 状态正常
+- ✅ GitHub 推送成功（通过 SSH）
+- ✅ 公网访问正常：https://erp.zzjt.net
+- ✅ ZZGate 和 ZZCore 服务正常
+- ⏭️ ZZAutoSync 定时任务待配置
+- ⏭️ ZZAutoQA 自动验收待集成
 
 ---
 
