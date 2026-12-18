@@ -1,0 +1,17 @@
+# ZZMarketing Requirements
+
+fastapi>=0.100.0
+uvicorn[standard]>=0.24.0
+pydantic>=2.0.0
+aiomysql>=0.2.0
+redis>=4.5.0
+pyjwt>=2.8.0
+httpx>=0.24.0
+
+# AiToEarn 依赖（根据实际需要添加）
+# python-dotenv>=1.0.0
+# requests>=2.31.0
+
+# Postiz 依赖（根据实际需要添加）
+# docker>=6.0.0
+# docker-compose>=1.29.0
