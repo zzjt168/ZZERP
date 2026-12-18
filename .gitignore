@@ -97,3 +97,6 @@ models/
 *.pth
 *.ckpt
 .trash/
+
+# ZZHarness 运行时数据（状态/日志/检查点本地持久化）
+data/zzharness/
