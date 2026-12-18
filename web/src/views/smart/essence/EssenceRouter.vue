@@ -62,7 +62,7 @@ const showBackButton = computed(() => {
         </div>
         <div class="step-separator"><el-icon><ArrowRight /></el-icon></div>
         <div :class="['step-item', { active: currentStep === 'kill' }]">
-          <div class="step-icon"><el-icon><BugReport /></el-icon></div>
+          <div class="step-icon"><el-icon><Help /></el-icon></div>
           <div class="step-label">消灭问题</div>
         </div>
       </div>

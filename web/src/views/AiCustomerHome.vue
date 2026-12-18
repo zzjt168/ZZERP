@@ -2,7 +2,7 @@
 // AI客户宝：获客、销售、成交、利润
 defineOptions({ name: 'AiCustomerHome' });
 import { ref, onMounted } from 'vue';
-import { User, Monitor, Box, Document, Warning, BugReport } from '@element-plus/icons-vue';
+import { User, Monitor, Box, Document, Warning, Help } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 import { fetchMetrics, fetchDormantCustomers, fetchTopSellers, activateAllDormantCustomers, analyzeCustomer, generateActivationMessage, activateCustomer } from '@/api/aiSmart';
 import { essenceFindData, essenceFindDirection, essenceGetLoopStatus } from '@/api/smart';
@@ -277,7 +277,7 @@ onMounted(() => {
     <div class="ai-essence-section">
       <div class="section-header">
         <h3>🤖 AI 优化闭环三步走</h3>
-        <el-button size="small" type="primary" :icon="BugReport" @click="openEssencePanel('find')">
+        <el-button size="small" type="primary" :icon="Help" @click="openEssencePanel('find')">
           立即开始
         </el-button>
       </div>
@@ -293,7 +293,7 @@ onMounted(() => {
           <p>AI分析问题并生成建议</p>
         </div>
         <div class="essence-card" @click="openEssencePanel('kill')">
-          <div class="card-icon"><el-icon><BugReport /></el-icon></div>
+          <div class="card-icon"><el-icon><Help /></el-icon></div>
           <h4>第三步：消灭问题</h4>
           <p>执行优化方案</p>
         </div>
