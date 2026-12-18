@@ -984,3 +984,38 @@ AI智管
 **最后更新**: 2026-12-18 23:30  
 **版本**: RULE-003  
 **执行级别**: P0（强制）
+
+---
+
+## 2026-12-19 更新：ZZHarness 永久核心基础设施（RULE-004）
+
+> **定位**: ZZCore 管交易，ZZWorld 管经营，ZZMarketing 管赚钱，**ZZHarness 管所有 AI 持续稳定地干活**。  
+> **执行级别**: P0（永久有效，不得退化为临时修复脚本）
+
+### 一、永久原则
+
+1. **模型无关**：ZZHarness 不绑定任何特定大模型或推理引擎；推理服务一律通过 `data/zzharness/providers.json` 注册（OpenAI 兼容端点 / TCP / HTTP）。
+2. **工具无关**：不依赖 Claude Code、OpenCode、Cursor 或任何特定 AI 工具才能运行；后台服务由 macOS launchd 托管，仅依赖 Python 3.9+ 标准库与操作系统原生能力。
+3. **所有 AI 统一接入**：任何 AI（含未来新增智能体）都必须通过 `python3 -m zzharness` 共用同一套任务状态机、互斥锁、会话登记、健康检查与守护。
+4. **独立运行**：守护（watchdog）与状态面板（panel）不得依赖任何 AI 会话在线；AI 会话也不得重启为自己提供推理的服务，异常恢复交给独立守护/launchd。
+
+### 二、强制使用约定
+
+| 场景 | 必须执行 |
+|------|----------|
+| 开始任务 | `python3 -m zzharness task show <任务号>` 读取磁盘历史；必要时 `worker register --agent <工具名> --task <任务号>` |
+| 任务状态流转 | 使用 `task save` / `task state`（RULE-005 门禁：不允许跳步；进入「验收通过」必须 `--evidence`） |
+| 部署 / 唯一推理槽位 | 先 `lock acquire deploy` / `lock acquire inference-slot`，完成后 `lock release` |
+| 本地模型驻留 | 大型模型进程 ≤1；`guard.py` 保护主推理服务，`--stop` 才清理多余/孤儿进程 |
+| 运行状态查看 | `python3 -m zzharness health` 或面板 `http://127.0.0.1:18081/` |
+| 服务安装/恢复 | `python3 -m zzharness service install`（自动生成并加载 launchd plist） |
+
+### 三、代码与文档
+
+- 包位置：`zzharness/`；运维文档：`docs/ZZHARNESS.md`
+- 兼容入口：`scripts/zzharness/`（仅薄封装，逻辑一律在包内，禁止两套实现）
+- 单元测试：`python3 -m unittest discover -s zzharness/tests`
+- 运行时数据：`data/zzharness/`（status / tasks / locks / workers / watchdog 状态，已在 .gitignore 忽略）
+- 新增推理引擎或服务接入：只改 `providers.json`（或通过 `init` 生成），不得在代码中硬编码特定模型名
+
+**违反即视为系统错误。**
