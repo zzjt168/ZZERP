@@ -65,6 +65,8 @@ Object.assign(realViews, {
   AIProgrammingCenter: () => import('@/views/AIGroup/AIProgrammingCenter.vue'),
   AIGateCenter: () => import('@/views/AIGroup/AIGateCenter.vue'),
   AISystemMonitor: () => import('@/views/AIGroup/AISystemMonitor.vue'),
+  ZZMarketing: () => import('@/views/ZZMarketing/ZZMarketing.vue'),
+  CommercialTestingCenter: () => import('@/views/ZZMarketing/CommercialTestingCenter.vue'),
 });
 // 客户分类 / 供应商分类：树形列表
 for (const k of Object.keys(CATEGORY_KINDS)) realViews[CATEGORY_KINDS[k].routeName] = categoryListView(CATEGORY_KINDS[k].routeName, k);

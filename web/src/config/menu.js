@@ -329,7 +329,44 @@ export const menuConfig = [
   // AI智管：企业AI系统 - 12大核心模块
   // 一、核心指挥中枢
   group('ai_leader', 'AI总管', Monitor, [col('核心功能', [it('ai_leader_dialog', '对话交互', true), it('ai_leader_advisor', '经营参谋', true), it('ai_leader_command', '司令台', true), it('ai_leader_center', 'AI组织中枢', true), it('ai_leader_goal', '经营目标', true), it('ai_leader_approve', '决策审批', true)])], { crumb: 'AI总管', path: '/ai/leader', name: 'AIGroupLeader', view: true }),
-  group('ai_customer', 'AI客户宝', Monitor, [col('销售业务', [it('ai_customer_dashboard', '销售驾驶舱', true), it('ai_customer_acquire', '新客户开发', true), it('ai_customer_wechat', '企业微信', true), it('ai_customer_grading', '客户分级', true), it('ai_customer_activate', '老客户激活', true), it('ai_customer_reply', '智能回复', true), it('ai_customer_followup', '智能跟进', true), it('ai_customer_recommend', '产品推荐', true), it('ai_customer_sales', '销售作战', true), it('ai_customer_quote', '报价成交', true), it('ai_customer_order', 'AI助手录单', true), it('ai_customer_profit', '销售利润', true)])], { crumb: 'AI客户宝', path: '/ai/customer', name: 'AICustomerBusiness', view: true }),
+  group('ai_customer', 'AI客户宝', Monitor, [
+    col('销售业务', [
+      it('ai_customer_dashboard', '销售驾驶舱', true),
+      it('ai_customer_acquire', '新客户开发', true),
+      it('ai_customer_wechat', '企业微信', true),
+      it('ai_customer_grading', '客户分级', true),
+      it('ai_customer_activate', '老客户激活', true),
+      it('ai_customer_reply', '智能回复', true),
+      it('ai_customer_followup', '智能跟进', true),
+      it('ai_customer_recommend', '产品推荐', true),
+      it('ai_customer_sales', '销售作战', true),
+      it('ai_customer_quote', '报价成交', true),
+      it('ai_customer_order', 'AI助手录单', true),
+      it('ai_customer_profit', '销售利润', true),
+      // ← 新增：ZZMarketing 营销网关
+      { 
+        id: 'ai_customer_marketing', 
+        title: 'ZZMarketing营销网关', 
+        legacy: '', 
+        view: true, 
+        path: '/ai/customer/marketing', 
+        name: 'ZZMarketing',
+        // 权限控制：erp.marketing.read(读取), erp.marketing.write(读写)
+        perms: ['erp.marketing.read', 'erp.marketing.write']
+      },
+      // ← 新增：商业测试中心
+      { 
+        id: 'ai_customer_commercial_testing', 
+        title: '📦 商业测试中心', 
+        legacy: '', 
+        view: true, 
+        path: '/ai/customer/commercial-testing', 
+        name: 'CommercialTestingCenter',
+        // 权限控制：erp.marketing.read(读取), erp.marketing.write(读写)
+        perms: ['erp.marketing.read', 'erp.marketing.write']
+      },
+    ]),
+  ], { crumb: 'AI客户宝', path: '/ai/customer', name: 'AICustomerBusiness', view: true }),
   
   // 二、任务执行体系
   group('ai_task', '任务中心', Monitor, [col('任务管理', [it('ai_task_todo', '我的待办', true), it('ai_task_execute', 'AI执行任务', true), it('ai_task_cron', '定时任务', true), it('ai_task_report', '工作汇报', true), it('ai_task_accept', '任务验收', true), it('ai_task_message', '消息中心', true)])], { crumb: '任务中心', path: '/ai/task', name: 'AITaskCenter', view: true }),

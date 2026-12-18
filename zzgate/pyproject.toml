@@ -32,7 +32,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", ".."]
 markers = [
   "postgres: requires a live PostgreSQL (set ZZ_DB_URL); skipped otherwise",
 ]
