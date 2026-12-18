@@ -103,6 +103,22 @@
             <p class="ai-sub-desc">利润分析 · 贡献统计 · 成本核算</p>
           </div>
         </el-tab-pane>
+        
+        <el-tab-pane label="ZZMarketing营销网关" name="marketing">
+          <div class="ai-placeholder">
+            <el-icon :size="64" color="#409eff"><Monitor /></el-icon>
+            <h3>ZZMarketing 营销网关</h3>
+            <p class="ai-sub-desc">统一营销入口 · 多平台发布 · AI收益统计</p>
+          </div>
+        </el-tab-pane>
+        
+        <el-tab-pane label="📦 商业测试中心" name="commercial_testing">
+          <div class="ai-placeholder">
+            <el-icon :size="64" color="#e6a23c"><Setting /></el-icon>
+            <h3>📦 商业测试中心</h3>
+            <p class="ai-sub-desc">系统健康检查 · ERP数据测试 · AI能力验证</p>
+          </div>
+        </el-tab-pane>
       </el-tabs>
     </div>
   </div>
@@ -110,7 +126,7 @@
 
 <script setup>
 defineOptions({ name: 'AICustomerBusiness' });
-import { User, Trophy, ChatDotRound, Star, Warning, Document, Box, Monitor, Money } from '@element-plus/icons-vue';
+import { User, Trophy, ChatDotRound, Star, Warning, Document, Box, Monitor, Money, Setting } from '@element-plus/icons-vue';
 import { ref } from 'vue';
 
 const activeTab = ref('dashboard');
