@@ -4,6 +4,7 @@ from fastapi import APIRouter
 from zzgate.api.v1.business import router as business_router
 from zzgate.api.v1.alert_silence import router as alert_silence_router
 from zzgate.api.v1.ai_guardrails import router as ai_guardrails_router
+from zzgate.api.v1.zzworld import router as zzworld_router
 from zzgate.api.v1.direct import router as direct_router
 from zzgate.api.v1.auto_gate import router as auto_gate_router
 from zzgate.api.v1.ap_balance_summary import router as ap_balance_summary_router
@@ -53,6 +54,7 @@ from zzgate.api.v1.nl_query_demo import router as nl_query_demo_router
 from zzgate.api.v1.onboarding_health import router as onboarding_health_router
 from zzgate.api.v1.ops_report import router as ops_report_router
 from zzgate.api.v1.orders import router as orders_router
+from zzgate.api.v1.order_linkage import router as order_linkage_router
 from zzgate.api.v1.partner_profile import router as partner_profile_router
 from zzgate.api.v1.partners import router as partners_router
 from zzgate.api.v1.payment_reconcile import router as payment_reconcile_router
@@ -115,6 +117,7 @@ api_v1_router.include_router(transfer_in_transit_router)
 api_v1_router.include_router(stocktake_variance_router)
 api_v1_router.include_router(lot_expiry_alerts_router)
 api_v1_router.include_router(orders_router)
+api_v1_router.include_router(order_linkage_router)
 api_v1_router.include_router(partner_profile_router)
 api_v1_router.include_router(customer_prices_router)
 api_v1_router.include_router(partners_router)
@@ -190,6 +193,7 @@ api_v1_router.include_router(sla_board_router)
 api_v1_router.include_router(retention_report_router)
 api_v1_router.include_router(supervise_accounts_router)
 api_v1_router.include_router(ai_guardrails_router)
+api_v1_router.include_router(zzworld_router)
 api_v1_router.include_router(nl_query_demo_router)
 api_v1_router.include_router(issue_miner_router)
 api_v1_router.include_router(remediation_plan_router)

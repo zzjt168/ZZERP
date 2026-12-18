@@ -82,3 +82,18 @@ zezong/static/seals/user_seal_*.png
 
 # ZZGate backup drill markers
 zzgate/var/
+
+# —— 第三方大型备份（禁止进库）——
+360-JEPA-backup/
+*.back/
+backup/
+*.backup/
+
+# —— 模型权重/缓存（禁止进库）——
+weights/
+models/
+*.bin
+*.pt
+*.pth
+*.ckpt
+.trash/
