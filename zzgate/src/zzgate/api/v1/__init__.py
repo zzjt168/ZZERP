@@ -35,6 +35,7 @@ from zzgate.api.v1.credit_occupation import router as credit_occupation_router
 from zzgate.api.v1.finance import router as finance_router
 from zzgate.api.v1.fulfillment_queue import router as fulfillment_queue_router
 from zzgate.api.v1.health import router as health_router
+from zzgate.api.v1.zzcore import router as zzcore_router
 from zzgate.api.v1.issue_miner import router as issue_miner_router
 from zzgate.api.v1.l1l2_delivery import router as l1l2_delivery_router
 from zzgate.api.v1.legacy import router as legacy_router
@@ -99,6 +100,7 @@ from zzgate.api.v1.work_orders import router as work_orders_router
 api_v1_router = APIRouter(prefix="/api/v1")
 api_v1_router.include_router(business_router)
 api_v1_router.include_router(health_router)
+api_v1_router.include_router(zzcore_router)
 api_v1_router.include_router(direct_router)
 api_v1_router.include_router(legacy_router)
 api_v1_router.include_router(metrics_router)

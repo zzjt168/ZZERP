@@ -10,6 +10,7 @@ from zzgate.api.auth import auth_exception_handler
 from zzgate.api.idempotency import IdempotencyStore
 from zzgate.api.middleware import AuditIdempotencyMiddleware, RequestIdMiddleware
 from zzgate.api.v1 import api_v1_router
+from zzgate.api.v1.zzcore import router as zzcore_router
 from zzgate.repo.udm_store import MemoryUdmStore
 from zzgate.services.audit import get_audit_sink
 
@@ -41,6 +42,8 @@ def create_app(
     app.add_middleware(AuditIdempotencyMiddleware, idempotency_store=store)
     app.add_middleware(RequestIdMiddleware)
     app.add_exception_handler(HTTPException, auth_exception_handler)
+    # Include ZZCore router first to ensure priority matching
+    app.include_router(zzcore_router)
     app.include_router(api_v1_router)
     return app
 

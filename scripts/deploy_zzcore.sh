@@ -52,9 +52,9 @@ log_info "上传ZZCore代码到VPS..."
 ssh "${SSH_HOST}" "mkdir -p ${ZZCORE_VPS_DIR}"
 rsync -avz --progress "${ZZCORE_SOURCE}/" "${SSH_HOST}":"${ZZCORE_VPS_DIR}/"
 
-# 安装Python依赖
+# 安装Python依赖（使用虚拟环境）
 log_info "安装Python依赖..."
-ssh "${SSH_HOST}" "cd ${ZZCORE_VPS_DIR} && python3 -m pip install --user -r requirements.txt"
+ssh "${SSH_HOST}" "cd ${ZZCORE_VPS_DIR} && source /srv/zzerp/venv/bin/activate && pip install -r requirements.txt"
 
 # 启动ZZCore服务
 log_info "启动ZZCore服务..."
@@ -66,8 +66,8 @@ if ssh "${SSH_HOST}" "[ -f ${ZZCORE_PID_FILE} ] && kill -0 \$(cat ${ZZCORE_PID_F
     sleep 2
 fi
 
-# 启动新服务
-ssh "${SSH_HOST}" "cd ${ZZCORE_VPS_DIR} && nohup python3 -m uvicorn src.zzcore.api.app:app --host 0.0.0.0 --port 8766 --log-level error > ${ZZCORE_LOG_FILE} 2>&1 & echo \$! > ${ZZCORE_PID_FILE}"
+# 启动新服务（使用虚拟环境）
+ssh "${SSH_HOST}" "cd ${ZZCORE_VPS_DIR} && source /srv/zzerp/venv/bin/activate && nohup python -m uvicorn src.zzcore.api.app:app --host 0.0.0.0 --port 8766 --log-level error > ${ZZCORE_LOG_FILE} 2>&1 & echo \$! > ${ZZCORE_PID_FILE}"
 
 sleep 3
 
