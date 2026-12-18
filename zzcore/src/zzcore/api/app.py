@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+import sys
+from os.path import abspath, dirname
+
+# 添加src目录到python路径
+sys.path.insert(0, abspath(dirname(__file__) + "/../.."))
+
 from fastapi import FastAPI
 
 from zzcore import __version__
