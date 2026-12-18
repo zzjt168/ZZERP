@@ -100,6 +100,9 @@ from zzgate.api.v1.work_orders import router as work_orders_router
 api_v1_router = APIRouter(prefix="/api/v1")
 api_v1_router.include_router(business_router)
 api_v1_router.include_router(health_router)
+# ZZCore router should not have prefix since it defines /api/zzcore/v1/health
+# But api_v1_router has prefix /api/v1, so ZZCore routes become /api/v1/zzcore/v1/health
+# To fix this, we need to register ZZCore router without prefix
 api_v1_router.include_router(zzcore_router)
 api_v1_router.include_router(direct_router)
 api_v1_router.include_router(legacy_router)
