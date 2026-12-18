@@ -4,6 +4,8 @@
 """
 
 __version__ = "0.1.0"
+__author__ = "ZZERP Team"
+__email__ = "zzjt168@gmail.com"
 
 # 导入核心模块
 from .resources.monitor import ResourceMonitor
