@@ -1,0 +1,48 @@
+{
+  "timestamp": "2026-12-18T16:11:51.647309",
+  "passed": 0,
+  "failed": 8,
+  "skipped": 0,
+  "tests": [
+    {
+      "name": "登录验证",
+      "status": "failed",
+      "error": "Page.goto: Timeout 60000ms exceeded.\nCall log:\n  - navigating to \"https://erp.zzjt.net/web/login\", waiting until \"load\"\n"
+    },
+    {
+      "name": "菜单顺序",
+      "status": "failed",
+      "error": "Page.wait_for_selector: Timeout 10000ms exceeded.\nCall log:\n  - waiting for locator(\".el-menu\") to be visible\n"
+    },
+    {
+      "name": "页面-AI智管首页",
+      "status": "failed",
+      "error": "Page.goto: net::ERR_CONNECTION_RESET at https://erp.zzjt.net/web#/ai/smart\nCall log:\n  - navigating to \"https://erp.zzjt.net/web#/ai/smart\", waiting until \"load\"\n"
+    },
+    {
+      "name": "页面-AI客户宝",
+      "status": "failed",
+      "error": "Page.goto: net::ERR_CONNECTION_RESET at https://erp.zzjt.net/web#/ai/customer\nCall log:\n  - navigating to \"https://erp.zzjt.net/web#/ai/customer\", waiting until \"load\"\n"
+    },
+    {
+      "name": "页面-ZZMarketing",
+      "status": "failed",
+      "error": "Page.goto: net::ERR_CONNECTION_RESET at https://erp.zzjt.net/web#/ai/customer/marketing\nCall log:\n  - navigating to \"https://erp.zzjt.net/web#/ai/customer/marketing\", waiting until \"load\"\n"
+    },
+    {
+      "name": "页面-商业测试中心",
+      "status": "failed",
+      "error": "Page.goto: net::ERR_CONNECTION_RESET at https://erp.zzjt.net/web#/ai/customer/commercial-testing\nCall log:\n  - navigating to \"https://erp.zzjt.net/web#/ai/customer/commercial-testing\", waiting until \"load\"\n"
+    },
+    {
+      "name": "移动端适配",
+      "status": "failed",
+      "error": "name 'playwright' is not defined"
+    },
+    {
+      "name": "商业功能-客户数据",
+      "status": "failed",
+      "error": "Page.goto: Timeout 60000ms exceeded.\nCall log:\n  - navigating to \"https://erp.zzjt.net/web#/customer\", waiting until \"load\"\n"
+    }
+  ]
+}
