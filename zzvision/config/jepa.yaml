@@ -1,0 +1,20 @@
+# 360-JEPA 配置文件
+
+model:
+  type: vjepa
+  resolution: 224
+  use_cuda: true
+  device: cuda
+
+path:
+  model_dir: ../360-JEPA-backup
+  cache_dir: ~/.cache/360-jepa
+
+inference:
+  batch_size: 1
+  precision: fp16
+  enable_fallback: true
+
+logging:
+  level: INFO
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
