@@ -215,6 +215,32 @@ export const menuConfig = [
       it('stock_history', '历史库存查询'), it('po_exec', '进货订单执行表'),
     ]),
   ], { crumb: '常用功能' }),
+  // AI智管：企业AI系统 - 核心入口（放在最显眼位置）
+  group('ai_smart', 'AI智管', Monitor, [
+    col('核心指挥中枢', [
+      { id: 'ai_smart_home', title: 'AI智管首页', legacy: '', view: true, path: '/ai/smart', name: 'AiSmartCenter' },
+      { id: 'ai_leader', title: 'AI总管', legacy: '', view: true, path: '/ai/leader', name: 'AIGroupLeader' },
+      { id: 'ai_customer', title: 'AI客户宝', legacy: '', view: true, path: '/ai/customer', name: 'AICustomerBusiness' },
+    ]),
+    col('任务执行体系', [
+      { id: 'ai_task', title: '任务中心', legacy: '', view: true, path: '/ai/task', name: 'AITaskCenter' },
+      { id: 'ai_agents', title: 'Agents智能体', legacy: '', view: true, path: '/ai/agents', name: 'AIAgentsCenter' },
+      { id: 'ai_freefall', title: 'Freefall操作中心', legacy: '', view: true, path: '/ai/freefall', name: 'AIFreefallCenter' },
+    ]),
+    col('知识与成长体系', [
+      { id: 'ai_ragflow', title: 'RAGFlow知识中心', legacy: '', view: true, path: '/ai/ragflow', name: 'AIRAGFlowCenter' },
+      { id: 'ai_memory', title: 'Memory记忆中心', legacy: '', view: true, path: '/ai/memory', name: 'AIMemoryCenter' },
+      { id: 'ai_skills', title: 'Skills技能中心', legacy: '', view: true, path: '/ai/skills', name: 'AISkillsCenter' },
+    ]),
+    col('经营决策体系', [
+      { id: 'ai_analytics', title: '数据分析中心', legacy: '', view: true, path: '/ai/analytics', name: 'AIAnalyticsCenter' },
+    ]),
+    col('技术与基础设施', [
+      { id: 'ai_programming', title: 'Coder编程中心', legacy: '', view: true, path: '/ai/programming', name: 'AIProgrammingCenter' },
+      { id: 'ai_gate', title: 'Gate模型网关', legacy: '', view: true, path: '/ai/gate', name: 'AIGateCenter' },
+      { id: 'ai_monitor', title: '系统运行监控', legacy: '', view: true, path: '/ai/monitor', name: 'AISystemMonitor' },
+    ]),
+  ], { crumb: 'AI智管', path: '/ai/smart', name: 'AiSmartCenter', view: true }),
   { id: 'overview', title: OVERVIEW_PAGE.title, path: OVERVIEW_PAGE.path, name: OVERVIEW_PAGE.routeName, view: true, icon: Monitor },
   group('goods', '商品', Goods, [
     col('', [it('goods_list', '商品信息', true), it('goods_combo', '套餐商品', true)]),
@@ -326,93 +352,6 @@ export const menuConfig = [
     col('短信报表', [it('sms_vol', '短信发送量统计'), it('sms_detail', '短信发送明细')]),
   ], { crumb: '短信' }),
   group('info', '信息', InfoFilled, [col('单据同步', [it('gjp_sync_passthru', '单据同步穿透')])], { crumb: '信息' }),
-  // AI智管：企业AI系统 - 12大核心模块
-  // 一、核心指挥中枢
-  group('ai_leader', 'AI总管', Monitor, [col('核心功能', [it('ai_leader_dialog', '对话交互', true), it('ai_leader_advisor', '经营参谋', true), it('ai_leader_command', '司令台', true), it('ai_leader_center', 'AI组织中枢', true), it('ai_leader_goal', '经营目标', true), it('ai_leader_approve', '决策审批', true)])], { crumb: 'AI总管', path: '/ai/leader', name: 'AIGroupLeader', view: true }),
-  group('ai_customer', 'AI客户宝', Monitor, [
-    col('销售业务', [
-      it('ai_customer_dashboard', '销售驾驶舱', true),
-      it('ai_customer_acquire', '新客户开发', true),
-      it('ai_customer_wechat', '企业微信', true),
-      it('ai_customer_grading', '客户分级', true),
-      it('ai_customer_activate', '老客户激活', true),
-      it('ai_customer_reply', '智能回复', true),
-      it('ai_customer_followup', '智能跟进', true),
-      it('ai_customer_recommend', '产品推荐', true),
-      it('ai_customer_sales', '销售作战', true),
-      it('ai_customer_quote', '报价成交', true),
-      it('ai_customer_order', 'AI助手录单', true),
-      it('ai_customer_profit', '销售利润', true),
-      // ← 新增：ZZMarketing 营销网关
-      { 
-        id: 'ai_customer_marketing', 
-        title: 'ZZMarketing营销网关', 
-        legacy: '', 
-        view: true, 
-        path: '/ai/customer/marketing', 
-        name: 'ZZMarketing',
-        // 权限控制：erp.marketing.read(读取), erp.marketing.write(读写)
-        perms: ['erp.marketing.read', 'erp.marketing.write']
-      },
-      // ← 新增：商业测试中心
-      { 
-        id: 'ai_customer_commercial_testing', 
-        title: '📦 商业测试中心', 
-        legacy: '', 
-        view: true, 
-        path: '/ai/customer/commercial-testing', 
-        name: 'CommercialTestingCenter',
-        // 权限控制：erp.marketing.read(读取), erp.marketing.write(读写)
-        perms: ['erp.marketing.read', 'erp.marketing.write']
-      },
-    ]),
-  ], { crumb: 'AI客户宝', path: '/ai/customer', name: 'AICustomerBusiness', view: true }),
-  
-  // 二、任务执行体系
-  group('ai_task', '任务中心', Monitor, [col('任务管理', [it('ai_task_todo', '我的待办', true), it('ai_task_execute', 'AI执行任务', true), it('ai_task_cron', '定时任务', true), it('ai_task_report', '工作汇报', true), it('ai_task_accept', '任务验收', true), it('ai_task_message', '消息中心', true)])], { crumb: '任务中心', path: '/ai/task', name: 'AITaskCenter', view: true }),
-  group('ai_agents', 'Agents智能体', Monitor, [col('智能体中心', [it('ai_agents_sales', 'AI销售员', true), it('ai_agents_purchase', 'AI采购员', true), it('ai_agents_order', 'AI跟单员', true), it('ai_agents_operation', 'AI运营员', true), it('ai_agents_accounting', 'AI财务员', true), it('ai_agents_manage', 'AI员工管理', true)])], { crumb: 'Agents', path: '/ai/agents', name: 'AIAgentsCenter', view: true }),
-  group('ai_freefall', 'Freefall操作中心', Monitor, [col('电脑操作', [it('ai_freefall_mac', 'Mac电脑管理', true), it('ai_freefall_windows', 'Windows电脑管理', true), it('ai_freefall_browser', '浏览器操作', true), it('ai_freefall_app', '软件操作', true), it('ai_freefall_record', '执行记录', true)])], { crumb: 'Freefall', path: '/ai/freefall', name: 'AIFreefallCenter', view: true }),
-  
-  // 三、知识与成长体系
-  group('ai_ragflow', 'RAGFlow知识中心', Monitor, [col('知识库管理', [it('ai_ragflow_company', '企业知识库', true), it('ai_ragflow_product', '产品知识库', true), it('ai_ragflow_draw', '技术图纸库', true), it('ai_ragflow_sales', '销售知识库', true), it('ai_ragflow_industry', '行业知识库', true)])], { crumb: 'RAGFlow', path: '/ai/ragflow', name: 'AIRAGFlowCenter', view: true }),
-  group('ai_memory', 'Memory记忆中心', Monitor, [col('记忆管理', [it('ai_memory_long', '企业长期记忆', true), it('ai_memory_customer', '客户习惯记忆', true), it('ai_memory_decision', '历史决策记忆', true), it('ai_memory_success', '成功经验', true), it('ai_memory_fail', '失败教训', true)])], { crumb: 'Memory', path: '/ai/memory', name: 'AIMemoryCenter', view: true }),
-  group('ai_skills', 'Skills技能中心', Monitor, [col('技能管理', [it('ai_skills_acquire', '获客技能', true), it('ai_skills_sale', '销售技能', true), it('ai_skills_quote', '报价技能', true), it('ai_skills_order', '跟单技能', true), it('ai_skills_office', '办公技能', true)])], { crumb: 'Skills', path: '/ai/skills', name: 'AISkillsCenter', view: true }),
-  
-  // 四、经营决策体系
-  group('ai_analytics', '数据分析中心', Monitor, [col('数据分析', [it('ai_analytics_sale', '销售分析', true), it('ai_analytics_profit', '利润分析', true), it('ai_analytics_risk', '资金风控', true), it('ai_analytics_turn', '资金周转', true), it('ai_analytics_efficiency', '人效薪酬', true), it('ai_analytics_diagnosis', '经营问题诊断', true)])], { crumb: '数据分析', path: '/ai/analytics', name: 'AIAnalyticsCenter', view: true }),
-  
-  // 五、技术与基础设施
-  group('ai_programming', 'Coder编程中心', Monitor, [col('开发工具', [it('ai_programming_opencode', 'OpenCode', true), it('ai_programming_codex', 'Codex', true), it('ai_programming_github', 'GitHub仓库', true), it('ai_programming_task', '开发任务', true), it('ai_programming_deploy', '测试部署', true), it('ai_programming_absorb', '吸收管家婆', true)])], { crumb: 'Coder', path: '/ai/programming', name: 'AIProgrammingCenter', view: true }),
-  group('ai_gate', 'Gate模型网关', Monitor, [col('模型管理', [it('ai_gate_cloud', '云端模型', true), it('ai_gate_local', '本地模型', true), it('ai_gate_api', 'API管理', true), it('ai_gate_schedule', '模型智能调度', true), it('ai_gate_cost', 'AI费用控制', true)])], { crumb: 'Gate', path: '/ai/gate', name: 'AIGateCenter', view: true }),
-  group('ai_monitor', '系统运行监控', Monitor, [col('系统监控', [it('ai_monitor_status', '服务运行状态', true), it('ai_monitor_erp', 'ERP数据连接', true), it('ai_monitor_mcp', 'MCP工具管理', true), it('ai_monitor_external', '外部系统连接', true), it('ai_monitor_security', '安全权限管理', true), it('ai_monitor_alert', '异常报警', true), it('ai_monitor_log', '操作日志', true), it('ai_monitor_help', '帮助中心', true)])], { crumb: '系统监控', path: '/ai/monitor', name: 'AISystemMonitor', view: true }),
-  
-  // AI智管：新旧版共存（MobileGroup 只读 ai_smart 分组，用于窄屏入口）
-  // 包含完整的十二大核心模块（AI总管、AI客户宝、任务中心、Agents、Freefall、RAGFlow、Memory、Skills、数据分析、编程中心、Gate、系统监控）
-  group('ai_smart', 'AI智管', Monitor, [
-    col('核心指挥中枢', [
-      { id: 'ai_smart_home', title: 'AI智管首页', legacy: '', view: true, path: '/ai/smart', name: 'AiSmartCenter' },
-      { id: 'ai_leader', title: 'AI总管', legacy: '', view: true, path: '/ai/leader', name: 'AIGroupLeader' },
-      { id: 'ai_customer', title: 'AI客户宝', legacy: '', view: true, path: '/ai/customer', name: 'AICustomerBusiness' },
-    ]),
-    col('任务执行体系', [
-      { id: 'ai_task', title: '任务中心', legacy: '', view: true, path: '/ai/task', name: 'AITaskCenter' },
-      { id: 'ai_agents', title: 'Agents智能体', legacy: '', view: true, path: '/ai/agents', name: 'AIAgentsCenter' },
-      { id: 'ai_freefall', title: 'Freefall操作中心', legacy: '', view: true, path: '/ai/freefall', name: 'AIFreefallCenter' },
-    ]),
-    col('知识与成长体系', [
-      { id: 'ai_ragflow', title: 'RAGFlow知识中心', legacy: '', view: true, path: '/ai/ragflow', name: 'AIRAGFlowCenter' },
-      { id: 'ai_memory', title: 'Memory记忆中心', legacy: '', view: true, path: '/ai/memory', name: 'AIMemoryCenter' },
-      { id: 'ai_skills', title: 'Skills技能中心', legacy: '', view: true, path: '/ai/skills', name: 'AISkillsCenter' },
-    ]),
-    col('经营决策体系', [
-      { id: 'ai_analytics', title: '数据分析中心', legacy: '', view: true, path: '/ai/analytics', name: 'AIAnalyticsCenter' },
-    ]),
-    col('技术与基础设施', [
-      { id: 'ai_programming', title: 'Coder编程中心', legacy: '', view: true, path: '/ai/programming', name: 'AIProgrammingCenter' },
-      { id: 'ai_gate', title: 'Gate模型网关', legacy: '', view: true, path: '/ai/gate', name: 'AIGateCenter' },
-      { id: 'ai_monitor', title: '系统运行监控', legacy: '', view: true, path: '/ai/monitor', name: 'AISystemMonitor' },
-    ]),
-  ], { crumb: 'AI智管', path: '/ai/smart', name: 'AiSmartCenter', view: true }),
 ];
 
 /** 旧版内嵌路径的 key 约定：同一组内同 id 可能出现在不同列（如「报表」里 r_open_orders 两次），用 组/列序号/id 区分 */
